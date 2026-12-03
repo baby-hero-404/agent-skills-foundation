@@ -31,4 +31,5 @@ Người duy trì cập nhật cột trạng thái.
 | 6b | `skill-creator`: kiểm tra và cài `skills-ref` ([cách dùng](core/standards/skill-standard.md#using-skills-ref)) | Đã duyệt |
 | 6c | `skill-creator`: viết skill, 3 ca kiểm tra, chạy `skills-ref validate` ([skill](skills/skill-creator/SKILL.md)) | Đã duyệt |
 | 7 | Skill Engineering P0: `skill-evaluator`, `skill-discovery` ([OpenSpec](docs/openspecs/skill-engineering-p0/proposal.md)) | Đã duyệt từng phần 1a–3d (2026-12-04). Còn chờ 2 báo cáo đánh giá (`skill-creator`, `skill-discovery`) |
-| 8 | Skill Engineering P1: `skill-improvement`, `skill-audit` ([OpenSpec](docs/openspecs/skill-engineering-p1/proposal.md)) | Chờ duyệt |
+| 8 | Skill Engineering P1: `skill-improvement`, `skill-audit` ([OpenSpec](docs/openspecs/skill-engineering-p1/proposal.md)) | Đã duyệt (2026-12-04). Còn chờ báo cáo đánh giá |
+| 9 | Skill Engineering P2: `skill-composition` ([OpenSpec](docs/openspecs/skill-composition/spec.md)) | Đã duyệt (2026-12-04). Còn chờ báo cáo đánh giá |

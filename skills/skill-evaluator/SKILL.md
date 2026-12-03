@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -13,8 +13,8 @@ Find out whether a skill makes the agent do the job right. The task output decid
 ## When not to use
 
 - Writing a new skill or its first test cases: use a skill-creation skill (for example `skill-creator`).
-- Tuning a skill's description over many prompts, or comparing two versions of one skill: that is skill improvement, not evaluation.
-- Checking many skills for overlap or staleness: that is a skill audit.
+- Fixing a skill after it fails, or tuning its description: use an improvement skill (for example `skill-improvement`). It calls back here to re-run the cases.
+- Checking many skills for overlap or staleness: use an audit skill (for example `skill-audit`).
 - Checking only the frontmatter: run `skills-ref validate` directly.
 
 ## Step 1: Read the test cases
