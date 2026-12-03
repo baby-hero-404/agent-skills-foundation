@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds three test cases; and validates the result. Use when the user wants to make, write, scaffold, fix or restructure a skill or SKILL.md, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill".
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -24,7 +24,7 @@ Before writing anything, check the skills that already exist: the skill folders 
 | --- | --- | --- |
 | Adopt | An existing skill already does the job. | Point the user to it. Stop. |
 | Configure | An existing skill does the job but needs different options or preferences. | Change its configuration or preferences, not its instructions. Stop. |
-| Extend | An existing skill has the right workflow but lacks knowledge or a step. | Add the missing part to that skill (or its extension), then continue from Step 3 for the changed files. |
+| Extend | An existing skill has the right workflow but lacks knowledge or a step. | Agree on the missing part with the user before editing anything, then continue from Step 3. |
 | Create | Nothing suitable exists. | Continue with Step 2. |
 
 Adding a near-duplicate makes every future request harder to route, so prefer Adopt, Configure or Extend when they fit.
@@ -45,18 +45,19 @@ Confirm the answers with the user before writing files.
 
 ## Step 3: Write the skill
 
-Copy [the template](assets/SKILL.template.md) to `<skill-name>/SKILL.md` in the location chosen in Step 2, then fill it in. Follow [the writing guide](references/writing-guide.md). The essentials:
+- **Create:** copy [the template](assets/SKILL.template.md) to `<skill-name>/SKILL.md` in the location chosen in Step 2, then fill it in.
+- **Extend:** edit the existing skill (or its extension) in place. Never copy the template over an existing skill, because that erases the content you are extending. Keep its `name` and folder, and raise `metadata.version`.
+
+Either way, follow [the writing guide](references/writing-guide.md). The essentials:
 
 - **`name`:** 1–64 characters, only `a-z`, `0-9` and single hyphens, and exactly the same as the folder name.
 - **`description`:** up to 1024 characters. Say what the skill does *and* when to use it, with the words users actually type. Agents decide whether to load a skill from this field alone, so make it specific and a little assertive.
-- **`metadata.version`:** start at `"0.1.0"`. If the skill is derived from someone else's skill, add `metadata.origin` (URL and commit) and keep the source's `license`.
+- **`metadata.version`:** start a new skill at `"0.1.0"`. If the skill is derived from someone else's skill, add `metadata.origin` (URL and commit) and keep the source's `license`.
 - **Body:** write in English. Each skill does one job. Keep `SKILL.md` well under 500 lines, and move long reference material into `references/`. Link files with relative paths, one level deep.
-
-When updating an existing skill, keep its `name` and folder, and raise `metadata.version`.
 
 ## Step 4: Add three test cases
 
-Create `evals/cases.md` inside the skill folder with at least these three cases. Use [this skill's own cases](evals/cases.md) as the format.
+Make sure `evals/cases.md` inside the skill folder has at least these three cases. For a new skill, create the file. For an existing skill, add to or update the existing file, and do not remove existing cases without asking. Use [this skill's own cases](evals/cases.md) as the format.
 
 1. **Should trigger:** a realistic request, written the way a user would actually phrase it.
 2. **Should not trigger:** a *near miss*, meaning a request that shares words or topics with the skill but needs something else. An obviously unrelated request tests nothing.
@@ -70,8 +71,11 @@ Run the reference validator if it is available:
 skills-ref validate <path-to-skill>
 ```
 
-If `skills-ref` is not installed, say so and check the frontmatter by hand. Do not install tools without asking the user. Then go through this checklist, which mirrors the Foundation skill standard:
+If `skills-ref` is not installed, do not install it without asking the user. Check the frontmatter by hand instead, and report the skill as **not yet validated**: the Foundation skill standard requires a passing `skills-ref validate` run, and a hand check does not replace it.
 
+Then go through this checklist, which mirrors the Foundation skill standard:
+
+- [ ] `skills-ref validate` passes. If it could not run, the result is "not yet validated".
 - [ ] `name` matches the folder, and uses only `a-z`, `0-9` and single hyphens. `skills-ref` accepts Unicode letters, so check this by eye.
 - [ ] `description` says what the skill does and when to use it.
 - [ ] `metadata.version` is set; `metadata.origin` and `license` are set if the skill is derived.

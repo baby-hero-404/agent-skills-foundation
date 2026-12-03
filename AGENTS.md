@@ -30,3 +30,4 @@ Người duy trì cập nhật cột trạng thái.
 | 6a | `skill-creator`: so sánh 3 nguồn (`build-skill`, `create-skill`, `anthropics/skills`) ([kết quả](docs/research/skill-creator-comparison.md)) | Đã duyệt |
 | 6b | `skill-creator`: kiểm tra và cài `skills-ref` ([cách dùng](core/standards/skill-standard.md#using-skills-ref)) | Đã duyệt |
 | 6c | `skill-creator`: viết skill, 3 ca kiểm tra, chạy `skills-ref validate` ([skill](skills/skill-creator/SKILL.md)) | Đã duyệt |
+| 7 | Skill Engineering P0: `skill-evaluator`, `skill-discovery` ([OpenSpec](docs/openspecs/skill-engineering-p0/proposal.md)) | Chờ duyệt |

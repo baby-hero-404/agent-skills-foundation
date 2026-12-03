@@ -4,6 +4,8 @@ Provisional format. The final format will be decided with `skill-evaluator`.
 
 ## Case 1: Should trigger
 
+Precondition: no release-notes or changelog skill exists yet.
+
 > Every Friday I paste our release notes rules into the chat again: group by feature area, link the PR, one line per change, breaking changes on top. Can we stop doing that? I want the agent to just know how our team writes release notes.
 
 The user never says "skill", but they want a repeated workflow captured as a reusable skill.
@@ -18,7 +20,7 @@ This request is about skills, but it asks for an audit of existing skills, not f
 
 A good result:
 
-- [ ] In Step 1, checks for an existing release-notes skill and states the chosen mode (Create, unless one exists).
+- [ ] In Step 1, checks for an existing release-notes skill, finds none, and chooses Create.
 - [ ] Asks where the skill belongs, and recommends an **extension**, because the rules are one team's conventions.
 - [ ] Confirms the intent with the user before writing files.
 - [ ] Creates a folder such as `release-notes/` containing a `SKILL.md` whose `name` matches the folder.
