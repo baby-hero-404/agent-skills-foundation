@@ -1,0 +1,30 @@
+# AGENTS.md
+
+Agent Skills Foundation: một repository giúp người dùng dễ dàng tạo ra, phát triển, cá nhân hóa và duy trì những skills có chất lượng. Base không chứa sự cá nhân hóa. Base cung cấp các tiêu chuẩn, công cụ và cơ chế để phát triển sự cá nhân hóa.
+
+Tài liệu gốc: [docs/VISION.md](docs/VISION.md). Đọc nó trước khi làm bất cứ việc gì.
+
+## Quy tắc làm việc
+
+1. **VISION là nguồn gốc.** Chỉ người duy trì được sửa `docs/VISION.md`. Agent không sửa, không viết lại, không tóm tắt thay thế nó.
+2. **Mọi thứ phải trỏ về VISION.** Mỗi tài liệu, skill hoặc thư mục mới phải ghi rõ nó phục vụ mục nào trong VISION. Không trả lời được thì không tạo.
+3. **Chỉ người duy trì được duyệt.** Agent không tự ghi "đã duyệt", "đã chốt" hay "approved". Agent chỉ ghi "chờ duyệt". Ngoại lệ duy nhất: người duy trì vừa nói rõ là duyệt một bước, khi đó agent ghi lại đúng bước đó.
+4. **Mỗi lần một bước.** Chỉ làm bước hiện tại trong lộ trình dưới đây. Làm xong thì dừng, báo cáo ngắn gọn, và chờ người duy trì duyệt trước khi sang bước tiếp.
+5. **Base không chứa cá nhân hóa.** Không đưa kiến thức chuyên ngành, sở thích hay quy tắc cá nhân vào `core/` hoặc `skills/`. Những thứ đó thuộc extension.
+6. **Chỉ tạo khi cần.** Chỉ tạo thư mục khi có nội dung thực sự cần quản lý (VISION mục 3).
+7. **Một agent tại một thời điểm.** Không chạy song song nhiều agent trên repository này. Không xóa lịch sử git, không `reset --hard`, không `push --force`.
+
+Tài liệu viết bằng tiếng Việt. Thuật ngữ kỹ thuật giữ tiếng Anh. Các tệp trong `docs/research/notes/` chỉ là tài liệu tham khảo, không phải quyết định.
+
+## Lộ trình
+
+Người duy trì cập nhật cột trạng thái.
+
+| Bước | Việc | Trạng thái |
+| --- | --- | --- |
+| 1 | `docs/VISION.md`: tài liệu gốc | Đã duyệt |
+| 2 | `AGENTS.md` và `CLAUDE.md`: quy tắc làm việc | Chờ duyệt |
+| 3 | Commit đầu tiên | Chờ duyệt |
+| 4 | Audit `prompt_base`: mỗi thành phần thuộc core, pack, extension, thay bằng published skill, hay bỏ | Chưa làm |
+| 5 | Tiêu chuẩn skill: `core/standards/skill-standard.md` | Chưa làm |
+| 6 | Meta-skill đầu tiên: `skill-creator` | Chưa làm |
