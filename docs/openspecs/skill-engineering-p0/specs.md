@@ -51,6 +51,7 @@ Quyết định D1–D7 nằm trong [proposal.md](proposal.md). Tiến độ the
 
 **Then:**
 - Chạy lần lượt, và đưa workspace về trạng thái ban đầu trước mỗi lượt.
+- Chạy mọi lượt không có skill trước khi đọc nội dung skill. Nếu agent đã đọc skill rồi (ví dụ chính nó viết skill), bỏ lượt không có skill và ghi rõ lý do.
 - Vẫn chấm đầu ra như bình thường: một tiêu chí không đạt thì ca không đạt.
 - Ghi độ tin cậy **có giới hạn**, kèm lý do: lượt sau có thể bị ảnh hưởng bởi những gì agent đã thấy ở lượt trước.
 - Độ tin cậy không bao giờ đổi kết quả không đạt thành đạt, hay ngược lại (D3).

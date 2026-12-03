@@ -69,7 +69,7 @@ Move lengthy material into `references/`.
 | B1 | **Keep base skills free of personalization.** Personal preferences, preferred technology lists, individual conventions, and domain-specific knowledge belong in extensions. | “The base contains no personalization.” |
 | B2 | **Give each skill one job.** Its description must be clear enough for an agent to distinguish it from other skills in the same system. | Section 4 calls for detecting duplication through `skill-audit`. |
 | B3 | **Record the version in `metadata`.** Every skill must have a `metadata.version` field. For a skill adopted or adapted from a published skill, also record the source URL and commit in `metadata.origin` and retain the original `license`. | Section 5 calls for published skills to be replaceable and updatable. |
-| B4 | **Provide at least three test cases per skill.** Include a request that should trigger the skill, a request that should not trigger it, and an example of the expected output. The test case format will be decided during development of `skill-evaluator`. | Layer 1 includes validation and evaluation. The core aim is to develop “high-quality skills.” |
+| B4 | **Provide at least three test cases per skill** in `evals/cases.md`, in the [test case format](#test-case-format). At least one case is a request that should trigger the skill, and at least one is a near miss that should not. Every case states its initial state, the prompt and the criteria for the expected output. | Layer 1 includes validation and evaluation. The core aim is to develop “high-quality skills.” |
 | B5 | **Write skills in English.** This includes the frontmatter, the body of `SKILL.md`, and bundled resources. Foundation development documentation in `docs/` is written in Vietnamese. | Section 5 calls for reuse across users and agents. |
 | B6 | **Every skill must pass `skills-ref validate`**, the specification’s official validation tool. Before installing the tool, review its version, license, and source as you would for any dependency. Install it in an isolated environment. [skills-ref](https://github.com/agentskills/agentskills/tree/main/skills-ref) | Part A adopts the specification as the standard. The tool automates the conformance check. |
 
@@ -84,9 +84,31 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 - [ ] All referenced files exist, and all references use relative paths and are only one level deep.
 - [ ] Base skills are free of personalization (B1).
 - [ ] The skill has `metadata.version`. Skills from external sources also have `metadata.origin` and `license` (B3).
-- [ ] The skill includes the three test cases described in B4.
+- [ ] `evals/cases.md` has at least three cases in the test case format, including one that should trigger and one near miss (B4).
 - [ ] The skill is written in English (B5).
 - [ ] `skills-ref validate <skill-directory>` runs without errors (B6).
+
+### Test case format
+
+Test cases live in `evals/cases.md` inside the skill folder, so they travel with the skill. Each case looks like this:
+
+```markdown
+## Case 1: <short name>
+
+- **Type:** should trigger | should not trigger
+- **Initial state:** <what exists before the run>. Optional fixture files in `evals/files/case-1/`.
+- **Prompt:**
+  > <the user's message, verbatim>
+- **Answers:** <fixed replies to the questions the skill is expected to ask>. Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] <a statement another person can check from the output>
+- **Why:** <optional: what this case tests>
+```
+
+- `Initial state`, `Prompt` and `Criteria` are required. `Answers` is required when the skill asks the user anything. Every run of a case starts from the same initial state with the same answers, so runs can be compared.
+- A should-not-trigger case must be a *near miss*: it shares words or topics with the skill but needs something else. Its criteria say what must not happen, for example "Does not create a `SKILL.md`".
+- Each criterion must be checkable by reading the output. Avoid judgements such as "well written".
+- `skill-evaluator` runs the cases and grades them. The output decides the verdict; whether the skill triggered, and how many tokens it used, only explain the result.
 
 ### Using `skills-ref`
 
@@ -95,7 +117,7 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 | Version | `skills-ref` 0.1.0, pinned to commit `83021e2be457a9b6679148719c1f6074f0ad975e` of `agentskills/agentskills` (Apache-2.0). The authors mark it as a demonstration library, not for production use. |
 | Dependencies | Locked by the upstream `uv.lock`: `click` 8.3.1, `strictyaml` 1.7.3, `python-dateutil` 2.9.0.post0, `six` 1.17.0. |
 | Install | `git clone --depth 1 https://github.com/agentskills/agentskills.git .tools/agentskills`, confirm `HEAD` is the pinned commit, then run `uv sync --frozen --no-dev` in `.tools/agentskills/skills-ref`. `.tools/` is ignored by git. |
-| Run | `.tools/agentskills/skills-ref/.venv/bin/skills-ref validate skills/<skill-name>` |
+| Run | `.tools/agentskills/skills-ref/.venv/bin/skills-ref validate skills/<skill-name>`. Pass the folder path: `validate .` fails, because the directory name is read as empty. |
 | What it checks | Frontmatter only: `name` format and directory match, `description` and `compatibility` length, and no fields outside A2. |
 | What it does not check | Every other checklist item. It also accepts Unicode letters in `name` (for example `phân-tích`), so check the `a-z`, `0-9` and `-` rule in A2 separately. |
 
@@ -105,4 +127,4 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 | --- | --- |
 | What language should skills use? | English (B5). |
 | Should skills use `skills-ref validate`? | Yes (B6). Reviewed and installed in step 6b; see [Using `skills-ref`](#using-skills-ref). |
-| What format should test cases use (B4)? | Decide during development of `skill-evaluator`. |
+| What format should test cases use (B4)? | See [Test case format](#test-case-format). Proposed in step 7 ([comparison](../../docs/research/skill-evaluator-comparison.md)); **pending approval**. |

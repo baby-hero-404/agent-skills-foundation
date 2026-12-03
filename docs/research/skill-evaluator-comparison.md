@@ -104,4 +104,21 @@ Ví dụ: Case 1 của `skill-creator` theo định dạng mới.
 1. **Định dạng ca kiểm tra.** "Đầu ra mong đợi" trở thành phần bắt buộc *trong mỗi ca*, thay vì là một ca riêng như B4 hiện tại. B4 sẽ ghi: "Ít nhất 3 ca, có ít nhất một ca nên kích hoạt và một ca không nên kích hoạt; mỗi ca có điều kiện ban đầu, câu lệnh và tiêu chí." Phase 2 sẽ thêm ca Extend, nên `skill-creator` vẫn có 3 ca. Đồng ý không?
 2. **Khi lượt không có skill cũng đạt hết tiêu chí.** Đề xuất: skill vẫn **đạt**, nhưng báo cáo ghi "chưa thấy khác biệt" và đề nghị làm chặt tiêu chí, hoặc xem lại skill có cần thiết không. Lý do: mỗi bên chỉ chạy một lần, chưa đủ để kết luận skill vô ích. Đồng ý không?
 3. **Ca không nên kích hoạt chấm bằng tiêu chí đầu ra.** Specs ghi "kiểm tra skill không được dùng". Đề xuất hiểu câu này là: agent không làm theo quy trình của skill, và điều đó được kiểm bằng tiêu chí. Việc agent có *nạp* skill hay không chỉ là chỉ số chẩn đoán (D3). Nếu agent nạp skill rồi tự nhận ra không phù hợp và làm đúng việc, ca vẫn đạt. Đồng ý không?
-4. **Nơi lưu báo cáo.** Đề xuất lưu tại `evals/<skill-name>/<YYYY-MM-DD>.md` ở gốc repo, vì VISION mục 3 dành `evals/` cho việc "kiểm chứng chất lượng". Ca kiểm tra nằm trong thư mục skill để đi cùng skill khi cài; báo cáo nằm ngoài để không làm nặng skill. Thư mục chỉ được tạo ở Phase 2, khi có báo cáo đầu tiên. Đồng ý không?
+4. **Nơi lưu báo cáo.** Đề xuất lưu tại `evals/<skill-name>/<YYYY-MM-DD>-v<version>.md` ở gốc repo. Tên tệp có thêm phiên bản vì một ngày có thể đánh giá nhiều phiên bản. Lý do chọn chỗ này: vì VISION mục 3 dành `evals/` cho việc "kiểm chứng chất lượng". Ca kiểm tra nằm trong thư mục skill để đi cùng skill khi cài; báo cáo nằm ngoài để không làm nặng skill. Thư mục chỉ được tạo ở Phase 2, khi có báo cáo đầu tiên. Đồng ý không?
+
+Ngày 2026-12-03, người duy trì yêu cầu làm tiếp toàn bộ spec. Bốn câu trên được áp dụng theo đề xuất và vẫn **chờ duyệt**.
+
+## 1b. Công cụ
+
+**Quyết định: không viết script ở v0.1.**
+
+| Việc | Ai làm | Lý do không cần script |
+| --- | --- | --- |
+| Tạo trạng thái ban đầu | Agent: tạo một thư mục tạm mới ngoài project, chép file mẫu hoặc tạo các file mà ca mô tả | Chỉ là tạo thư mục và chép file. Mỗi lượt dùng một thư mục mới, không dùng lại, nên không cần bước "dọn" riêng. |
+| Tách ngữ cảnh giữa các lượt | Agent: dùng subagent hoặc phiên mới nếu có | Cách tách khác nhau theo từng agent, nên một script chung không làm được mà vẫn giữ được tính không phụ thuộc agent. |
+| Chấm tiêu chí | Agent: đọc đầu ra và trích bằng chứng | Cần phán đoán. Script chỉ kiểm được một phần nhỏ, ví dụ file có tồn tại không. |
+| Kiểm tra frontmatter | `skills-ref validate` | Đã có từ bước 6b. |
+
+**Khi không tách được ngữ cảnh:** chạy mọi lượt *không có skill* trước khi đọc nội dung skill. Nếu agent đã đọc skill rồi, ví dụ chính nó viết skill, lượt không có skill không còn sạch. Khi đó bỏ lượt này, ghi rõ lý do và ghi độ tin cậy **có giới hạn**.
+
+Sẽ xem lại quyết định này khi `skill-improvement` (P1) cần chạy hàng chục câu lệnh mẫu: lúc đó chạy bằng tay quá chậm.
