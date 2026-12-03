@@ -88,10 +88,21 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 - [ ] The skill is written in English (B5).
 - [ ] `skills-ref validate <skill-directory>` runs without errors (B6).
 
+### Using `skills-ref`
+
+| | |
+| --- | --- |
+| Version | `skills-ref` 0.1.0, pinned to commit `83021e2be457a9b6679148719c1f6074f0ad975e` of `agentskills/agentskills` (Apache-2.0). The authors mark it as a demonstration library, not for production use. |
+| Dependencies | Locked by the upstream `uv.lock`: `click` 8.3.1, `strictyaml` 1.7.3, `python-dateutil` 2.9.0.post0, `six` 1.17.0. |
+| Install | `git clone --depth 1 https://github.com/agentskills/agentskills.git .tools/agentskills`, confirm `HEAD` is the pinned commit, then run `uv sync --frozen --no-dev` in `.tools/agentskills/skills-ref`. `.tools/` is ignored by git. |
+| Run | `.tools/agentskills/skills-ref/.venv/bin/skills-ref validate skills/<skill-name>` |
+| What it checks | Frontmatter only: `name` format and directory match, `description` and `compatibility` length, and no fields outside A2. |
+| What it does not check | Every other checklist item. It also accepts Unicode letters in `name` (for example `phân-tích`), so check the `a-z`, `0-9` and `-` rule in A2 separately. |
+
 ## Maintainer decisions (2026-12-03)
 
 | Question | Decision |
 | --- | --- |
 | What language should skills use? | English (B5). |
-| Should skills use `skills-ref validate`? | Yes (B6). Review and install the dependency in step 6. |
+| Should skills use `skills-ref validate`? | Yes (B6). Reviewed and installed in step 6b; see [Using `skills-ref`](#using-skills-ref). |
 | What format should test cases use (B4)? | Decide during development of `skill-evaluator`. |

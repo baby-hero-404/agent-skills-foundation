@@ -28,5 +28,5 @@ Người duy trì cập nhật cột trạng thái.
 | 4 | Audit `prompt_base`: mỗi thành phần thuộc core, pack, extension, thay bằng published skill, hay bỏ ([kết quả](docs/research/prompt-base-audit.md)). Chỉ giữ 8 skill, còn lại tự xây lại | Đã duyệt |
 | 5 | Tiêu chuẩn skill: [`core/standards/skill-standard.md`](core/standards/skill-standard.md) | Đã duyệt |
 | 6a | `skill-creator`: so sánh 3 nguồn (`build-skill`, `create-skill`, `anthropics/skills`) ([kết quả](docs/research/skill-creator-comparison.md)) | Đã duyệt |
-| 6b | `skill-creator`: kiểm tra và cài `skills-ref` | Đang làm |
+| 6b | `skill-creator`: kiểm tra và cài `skills-ref` ([cách dùng](core/standards/skill-standard.md#using-skills-ref)) | Đã duyệt |
 | 6c | `skill-creator`: viết skill, 3 ca kiểm tra, chạy `skills-ref validate` | Chưa làm |
