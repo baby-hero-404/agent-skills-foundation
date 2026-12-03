@@ -23,8 +23,8 @@ Người duy trì cập nhật cột trạng thái.
 | Bước | Việc | Trạng thái |
 | --- | --- | --- |
 | 1 | `docs/VISION.md`: tài liệu gốc | Đã duyệt |
-| 2 | `AGENTS.md` và `CLAUDE.md`: quy tắc làm việc | Chờ duyệt |
-| 3 | Commit đầu tiên | Chờ duyệt |
-| 4 | Audit `prompt_base`: mỗi thành phần thuộc core, pack, extension, thay bằng published skill, hay bỏ | Chưa làm |
-| 5 | Tiêu chuẩn skill: `core/standards/skill-standard.md` | Chưa làm |
+| 2 | `AGENTS.md` và `CLAUDE.md`: quy tắc làm việc | Đã duyệt |
+| 3 | Commit đầu tiên | Đã duyệt |
+| 4 | Audit `prompt_base`: mỗi thành phần thuộc core, pack, extension, thay bằng published skill, hay bỏ ([kết quả](docs/research/prompt-base-audit.md)). Chỉ giữ 8 skill, còn lại tự xây lại | Đã duyệt |
+| 5 | Tiêu chuẩn skill: `core/standards/skill-standard.md` | Đang làm |
 | 6 | Meta-skill đầu tiên: `skill-creator` | Chưa làm |
