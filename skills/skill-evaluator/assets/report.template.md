@@ -1,0 +1,45 @@
+# Evaluation: <skill-name>
+
+- **Date:** <YYYY-MM-DD>
+- **Skill:** version <metadata.version>, commit <short hash>, uncommitted changes: <yes | no>
+- **Agent:** <agent and model, or "not available">
+- **Verdict:** <PASS | FAIL>
+- **Confidence:** <full | limited>. <Reason, if limited.>
+
+## Summary
+
+| Case | Type | With skill | Without skill |
+| --- | --- | --- | --- |
+| 1. <name> | should trigger | <pass | fail> (<passed>/<total>) | <pass | fail> (<passed>/<total>) |
+| 2. <name> | should not trigger | <pass | fail> | not run |
+
+## Case <N>: <name>
+
+### With skill: <pass | fail>
+
+- [x] <criterion>
+  Evidence: <quote, file path and content, or command and its output>
+- [ ] <criterion>
+  Evidence: <what was found instead>
+
+### Without skill: <pass | fail | not run>
+
+- <same criteria and evidence>
+
+## Diagnostics
+
+These explain the result. They do not change the verdict.
+
+| Run | Skill loaded | Tokens | Questions outside the case |
+| --- | --- | --- | --- |
+| Case 1, with skill | <yes: how you know | no | not measurable> | <number | not available> | <none | the question and "Your choice."> |
+
+## Notes on the criteria
+
+- **Passed with and without the skill:** <criteria that may be too weak, or "none">
+- **Not checked by any criterion:** <important outcomes, or "none">
+- **No difference observed:** <only if the without-skill run also passed every criterion: suggest tightening the criteria or reconsidering the skill>
+
+## Next steps
+
+- <For a FAIL: what to fix, tied to the failed criteria.>

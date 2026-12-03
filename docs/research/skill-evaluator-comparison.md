@@ -4,7 +4,7 @@
 | --- | --- |
 | Phục vụ | [VISION](../VISION.md) mục 4.1: `skill-evaluator`, "Kiểm tra hiệu quả và chất lượng skill" (P0). Bước 7, phần 1a của [OpenSpec](../openspecs/skill-engineering-p0/tasks.md). |
 | Tiêu chuẩn đối chiếu | [Skill Standard](../../core/standards/skill-standard.md), các quyết định D1–D7 trong [proposal](../openspecs/skill-engineering-p0/proposal.md) |
-| Trạng thái | **Chờ duyệt** |
+| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-04): phần 1a, phần 1b gồm cả phương án dự phòng khi không có git, và bốn câu hỏi bên dưới theo đúng đề xuất |
 
 ## Bốn nguồn
 
@@ -15,6 +15,8 @@
 | Làm gì | Chạy mỗi ca hai lần (có skill, không có skill) bằng subagent, chấm từng tiêu chí, gộp benchmark, mở trang xem kết quả, tối ưu description | Chạy agent thật qua API Gemini với ba phiên bản (không skill, bản cũ, bản mới), giám khảo so sánh từng cặp và cho điểm 0–100 | So từ khóa sau "Triggers on:" trong description với câu lệnh mẫu, tính precision và recall | Đo token và độ chính xác kích hoạt với 20 câu lệnh mẫu; ngưỡng recall ≥ 90%, kích hoạt nhầm ≤ 5% |
 | Đã đọc | `SKILL.md` dòng 141–404; `agents/grader.md` (toàn bộ); `agents/analyzer.md` dòng 187–275; `references/schemas.md` dòng 7–36; `scripts/run_eval.py` dòng 1–60 | Dòng 1–80, 307–345, 430–484, 679–880, 1050–1110; `evals/golden/explore-codebase/task1.yaml`; `evals/golden/judge_template.txt` | Toàn bộ (120 dòng) | Mục 3.6 và 5.2 |
 | Chưa kiểm tra | `agents/comparator.md`, `aggregate_benchmark.py`, `run_loop.py`, `improve_description.py`, `eval-viewer/`: chỉ biết qua mô tả trong `SKILL.md` | Phần telemetry, giá tiền và định dạng báo cáo | | |
+
+**Nguồn E, thêm ngày 2026-12-04:** [skill_engineering.md](notes/skill_engineering.md), mục 3.3–3.5. Ghi chú này không có link hay commit. Các công trình nó dẫn (Voyager, LATM, AgentKernel, Kong MCP Registry) **chưa kiểm tra**, và các con số nó đưa ra không được dùng làm bằng chứng. Ý nào lấy từ E là được đánh giá dựa trên chính nó, không dựa trên nguồn mà E dẫn.
 
 ## Lấy gì, bỏ gì
 
@@ -38,6 +40,11 @@
 | Đo kích hoạt bằng cách so từ khóa với câu lệnh | C | **Bỏ** | Không chạy agent nên không đo được kích hoạt thật. Agent chọn skill theo nghĩa của description, không theo từ khóa. |
 | Đo kích hoạt bằng `claude -p` và `.claude/commands/` | A | **Bỏ** | Chỉ chạy được trên Claude Code. |
 | Gọi API Gemini trực tiếp, cần khóa API | B | **Bỏ** | Phụ thuộc một nhà cung cấp và cần bí mật. Evaluator phải chạy bằng chính agent người dùng đang dùng. |
+| Đối chiếu vết thực thi, để agent không bịa kết quả chạy | E | **Lấy** | Mở rộng dòng "bằng chứng phải lấy từ nội dung thật": nếu tiêu chí nói về một việc phải chạy, bằng chứng là lệnh đã chạy và đầu ra thật của nó. Đã thêm vào specs. |
+| Sandbox cách ly bằng Docker, E2B hay eBPF | E | **Bỏ ở v0.1** | Trái D3 và phải cài thêm công cụ. Dùng `git worktree` (xem phần 1b bên dưới). Đã ghi vào Non-goals của proposal. |
+| Tự sinh 3–5 ca kiểm tra từ yêu cầu rồi chạy | E | **Bỏ** | Trái failure scenario "không tự bịa ca kiểm tra rồi chấm luôn". Evaluator chỉ được đề xuất ca để người dùng duyệt. |
+| Tối ưu description bằng các câu suýt khớp; rollback khi điểm benchmark giảm | E | **Để cho `skill-improvement`** (P1) | Đây là việc so hai phiên bản của một skill, nằm ngoài v0.1. |
+| Phát hiện skill chồng chéo theo khoảng cách ngữ nghĩa | E | **Để cho `skill-audit`** (P1) | Phục vụ B2. Ngưỡng "giống nhau trên 85%" trong E không có nguồn, nên không dùng. |
 
 ## Đề xuất cho `skill-evaluator` v0.1
 
@@ -99,7 +106,32 @@ Ví dụ: Case 1 của `skill-creator` theo định dạng mới.
   - [ ] ...
 ```
 
+## Phần 1b: công cụ
+
+Trạng thái: **Đã duyệt** (người duy trì, 2026-12-04).
+
+### Cô lập mỗi lượt chạy
+
+| Cần cô lập | Cách làm | Lý do |
+| --- | --- | --- |
+| Tệp | Mỗi lượt tạo một worktree mới bằng `git worktree add --detach <thư mục tạm> HEAD`, đặt ngoài repo. Nếu ca có `evals/files/case-N/` thì chép vào worktree. | Lượt sau không thấy tệp do lượt trước tạo. Dùng `--detach` nên không sinh branch, và lịch sử git không thay đổi. Không cần cài thêm gì. |
+| Skill đang đánh giá | **Lượt có skill:** lấy skill từ working tree chứ không lấy từ `HEAD`. **Lượt không có skill:** xóa thư mục skill trong worktree của lượt đó, và không cài skill cho agent. | Để đánh giá được cả bản đang sửa. Báo cáo ghi commit `HEAD` và ghi skill có thay đổi chưa commit hay không. |
+| Ngữ cảnh của agent | Nếu agent có subagent, mỗi lượt dùng một subagent mới, và độ tin cậy là **đầy đủ**. Nếu không, chạy các lượt lần lượt trong cùng ngữ cảnh, và độ tin cậy là **có giới hạn**, theo failure scenario trong specs. | Worktree chỉ cô lập tệp, không cô lập những gì agent đã thấy. |
+| Dọn dẹp | Ghi bằng chứng vào báo cáo trước. Sau đó chạy `git worktree remove --force <thư mục>`, chỉ trên các worktree do evaluator tạo, rồi chạy `git worktree prune`. | Chỉ xóa đúng thứ evaluator đã tạo ra. |
+
+**Chạy lần lượt, không song song.** Có thể chạy song song chỉ khi quy tắc của project cho phép. Repo này không cho phép (`AGENTS.md`, quy tắc 7).
+
+**Repo không dùng git:** sao chép vào một thư mục tạm mới cho mỗi lượt, rồi tự dọn sau khi chạy.
+
+### Có cần script không
+
+**Không cần ở v0.1.** Mỗi lượt chỉ có ba thao tác chuẩn: tạo worktree, chép fixture, xóa worktree. Agent làm được chính xác những việc này, và theo quy tắc của 1b thì chỉ thêm script khi agent không tự làm chính xác được. Các lệnh sẽ được ghi trong `references/` của skill ở phần 1c. Vì không có script, định dạng ca kiểm tra vẫn là Markdown.
+
+Xem lại khi một lần đánh giá có nhiều lượt tới mức agent hay làm sai bước dọn dẹp, hoặc khi cần chạy song song.
+
 ## Câu hỏi cho người duy trì
+
+Ngày 2026-12-04, người duy trì đồng ý cả bốn đề xuất.
 
 1. **Định dạng ca kiểm tra.** "Đầu ra mong đợi" trở thành phần bắt buộc *trong mỗi ca*, thay vì là một ca riêng như B4 hiện tại. B4 sẽ ghi: "Ít nhất 3 ca, có ít nhất một ca nên kích hoạt và một ca không nên kích hoạt; mỗi ca có điều kiện ban đầu, câu lệnh và tiêu chí." Phase 2 sẽ thêm ca Extend, nên `skill-creator` vẫn có 3 ca. Đồng ý không?
 2. **Khi lượt không có skill cũng đạt hết tiêu chí.** Đề xuất: skill vẫn **đạt**, nhưng báo cáo ghi "chưa thấy khác biệt" và đề nghị làm chặt tiêu chí, hoặc xem lại skill có cần thiết không. Lý do: mỗi bên chỉ chạy một lần, chưa đủ để kết luận skill vô ích. Đồng ý không?

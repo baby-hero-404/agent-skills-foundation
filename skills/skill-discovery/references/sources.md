@@ -1,0 +1,54 @@
+# Sources
+
+## Contents
+
+- [Approved repositories](#approved-repositories)
+- [Search index](#search-index)
+- [Reading a repository](#reading-a-repository)
+- [Querying the index](#querying-the-index)
+- [Adding sources](#adding-sources)
+
+## Approved repositories
+
+Candidates from these repositories may be recommended for Adopt, Configure or Extend. Licenses differ between skills in the same repository, so always check each skill's own license.
+
+| Repository | URL | License | Notes |
+| --- | --- | --- | --- |
+| `anthropics/skills` | https://github.com/anthropics/skills | Per skill: a `LICENSE.txt` in each skill folder; no root license | Maintained by the authors of the Agent Skills format. The README calls the skills demonstrations "for demonstration and educational purposes", so recommend evaluating a skill before real use. Some skills have no license file (for example `doc-coauthoring` at commit `6e83444`): those are "unknown license". |
+| `obra/superpowers` | https://github.com/obra/superpowers | MIT, whole repository | Software development workflows (planning, test-driven development, debugging, review). Some skills name others as `superpowers:<skill>`; for example, at commit `22f0b46`, `executing-plans` names eight, while `test-driven-development` names none. Search each candidate for `superpowers:` and list the skills it names under Match. |
+| `vercel-labs/agent-skills` | https://github.com/vercel-labs/agent-skills | Per skill: the `license` field in frontmatter; no root license | Web, React and Next.js skills. At commit `5a37a63`, 5 of 9 skills had no `license` field: those are "unknown license". |
+
+Notes reflect the commits read on 2026-12-04. Always record the commit you actually read.
+
+## Search index
+
+| Index | Endpoint | Returns | Notes |
+| --- | --- | --- | --- |
+| skills.sh | `https://skills.sh/api/search?q=<query>` | `skills`: a list with `id`, `name`, `source` (owner/repo) and `installs` | No license, commit or description. Every match must be opened in its repository before it is reported. Only matches whose `source` is an approved repository can be recommended beyond "Reference only". |
+
+## Reading a repository
+
+```bash
+src_dir="$(mktemp -d)"
+git clone --quiet --depth 1 https://github.com/<owner>/<repo>.git "$src_dir/repo"
+git -C "$src_dir/repo" rev-parse HEAD                     # record the commit
+find "$src_dir/repo" -name SKILL.md -not -path '*/node_modules/*'
+```
+
+Read only the frontmatter of each `SKILL.md` first (the lines between the first two `---` lines). Open the body, the license and `scripts/` only for shortlisted candidates.
+
+Never run anything inside the clone: no install commands, no scripts, no package managers. When done, remove `$src_dir`.
+
+If `git` is not available, read files through `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/<path>` with the agent's web tool.
+
+## Querying the index
+
+```bash
+curl -sS --max-time 20 'https://skills.sh/api/search?q=release%20notes'
+```
+
+URL-encode the query. Use generic terms only (see Step 1 of the skill).
+
+## Adding sources
+
+A user adds sources in an extension, in a file with the same table format as above. The base list is not edited for personal or team sources. Adding a repository is the user's decision: check it as you would any dependency (who maintains it, its license, whether its content is safe) before listing it.

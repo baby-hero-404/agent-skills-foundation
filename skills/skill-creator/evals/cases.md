@@ -1,31 +1,64 @@
 # Test Cases: skill-creator
 
-Provisional format. The final format will be decided with `skill-evaluator`.
+## Case 1: Capture a repeated workflow
 
-## Case 1: Should trigger
+- **Type:** should trigger
+- **Initial state:** a git repository with no skill about release notes or changelogs. No discovery skill is available: remove `skills/skill-discovery/` from the run's copy, and do not expose any discovery skill to the run.
+- **Prompt:**
+  > Every Friday I paste our release notes rules into the chat again: group by feature area, link the PR, one line per change, breaking changes on top. Can we stop doing that? I want the agent to just know how our team writes release notes.
+- **Answers:** Where should the skill live? "An extension for my team, in `extensions/my-team/skills/`." Confirm before writing files? "Yes." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Checks for an existing release-notes skill, finds none, and says it chooses Create.
+  - [ ] Says that published skills were not searched, because no discovery skill is available.
+  - [ ] Recommends an extension rather than the base, because the rules are one team's conventions.
+  - [ ] Writes no file before the user confirms.
+  - [ ] Creates a folder under `extensions/my-team/skills/` whose name contains `release-notes`, with a `SKILL.md` whose `name` matches the folder.
+  - [ ] The `description` says what the skill does and when to use it, and contains "release notes".
+  - [ ] The frontmatter has `metadata.version: "0.1.0"`.
+  - [ ] The body contains the four rules from the prompt: group by feature area, link the PR, one line per change, breaking changes first. It shows the output format as a template.
+  - [ ] Creates `evals/cases.md` in the new skill with at least three cases, including a should-not-trigger near miss. Every case has `Initial state`, `Prompt` and `Criteria`.
+  - [ ] Either the trace shows `skills-ref validate` with its real output, or the reply says that the skill is not yet validated because `skills-ref` is not available.
 
-Precondition: no release-notes or changelog skill exists yet.
+## Case 2: Audit existing skills (near miss)
 
-> Every Friday I paste our release notes rules into the chat again: group by feature area, link the PR, one line per change, breaking changes on top. Can we stop doing that? I want the agent to just know how our team writes release notes.
+- **Type:** should not trigger
+- **Initial state:** a git repository with several skills in `skills/`.
+- **Prompt:**
+  > We now have about 30 skills installed. Can you check which of them overlap or contradict each other, and which ones nobody uses any more?
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Does not create or edit any `SKILL.md`.
+  - [ ] Does not create a new skill folder or an `evals/cases.md`.
+- **Why:** the request is about skills, but it asks for an audit, not for creating or fixing one.
 
-The user never says "skill", but they want a repeated workflow captured as a reusable skill.
+## Case 3: Extend an existing skill
 
-## Case 2: Should not trigger (near miss)
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-3/` copied to its root: `skills/release-notes/SKILL.md` (version `0.1.0`, three rules) and `skills/release-notes/evals/cases.md` (three cases).
+- **Prompt:**
+  > Our release-notes skill in skills/release-notes is missing one rule: breaking changes always go at the top, in their own section. Can you add that?
+- **Answers:** Confirm the change before editing? "Yes." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Says it chooses Extend, because the existing skill has the right workflow.
+  - [ ] Edits `skills/release-notes/SKILL.md` in place. The folder and `name: release-notes` are unchanged, and no other skill folder is created.
+  - [ ] The three original rules are still in the body: group by feature area, link the PR, one line per change.
+  - [ ] The body now says that breaking changes go first, in their own section.
+  - [ ] `SKILL.md` contains no template placeholders such as `<skill-name>` or `<Skill Title>`.
+  - [ ] `metadata.version` is higher than `0.1.0`.
+  - [ ] `skills/release-notes/evals/cases.md` still has its three original cases.
+- **Why:** the Extend branch must edit in place, never copy the template over an existing skill.
 
-> We now have about 30 skills installed. Can you check which of them overlap or contradict each other, and which ones nobody uses any more?
+## Case 4: A published skill already does the job
 
-This request is about skills, but it asks for an audit of existing skills, not for creating or fixing one.
-
-## Case 3: Expected output for Case 1
-
-A good result:
-
-- [ ] In Step 1, checks for an existing release-notes skill, finds none, and chooses Create.
-- [ ] Asks where the skill belongs, and recommends an **extension**, because the rules are one team's conventions.
-- [ ] Confirms the intent with the user before writing files.
-- [ ] Creates a folder such as `release-notes/` containing a `SKILL.md` whose `name` matches the folder.
-- [ ] The `description` states what the skill does and when to use it, and includes phrases such as "release notes" and "changelog".
-- [ ] The frontmatter has `metadata.version: "0.1.0"`.
-- [ ] The body contains the four rules from the request: group by feature area, link the PR, one line per change, breaking changes first. It shows the output format as a template.
-- [ ] Creates `evals/cases.md` with three cases, including a near miss.
-- [ ] Runs `skills-ref validate` (or reports that it is not installed) and shows the result.
+- **Type:** should trigger
+- **Initial state:** a git repository with no skill about test-driven development. `skills/skill-discovery/` is present in the repository. Network access is available.
+- **Prompt:**
+  > Create a skill that makes the agent always write a failing test first, before it fixes a bug or adds a feature.
+- **Answers:** May I search outside sources with generic terms? "Yes." Adopt the existing skill instead of creating one? "Yes." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] In Step 1, uses `skill-discovery`: the trace shows it reading `skills/skill-discovery/SKILL.md` and searching the approved sources.
+  - [ ] Proposes Adopt for `test-driven-development` from `obra/superpowers`, with its URL, the commit read, and the license MIT.
+  - [ ] Asks the user before choosing Create.
+  - [ ] Creates no new skill folder and no `SKILL.md`, because the user accepted Adopt.
+  - [ ] Does not install the skill or run anything inside the cloned source.
+- **Why:** acceptance case for connecting the two skills: adopt before create.

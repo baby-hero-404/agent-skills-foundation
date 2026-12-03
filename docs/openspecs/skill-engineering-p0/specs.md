@@ -14,6 +14,7 @@ Quyết định D1–D7 nằm trong [proposal.md](proposal.md). Tiến độ the
 - Với ca "nên kích hoạt": chạy cùng một yêu cầu hai lần, một lần **có skill** và một lần **không có skill**.
 - Với ca "không nên kích hoạt": kiểm tra skill **không** được dùng.
 - Chấm đầu ra theo từng tiêu chí trong ca "đầu ra mong đợi". Mỗi tiêu chí ghi đạt hoặc không đạt, kèm bằng chứng lấy từ đầu ra. Một tiêu chí không đạt thì cả ca không đạt.
+- Tiêu chí nói về một việc phải chạy (ví dụ chạy script trong `scripts/`, chạy validator) lấy bằng chứng từ vết thực thi: lệnh đã chạy và đầu ra thật của nó. Nếu agent nói đã chạy mà không có vết, tiêu chí không đạt.
 - Báo cáo gồm: kết quả từng ca, so sánh có skill với không có skill, kết luận **đạt** hoặc **không đạt**, và độ tin cậy của phép so sánh (**đầy đủ** hoặc **có giới hạn**).
 
 ### Scenario: Các chỉ số mâu thuẫn nhau
@@ -65,6 +66,7 @@ Quyết định D1–D7 nằm trong [proposal.md](proposal.md). Tiến độ the
 **Then:**
 - Tìm trong các skill có sẵn trên máy và trong danh sách nguồn đã chốt (D5).
 - Với mỗi ứng viên, báo: tên, URL, commit, giấy phép, mức độ khớp với nhu cầu, và cách mở rộng đề xuất (Adopt, Configure hoặc Extend).
+- Chỉ trả về tham chiếu và một tóm tắt ngắn. Không chép toàn bộ nội dung skill tìm được vào báo cáo hay vào ngữ cảnh. Người dùng mở nguồn khi cần.
 
 ### Scenario: Không tìm thấy
 

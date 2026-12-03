@@ -69,9 +69,37 @@ Move lengthy material into `references/`.
 | B1 | **Keep base skills free of personalization.** Personal preferences, preferred technology lists, individual conventions, and domain-specific knowledge belong in extensions. | “The base contains no personalization.” |
 | B2 | **Give each skill one job.** Its description must be clear enough for an agent to distinguish it from other skills in the same system. | Section 4 calls for detecting duplication through `skill-audit`. |
 | B3 | **Record the version in `metadata`.** Every skill must have a `metadata.version` field. For a skill adopted or adapted from a published skill, also record the source URL and commit in `metadata.origin` and retain the original `license`. | Section 5 calls for published skills to be replaceable and updatable. |
-| B4 | **Provide at least three test cases per skill.** Include a request that should trigger the skill, a request that should not trigger it, and an example of the expected output. The test case format will be decided during development of `skill-evaluator`. | Layer 1 includes validation and evaluation. The core aim is to develop “high-quality skills.” |
+| B4 | **Provide at least three test cases per skill**, in `evals/cases.md` inside the skill folder, in the [test case format](#b4-test-case-format). At least one case should trigger the skill and at least one should not. Every case has an initial state, a prompt and criteria for the expected output. | Layer 1 includes validation and evaluation. The core aim is to develop “high-quality skills.” |
 | B5 | **Write skills in English.** This includes the frontmatter, the body of `SKILL.md`, and bundled resources. Foundation development documentation in `docs/` is written in Vietnamese. | Section 5 calls for reuse across users and agents. |
 | B6 | **Every skill must pass `skills-ref validate`**, the specification’s official validation tool. Before installing the tool, review its version, license, and source as you would for any dependency. Install it in an isolated environment. [skills-ref](https://github.com/agentskills/agentskills/tree/main/skills-ref) | Part A adopts the specification as the standard. The tool automates the conformance check. |
+
+### B4. Test case format
+
+Fixture files for a case, if any, live in `evals/files/case-<N>/` inside the skill folder. `skill-evaluator` ships a copy of this format in `references/case-format.md`; if the two differ, this section wins.
+
+```markdown
+# Test Cases: <skill-name>
+
+## Case 1: <short name>
+
+- **Type:** should trigger | should not trigger
+- **Initial state:** <what exists before the run>. Optional fixture files in `evals/files/case-1/`.
+- **Prompt:**
+  > <the user's message, verbatim>
+- **Answers:** <fixed replies to the questions the skill is expected to ask>. Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] <a statement another person can check from the output>
+- **Why:** <optional: what this case tests>
+```
+
+Rules:
+
+- A should-not-trigger case is a near miss: a request that shares words or topics with the skill but needs something else.
+- Every case has `Initial state`, `Prompt` and `Criteria`. Add `Answers` when the skill asks the user something.
+- Should-not-trigger cases have criteria too, stating what must not happen. Example: “Does not create a `SKILL.md`.”
+- Every criterion can be checked by reading the output, the files, or the execution trace. A criterion about running something is checked against the command and its real output.
+
+Evaluation reports are not part of the skill. They are saved at `evals/<skill-name>/<YYYY-MM-DD>.md` from the repository root.
 
 ## Checklist
 
@@ -84,7 +112,7 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 - [ ] All referenced files exist, and all references use relative paths and are only one level deep.
 - [ ] Base skills are free of personalization (B1).
 - [ ] The skill has `metadata.version`. Skills from external sources also have `metadata.origin` and `license` (B3).
-- [ ] The skill includes the three test cases described in B4.
+- [ ] `evals/cases.md` has at least three cases in the B4 format, including a should-trigger case and a near-miss should-not-trigger case.
 - [ ] The skill is written in English (B5).
 - [ ] `skills-ref validate <skill-directory>` runs without errors (B6).
 
@@ -105,4 +133,4 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 | --- | --- |
 | What language should skills use? | English (B5). |
 | Should skills use `skills-ref validate`? | Yes (B6). Reviewed and installed in step 6b; see [Using `skills-ref`](#using-skills-ref). |
-| What format should test cases use (B4)? | Decide during development of `skill-evaluator`. |
+| What format should test cases use (B4)? | The format proposed in `docs/research/skill-evaluator-comparison.md` (approved 2026-12-04). The wording of [B4. Test case format](#b4-test-case-format) was approved on 2026-12-04. |

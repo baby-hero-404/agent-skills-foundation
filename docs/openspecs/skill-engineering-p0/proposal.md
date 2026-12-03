@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 4.1: `skill-evaluator` (P0) và `skill-discovery` (P0). Cùng với `skill-creator` đã xong, nhóm Skill Engineering P0 sẽ hoàn thành. |
-| Trạng thái | **Chờ duyệt** |
+| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-04), kèm yêu cầu bổ sung ý từ [ghi chú skill_engineering.md](../../research/notes/skill_engineering.md) |
 
 ## Problem
 
@@ -51,6 +51,8 @@ Có `skill-evaluator` và `skill-discovery` phiên bản 0.1.0 theo [Skill Stand
 - Tự động tối ưu `description` qua nhiều vòng. Việc này thuộc `skill-improvement` (P1).
 - Benchmark thống kê (trung bình, độ lệch chuẩn qua nhiều lần chạy).
 - Xây registry hay marketplace skill riêng.
+- Tìm skill bằng vector embedding, hybrid search hay MCP Registry, như [ghi chú skill_engineering.md](../../research/notes/skill_engineering.md) đề xuất. Lý do: cần model embedding và index, tức là thêm dependency, và trái D5. Ngoài ra, MCP Registry liệt kê MCP tool chứ không liệt kê `SKILL.md`. Xem lại khi danh sách nguồn đã duyệt lớn tới mức không còn đọc được qua `git` hay trang web.
+- Chạy `skill-evaluator` trong sandbox Docker, E2B hay eBPF, cũng theo ghi chú trên. Lý do: trái D3 và phải cài thêm công cụ. v0.1 cô lập mỗi lượt chạy bằng `git worktree` (phần 1b). Xem lại khi có skill chứa script cần chặn mạng hoặc chặn truy cập hệ thống, việc mà worktree không làm được.
 
 ## Out of Scope
 
