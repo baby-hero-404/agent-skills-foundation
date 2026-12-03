@@ -37,11 +37,11 @@ Chỉ thêm script khi agent không tự làm chính xác được.
 - 1a
 
 **Changes:**
-- [ ] Quyết định cách đưa mỗi lượt chạy về cùng trạng thái ban đầu, ví dụ chạy trong một bản sao sạch của workspace.
-- [ ] Quyết định có cần script hay không (mặc định là không). Nếu cần: viết ngắn, chỉ dùng thư viện chuẩn Python, và cho người dùng đọc trước khi chạy.
+- [x] Quyết định cách đưa mỗi lượt chạy về cùng trạng thái ban đầu, ví dụ chạy trong một bản sao sạch của workspace.
+- [x] Quyết định có cần script hay không (mặc định là không). Nếu cần: viết ngắn, chỉ dùng thư viện chuẩn Python, và cho người dùng đọc trước khi chạy.
 
 **Verify:**
-- [ ] Quyết định có lý do được ghi lại trong `docs/research/skill-evaluator-comparison.md`.
+- [x] Quyết định có lý do được ghi lại trong `docs/research/skill-evaluator-comparison.md`.
 
 ### 1c. Viết skill và chốt định dạng
 
@@ -53,12 +53,12 @@ Chỉ thêm script khi agent không tự làm chính xác được.
 - `core/standards/skill-standard.md` (B4)
 
 **Changes:**
-- [ ] Viết `skills/skill-evaluator/` theo Skill Standard, kèm ca kiểm tra theo định dạng mới.
-- [ ] Ghi định dạng ca kiểm tra chính thức vào B4.
+- [x] Viết `skills/skill-evaluator/` theo Skill Standard, kèm ca kiểm tra theo định dạng mới.
+- [x] Ghi định dạng ca kiểm tra chính thức vào B4.
 
 **Verify:**
-- [ ] `skills-ref validate skills/skill-evaluator` qua, và checklist đạt đủ.
-- [ ] Đọc lại skill theo từng scenario của `skill-evaluator` trong [specs.md](specs.md), kể cả hai failure scenario.
+- [x] `skills-ref validate skills/skill-evaluator` qua, và checklist đạt đủ.
+- [x] Đọc lại skill theo từng scenario của `skill-evaluator` trong [specs.md](specs.md), kể cả hai failure scenario.
 
 ## Phase 2: Cập nhật `skill-creator` lên 0.2.0
 
@@ -73,13 +73,13 @@ Chỉ thêm script khi agent không tự làm chính xác được.
 - `skills/skill-creator/evals/`
 
 **Changes:**
-- [ ] Sửa bước 4 theo định dạng mới. Nâng `metadata.version` lên `"0.2.0"`.
-- [ ] Chuyển ca kiểm tra của chính `skill-creator` sang định dạng mới, kèm điều kiện ban đầu và câu trả lời định sẵn cho các bước xác nhận.
-- [ ] Thêm một ca cho nhánh Extend: skill có sẵn được sửa tại chỗ, không bị template ghi đè.
-- [ ] Chạy `skill-evaluator` trên `skill-creator`. Đây là lần đánh giá thật đầu tiên.
+- [x] Sửa bước 4 theo định dạng mới. Nâng `metadata.version` lên `"0.2.0"`.
+- [x] Chuyển ca kiểm tra của chính `skill-creator` sang định dạng mới, kèm điều kiện ban đầu và câu trả lời định sẵn cho các bước xác nhận.
+- [x] Thêm một ca cho nhánh Extend: skill có sẵn được sửa tại chỗ, không bị template ghi đè.
+- [x] Chạy `skill-evaluator` trên `skill-creator`. Đây là lần đánh giá thật đầu tiên.
 
 **Verify:**
-- [ ] Có báo cáo đánh giá `skill-creator`, kết luận đạt hoặc không đạt. Nếu không đạt: ghi lại, sửa, rồi chạy lại trước khi sang Phase 3.
+- [x] Có báo cáo đánh giá `skill-creator`, kết luận đạt hoặc không đạt. Nếu không đạt: ghi lại, sửa, rồi chạy lại trước khi sang Phase 3.
 
 ## Phase 3: `skill-discovery`
 
@@ -89,12 +89,12 @@ Chỉ thêm script khi agent không tự làm chính xác được.
 - `docs/research/skill-discovery-comparison.md`
 
 **Changes:**
-- [ ] Đọc cách tìm và cài skill của `vercel-labs/skills`, cùng các danh mục skill công khai đang có. Ghi commit của từng nguồn.
-- [ ] Đọc phần nghiên cứu nguồn của `build-skill` trong `prompt_base` (xếp hạng nguồn theo mức tin cậy).
-- [ ] Đề xuất danh sách nguồn cho v0.1 (D5). Ứng viên: `anthropics/skills`, `obra/superpowers`, các nguồn của `vercel-labs/skills`.
+- [x] Đọc cách tìm và cài skill của `vercel-labs/skills`, cùng các danh mục skill công khai đang có. Ghi commit của từng nguồn.
+- [x] Đọc phần nghiên cứu nguồn của `build-skill` trong `prompt_base` (xếp hạng nguồn theo mức tin cậy).
+- [x] Đề xuất danh sách nguồn cho v0.1 (D5). Ứng viên: `anthropics/skills`, `obra/superpowers`, các nguồn của `vercel-labs/skills`.
 
 **Verify:**
-- [ ] Mỗi nguồn trong danh sách có URL, giấy phép và lý do chọn.
+- [x] Mỗi nguồn trong danh sách có URL, giấy phép và lý do chọn.
 
 ### 3b. Công cụ
 
@@ -102,10 +102,10 @@ Chỉ thêm script khi agent không tự làm chính xác được.
 - 3a
 
 **Changes:**
-- [ ] Quyết định có dùng CLI bên ngoài để tìm skill hay không. Mặc định là không: chỉ đọc qua `git` hoặc trang web. Nếu dùng, kiểm tra như một dependency, giống `skills-ref` ở bước 6b.
+- [x] Quyết định có dùng CLI bên ngoài để tìm skill hay không. Mặc định là không: chỉ đọc qua `git` hoặc trang web. Nếu dùng, kiểm tra như một dependency, giống `skills-ref` ở bước 6b.
 
 **Verify:**
-- [ ] Quyết định có lý do được ghi lại.
+- [x] Quyết định có lý do được ghi lại.
 
 ### 3c. Viết skill và đánh giá
 
@@ -116,13 +116,13 @@ Chỉ thêm script khi agent không tự làm chính xác được.
 - `skills/skill-discovery/`
 
 **Changes:**
-- [ ] Viết `skills/skill-discovery/` theo Skill Standard, kèm ca kiểm tra theo định dạng mới.
-- [ ] Chạy `skill-evaluator` trên `skill-discovery`.
+- [x] Viết `skills/skill-discovery/` theo Skill Standard, kèm ca kiểm tra theo định dạng mới.
+- [x] Chạy `skill-evaluator` trên `skill-discovery`.
 
 **Verify:**
-- [ ] `skills-ref validate skills/skill-discovery` qua, và checklist đạt đủ.
-- [ ] Báo cáo đánh giá kết luận đạt.
-- [ ] Đọc lại skill theo từng scenario của `skill-discovery` trong [specs.md](specs.md), kể cả ba failure scenario.
+- [x] `skills-ref validate skills/skill-discovery` qua, và checklist đạt đủ.
+- [x] Báo cáo đánh giá kết luận đạt.
+- [x] Đọc lại skill theo từng scenario của `skill-discovery` trong [specs.md](specs.md), kể cả ba failure scenario.
 
 ### 3d. Nối `skill-creator` với `skill-discovery`
 
@@ -137,19 +137,19 @@ Chỉ thêm script khi agent không tự làm chính xác được.
 - `skills/skill-creator/evals/`
 
 **Changes:**
-- [ ] Sửa bước 1 và mục "When not to use" để `skill-creator` dùng `skill-discovery` khi có. Khi không có, nó nói rõ là chưa tìm published skill.
-- [ ] Thêm ca nghiệm thu: máy chưa có skill, một nguồn đã duyệt có ứng viên phù hợp. Kết quả mong đợi: `skill-creator` gọi `skill-discovery` và đề xuất Adopt.
-- [ ] Nâng `metadata.version` lên `"0.3.0"`.
+- [x] Sửa bước 1 và mục "When not to use" để `skill-creator` dùng `skill-discovery` khi có. Khi không có, nó nói rõ là chưa tìm published skill.
+- [x] Thêm ca nghiệm thu: máy chưa có skill, một nguồn đã duyệt có ứng viên phù hợp. Kết quả mong đợi: `skill-creator` gọi `skill-discovery` và đề xuất Adopt.
+- [x] Nâng `metadata.version` lên `"0.3.0"`.
 
 **Verify:**
-- [ ] `skills-ref validate skills/skill-creator` qua.
-- [ ] Chạy `skill-evaluator` trên `skill-creator`, kể cả ca mới. Kết luận đạt.
-- [ ] Đọc lại skill theo các scenario nối hai skill trong [specs.md](specs.md).
+- [x] `skills-ref validate skills/skill-creator` qua.
+- [x] Chạy `skill-evaluator` trên `skill-creator`, kể cả ca mới. Kết luận đạt.
+- [x] Đọc lại skill theo các scenario nối hai skill trong [specs.md](specs.md).
 
 ## Phase 4: Đóng
 
 **Changes:**
-- [ ] Cập nhật lộ trình trong `AGENTS.md`. Đề xuất các bước tiếp theo cho người duy trì chọn.
+- [x] Cập nhật lộ trình trong `AGENTS.md`. Đề xuất các bước tiếp theo cho người duy trì chọn.
 
 **Verify:**
-- [ ] Mọi mục trong phần Success của [proposal.md](proposal.md#success) đều đạt.
+- [x] Mọi mục trong phần Success của [proposal.md](proposal.md#success) đều đạt.
