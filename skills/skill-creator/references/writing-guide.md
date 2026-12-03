@@ -1,0 +1,78 @@
+# Writing Guide
+
+How to write a skill that agents load at the right time and follow well. Read this while doing Step 3 of `SKILL.md`.
+
+## Contents
+
+- How agents load a skill
+- Writing the description
+- Writing the body
+- Bundled files
+- Keeping personalization out of shared skills
+
+## How agents load a skill
+
+Agents read a skill in three stages, so put each kind of information in the stage where it is needed:
+
+| Stage | When it is loaded | What goes there | Budget |
+| --- | --- | --- | --- |
+| Metadata | At startup, for every installed skill | `name` and `description` | About 100 tokens |
+| Body | When the skill is activated | `SKILL.md` after the frontmatter | Under 5,000 tokens and 500 lines |
+| Resources | Only when a step needs them | `references/`, `scripts/`, `assets/` | As needed |
+
+Everything in the body is paid for on every activation, so keep only what most runs need there.
+
+## Writing the description
+
+The description is the only thing an agent sees when it decides whether to load the skill. All "when to use" information belongs here, not in the body.
+
+- Say what the skill does **and** when to use it.
+- Use the words users actually type, including casual phrasings and the names of files or tools they mention.
+- Lean slightly assertive. Agents tend to under-use skills, so "Use whenever the user mentions X, even if they do not ask for Y by name" works better than a bare summary.
+- Make it specific enough that it does not collide with other skills' descriptions.
+
+Good:
+
+```yaml
+description: Extracts text and tables from PDF files, fills PDF forms, and merges multiple PDFs. Use when working with PDF documents or when the user mentions PDFs, forms, or document extraction.
+```
+
+Poor:
+
+```yaml
+description: Helps with PDFs.
+```
+
+Agents usually skip skills for simple one-step requests they can handle directly, so a description is tested best against realistic, multi-step requests.
+
+## Writing the body
+
+- **Use the imperative**: "Read the config first", not "The config should be read".
+- **Explain why** instead of shouting. A short reason ("because the API rejects unsorted keys") generalizes better than `ALWAYS` or `NEVER` in capitals. If you find yourself writing many capitalized rules, rewrite them as reasons.
+- **Show the output format** when it is fixed, as a literal template.
+- **Give one or two examples** of input and good output.
+- **Cover edge cases** that change what the agent should do.
+- **Stay general.** A skill is used across many different requests. Do not tune it to the few examples you tested with.
+- **Cut what does not pull its weight.** If a section never changes the result, remove it.
+
+## Bundled files
+
+| Folder | Use for | Guidance |
+| --- | --- | --- |
+| `references/` | Detailed material that only some runs need | One topic per file. Say in `SKILL.md` when to read each file. Add a contents list to files over 300 lines. |
+| `scripts/` | Steps that must be exact or that agents would otherwise rewrite every time | Self-contained, with clear error messages. Document any dependency. No network access unless the task needs it. |
+| `assets/` | Templates, schemas, images and data used to produce output | Name files by what they produce. |
+
+When a skill supports several variants (for example several cloud providers), keep the shared workflow in `SKILL.md` and put each variant in its own reference file, so the agent reads only the one it needs.
+
+Link files with relative paths from the skill folder, one level deep. A skill must not link to files outside its own folder, because it is installed on its own.
+
+## Keeping personalization out of shared skills
+
+A skill in the base or in a shared pack must work for anyone. Move these into an extension instead:
+
+- personal or team preferences, such as report length, tone or preferred libraries;
+- private conventions, such as one team's Makefile targets or naming rules;
+- domain knowledge, such as a valuation method or a company's product details.
+
+If a shared skill needs a choice that differs between users, describe it as an option the user or an extension can set, not as a fixed rule.

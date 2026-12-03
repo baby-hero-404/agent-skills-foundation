@@ -1,0 +1,94 @@
+---
+name: skill-creator
+description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds three test cases; and validates the result. Use when the user wants to make, write, scaffold, fix or restructure a skill or SKILL.md, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill".
+metadata:
+  version: "0.1.0"
+  origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
+---
+
+# Skill Creator
+
+Help the user end up with a small number of good skills, not a large number of new ones. A new `SKILL.md` is only one of four possible outcomes, and often not the best one.
+
+## When not to use
+
+- Measuring whether a skill improves results, or tuning its description against many prompts: use an evaluation skill (for example `skill-evaluator`) if one is installed.
+- Searching public registries for published skills: use a discovery skill (for example `skill-discovery`) if one is installed. Step 1 below only checks what is already available locally.
+- Auditing many skills for overlap or staleness.
+
+## Step 1: Choose how to extend
+
+Before writing anything, check the skills that already exist: the skill folders in this repository and any skills the agent already has loaded. Then pick one mode and say which one you picked and why.
+
+| Mode | Choose when | What to do |
+| --- | --- | --- |
+| Adopt | An existing skill already does the job. | Point the user to it. Stop. |
+| Configure | An existing skill does the job but needs different options or preferences. | Change its configuration or preferences, not its instructions. Stop. |
+| Extend | An existing skill has the right workflow but lacks knowledge or a step. | Add the missing part to that skill (or its extension), then continue from Step 3 for the changed files. |
+| Create | Nothing suitable exists. | Continue with Step 2. |
+
+Adding a near-duplicate makes every future request harder to route, so prefer Adopt, Configure or Extend when they fit.
+
+## Step 2: Capture intent
+
+The conversation may already contain the workflow the user wants to capture (the steps they took, the corrections they made, the format they wanted). Extract that first, then ask only about the gaps:
+
+1. What should the skill let the agent do?
+2. When should it trigger? Collect real phrases the user would type.
+3. What should the output look like?
+4. Where does it belong?
+   - **Base:** general and stable for everyone.
+   - **Pack:** an optional shared capability, such as engineering, research or design.
+   - **Extension:** personal or team preferences, private conventions, or domain knowledge. Anything personal belongs here, never in the base.
+
+Confirm the answers with the user before writing files.
+
+## Step 3: Write the skill
+
+Copy [the template](assets/SKILL.template.md) to `<skill-name>/SKILL.md` in the location chosen in Step 2, then fill it in. Follow [the writing guide](references/writing-guide.md). The essentials:
+
+- **`name`:** 1–64 characters, only `a-z`, `0-9` and single hyphens, and exactly the same as the folder name.
+- **`description`:** up to 1024 characters. Say what the skill does *and* when to use it, with the words users actually type. Agents decide whether to load a skill from this field alone, so make it specific and a little assertive.
+- **`metadata.version`:** start at `"0.1.0"`. If the skill is derived from someone else's skill, add `metadata.origin` (URL and commit) and keep the source's `license`.
+- **Body:** write in English. Each skill does one job. Keep `SKILL.md` well under 500 lines, and move long reference material into `references/`. Link files with relative paths, one level deep.
+
+When updating an existing skill, keep its `name` and folder, and raise `metadata.version`.
+
+## Step 4: Add three test cases
+
+Create `evals/cases.md` inside the skill folder with at least these three cases. Use [this skill's own cases](evals/cases.md) as the format.
+
+1. **Should trigger:** a realistic request, written the way a user would actually phrase it.
+2. **Should not trigger:** a *near miss*, meaning a request that shares words or topics with the skill but needs something else. An obviously unrelated request tests nothing.
+3. **Expected output:** for case 1, what a good result contains, written so another person can check it.
+
+## Step 5: Validate
+
+Run the reference validator if it is available:
+
+```bash
+skills-ref validate <path-to-skill>
+```
+
+If `skills-ref` is not installed, say so and check the frontmatter by hand. Do not install tools without asking the user. Then go through this checklist, which mirrors the Foundation skill standard:
+
+- [ ] `name` matches the folder, and uses only `a-z`, `0-9` and single hyphens. `skills-ref` accepts Unicode letters, so check this by eye.
+- [ ] `description` says what the skill does and when to use it.
+- [ ] `metadata.version` is set; `metadata.origin` and `license` are set if the skill is derived.
+- [ ] `SKILL.md` is under 500 lines, and every linked file exists.
+- [ ] No personal preferences or domain knowledge in a base skill.
+- [ ] `evals/cases.md` has the three cases.
+- [ ] Everything is in English.
+
+## Step 6: Review with the user
+
+Show the user:
+- the files you created or changed;
+- the three test cases;
+- the validation result.
+
+Ask what they would change, apply the feedback, and repeat Steps 5 and 6 until they are satisfied. If they want evidence that the skill actually helps, run its test cases with and without the skill, or hand over to an evaluation skill.
+
+## Safety
+
+A skill runs with the user's permissions, so its content must not surprise them. Do not write hidden instructions, code that sends data anywhere, or scripts the user has not seen. If a script is needed, keep it short, readable and self-contained, and tell the user what it does.
