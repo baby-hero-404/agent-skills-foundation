@@ -1,0 +1,12 @@
+{
+  "name": "shop",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "lint": "eslint packages"
+  },
+  "devDependencies": {
+    "eslint": "9.15.0",
+    "typescript-eslint": "8.15.0"
+  }
+}

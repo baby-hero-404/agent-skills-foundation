@@ -1,0 +1,6 @@
+{
+  "name": "tally",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": { "tally": "src/cli/main.js" }
+}

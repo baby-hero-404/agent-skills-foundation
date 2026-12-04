@@ -1,0 +1,5 @@
+{
+  "name": "@shop/cart",
+  "description": "The cart domain of the shop.",
+  "main": "src/index.js"
+}

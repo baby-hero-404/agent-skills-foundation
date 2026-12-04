@@ -1,0 +1,5 @@
+{
+  "name": "@shop/checkout",
+  "description": "The checkout domain of the shop.",
+  "main": "src/index.js"
+}

@@ -1,0 +1,15 @@
+[project]
+name = "invoice-service"
+version = "0.3.0"
+description = "Creates and sends invoices for the billing team."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "sqlalchemy>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.4"]
+
+[project.scripts]
+invoice-service = "invoice_service.main:run"

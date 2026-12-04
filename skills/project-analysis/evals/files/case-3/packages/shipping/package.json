@@ -1,0 +1,5 @@
+{
+  "name": "@shop/shipping",
+  "description": "The shipping domain of the shop.",
+  "main": "src/index.js"
+}

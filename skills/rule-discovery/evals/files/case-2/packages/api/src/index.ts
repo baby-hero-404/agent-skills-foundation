@@ -1,0 +1,5 @@
+import type { Order } from "./types";
+
+export function orderTotal(order: Order): number {
+  return order.total;
+}

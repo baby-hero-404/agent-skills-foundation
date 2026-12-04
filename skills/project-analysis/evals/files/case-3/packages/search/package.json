@@ -1,0 +1,5 @@
+{
+  "name": "@shop/search",
+  "description": "The search domain of the shop.",
+  "main": "src/index.js"
+}

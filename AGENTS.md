@@ -33,3 +33,4 @@ Người duy trì cập nhật cột trạng thái.
 | 7 | Skill Engineering P0: `skill-evaluator`, `skill-discovery` ([OpenSpec](docs/openspecs/skill-engineering-p0/proposal.md)) | Đã duyệt từng phần 1a–3d (2026-12-04). Còn chờ 2 báo cáo đánh giá (`skill-creator`, `skill-discovery`) |
 | 8 | Skill Engineering P1: `skill-improvement`, `skill-audit` ([OpenSpec](docs/openspecs/skill-engineering-p1/proposal.md)) | Đã duyệt (2026-12-04). Còn chờ báo cáo đánh giá |
 | 9 | Skill Engineering P2: `skill-composition` ([OpenSpec](docs/openspecs/skill-composition/spec.md)) | Đã duyệt (2026-12-04). Còn chờ báo cáo đánh giá |
+| 10 | Project Intelligence: 7 skill, làm song song với bước 7–9 ([OpenSpec](docs/openspecs/project-intelligence/proposal.md)) | OpenSpec, Phase 0, 1a và 1b đã duyệt (2026-12-04). Phase 1c–8 chờ duyệt. Còn chờ báo cáo đánh giá của 7 skill |

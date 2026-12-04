@@ -1,0 +1,7 @@
+---
+description: Legacy code
+globs: legacy/**/*.js
+alwaysApply: false
+---
+
+- Do not add new files under `legacy/`; move code out of it instead.

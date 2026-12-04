@@ -1,0 +1,5 @@
+{
+  "name": "@shop/catalog",
+  "description": "The catalog domain of the shop.",
+  "main": "src/index.js"
+}

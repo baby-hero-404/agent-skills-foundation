@@ -1,0 +1,11 @@
+[project]
+name = "report-builder"
+version = "0.3.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F"]

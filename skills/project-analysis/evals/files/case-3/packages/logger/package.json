@@ -1,0 +1,5 @@
+{
+  "name": "@shop/logger",
+  "description": "The logger domain of the shop.",
+  "main": "src/index.js"
+}

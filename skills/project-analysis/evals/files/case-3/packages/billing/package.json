@@ -1,0 +1,5 @@
+{
+  "name": "@shop/billing",
+  "description": "The billing domain of the shop.",
+  "main": "src/index.js"
+}

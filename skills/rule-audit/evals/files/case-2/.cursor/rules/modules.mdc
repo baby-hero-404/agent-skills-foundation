@@ -1,0 +1,7 @@
+---
+description: Module style
+globs: src/**/*.js
+alwaysApply: false
+---
+
+- Use `import` and `export`; do not use `require`.

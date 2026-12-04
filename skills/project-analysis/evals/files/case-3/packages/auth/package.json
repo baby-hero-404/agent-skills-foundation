@@ -1,0 +1,5 @@
+{
+  "name": "@shop/auth",
+  "description": "The auth domain of the shop.",
+  "main": "src/index.js"
+}

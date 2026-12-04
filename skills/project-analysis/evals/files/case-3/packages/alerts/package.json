@@ -1,0 +1,5 @@
+{
+  "name": "@shop/alerts",
+  "description": "The alerts domain of the shop.",
+  "main": "src/index.js"
+}

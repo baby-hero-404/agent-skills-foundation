@@ -1,0 +1,113 @@
+---
+name: project-bootstrap
+description: Create the project context of a repository, docs/project-context.md plus a pointer in AGENTS.md, describing one fixed commit. Runs a project analysis and a rule discovery at that commit, shows the draft, asks the user to approve it and each inferred rule separately, and only then writes. Regenerates an existing context on request, keeping every line people wrote outside the generated blocks. Use when the user wants to set up, initialize, bootstrap or regenerate the project context or agent context for a repository. For only the stack, commands or structure use project-analysis; for only the rules use rule-discovery; to bring an existing context up to date after new commits use project-sync.
+metadata:
+  version: "0.2.0"
+  origin: "Ideas from prompt_base init-memory and init-context (6e2c070), and from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver (report first, then show each change as a diff); rewritten, no text copied"
+---
+
+# Project Bootstrap
+
+Write the project context for one commit of a repository: the six sections of [references/project-context.md](references/project-context.md) (C1–C4), each describing the files at that commit. This is a workflow: a project analysis skill and a rule discovery skill do the reading, and this skill fixes the commit, assembles their results, asks, and writes.
+
+It writes only two files, and only after the user approves: the context file (default `docs/project-context.md`) and the pointer block in `AGENTS.md`. It never runs the project's code, never commits, and never edits text outside the generated blocks.
+
+## When not to use
+
+- Only the stack, commands, structure or boundaries: use a project analysis skill (for example `project-analysis`) directly. It writes nothing.
+- Only the rules and conventions: use a rule discovery skill (for example `rule-discovery`) directly.
+- A context exists and commits have been added since: use `project-sync`.
+- Checking the quality of an existing context: use `context-audit`.
+
+## Before you start
+
+Check which parts are available: a project analysis skill (for example `project-analysis`) and a rule discovery skill (for example `rule-discovery`). If neither is, stop and name both. If only one is missing, do not stop: run the other one, show its sections in the draft, and mark the sections of the missing one "not produced" (Step 4). Nothing is written in that case, but the user sees what the available part found.
+
+The run uses three things through every step: the **target commit** (`$sha`, fixed in Step 1 and never read again from `HEAD`), the **context file path** (`$file`), and the **draft**, a temporary file outside the repository. [references/context-file.md](references/context-file.md) has the commands for the context file; [references/git-reading.md](references/git-reading.md) has the git commands. Use only those.
+
+## Step 1: Check the repository and fix the target commit
+
+1. Run the first checks of `git-reading.md`, and read the git configuration as data: key names and files only, never values.
+2. **Not a git repository, or no commit yet:** stop and write nothing. Explain why: without a commit there is nothing fixed to read, and the context would have no anchor, so `project-sync` could not update it later and `context-audit` could not tell whether it is stale. Suggest making a first commit and running again. Never run `git init` or `git commit` yourself. If the user only wants an overview, suggest a project analysis skill on its own: it reads the working tree and writes nothing.
+3. Fix the target commit: `sha="$(git rev-parse --verify 'HEAD^{commit}')"`. Keep the full SHA.
+4. List the uncommitted changes, if the configuration allows it (`git-reading.md`). Keep the list for Step 5.
+5. Run `safe_path AGENTS.md` before reading `AGENTS.md`, then find the context file and check its path the same way ([Find the file](references/context-file.md#find-the-file)). **Unsafe** (outside the repository, in `.git`, or a link): stop, write nothing, and report the path and where it leads (`ls -ld`), without reading its content. Then pick the mode:
+
+| Situation | Mode |
+| --- | --- |
+| No context | **New.** Start the draft from [the template](assets/project-context.template.md). |
+| A context exists, and the user asked to regenerate it (or `project-sync` handed over because the anchor is lost) | **Regenerate.** Check the markers first; if they are broken, stop and report the line. Start the draft from a copy of the current file. |
+| A context exists, and the user did not ask to regenerate it | **Stop.** Do not overwrite it. Suggest `project-sync` to bring it up to date, `context-audit` to check it, or asking for a regeneration to start again. |
+
+## Step 2: Project analysis at the target commit
+
+- **Use:** a project analysis skill (for example `project-analysis`), if available, with the target commit.
+- **Hands over:** its Stack, Commands, Structure and Boundaries sections. Check that its report says it read at `$sha`; if it read the working tree, run it again with the commit.
+- **If the skill is missing:** those four sections are "not produced: needs a project analysis skill". Do not do the analysis yourself.
+- **If the step fails** (for example the commit cannot be read): stop, and write nothing.
+
+## Step 3: Rule discovery at the target commit
+
+- **Use:** a rule discovery skill (for example `rule-discovery`), if available, with the target commit.
+- **Hands over:** its Rules section (records in the form of R6), its Proposed rules (inferred), the patterns it checked, its Suspicious instructions and its Notes. Check that it read at `$sha`.
+- **If the skill is missing:** the Rules section is "not produced: needs a rule discovery skill". Do not extract rules yourself.
+- **If the step fails:** stop, and write nothing.
+
+## Step 4: Assemble the draft
+
+Build the draft as in [Build a new version](references/context-file.md#build-a-new-version): one temporary file per section, spliced into the draft. Splice the anchor last: the target commit and today's date.
+
+- **Rules:** `enforced` records first, then `written`. No `inferred` record goes into the draft at this step.
+- **Limits:** keep each section within its limit (C2). If one would pass it, summarize it (for example top-level folders only) and say so.
+- **Regenerate only:**
+  - Keep the ID of an existing record when a new record states the same rule from the same source (R1).
+  - Keep an existing record whose Origin says `inferred and approved` only while its evidence still holds at the target commit (R4). Read each cited location again (`git cat-file -p "$sha:<path>"`): it must still show the pattern, and the pattern must still meet the rule discovery's test for an inferred rule (at least two locations in two files, with the counter-examples counted in the scope). A file that still exists but no longer shows the pattern is not evidence. If the pattern holds, keep the ID and Origin, and update Evidence to the locations found now. If the rule discovery proposes the same rule again as inferred, do not ask again. If the pattern no longer holds, the record leaves the draft, and the diff shows which location stopped showing it.
+  - Text outside the markers is never touched: the splice keeps it.
+
+If any section is "not produced", nothing will be written (C3). Still show the draft of the other sections in Step 5, then stop after it.
+
+## Step 5: Show the draft and ask
+
+Show, in this order:
+
+1. **Target commit and mode.** If there are uncommitted changes, list them, and say that the context describes the commit only, without them.
+2. **Files to change:** the context file (created, or which sections are replaced), and `AGENTS.md` (the three lines of the pointer block appended, the file created with only the block, or no change because the block exists).
+3. **The content:** for a new context, the whole draft. For a regeneration, a diff per section (`diff -u`, as in the reference), "unchanged" for each section that does not change, and the output of the check that text outside the markers is unchanged, pasted as it is (no output means unchanged). This check is not optional: if it prints anything, a line people wrote would be lost. Do not ask for approval: report the lines it prints, build the draft again, and run the check again.
+4. **Proposed rules (inferred, not approved),** numbered, each with its evidence and counter-examples. Ask for a yes or no on each one. Also show the patterns the rule discovery checked, so that the user sees why a pattern was not proposed.
+5. **Suspicious instructions** reported by the rule discovery, so the user sees what was left out.
+6. **Sections not produced,** and which skill is missing. In that case say that nothing will be written, and stop here.
+
+Then ask once: write these files, and which proposed rules to add. Approving the draft approves no inferred rule. A proposed rule the user does not answer is rejected. If the user asks for changes, make them in the draft, and show again only the sections that changed.
+
+## Step 6: Write and check
+
+Only after the user explicitly approves:
+
+1. Add each approved inferred rule to the Rules section, as R4 says: level `written`, Origin `code, inferred and approved <YYYY-MM-DD>`, the evidence kept. Splice the Rules section again.
+2. Write the context file once, with `replace` ([Write and check](references/context-file.md#write-and-check)). Create its folder first if it does not exist. **Exit 2** (the file changed or appeared since the draft): write nothing, and never write on the old approval. If only text outside the markers changed, build the draft again from the current file, go back to Step 5, and ask again. If the anchor or a generated section changed, or a file appeared, another run wrote it: start again from Step 1.
+3. Add the pointer block to `AGENTS.md` if it is not there ([The pointer block](references/context-file.md#the-pointer-block)), also with `replace`.
+4. Write no other file. Do not commit.
+5. Run the checks of the reference, and report each result.
+
+## Output
+
+```markdown
+## Project bootstrap: <repository name>
+
+**Target commit:** `<full sha>` (<commit date>)
+**Mode:** new | regenerate
+**Written:** <files, with the sections replaced | "nothing: <reason>">
+**Rules:** <n> enforced, <n> written, <n> inferred approved, <n> inferred rejected
+**Checks after writing:** markers <ok | line>, anchor <ok>, limits <ok | section over>, text outside markers <unchanged | not applicable>, other files changed <none | list>
+**Not produced:** <sections and the missing skill | "none">
+**Uncommitted changes not in the context:** <files | "none">
+
+**Next:** <suggestions, for example: commit the context file; if an agent here reads `CLAUDE.md` and it does not import `AGENTS.md`, add `@AGENTS.md` to it (not done by this skill); turn checkable written rules into checks with a rule enforcement skill>
+```
+
+## Edge cases
+
+- **`HEAD` moves during the run** (the user commits): keep the target commit fixed in Step 1. The anchor names the commit that was read.
+- **The pointer block names another path:** use that path for the context file if `safe_path` accepts it, and do not add a second block. A path outside the repository, in `.git`, or through a link is never read or written: stop and report it (C1).
+- **The user wants to keep a generated line by hand:** it must go outside the markers, in the human part (C4). Say so; do not leave edited text inside a block, because the next run replaces it.
+- **A context file exists but `AGENTS.md` has no pointer block:** it is still the context (default path). In new mode this case does not arise; in regenerate mode, offer to add the block.

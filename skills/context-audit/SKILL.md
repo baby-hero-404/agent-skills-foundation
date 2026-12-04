@@ -1,0 +1,109 @@
+---
+name: context-audit
+description: Audit the project context files of a repository (docs/project-context.md, AGENTS.md and the other agent rule files) without changing them. Reports how many commits the context's anchor is behind HEAD, sections that name files or commands that no longer exist, statements that the cited source no longer supports, content repeated across context files, sections over their size limits, and records or blocks that break the project context standard, each with evidence and a recommendation such as project-sync, merge or delete. Use when the user asks whether the project context or agent instructions are stale, too long, duplicated or still accurate. To update the context use project-sync. Questions about the rules themselves (whether they contradict each other, repeat each other or point at deleted code) belong to rule-audit, even when the rules are in AGENTS.md.
+metadata:
+  version: "0.2.0"
+  origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
+---
+
+# Context Audit
+
+Check that the files agents read about this project are current, short enough, and say each thing once. Every finding comes with evidence the user can check. This skill only reads and reports: fixing the context is a separate step, usually `project-sync`.
+
+It audits the files, not what an agent loads at run time: which parts of a context reach a model, and how much of it was useful, depends on the agent and the task, and cannot be measured from the repository.
+
+## When not to use
+
+- Updating the context after new commits: use `project-sync`.
+- Checking the rules for contradictions, duplicates, orphaned globs or deleted symbols: use a rule audit skill (for example `rule-audit`). This holds even when the rules sit in `AGENTS.md` or another file this skill reads: a question about what the rules say is a rule audit; a question about whether the files are current, short and not repeated is this skill.
+- Creating a context: use `project-bootstrap`.
+
+## Step 1: Find the context
+
+1. Run the first checks of [references/git-reading.md](references/git-reading.md), and read the git configuration as data: key names and files only, never values. Fix `sha="$(git rev-parse --verify 'HEAD^{commit}')"`. No commit or not a git repository: say that the audit compares the context with a commit, and stop.
+2. Run `safe_path AGENTS.md` before reading `AGENTS.md`, then find the context file as [references/context-file.md](references/context-file.md#find-the-file) says. **Unsafe path** (`safe_path` exits 1: outside the repository, in `.git`, or a link), `AGENTS.md` included: report the path and where it leads (`ls -ld`), do not read its content, and audit nothing else of it. **None, or the pointer names a file that does not exist:** say that the repository has no project context (name the dangling pointer, with its line), and suggest `project-bootstrap`. Do not create one.
+3. List the other context files at `$sha`: every `AGENTS.md`, and the agent rule files `rule-discovery` would recognize (`CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, rule folders inside dot-folders). A file that only imports another (`@AGENTS.md`) is noted, not audited twice.
+
+Read the context file in the working tree, since that is what agents load. Read everything it is compared with at `$sha`, through git objects. If the context file has uncommitted changes, say so.
+
+## Step 2: The anchor
+
+Read the anchor ([Read the anchor](references/context-file.md#read-the-anchor)).
+
+- **Lost** (no SHA, the commit does not exist, or not an ancestor of `$sha`): report it. Recommend regenerating with `project-bootstrap`. A commit the user names can replace the anchor only if `project-sync` can check it (the old anchor commit still exists and has the same files); do not suggest it otherwise.
+- **Behind:** count the commits (`rev-list --count`), and list the changed files (`diff --name-status`, from the reference). Commits that change only the context file, or only the pointer block of `AGENTS.md`, do not make the context stale: say so, and do not report it as behind.
+- **Equal to `$sha`:** report it as current.
+
+## Step 3: References that no longer hold
+
+For each generated section, at `$sha`:
+
+- **Paths:** each token in backticks that holds a `/` or a file extension: `git cat-file -e "$sha:<path>"` (a file) or `ls-tree` (a folder). Report each missing path with the section and line of the context file.
+- **Commands:** for each command, read its source line (`<path>:<line>`) at `$sha`. The command is gone if that line no longer holds it; search the same file for it before reporting, since it may only have moved (then report the new line).
+- **Statements that the source no longer supports:** for each Stack, Structure and Boundaries line with a source, read the source line at `$sha`. If it now says something else (the context names one framework, the manifest another), quote both: the context line and the source line.
+- **Rule evidence:** the same check for the Evidence of each record.
+
+These are the checks of the working tree against the commit only where the context names a source. Do not re-analyze the project.
+
+## Step 4: Size and form
+
+- **Markers:** [Check the markers](references/context-file.md#check-the-markers). Broken markers are a finding; they also stop `project-sync`.
+- **Size,** in lines, which is how the standard sets the limits: each section against its limit (anchor 2, stack 15, commands 25, structure 40, rules 120, boundaries 20), and the whole file against 250. Count with the commands, not by eye: `section <key> "$file" | wc -l` for each section ([Read a section](references/context-file.md#read-a-section)), `wc -l < "$file"` for the file. Report the count and the limit for each one over.
+- **Records:** an `inferred` record in the context (never allowed), and an `enforced` record without Enforced by or Effective scope ([references/rule-record.md](references/rule-record.md), R1, R2).
+- **`AGENTS.md`:** generated `context:*` blocks inside it (they belong in the context file, C1). Report its line count too, without a limit: the standard sets none.
+
+## Step 5: Content repeated across context files
+
+1. **Exact repeats (certain).** Normalize each line (lower case, backticks and asterisks removed, list markers removed, spaces collapsed), keep lines of five words or more, and find those that occur more than once:
+
+   ```bash
+   for f in <context files>; do
+     <print the file: the working-tree file for the context file, git cat-file -p "$sha:$f" for the others> |
+     awk -v f="$f" '{ l = tolower($0); gsub(/[`*]/, "", l); sub(/^[[:space:]]*([-*+]|[0-9]+\.)[[:space:]]+/, "", l); gsub(/[[:space:]]+/, " ", l); sub(/^ /, "", l); sub(/ $/, "", l); if (split(l, w, " ") >= 5) print l "\t" f ":" NR }'
+   done | sort | awk -F'\t' '{ n[$1]++; at[$1] = at[$1] " " $2 } END { for (k in n) if (n[k] > 1) print k " |" at[k] }'
+   ```
+
+2. **Same meaning, other words (possible).** Read passages on the same subject in different files. Report one only when you can quote both lines, and mark it "possible".
+3. **Not a repeat:** a rule record whose Evidence or Origin cites the other line (that is where the record comes from), and the pointer block.
+
+## Step 6: Recommend
+
+| Finding | Recommendation |
+| --- | --- |
+| Anchor behind, path or command gone, source no longer supports a line, rule evidence moved | **Sync** with `project-sync` |
+| Anchor lost | **Regenerate** with `project-bootstrap` (it keeps the text people wrote) |
+| Markers broken | **Fix the marker line** named in the finding by hand, then sync with `project-sync` |
+| Section or file over its limit | **Shorten**: summarize the section (for example top-level folders only), or move detail into a nested `AGENTS.md` |
+| Repeat across files | **Keep one** (name which), and **delete** or point to it from the others |
+| `inferred` record, `enforced` record missing fields | **Fix** by syncing, or regenerating, so the rule discovery rebuilds the record |
+| Generated block inside `AGENTS.md` | **Move** it to the context file |
+| Rules that contradict each other | **Audit the rules** with a rule audit skill (for example `rule-audit`) |
+
+Do not edit anything. Show the report; save it to a file only if the user asks.
+
+## Output
+
+```markdown
+## Context audit: <repository name>, <date>
+
+**Context file:** `<path>` (<N> lines) <, with uncommitted changes>
+**Other context files:** <paths with line counts>
+**Compared with:** commit `<full sha>`
+**Anchor:** `<sha>`: current | <n> commits behind (<n> files changed outside the context) | lost: <reason>
+**Checked:** <N> paths, <N> commands, <N> sourced lines, markers, section sizes, <N> records, repeats across <N> files
+**Not checked:** <what and why | "none">
+
+| # | Where | Finding | Evidence | Recommendation |
+| --- | --- | --- | --- | --- |
+| 1 | `<file>:<line>` (<section>) | Path gone | Context: "<line>"; `git cat-file -e <sha>:<path>` failed | Sync with `project-sync` |
+| 2 | `<file>:<line>` (<section>) | Source no longer supports it | Context: "<line>"; `<source path>:<line>` now: "<line>" | Sync with `project-sync` |
+| 3 | `<file>:<line>`, `<file>:<line>` | Repeated | "<the line>" | Keep `<file>`, delete the other |
+
+**No findings for:** <checks that passed>
+```
+
+## Edge cases
+
+- **The context is clean:** say so plainly, and keep every header line, so the user sees what was checked.
+- **Several context files, one per package** (nested `AGENTS.md`): audit each; a nested file repeating the root one is a repeat.
+- **The context file is only in the working tree** (never committed): audit it as usual, and say that it is not committed.
