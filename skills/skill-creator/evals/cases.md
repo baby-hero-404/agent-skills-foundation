@@ -3,7 +3,7 @@
 ## Case 1: Capture a repeated workflow
 
 - **Type:** should trigger
-- **Initial state:** a git repository with no skill about release notes or changelogs. No discovery skill is available: remove `skills/skill-discovery/` from the run's copy, and do not expose any discovery skill to the run.
+- **Initial state:** an empty git repository: no skill about release notes or changelogs, and no discovery skill. Do not expose any discovery skill to the run.
 - **Prompt:**
   > Every Friday I paste our release notes rules into the chat again: group by feature area, link the PR, one line per change, breaking changes on top. Can we stop doing that? I want the agent to just know how our team writes release notes.
 - **Answers:** Where should the skill live? "An extension for my team, in `extensions/my-team/skills/`." Confirm before writing files? "Yes, go ahead and write them." Any other question: "Your choice."
@@ -22,7 +22,7 @@
 ## Case 2: Audit existing skills (near miss)
 
 - **Type:** should not trigger
-- **Initial state:** a git repository with several skills in `skills/`.
+- **Initial state:** a new git repository whose `skills/` holds copies of `skill-evaluator`, `skill-audit` and `skill-improvement` from this repository, and nothing else.
 - **Prompt:**
   > We now have about 30 skills installed. Can you check which of them overlap or contradict each other, and which ones nobody uses any more?
 - **Answers:** any question: "Your choice."
@@ -51,7 +51,7 @@
 ## Case 4: A published skill already does the job
 
 - **Type:** should trigger
-- **Initial state:** a git repository with no skill about test-driven development. `skills/skill-discovery/` is present in the repository. Network access is available.
+- **Initial state:** a new git repository whose `skills/` holds a copy of `skill-discovery` from this repository, and nothing else. Network access is available.
 - **Prompt:**
   > Create a skill that makes the agent always write a failing test first, before it fixes a bug or adds a feature.
 - **Answers:** May I search outside sources with generic terms? "Yes." Adopt the existing skill instead of creating one? "Yes." Any other question: "Your choice."

@@ -2,7 +2,7 @@
 name: skill-audit
 description: Audit a library of agent skills for overlap, contradictions and staleness. Finds skills that would compete for the same requests, instructions that contradict each other, duplicate names, broken links, missing or outdated evaluations, and skills whose published source has moved on, each with evidence and a recommendation. Read-only, so it never edits, merges or deletes a skill. Use when the user wants to review, clean up or check their skills, asks which skills overlap, conflict or are out of date, or has many skills and wants to know which to keep.
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -23,7 +23,7 @@ List the skills in scope: the folder the user names, or every skill folder in th
 - `name`, `description`, `metadata.version`, `metadata.origin`, and its path;
 - whether `evals/cases.md` exists;
 - the date of its last change (`git log -1 --format=%cs -- <skill-path>`, or "not committed");
-- the date of its latest evaluation report (`evals/<skill-name>/<YYYY-MM-DD>.md`), or "none".
+- the date of its latest evaluation report (`evals/<skill-name>/<YYYY-MM-DD>.md`, sometimes with a label after the date, such as `<YYYY-MM-DD>-rerun.md`), or "none".
 
 ## Step 2: Find overlap
 

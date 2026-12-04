@@ -96,10 +96,13 @@ Rules:
 
 - A should-not-trigger case is a near miss: a request that shares words or topics with the skill but needs something else.
 - Every case has `Initial state`, `Prompt` and `Criteria`. Add `Answers` when the skill asks the user something.
+- The `Initial state` lists everything the run starts with. A run starts from those files only, so a case that needs a project file, such as its `AGENTS.md`, names it.
 - Should-not-trigger cases have criteria too, stating what must not happen. Example: “Does not create a `SKILL.md`.”
 - Every criterion can be checked by reading the output, the files, or the execution trace. A criterion about running something is checked against the command and its real output.
 
-Evaluation reports are not part of the skill. They are saved at `evals/<skill-name>/<YYYY-MM-DD>.md` from the repository root.
+Evaluation reports are not part of the skill. They are saved at `evals/<skill-name>/<YYYY-MM-DD>.md` from the repository root. If a report for that date already exists, add a short label after the date, such as `<YYYY-MM-DD>-rerun.md`. A report is never overwritten.
+
+See the [skill evaluation guide](../../docs/guides/skill-evaluation.md) for preparing a baseline, running isolated comparisons, and recording evidence.
 
 ## Checklist
 

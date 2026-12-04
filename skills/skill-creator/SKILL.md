@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds test cases; and validates the result. Use when the user wants to make, write, scaffold, fix or restructure a skill or SKILL.md, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill".
 metadata:
-  version: "0.3.4"
+  version: "0.3.5"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -78,7 +78,7 @@ Make sure `evals/cases.md` inside the skill folder has at least three cases. For
 
 - **Types:** at least one **should trigger** case, a realistic request written the way a user would actually phrase it, and at least one **should not trigger** case. The latter is a *near miss*: a request that shares words or topics with the skill but needs something else. An obviously unrelated request tests nothing.
 - **Every case has:**
-  - **Initial state:** what exists before the run. Put fixture files in `evals/files/case-<N>/`.
+  - **Initial state:** everything that exists before the run. Put fixture files in `evals/files/case-<N>/`. A run starts from these files only, so if the case needs a project file, such as its `AGENTS.md`, name it.
   - **Prompt:** the user's message, verbatim.
   - **Criteria:** a checklist of what a good result contains. Every item must pass, and another person must be able to check it from the output, the files, or the commands that were run. Should-not-trigger cases state what must not happen.
 - **Answers:** add these when the skill asks the user something. Give a fixed reply to each expected question, so that every run gets the same replies.

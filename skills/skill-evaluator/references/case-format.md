@@ -24,6 +24,7 @@ Test cases live in `evals/cases.md` inside the skill folder. Fixture files for a
 - At least three cases, with at least one **should trigger** and at least one **should not trigger** case.
 - A should-not-trigger case is a **near miss**: a request that shares words or topics with the skill but needs something else. An unrelated request tests nothing.
 - Every case has `Initial state`, `Prompt` and `Criteria`. Add `Answers` when the skill asks the user something.
+- The `Initial state` lists everything the run starts with. A run starts from those files only, so a case that needs a project file, such as its `AGENTS.md`, names it.
 - Should-not-trigger cases have criteria too, stating what must not happen. Example: "Does not create a `SKILL.md`."
 - Every criterion can be checked by reading the output, the files, or the execution trace. "Well written" cannot be checked; "Lists the four rules from the prompt" can.
 - A criterion about running something (a script, a validator) is checked against the trace: the command and its real output.

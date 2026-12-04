@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -38,7 +38,9 @@ A run executes the skill's instructions and scripts with the user's permissions.
 | Should trigger | Two: one **with** the skill, one **without** it |
 | Should not trigger | One, **with** the skill |
 
-Every run starts from the same initial state: a fresh, clean copy of the workspace plus the case's fixture files, set up as in [references/isolation.md](references/isolation.md). A run never sees files made by an earlier run.
+Every run starts from the same initial state: a fresh, clean copy that holds exactly what the case's `Initial state` names, set up as in [references/isolation.md](references/isolation.md). For a fixture case, that is a new repository with only its fixture files, not a copy of the repository that holds the skill, whose own rule files would change the run. A run never sees files made by an earlier run, and never sees the skill's `evals/` folder, which holds the criteria.
+
+If the user asks for repeats, each repeat is its own line in the plan with its own copy. The verdict then needs every with-skill run to pass; report each arm as a rate, such as `2/3`.
 
 Write the run plan before the first run: one line per run (case, with or without the skill). Keep it in a file outside the workspace copies, and tick each line when that run is graded. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
 
@@ -61,6 +63,7 @@ Give each run only what a real user would give. Use the prompt template in [refe
 - **Without the skill:** do not mention it. Remove it from the run's copy of the workspace.
 - Do not tell the run that it is being evaluated, and do not show it the criteria.
 - **Questions from the run:** act as the user and reply with the case's fixed answer. A question the case does not cover gets "Your choice."; record it in the report. If the agent cannot reply to a run mid-way, add the case's answers to the end of the prompt under "If you need to ask me something:" and record confidence as limited.
+- **A run that stops with only a plan** (it says what it will do, then ends with no question, no result and no file change): reply "Continue." once, the same way in both arms, and record it as a step-in. If it stops again, grade what it produced.
 
 After each run, check that the user's own working tree is unchanged (see the isolation reference). If a run changed anything outside its copy, stop and report it.
 
@@ -80,11 +83,11 @@ Grade each run before its workspace copy is removed. For every criterion, record
 - **Confidence:** full or limited, with the reason. Confidence never turns a FAIL into a PASS or a PASS into a FAIL.
 - **No difference observed:** if the without-skill run of a should-trigger case also passes every criterion, the verdict stands, but say so. Suggest tightening the criteria or asking whether the skill is needed. One run each is not enough to call the skill useless.
 - **Review the criteria themselves:** list criteria that passed both with and without the skill (they may be too weak), and important outcomes no criterion checks.
-- **Next steps for a FAIL:** for each failed criterion, point at the cause. Quote the line in the evaluated skill that led to it, with its file and line number, or name the step that is missing. If the criterion itself looks wrong, say so instead.
+- **Next steps for a FAIL:** for each failed criterion, point at the cause. Quote the line in the evaluated skill that led to it, with its file and line number, or name the step that is missing. If the criterion itself looks wrong, say so instead. If the run's setup caused it (a missing fixture, an authentication error, a tool the case needs, a file the initial state does not name), call it a setup failure: the fix is to the setup and a re-run, not to the skill.
 
 ## Output
 
-Write the report from [the template](assets/report.template.md). Save it at `evals/<skill-name>/<YYYY-MM-DD>.md` from the root of the repository that holds the skill, unless the user names another place. Show the user the verdict, the confidence, every failed criterion with its evidence, and the path to the report.
+Write the report from [the template](assets/report.template.md). Save it at `evals/<skill-name>/<YYYY-MM-DD>.md` from the root of the repository that holds the skill, unless the user names another place. If a report for that date already exists, add a short label after the date (for example `<YYYY-MM-DD>-rerun.md`); never overwrite a report. Show the user the verdict, the confidence, every failed criterion with its evidence, and the path to the report.
 
 Remove every workspace copy you created, then run `git worktree list` and confirm that only the user's own working tree is left.
 

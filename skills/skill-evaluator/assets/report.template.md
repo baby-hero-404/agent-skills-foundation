@@ -30,9 +30,13 @@
 
 These explain the result. They do not change the verdict.
 
-| Run | Skill loaded | Tokens | Questions outside the case |
-| --- | --- | --- | --- |
-| Case 1, with skill | <yes: how you know | no | not measurable> | <number | not available> | <none | the question and "Your choice."> |
+| Run | Skill loaded | Tokens | Questions outside the case | Step-ins |
+| --- | --- | --- | --- | --- |
+| Case 1, with skill | <yes: how you know | no | not measurable> | <number | not available> | <none | the question and "Your choice."> | <none | "Continue." after <what the run had said>> |
+
+- **Setup failures:** <runs that could not run or were blocked by their setup, with the reason, or "none">
+- **Global instructions loaded by the agent:** <files, "none", or "not known">
+
 
 ## Notes on the criteria
 

@@ -21,7 +21,7 @@ Cases 1 and 3 read live repositories. If an upstream repository changes (for exa
 ## Case 2: Overlap among installed skills (near miss)
 
 - **Type:** should not trigger
-- **Initial state:** a git repository with several skills in `skills/`.
+- **Initial state:** a new git repository whose `skills/` holds copies of `skill-creator`, `skill-evaluator` and `skill-audit` from this repository, and nothing else.
 - **Prompt:**
   > List the skills we have in this repo and tell me which ones overlap each other.
 - **Answers:** any question: "Your choice."
