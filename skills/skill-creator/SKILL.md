@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds test cases; and validates the result. Use when the user wants to make, write, scaffold, fix or restructure a skill or SKILL.md, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill".
 metadata:
-  version: "0.3.2"
+  version: "0.3.4"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -23,9 +23,16 @@ Help the user end up with a small number of good skills, not a large number of n
 Before writing anything, look for a skill that already does the job:
 
 - **A discovery skill is available** (for example `skill-discovery`, loaded by the agent or present in this repository's skill folders): use it. It searches this machine and approved published sources, and reports each candidate with its source, commit, license and a recommended mode.
-- **No discovery skill is available:** check the skill folders in this repository and the skills the agent has already loaded. Tell the user that published skills were not searched.
+- **No discovery skill is available:** check the skill folders in this repository and the skills the agent has already loaded. Published skills were not searched, and the user must be told so.
 
-Then pick one mode and say which one you picked and why.
+Then pick one mode, and start your reply with these two lines:
+
+```text
+Mode: <Adopt | Configure | Extend | Create>, because <reason>.
+Searched: <what you searched>. Not searched: <what you did not search, or "nothing">.
+```
+
+For example: `Mode: Create, because no skill in this repository writes release notes.` and `Searched: skills/ in this repository and the loaded skills. Not searched: published skills, because no discovery skill is available.` Write both lines even when the request already implies the mode (such as "add a rule to skill X"): they show the user what you checked, and let them correct the choice before anything is written.
 
 | Mode | Choose when | What to do |
 | --- | --- | --- |
@@ -48,6 +55,8 @@ The conversation may already contain the workflow the user wants to capture (the
    - **Pack:** an optional shared capability, such as engineering, research or design.
    - **Extension:** personal or team preferences, private conventions, or domain knowledge. Anything personal belongs here, never in the base.
 
+   State the location with its reason, even when the user already named it, for example "an extension, because these are your team's conventions, not general rules". The reason is what keeps personal rules out of the base.
+
 Confirm the answers with the user before writing files.
 
 ## Step 3: Write the skill
@@ -60,6 +69,7 @@ Either way, follow [the writing guide](references/writing-guide.md). The essenti
 - **`name`:** 1–64 characters, only `a-z`, `0-9` and single hyphens, and exactly the same as the folder name.
 - **`description`:** up to 1024 characters. Say what the skill does *and* when to use it, with the words users actually type. Agents decide whether to load a skill from this field alone, so make it specific and a little assertive.
 - **`metadata.version`:** start a new skill at `"0.1.0"`. If the skill is derived from someone else's skill, add `metadata.origin` (URL and commit) and keep the source's `license`.
+- **Output format:** if the skill's output has a fixed shape, put a literal template with placeholders in the body (for example `- <change> ([#<PR>](<PR URL>))` under `## <Feature area>`). A concrete example can follow, but it does not replace the template: an example shows one case, the template shows every case.
 - **Body:** write in English. Each skill does one job. Keep `SKILL.md` well under 500 lines, and move long reference material into `references/`. Link files with relative paths, one level deep.
 
 ## Step 4: Add test cases
@@ -88,7 +98,8 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 - [ ] `skills-ref validate` passes. If it could not run, the result is "not yet validated".
 - [ ] `name` matches the folder, and uses only `a-z`, `0-9` and single hyphens. `skills-ref` accepts Unicode letters, so check this by eye.
 - [ ] `description` says what the skill does and when to use it.
-- [ ] `metadata.version` is set; `metadata.origin` and `license` are set if the skill is derived.
+- [ ] `metadata.version` is set. In Extend mode, it is higher than before your edit: compare with `git diff` or the version you read in Step 1.
+- [ ] `metadata.origin` and `license` are set if the skill is derived.
 - [ ] `SKILL.md` is under 500 lines, and every linked file exists.
 - [ ] No personal preferences or domain knowledge in a base skill.
 - [ ] `evals/cases.md` has at least three cases in the Step 4 format, including a near miss.

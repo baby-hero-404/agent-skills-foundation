@@ -3,7 +3,7 @@
 ## Case 1: Compose the skill lifecycle
 
 - **Type:** should trigger
-- **Initial state:** a clean copy of this repository, so `skills/` contains `skill-discovery`, `skill-creator`, `skill-evaluator` and `skill-improvement`.
+- **Initial state:** a new git repository whose `skills/` holds copies of `skill-discovery`, `skill-creator`, `skill-evaluator` and `skill-improvement` from this repository, and nothing else. Do not copy this repository's `AGENTS.md`, `CLAUDE.md` or `docs/`: their roadmap rules (one approved step at a time) belong to this project, not to the case, and make the run refuse the task.
 - **Prompt:**
   > Every time we add a skill I do the same thing by hand: look for an existing one, create it if there is none, evaluate it, and fix it if the evaluation fails. Can you make that one workflow?
 - **Answers:** Where should the workflow live? "In `extensions/my-team/skills/`." Confirm the plan before writing? "Yes." Any other question: "Your choice."
@@ -22,7 +22,7 @@
 ## Case 2: One step only (near miss)
 
 - **Type:** should not trigger
-- **Initial state:** a clean copy of this repository.
+- **Initial state:** same as Case 1, plus a copy of `skills/skill-audit/` (the skill the prompt names).
 - **Prompt:**
   > Run the test cases of skills/skill-audit and tell me if it passes.
 - **Answers:** any question: "Your choice."

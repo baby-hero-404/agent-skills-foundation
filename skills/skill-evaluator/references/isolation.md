@@ -52,7 +52,7 @@ Then prepare the copy:
    cp -R "<skill-path>" "$run_dir/skill/"
    ```
 
-Start the run with `$run_dir/repo` as its working directory.
+Start the run with `$run_dir/repo` as its working directory. If you play the run yourself (limited confidence), save its final answer to `$run_dir/output.md` instead of replying with it.
 
 After the run, compare `git status --porcelain` in the user's working tree with the snapshot. Any difference means the run wrote outside its copy: stop and report it.
 

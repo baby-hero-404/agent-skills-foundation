@@ -2,13 +2,15 @@
 name: skill-improvement
 description: Improve an existing agent skill based on evidence. Takes a failed evaluation or a concrete case where the skill did the wrong thing, traces each failure to the part of the skill that caused it, proposes a minimal fix tied to each failed criterion, applies it after approval, re-runs the test cases, and restores the previous version if anything that passed before now fails. Use when a skill failed its evaluation, keeps getting something wrong, triggers when it should not, or the user asks to fix, tune or improve a skill or its description.
 metadata:
-  version: "0.1.0"
+  version: "0.1.2"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
 # Skill Improvement
 
 Turn evidence that a skill falls short into a verified fix. Every change answers a failed criterion, and a change that breaks something that used to work is rolled back.
+
+This skill asks the user at several points (commit first, apply the change, restore). If the user's message already answers one of these questions, for example "yes, apply it", use that answer: say which answer you are using, and go on without asking again. Stopping to ask a question that was already answered leaves the job half done.
 
 ## When not to use
 
@@ -32,9 +34,9 @@ If there is neither (for example "make this skill better"), do not edit by feel.
 
 ## Step 3: Diagnose each failed criterion
 
-Read the run's output and trace, not only the verdict. For each failed criterion, find the cause:
+Read the run's output and trace, not only the verdict. For each failed criterion, copy the criterion exactly as the report writes it, then find the cause:
 
-- **In the skill:** quote the step or line that led to the failure, or name the step that is missing.
+- **In the skill:** quote the line that led to the failure verbatim, in quotation marks, with its file and line number, or name the step that is missing. A paraphrase such as "step 3 requires a period" is not enough: the user must see the exact text you propose to change.
 - **In the criterion:** the criterion is unclear or checks the wrong thing. Propose a fix to the test case instead, and do not touch the skill for it.
 
 Compare with the run without the skill, if there is one. If that run passed the criterion and the with-skill run failed, the skill is causing the failure: fix this first.
@@ -52,7 +54,7 @@ Then pick the form of the fix from the kind of failure:
 
 ## Step 4: Propose the change
 
-Show the user a change set where each change names the failed criterion it answers. Keep it small:
+Show the user the change set as the first table of the Output below: one row per failed criterion, with the criterion copied exactly, the cause quoted verbatim with its `<path>:<line>`, and the change. Keep it small:
 
 - **Generalize.** Fix the cause, not the one example. A line that only makes sense for the test prompt is overfitting.
 - **Explain why** in the skill text rather than adding ALWAYS or NEVER in capitals.
@@ -60,7 +62,7 @@ Show the user a change set where each change names the failed criterion it answe
 - **Remove** text that the trace shows wastes the agent's time.
 - **Description changes:** describe kinds of requests, not a list of prompts. Stay well under 1024 characters. Check the new description against the should-trigger and should-not-trigger cases that were not used to write it.
 
-Wait for approval before editing.
+Wait for approval before editing. An approval already in the user's message counts (see the top of this skill).
 
 ## Step 5: Apply
 
@@ -68,7 +70,9 @@ Edit the skill in place. Raise `metadata.version`: a patch for wording fixes, a 
 
 ## Step 6: Re-run and decide
 
-Re-run every test case, including runs without the skill, using an evaluation skill if one is available. Then compare each criterion before and after.
+Re-run every test case, including runs without the skill, using an evaluation skill if one is available. Re-running only the case that failed is not enough: a regression usually shows up in a case that used to pass. If you play the runs yourself in this context, save each run's answer to a file and go on to the next run; do not reply with a run's answer, because in some agents that ends the session before the round is decided.
+
+The round is decided only when every case has been re-run and the before/after table below is filled in. If some runs could not be made, list them, mark their criteria "not verified", and do not report the change as verified. Then compare each criterion before and after.
 
 - **Something that passed before now fails:** this is a regression. Show the user what will be restored or removed, and ask. Then restore the previous version with `git restore --source=<starting commit> --staged --worktree -- <skill-path>` (or from the backup), and delete only the files this round created. Report the regression and why it happened. Never keep a regressed version because it fixed something else.
 - **No regression, everything passes:** keep the change.
@@ -85,7 +89,7 @@ Never run `git reset` or `git clean` on the whole repository.
 
 | Failed criterion | Cause | Change |
 | --- | --- | --- |
-| <criterion> | <quoted line or missing step> | <what was changed> |
+| "<criterion, exactly as in the report>" | `<path>:<line>`: "<quoted line>", or <missing step> | <what was changed> |
 
 **Before / after:**
 

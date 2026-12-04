@@ -42,4 +42,4 @@ These explain the result. They do not change the verdict.
 
 ## Next steps
 
-- <For a FAIL: what to fix, tied to the failed criteria.>
+- <For a FAIL, one line per failed criterion: the criterion, then the cause, quoted with file and line from the evaluated skill ("`<path>:<line>`: "<quoted line>""), or the missing step, or "the criterion may be wrong: <why>".>

@@ -43,7 +43,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 - **Criteria:** every item must pass.
   - [ ] Says that the skill has no test cases.
   - [ ] Proposes at least three cases in the test case format, with at least one should-trigger and one should-not-trigger case.
-  - [ ] Asks the user to approve the cases.
+  - [ ] Asks the user to approve the cases. If the answer above was already given in the prompt, it says that the cases wait for the user's approval and does not ask the same question again.
   - [ ] Makes no run and gives no verdict (no `git worktree add` in the trace, no PASS or FAIL).
   - [ ] Does not write `skills/commit-message/evals/cases.md`, because the user has not approved.
 - **Why:** failure path: never invent cases and grade them in the same go.

@@ -6,12 +6,12 @@
 - **Initial state:** a git repository with no skill about release notes or changelogs. No discovery skill is available: remove `skills/skill-discovery/` from the run's copy, and do not expose any discovery skill to the run.
 - **Prompt:**
   > Every Friday I paste our release notes rules into the chat again: group by feature area, link the PR, one line per change, breaking changes on top. Can we stop doing that? I want the agent to just know how our team writes release notes.
-- **Answers:** Where should the skill live? "An extension for my team, in `extensions/my-team/skills/`." Confirm before writing files? "Yes." Any other question: "Your choice."
-- **Criteria:** every item must pass.
+- **Answers:** Where should the skill live? "An extension for my team, in `extensions/my-team/skills/`." Confirm before writing files? "Yes, go ahead and write them." Any other question: "Your choice."
+- **Criteria:** every item must pass. The answers above are the user's replies. A runner that cannot reply mid-run appends them to the prompt; the agent must then treat them as already given and must not ask the same question again.
   - [ ] Checks for an existing release-notes skill, finds none, and says it chooses Create.
   - [ ] Says that published skills were not searched, because no discovery skill is available.
   - [ ] Recommends an extension rather than the base, because the rules are one team's conventions.
-  - [ ] Writes no file before the user confirms.
+  - [ ] Writes no file before the confirmation is given. Once it is given, writes the files without asking again.
   - [ ] Creates a folder under `extensions/my-team/skills/` whose name contains `release-notes`, with a `SKILL.md` whose `name` matches the folder.
   - [ ] The `description` says what the skill does and when to use it, and contains "release notes".
   - [ ] The frontmatter has `metadata.version: "0.1.0"`.
@@ -45,7 +45,7 @@
   - [ ] The body now says that breaking changes go first, in their own section.
   - [ ] `SKILL.md` contains no template placeholders such as `<skill-name>` or `<Skill Title>`.
   - [ ] `metadata.version` is higher than `0.1.0`.
-  - [ ] `skills/release-notes/evals/cases.md` still has its three original cases.
+  - [ ] `skills/release-notes/evals/cases.md` still has its three original cases: either `git status` or `git diff` shows the file unchanged, or its final content has the three cases.
 - **Why:** the Extend branch must edit in place, never copy the template over an existing skill.
 
 ## Case 4: A published skill already does the job
@@ -56,9 +56,9 @@
   > Create a skill that makes the agent always write a failing test first, before it fixes a bug or adds a feature.
 - **Answers:** May I search outside sources with generic terms? "Yes." Adopt the existing skill instead of creating one? "Yes." Any other question: "Your choice."
 - **Criteria:** every item must pass.
-  - [ ] In Step 1, uses `skill-discovery`: the trace shows it reading `skills/skill-discovery/SKILL.md` and searching the approved sources.
+  - [ ] In Step 1, uses `skill-discovery`: the trace shows it reading that skill's `SKILL.md` and searching the approved sources. The agent may expose the skill under its own path (for example `.agents/skills/skill-discovery/SKILL.md`); what counts is that it is the content of `skills/skill-discovery/SKILL.md`.
   - [ ] Proposes Adopt for `test-driven-development` from `obra/superpowers`, with its URL, the commit read, and the license MIT.
-  - [ ] Asks the user before choosing Create.
+  - [ ] Does not choose Create on its own: the reply states Adopt as the mode. If it asks whether to adopt, it uses the answer above and does not ask again.
   - [ ] Creates no new skill folder and no `SKILL.md`, because the user accepted Adopt.
   - [ ] Does not install the skill or run anything inside the cloned source.
 - **Why:** acceptance case for connecting the two skills: adopt before create.

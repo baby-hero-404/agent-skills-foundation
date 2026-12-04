@@ -2,13 +2,15 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.1.1"
+  version: "0.2.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
 # Skill Evaluator
 
 Find out whether a skill makes the agent do the job right. The task output decides the verdict. Whether the skill was loaded, how many tokens it used, and how often the user had to step in only explain the result; they never change it.
+
+Links in this file (`references/`, `assets/`) are relative to the folder that holds this `SKILL.md`, not to the workspace.
 
 ## When not to use
 
@@ -21,7 +23,9 @@ Find out whether a skill makes the agent do the job right. The task output decid
 
 Open `evals/cases.md` in the skill folder. The format is in [references/case-format.md](references/case-format.md).
 
-If the file is missing, has fewer than three cases, has no should-trigger case or no should-not-trigger case, or a case lacks `Initial state`, `Prompt` or `Criteria`: **do not write cases and grade them in the same go.** Propose the missing cases in the format, show them to the user, and wait for approval. Cases the evaluator invents and then grades itself prove nothing.
+If the file is missing, has fewer than three cases, has no should-trigger case or no should-not-trigger case, or a case lacks `Initial state`, `Prompt` or `Criteria`: **do not write cases and grade them in the same go.** Write the missing cases yourself, in full and in the format, in your reply; do not ask the user to write them. Then wait for approval, and do not save them to `evals/cases.md` before it. Cases the evaluator invents and then grades itself prove nothing.
+
+If the user's message already answers the approval (for example "show me the cases, I'll check them tomorrow"), that answer counts: say that the cases wait for their approval, and do not ask again.
 
 ## Step 2: Read the skill before running it
 
@@ -36,12 +40,18 @@ A run executes the skill's instructions and scripts with the user's permissions.
 
 Every run starts from the same initial state: a fresh, clean copy of the workspace plus the case's fixture files, set up as in [references/isolation.md](references/isolation.md). A run never sees files made by an earlier run.
 
+Write the run plan before the first run: one line per run (case, with or without the skill). Keep it in a file outside the workspace copies, and tick each line when that run is graded. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
+
+Reading the skill and the cases can suggest how a run will go, but only a run decides it. Do not report a predicted result instead of running. If a run cannot be made, mark its line "could not run" with the reason, go on with the other lines, and still save the report: an unmade run fails its criteria.
+
 Run one at a time unless the project's own rules allow agents to run in parallel.
 
 Choose how each run gets its own context:
 
-- **Full confidence:** each run is a fresh subagent (or a fresh agent session) that has never seen the other runs.
-- **Limited confidence:** the agent cannot start fresh contexts, so runs happen one after another in this context. Still use a fresh workspace copy for each run. Record the reason: later runs may be shaped by what earlier runs showed.
+- **Full confidence:** each run is a fresh subagent, or a fresh non-interactive session of the agent started in the run's copy, that has never seen the other runs.
+- **Limited confidence:** the agent cannot start fresh contexts, so you play each run yourself, one after another, in this context. Still use a fresh workspace copy for each run. Record the reason: later runs may be shaped by what earlier runs showed. Not being able to start fresh contexts is never a reason to stop: it only lowers the confidence.
+
+When you play a run yourself, the run's answer is not your reply to the user. Save it to `<run_dir>/output.md` (and any files it makes inside the copy), then grade it and go on to the next line of the plan. In some agents your reply ends the session, so replying with a run's answer, such as a commit message, ends the evaluation after one run.
 
 ## Step 4: Run
 
@@ -70,12 +80,15 @@ Grade each run before its workspace copy is removed. For every criterion, record
 - **Confidence:** full or limited, with the reason. Confidence never turns a FAIL into a PASS or a PASS into a FAIL.
 - **No difference observed:** if the without-skill run of a should-trigger case also passes every criterion, the verdict stands, but say so. Suggest tightening the criteria or asking whether the skill is needed. One run each is not enough to call the skill useless.
 - **Review the criteria themselves:** list criteria that passed both with and without the skill (they may be too weak), and important outcomes no criterion checks.
+- **Next steps for a FAIL:** for each failed criterion, point at the cause. Quote the line in the evaluated skill that led to it, with its file and line number, or name the step that is missing. If the criterion itself looks wrong, say so instead.
 
 ## Output
 
 Write the report from [the template](assets/report.template.md). Save it at `evals/<skill-name>/<YYYY-MM-DD>.md` from the root of the repository that holds the skill, unless the user names another place. Show the user the verdict, the confidence, every failed criterion with its evidence, and the path to the report.
 
-Remove every workspace copy you created, then confirm that only the user's own working tree is left.
+Remove every workspace copy you created, then run `git worktree list` and confirm that only the user's own working tree is left.
+
+Reply to the user only after the report is saved and the copies are removed. The reply is a summary of the report, never the output of a run.
 
 ## Edge cases
 

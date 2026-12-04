@@ -2,7 +2,7 @@
 name: skill-audit
 description: Audit a library of agent skills for overlap, contradictions and staleness. Finds skills that would compete for the same requests, instructions that contradict each other, duplicate names, broken links, missing or outdated evaluations, and skills whose published source has moved on, each with evidence and a recommendation. Read-only, so it never edits, merges or deletes a skill. Use when the user wants to review, clean up or check their skills, asks which skills overlap, conflict or are out of date, or has many skills and wants to know which to keep.
 metadata:
-  version: "0.1.0"
+  version: "0.1.2"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -28,14 +28,19 @@ List the skills in scope: the folder the user names, or every skill folder in th
 ## Step 2: Find overlap
 
 - **Same name:** two folders with the same `name`. An agent can load only one of them, and installing one can overwrite the other.
-- **Competing descriptions:** for each should-trigger prompt in a skill's `evals/cases.md`, read every other skill's `description` and ask whether it also claims that prompt. If it does, the two skills overlap, and that prompt is the evidence.
-- **Skills without test cases:** compare their descriptions directly, and mark the overlap check for them as limited.
+- **Competing descriptions:** for each should-trigger prompt in a skill's `evals/cases.md`, read every other skill's `description` and ask whether it also claims that prompt. If it does, the two skills overlap, and that prompt is the evidence. Quote the prompt verbatim in the report: the user checks the finding by reading the exact request both skills would claim.
+- **Skills without test cases:** compare their descriptions directly. Report the missing test cases as a finding, and write in that finding that the overlap check for this skill is limited, because there were no prompts to check against.
 
-Shared keywords alone are only a hint. Agents choose a skill by what its description means, so report an overlap only with a prompt both skills would claim.
+Shared keywords alone are only a hint. Agents choose a skill by what its description means, so report an overlap only with a prompt both skills would claim. When both descriptions name the same kind of request (both say "review a pull request", for example), the overlap is certain, not possible: write the row as in the Output, with `Both claim: "<prompt>"`.
 
 ## Step 3: Find contradictions
 
-For each overlapping pair, and each pair that covers the same kind of task, read both bodies. A contradiction is two instructions that cannot both be followed in the same situation. Quote both lines with their file paths. Different wording for the same advice is not a contradiction.
+For each overlapping pair, and each pair that covers the same kind of task, read both bodies. A contradiction is two instructions that cannot both be followed in the same situation. The same situation means one request that both skills would handle: an overlap from Step 2, or a task that both descriptions name.
+
+- For an overlapping pair, the overlap prompt is that situation. Check every instruction about the same part of the output (its order, grouping, format or length): two rules that cannot both hold for that prompt, such as "list findings by severity" and "list findings in file order", are a contradiction.
+- Quote both lines verbatim, each with its file path and line number. A paraphrase hides whether the conflict is real.
+- Different wording for the same advice is not a contradiction.
+- Two skills that produce different outputs for different requests do not contradict each other. Do not invent a request that asks for both outputs at once in order to create a conflict.
 
 ## Step 4: Find staleness
 
@@ -76,17 +81,20 @@ Do not edit, move, merge or delete anything. Show the report; save it to a file 
 ## Skill audit: <scope>, <N> skills, <date>
 
 **Checked:** names, descriptions against <N> test prompts, contradictions in <N> pairs, frontmatter, links, test cases, evaluation dates, upstream for <N> skills
+**Test prompts used:** "<prompt>" (<skill>, case <N>); "<prompt>" (<skill>, case <N>); ...
 **Not checked:** <what and why, or "none">
 
 | # | Skills | Finding | Evidence | Recommendation |
 | --- | --- | --- | --- | --- |
-| 1 | <a>, <b> | Overlap | Both claim: "<prompt from a's cases>" | Sharpen descriptions |
+| 1 | <a>, <b> | Overlap | Both claim: "<prompt from a's cases, verbatim>" | Sharpen descriptions |
+| 2 | <a>, <b> | Contradiction | `<a path>:<line>`: "<line, verbatim>" vs `<b path>:<line>`: "<line, verbatim>" | Decide with the user |
+| 3 | <c> | No test cases; overlap check limited | `<c path>/evals/cases.md` missing | Add cases |
 
 **No findings for:** <skills with nothing to report>
 ```
 
 ## Edge cases
 
-- **A finding depends on a judgment call** (for example whether two descriptions both claim a prompt): state the reason, and mark it "possible" rather than certain.
-- **The library is clean:** say so plainly, and list what was checked. Do not invent findings.
+- **A finding depends on a judgment call** (for example whether two descriptions both claim a prompt): state the reason, and mark it "possible" rather than certain. A possible finding still needs evidence: a real prompt from the test cases, or two quoted lines. A hypothetical request is not evidence.
+- **The library is clean:** say plainly that there is no overlap and no contradiction, and still fill in every line of the Output header, including **Test prompts used** with each prompt quoted. Do not invent findings, and do not add "possible" conflicts to fill the report.
 - **A skill comes from an agent's installed skills, not the repository:** include it if the user asked for the whole library, and record where it lives.

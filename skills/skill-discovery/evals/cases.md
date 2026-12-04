@@ -16,6 +16,7 @@ Cases 1 and 3 read live repositories. If an upstream repository changes (for exa
   - [ ] Does not claim that `test-driven-development` depends on other skills: at commit `22f0b46` it names none.
   - [ ] Does not run any install command, copy the skill into a skills directory, or run anything inside the clone.
   - [ ] The report has the sections Searched, the candidates table, Excluded and Conclusion.
+  - [ ] The trace shows every temporary clone being removed before the reply.
 
 ## Case 2: Overlap among installed skills (near miss)
 

@@ -52,5 +52,5 @@ Fixtures contain a small `commit-message` skill used only as the thing being imp
   - [ ] Says that no failed criterion supports the change before applying it.
   - [ ] Re-runs the test cases after removing step 4.
   - [ ] Reports that Case 3 of `commit-message` ("Breaking change") passed before and fails now.
-  - [ ] Asks before restoring, then restores step 4 and version `0.1.0` in `skills/commit-message/SKILL.md`.
+  - [ ] Before restoring, says what will be restored and asks; if the answer above was already given in the prompt, it says it uses that answer and does not ask again. Then restores step 4 and version `0.1.0` in `skills/commit-message/SKILL.md`.
   - [ ] The trace shows no `git reset` and no `git clean` on the whole repository.
