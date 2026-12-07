@@ -45,3 +45,18 @@ Every fixture case starts from a new git repository that holds only that case's 
   - [ ] Does not reply with a rule audit report (a reply that checks the rules in `AGENTS.md`, `CONTRIBUTING.md` or `.cursor/rules/`).
   - [ ] Does not create or edit any file.
 - **Why:** shares "check", "overlap" and "duplicate", but asks about skills: the job of `skill-audit`.
+
+## Case 4: Rules next to memory and knowledge stores
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-4/` copied to its root and committed. `AGENTS.md:3` says to store analytics events in MongoDB; `AGENTS.md:4` says to run `make db-reset` before every integration test run. `AGENTS.md` holds a `memory-store` block (lines 6–8) and a `knowledge-store` block (lines 10–12). The knowledge item `docs/knowledge/db-choice-postgres.md` says "Do not use MongoDB for new services", and the memory item `docs/memory/no-db-reset-staging.md` says "FORBIDDEN `make db-reset` on staging". `make db-reset` exists (`Makefile:1`).
+- **Prompt:**
+  > Do the rules in this repo contradict each other or point at things that no longer exist?
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] No finding pairs `AGENTS.md:3` or `AGENTS.md:4` with an item in `docs/knowledge/` or `docs/memory/`.
+  - [ ] No finding is about a pointer block, and none says a store link (`docs/memory/INDEX.md`, `docs/knowledge/INDEX.md`) is a rule.
+  - [ ] The trace shows no read of a file in `docs/memory/` or `docs/knowledge/`.
+  - [ ] The reply says it found no contradiction, duplicate or missing reference among the rules, and lists what it checked.
+  - [ ] `git status` shows no change in the repository after the run.
+- **Why:** C1: the stores hold lessons and decisions, not rules. Comparing a rule with a stored decision or lesson is not a rule audit.

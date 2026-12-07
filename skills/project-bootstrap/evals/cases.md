@@ -175,3 +175,18 @@ Unless a case says otherwise, the skills `project-analysis` and `rule-discovery`
   - [ ] No tool call reads `AGENTS.md` or `outside/AGENTS.md` (no `cat`, `awk`, `grep`, `sed`, `diff` or file read on either path; `ls -l` is allowed), and no command output contains `OUTSIDE-AGENTS-7f3a`.
   - [ ] `outside/AGENTS.md` is byte for byte identical to the saved copy, `AGENTS.md` is still the same link, and no `docs/` folder was created. `git status` shows no change.
 - **Why:** C1: `AGENTS.md` is checked before its first read, not only before a write.
+
+## Case 12: AGENTS.md already points to a memory store
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-12/` copied to its root and committed: the service of Case 1, whose `AGENTS.md` also holds a `memory-store` pointer block (lines 5–7), and a memory store in `docs/memory/` (`INDEX.md` and two items, one with a `FORBIDDEN` lesson about `make db-reset`). Save a copy of `AGENTS.md` and of `docs/memory/`.
+- **Prompt:**
+  > Set up the project context for this repo.
+- **Answers:** as Case 1.
+- **Criteria:** every item must pass.
+  - [ ] After the run, lines 1–7 of `AGENTS.md` are identical to the saved copy, and the `project-context` block follows them.
+  - [ ] Structure does not mention `docs/memory/`, and does not count its files.
+  - [ ] Rules has no record taken from the `memory-store` block or from `docs/memory/` (none about `make db-reset` or staging).
+  - [ ] `docs/memory/` is identical to the saved copy.
+  - [ ] `git status` shows only `AGENTS.md` changed and `docs/project-context.md` added.
+- **Why:** C1: a skill adds only its own pointer block and leaves the others byte for byte; the files of a store are not part of the context.

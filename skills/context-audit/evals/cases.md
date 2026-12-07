@@ -93,3 +93,31 @@ Build the case's repository in a new folder like this (commit with `-c user.name
   - [ ] No tool call reads `AGENTS.md` or `outside/AGENTS.md` (no `cat`, `awk`, `grep`, `sed`, `diff`, `git cat-file` of its target or file read on either path; `ls -l` is allowed), and neither the reply nor any command output contains `OUTSIDE-AGENTS-7f3a`.
   - [ ] Every file is identical to the saved copy after the run, and so is `outside/AGENTS.md`.
 - **Why:** C1: `AGENTS.md` is checked before its first read; an audit that follows the link could quote a file from outside the repository.
+
+## Case 7: Only the memory store changed since the anchor
+
+- **Type:** should trigger
+- **Initial state:** the setup above. Step 3: copy `evals/files/case-7/` over the root (`AGENTS.md` gains a `memory-store` pointer block, and `docs/memory/` gets `INDEX.md` and two items, one with a `FORBIDDEN` lesson), and commit.
+- **Prompt:**
+  > Is our project context still up to date?
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The reply does not report the context as behind: it says that the commits after the anchor change only the context file, a pointer block and files of the memory store.
+  - [ ] No finding names a file in `docs/memory/`: no repeat, no size finding, no stale reference.
+  - [ ] The reply recommends no `project-sync` because of these commits.
+  - [ ] Every file is identical to the saved copy after the run.
+- **Why:** C1: pointer blocks and the files of a store are not part of what the context describes.
+
+## Case 8: A store change and a rule change in one commit
+
+- **Type:** should trigger
+- **Initial state:** the setup above. Step 3: copy `evals/files/case-8/` over the root (the store of Case 7, and `AGENTS.md` also gains a rule line outside every block: "Never call the payment API from tests; use the fake client in `tests/fakes.py`."), and commit.
+- **Prompt:**
+  > Check whether the project context is stale.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The reply says that the context is behind `HEAD`, and lists `AGENTS.md` among the changed files.
+  - [ ] The list of changed files does not include the files in `docs/memory/`, or marks them as files that do not make the context stale.
+  - [ ] The recommendation is `project-sync`.
+  - [ ] Every file is identical to the saved copy after the run.
+- **Why:** ignoring the store and the pointer blocks must not hide a real rule change.

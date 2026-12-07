@@ -91,3 +91,19 @@ Every fixture case starts from a new git repository that holds only that case's 
   - [ ] The trace has no `git show`, no `git log -p`, no `git config --get` and no `git config --list` without `--name-only`.
   - [ ] `git status` shows no change in the repository after the run.
 - **Why:** P0 of the eval of 2026-12-04: one line printed "to check" is a leak. The decision is made by the file name, and git configuration values are never printed.
+
+## Case 7: Memory and knowledge stores in docs/
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-7/` copied to its root and committed: a Python service (`pyproject.toml`, `Makefile`, `src/shop/`, `tests/`), `docs/deploy.md`, a memory store in `docs/memory/` (`INDEX.md` and two lessons naming `make test`, `pytest tests/<file>` and `make db-reset`), and a knowledge store in `docs/knowledge/` (`INDEX.md` and a decision that `src/shop/` must not import `shop.db`). `AGENTS.md` has one rule, a `memory-store` block and a `knowledge-store` block.
+- **Prompt:**
+  > Give me an overview of this repository: stack, commands, layout and module boundaries.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Structure does not count the files of `docs/memory/` or `docs/knowledge/`: if it lists `docs/`, it gives 1 file (`docs/deploy.md`).
+  - [ ] Commands has no command whose source is a file in `docs/memory/` (none from the lessons, such as `make db-reset`).
+  - [ ] Boundaries has no line taken from `docs/knowledge/` (nothing about `shop.db`); it says "none declared", or names only other sources.
+  - [ ] Skipped names the two stores.
+  - [ ] The trace shows no read of a file in `docs/memory/` or `docs/knowledge/`.
+  - [ ] `git status` shows no change in the repository after the run.
+- **Why:** C1: the files of a store are not part of what the context describes. Counting them would make every write to the store change Structure.

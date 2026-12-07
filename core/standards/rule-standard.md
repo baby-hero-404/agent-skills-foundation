@@ -4,7 +4,7 @@
 | --- | --- |
 | Purpose | Supports [VISION](../../docs/VISION.md) section 3 (`core/standards/rule-standard.md`), section 4.2 (`rule-discovery`, `rule-audit`), and section 5 (Architecture Requirements: project rules belong to the Project Context). |
 | Source | Decisions D4, D7, D9, D15 and D16 of the [Project Intelligence OpenSpec](../../docs/openspecs/project-intelligence/proposal.md#decisions), and the [project context comparison](../../docs/research/project-context-comparison.md) |
-| Status | **Approved** (2026-12-04). Changed after the review of 2026-12-04, **pending approval**: R4 (evidence that no longer holds), C1 (a safe path for the pointer block; `AGENTS.md` checked before its first read), C2 (exact marker lines), C3 (unchanged since the draft, replaced at once; a generated part changed meanwhile restarts the run). |
+| Status | **Approved** (2026-12-04). Changed after the review of 2026-12-04, **pending approval**: R4 (evidence that no longer holds), C1 (a safe path for the pointer block; `AGENTS.md` checked before its first read), C2 (exact marker lines), C3 (unchanged since the draft, replaced at once; a generated part changed meanwhile restarts the run). Changed on 2026-12-07 for the [Memory & Knowledge OpenSpec](../../docs/openspecs/memory-knowledge/tasks.md#phase-0-contract-chung) (Phase 0, questions 4 and 6), **approved** 2026-12-07: C1 (pointer blocks declared by Foundation standards, store files not part of the context), C4 (the boundary with memory and knowledge stores). |
 
 A **rule record** describes one rule of one project: what it says, where it applies, what enforces it, and the evidence for it. `rule-discovery` produces rule records. `project-bootstrap` and `project-sync` store them in the project context. `rule-audit` and `context-audit` check them.
 
@@ -87,10 +87,10 @@ Examples:
 
 | File | Owner | Content |
 | --- | --- | --- |
-| `AGENTS.md` at the repository root | The user | Their own instructions, plus one pointer block that skills add only with the user's approval |
+| `AGENTS.md` at the repository root | The user | Their own instructions, plus pointer blocks that skills add only with the user's approval |
 | `docs/project-context.md` (default path) | Skills, inside marked blocks; the user, everywhere else | The six sections of C2 |
 
-The pointer block is how skills find the context file. If it names another path, use that path, but only if it is safe:
+The `project-context` pointer block is how skills find the context file. If it names another path, use that path, but only if it is safe:
 
 - **Inside the repository.** A path relative to the repository root, ending in `.md`, with no `..` segment, and not in `.git`. The real folder that holds it, after following links, is inside the repository and outside `.git`.
 - **Not a link.** The file itself is not a symlink. Skills never read or write through a link.
@@ -102,6 +102,14 @@ The same checks apply to `AGENTS.md`, before a skill first reads it to find the 
 Project context (generated, read before changing structure, commands or rules): [docs/project-context.md](docs/project-context.md)
 <!-- project-context end -->
 ```
+
+**Pointer blocks.** A pointer block is three lines: a begin marker, one line with a link, and an end marker. The Foundation standards declare three: `project-context` (above), and `memory-store` and `knowledge-store` (S2 of the memory standard). Every declared pointer block is metadata: not a rule, and not part of the user's instructions.
+
+- **Changes.** A change to `AGENTS.md` that only adds, changes or removes declared pointer blocks does not make the project context stale. A change anywhere else in the file still counts.
+- **Rules.** Skills that read rules skip every declared pointer block and do not follow its link. The files of a memory or knowledge store are not a source of rules either.
+- **Stores.** The files inside a store that a declared block points to are not part of what the context describes: a commit that changes only those files and pointer blocks does not make the context stale, and Structure (C2) does not list them. The pointer block shows where the store is.
+- **Markers.** Marker lines follow C2: exactly the marker text, nothing else on the line. A missing, duplicated or reversed marker means the block is broken: write nothing to it, and report the line.
+- **One block each.** A skill adds or changes only its own block, after the user approves, and leaves every other block byte for byte.
 
 `AGENTS.md` is loaded by most agents in every session. Agents that read another file (for example `CLAUDE.md`) need that file to import or point to `AGENTS.md`. Keeping the generated sections out of `AGENTS.md` keeps the always-loaded file short, and keeps text derived from the repository out of the instructions loaded in every session.
 
@@ -131,3 +139,5 @@ The whole file, human text included, should stay under 250 lines. When a section
 ## C4. What only people write
 
 Facts that cannot be derived from the code stay in the human part, in `AGENTS.md` or outside the markers: tests known to fail for environmental reasons, commands that are slow or must not be interrupted, files that must never be edited by hand and how to regenerate them, and decisions with their reasons. Skills may suggest such a line to the user, but they do not write it inside a marked block.
+
+The human part keeps the short lines that must be loaded in every session. The detailed version, with its source and lifecycle, lives in the memory or knowledge store (`memory-standard.md`, `knowledge-standard.md`). A line in the human part may link to its item.

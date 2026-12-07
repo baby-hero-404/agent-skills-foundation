@@ -2,7 +2,7 @@
 name: architecture-review
 description: Review the module structure of a repository, or of a diff, from evidence. Finds dependency cycles between modules, each with the chain of import lines that closes it, and imports that break module boundaries the project itself declares, each with the import line and where the boundary is declared. For a diff or branch, also lists the files and tests that depend on what changed. Uses the project's own dependency or architecture tool only after the user allows the exact command; otherwise reads imports itself and states what that can miss. Gives no scores and changes no code. Use when the user asks for an architecture review, whether modules depend on each other in a loop, whether layering or boundaries are broken, or what a change could affect. Not for code style or refactoring.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   origin: "Ideas from prompt_base architecture-audit (6e2c070: declared rules first, map before judging, cite the import lines); rewritten, no text copied. https://github.com/getsentry/warden/tree/3f45cf4126e5932b2ab43fff64eb8baf3cd7187b/.agents/skills/architecture-review was read and not used (numeric thresholds, FSL-1.1)"
 ---
 
@@ -33,8 +33,8 @@ For a branch, the range is from the merge base with the branch it targets (ask i
 
 Take the boundaries the project declares, in this order:
 
-1. The Boundaries section of the project context, if there is one (the pointer block in `AGENTS.md`, or `docs/project-context.md`, between `<!-- context:boundaries begin -->` and `<!-- context:boundaries end -->`). Use the path only if it is relative to the repository root, ends in `.md`, has no `..` segment, is not in `.git` and is not a link, and its real folder is inside the repository; otherwise report it and do not read it. Check `AGENTS.md` itself the same way before reading it.
-2. Otherwise, the places where projects declare them: configuration that forbids imports between paths, architecture documents and decision records that state layers or allowed dependencies, and rule files that state them (for example "`domain/` must not import `infra/`").
+1. The Boundaries section of the project context, if there is one (the `project-context` pointer block in `AGENTS.md`, or `docs/project-context.md`, between `<!-- context:boundaries begin -->` and `<!-- context:boundaries end -->`). Use the path only if it is relative to the repository root, ends in `.md`, has no `..` segment, is not in `.git` and is not a link, and its real folder is inside the repository; otherwise report it and do not read it. Check `AGENTS.md` itself the same way before reading it.
+2. Otherwise, the places where projects declare them: configuration that forbids imports between paths, architecture documents and decision records that state layers or allowed dependencies, and rule files that state them (for example "`domain/` must not import `infra/`"). Not the files of a memory or knowledge store (C1 of the rule standard: the folder of the `INDEX.md` that a `memory-store` or `knowledge-store` pointer block links to, and `docs/memory/` or `docs/knowledge/` when it holds an `INDEX.md`): a stored decision is background, not a declared boundary. Do not read them; if a knowledge store exists, say under Notes that its decisions were not used, and that a boundary the team wants checked can be declared in an architecture document, a rule file or configuration.
 
 Write each boundary as a pair of path sets and a direction ("`src/domain/**` must not import `src/infra/**`"), with the file and line it comes from. If there are none, say that boundaries are not checked because the project declares none. You may suggest boundaries that the code seems to follow, marked as suggestions for the user to decide.
 

@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Improve an existing agent skill based on evidence. Takes a failed evaluation or a concrete case where the skill did the wrong thing, traces each failure to the part of the skill that caused it, proposes a minimal fix tied to each failed criterion, applies it after approval, re-runs the test cases, and restores the previous version if anything that passed before now fails. Use when a skill failed its evaluation, keeps getting something wrong, triggers when it should not, or the user asks to fix, tune or improve a skill or its description.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -17,6 +17,7 @@ This skill asks the user at several points (commit first, apply the change, rest
 - Measuring a skill for the first time: use an evaluation skill (for example `skill-evaluator`).
 - Writing a new skill, or adding a planned feature to one: use a skill-creation skill (for example `skill-creator`).
 - Finding duplicates or stale skills across a library: that is a skill audit.
+- Lessons about the project or its environment from a working session (a slow command, a missing variable): use a reflection skill (for example `session-reflection`). Only a skill's own wrong or missing instructions belong here.
 
 ## Step 1: Collect the evidence
 

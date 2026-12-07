@@ -2,7 +2,7 @@
 name: project-analysis
 description: Read an existing repository and report its stack, commands, structure and declared module boundaries, each with the file and line it came from. Reads at a given commit through git objects, never runs the project's code, scripts or commands, and writes no files. Use when the user wants to understand a repository (what it is built with, how to build, test and run it, how it is laid out), or when a project-context skill needs these sections. Not for judging the architecture or finding dependency cycles.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   origin: "Ideas from https://github.com/Aider-AI/aider/tree/5dc9490bb35f9729ef2c95d00a19ccd30c26339c (repo map, important files), https://github.com/github/awesome-copilot/tree/43a11657b19afaa96568f4736a14f80583b8f583/skills/acquire-codebase-knowledge and https://github.com/affaan-m/ecc/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/codebase-onboarding; rewritten, no text copied"
 ---
 
@@ -42,6 +42,7 @@ Never put the full file list into the context: count instead (the reference has 
 - Count file extensions: they support the languages named by the manifests, and stand in for them when there is no manifest.
 - **Working tree and folder modes:** list the ignored folders (the reference has the command) and name them under Skipped, with no content. At a commit they are not in the tree.
 - List the files that may hold secrets by name ([Files that may hold secrets](references/git-reading.md#files-that-may-hold-secrets)), and put them under Skipped.
+- **Memory and knowledge stores** (C1 of the rule standard): a `memory-store` or `knowledge-store` pointer block in `AGENTS.md` (from `<!-- <name> begin -->` to `<!-- <name> end -->`) links to a store's `INDEX.md`; the store is the folder that holds it. Use the path only if it is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git`; otherwise report it under Notes. Leave the store's files out of every count and every section (they are lessons, preferences, facts and decisions, not part of the project's structure, commands or boundaries), do not read them, and name the store under Skipped. Pointer blocks hold no commands.
 
 ## Step 3: Read the files that declare the project
 
@@ -85,7 +86,7 @@ Reply with this template, every section in this order. A section with nothing to
 **Read in full:** <files>
 **Searched in part:** <files and what was searched for | "none">
 **Sampled:** <what and how | "none">
-**Skipped:** <lockfiles, generated files, possible test data, nested projects, files over 1 MB, possible secrets, paths ignored by `.gitignore` | "none">
+**Skipped:** <lockfiles, generated files, possible test data, nested projects, files over 1 MB, possible secrets, paths ignored by `.gitignore`, memory and knowledge stores | "none">
 
 ### Stack
 - <language, package manager, framework or runtime version>: `<path>:<line>`

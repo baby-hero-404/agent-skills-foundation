@@ -2,7 +2,7 @@
 name: context-audit
 description: Audit the project context files of a repository (docs/project-context.md, AGENTS.md and the other agent rule files) without changing them. Reports how many commits the context's anchor is behind HEAD, sections that name files or commands that no longer exist, statements that the cited source no longer supports, content repeated across context files, sections over their size limits, and records or blocks that break the project context standard, each with evidence and a recommendation such as project-sync, merge or delete. Use when the user asks whether the project context or agent instructions are stale, too long, duplicated or still accurate. To update the context use project-sync. Questions about the rules themselves (whether they contradict each other, repeat each other or point at deleted code) belong to rule-audit, even when the rules are in AGENTS.md.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 
@@ -22,7 +22,7 @@ It audits the files, not what an agent loads at run time: which parts of a conte
 
 1. Run the first checks of [references/git-reading.md](references/git-reading.md), and read the git configuration as data: key names and files only, never values. Fix `sha="$(git rev-parse --verify 'HEAD^{commit}')"`. No commit or not a git repository: say that the audit compares the context with a commit, and stop.
 2. Run `safe_path AGENTS.md` before reading `AGENTS.md`, then find the context file as [references/context-file.md](references/context-file.md#find-the-file) says. **Unsafe path** (`safe_path` exits 1: outside the repository, in `.git`, or a link), `AGENTS.md` included: report the path and where it leads (`ls -ld`), do not read its content, and audit nothing else of it. **None, or the pointer names a file that does not exist:** say that the repository has no project context (name the dangling pointer, with its line), and suggest `project-bootstrap`. Do not create one.
-3. List the other context files at `$sha`: every `AGENTS.md`, and the agent rule files `rule-discovery` would recognize (`CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, rule folders inside dot-folders). A file that only imports another (`@AGENTS.md`) is noted, not audited twice.
+3. List the other context files at `$sha`: every `AGENTS.md`, and the agent rule files `rule-discovery` would recognize (`CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, rule folders inside dot-folders). A file that only imports another (`@AGENTS.md`) is noted, not audited twice. The files of a memory or knowledge store are not context files: do not audit them, and do not count them as repeats. Pointer blocks are not content to compare either.
 
 Read the context file in the working tree, since that is what agents load. Read everything it is compared with at `$sha`, through git objects. If the context file has uncommitted changes, say so.
 
@@ -31,7 +31,7 @@ Read the context file in the working tree, since that is what agents load. Read 
 Read the anchor ([Read the anchor](references/context-file.md#read-the-anchor)).
 
 - **Lost** (no SHA, the commit does not exist, or not an ancestor of `$sha`): report it. Recommend regenerating with `project-bootstrap`. A commit the user names can replace the anchor only if `project-sync` can check it (the old anchor commit still exists and has the same files); do not suggest it otherwise.
-- **Behind:** count the commits (`rev-list --count`), and list the changed files (`diff --name-status`, from the reference). Commits that change only the context file, or only the pointer block of `AGENTS.md`, do not make the context stale: say so, and do not report it as behind.
+- **Behind:** count the commits (`rev-list --count`), and list the changed files (`diff --name-status`, from the reference). Some changes do not make the context stale (C1): the context file itself; changes to `AGENTS.md` that only add, change or remove pointer blocks (`project-context`, `memory-store`, `knowledge-store`: drop every line from a begin marker to its end marker in both blobs, and compare the rest); and files inside a memory or knowledge store. A store is the folder of the `INDEX.md` that a `memory-store` or `knowledge-store` block links to, at the anchor or at `$sha`, if the path is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git` (otherwise report the path, and count its files as ordinary files). If every changed file is one of these, say so, and do not report the context as behind. Otherwise list only the other files.
 - **Equal to `$sha`:** report it as current.
 
 ## Step 3: References that no longer hold

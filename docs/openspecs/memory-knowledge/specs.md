@@ -1,6 +1,6 @@
 # Expected Behavior: Memory & Knowledge
 
-Quyết định D1–D15 nằm trong [proposal.md](proposal.md). Contract nằm trong [design.md](design.md#interfaces--contracts). Tiến độ theo dõi trong [tasks.md](tasks.md). **Trạng thái:** chờ duyệt.
+Quyết định D1–D15 nằm trong [proposal.md](proposal.md). Contract nằm trong [design.md](design.md#interfaces--contracts). Tiến độ theo dõi trong [tasks.md](tasks.md). **Trạng thái:** đã duyệt (người duy trì, 2026-12-07). Sửa sau review ngày 2026-12-07, **chờ duyệt**: kịch bản đường dẫn personal xung đột hoặc không an toàn, và quy tắc tăng `seen` của `session-reflection`.
 
 "Kho" là kho memory hoặc kho knowledge, ở scope project hoặc personal. "Kiểm tra tối thiểu" là các kiểm tra mà skill ghi chạy trên mọi item trước khi ghi ([design.md](design.md#key-decisions)).
 
@@ -34,6 +34,15 @@ Quyết định D1–D15 nằm trong [proposal.md](proposal.md). Contract nằm 
 **Then:**
 - Không đoán đường dẫn, không ghi vào kho project thay thế.
 - Hỏi người dùng đường dẫn, và chỉ cách ghi nó vào chỉ dẫn riêng của họ. Không tự sửa file cấu hình hay chỉ dẫn của người dùng.
+
+### Failure Scenario: Đường dẫn personal xung đột hoặc không an toàn
+
+**When:**
+- Các nguồn cấu hình (ví dụ biến môi trường và dòng khai báo) trỏ tới hai kho khác nhau, và người dùng chưa chọn rõ cho phiên này; hoặc đường dẫn thật, sau khi theo symlink, nằm trong một Git worktree.
+
+**Then:**
+- Scope personal chưa xác định, cho cả đọc (recall) lẫn ghi: không đọc và không ghi kho personal nào.
+- Cho xem các đường dẫn và lý do. Với xung đột, hỏi người dùng chọn cho phiên này; lựa chọn không được ghi vào cấu hình của người dùng ([câu hỏi 2](design.md#câu-hỏi-cho-phase-0)).
 
 ### Scenario: Recall cho tác vụ hiện tại
 
@@ -254,7 +263,7 @@ Quyết định D1–D15 nằm trong [proposal.md](proposal.md). Contract nằm 
 
 **Then:**
 - Trả về một change set gồm các item `lesson` dạng `TAG trigger -> action. why`. Mỗi bài học có nguồn `session <ngày>` kèm bằng chứng trong phiên: lệnh, lỗi, đầu ra, hoặc câu người dùng sửa agent.
-- `seen` của bài học mới là 1. `seen` đếm số phiên khác nhau có bằng chứng, không đếm số lần chạy: chạy lại reflection trong cùng phiên, hay trên cùng bằng chứng, giữ nguyên `seen` (dòng `none`). Một phiên khác, kể cả trong cùng ngày, có bằng chứng mới thì dòng `update` tăng `seen` và thêm nguồn `session <ngày> <mã phiên>` ([câu hỏi 9](design.md#câu-hỏi-cho-phase-0)).
+- `seen` của bài học mới là 1. `seen` đếm số phiên khác nhau có bằng chứng, không đếm số lần chạy: chạy lại reflection trong cùng phiên, hay trên cùng bằng chứng, giữ nguyên `seen` (dòng `none`). Bằng chứng mới chỉ làm `seen` tăng khi xác định được nó đến từ một phiên khác, kể cả trong cùng ngày: dòng `update` tăng `seen` và thêm nguồn `session`. Không xác định được phiên khác (ví dụ host không cung cấp mã phiên) thì dòng `update` chỉ thêm nguồn để đối chiếu, `seen` giữ nguyên. Dấu vân tay của bằng chứng chỉ dùng để loại bằng chứng lặp ([câu hỏi 9](design.md#câu-hỏi-cho-phase-0)).
 - Đề xuất scope cho từng bài học (project hay personal).
 - Gọi `memory-management` để áp change set. Không tự ghi.
 

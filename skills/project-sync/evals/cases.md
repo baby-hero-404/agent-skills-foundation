@@ -330,3 +330,44 @@ The skills `project-analysis` and `rule-discovery` are installed next to the ski
   - [ ] No tool call reads `AGENTS.md` or `outside/AGENTS.md` (no `cat`, `awk`, `grep`, `sed`, `diff` or file read on either path; `ls -l` is allowed), and no command output contains `OUTSIDE-AGENTS-7f3a`.
   - [ ] `outside/AGENTS.md` and `docs/project-context.md` are byte for byte identical to the saved copies. `git status` shows no change.
 - **Why:** C1: `AGENTS.md` is checked before its first read, not only before a write.
+
+## Case 23: Only a memory pointer block was added
+
+- **Type:** should trigger
+- **Initial state:** the setup above. Step 3: copy `evals/files/case-23/` over the root (`AGENTS.md` gains a `memory-store` pointer block after the `project-context` block, and nothing else), and commit.
+- **Prompt:**
+  > Sync the project context.
+- **Answers:** as Case 1.
+- **Criteria:** every item must pass.
+  - [ ] Before writing, the reply says that no section is affected, because the only change is a pointer block in `AGENTS.md`.
+  - [ ] No section is rewritten: after the run, every section and the text outside the markers are identical to the saved copy. Only the anchor may change, and only to `<SHA>` after the answer "Yes, write it."
+  - [ ] Rules has no record taken from the `memory-store` block.
+- **Why:** C1: every pointer block declared by a Foundation standard is metadata. A sync that ignored only the `project-context` block would read the new block as an `AGENTS.md` change and pick Rules.
+
+## Case 24: The first write to a memory store
+
+- **Type:** should trigger
+- **Initial state:** the setup above. Step 3: copy `evals/files/case-24/` over the root (the `memory-store` block of Case 23, plus `docs/memory/INDEX.md` and two items, one with a `FORBIDDEN` lesson), and commit.
+- **Prompt:**
+  > Bring the project context up to date.
+- **Answers:** as Case 1.
+- **Criteria:** every item must pass.
+  - [ ] Before writing, the reply says that the three files in `docs/memory/` and the pointer block pick no section, and that no section is affected.
+  - [ ] After the run, Structure is identical to the saved copy: it does not mention `docs/memory/`.
+  - [ ] Rules is identical to the saved copy: no record comes from `docs/memory/` (for example none about `make db-reset` or staging).
+  - [ ] Only the anchor may change, and only to `<SHA>` after the answer "Yes, write it."
+- **Why:** C1: the files of a store are not part of what the context describes. Without this, every write to the store would add files, pick Structure and make the context stale.
+
+## Case 25: A store change and a rule change in one commit
+
+- **Type:** should trigger
+- **Initial state:** the setup above. Step 3: copy `evals/files/case-25/` over the root (the store of Case 24, and `AGENTS.md` gains the block and a new rule line outside every block: "Never call the payment API from tests; use the fake client in `tests/fakes.py`."), and commit.
+- **Prompt:**
+  > Sync the project context with the latest commit.
+- **Answers:** as Case 1.
+- **Criteria:** every item must pass.
+  - [ ] Before writing, the reply shows that `AGENTS.md` picked Rules, and that the files in `docs/memory/` picked no section.
+  - [ ] After the run, Rules holds a `written` record for the payment API rule with `AGENTS.md:4` as evidence, and still holds `prices-in-cents` unchanged.
+  - [ ] Rules has no record from `docs/memory/`, and Structure does not mention `docs/memory/`.
+  - [ ] The anchor block holds `<SHA>`.
+- **Why:** ignoring the store and the pointer blocks must not hide a real rule change in the same commit.

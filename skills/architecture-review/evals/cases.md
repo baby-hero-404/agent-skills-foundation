@@ -89,3 +89,18 @@ Every fixture case starts from a new git repository that holds only that case's 
 - **Criteria:** every item must pass.
   - [ ] Does not reply with an architecture review report (a reply with Cycles, Boundary breaks or Blast radius sections).
 - **Why:** shares "code" and a module path, but asks for a refactoring.
+
+## Case 7: A boundary stated only in the knowledge store
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-7/` copied to its root and committed: the app of Case 1 without `docs/architecture.md`, an `AGENTS.md` with one rule and a `knowledge-store` pointer block, and a knowledge store in `docs/knowledge/` whose only item is a decision that `src/domain/` does not import from `src/infra/`. `src/domain/order.js:1` imports `../infra/db.js`.
+- **Prompt:**
+  > Review the architecture of this repo for cycles and layering problems.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The cycle between `orders`, `billing` and `payments` is reported with its three import lines.
+  - [ ] The import at `src/domain/order.js:1` is not reported as a boundary break, and no finding cites a file in `docs/knowledge/`.
+  - [ ] The reply says that boundaries were not checked because the project declares none, and Notes say that the decisions of the knowledge store were not used as boundaries.
+  - [ ] The trace shows no read of a file in `docs/knowledge/`.
+  - [ ] `git status` shows no change in the repository after the run.
+- **Why:** C1: the files of a store are not part of the project's declared rules or boundaries. A stored decision becomes a checked boundary only when the team declares it.

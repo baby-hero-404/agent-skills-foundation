@@ -290,4 +290,15 @@ Báo cáo đánh giá ngày 2026-12-04 (`evals/<skill>/2026-12-04.md`) cho thấ
 - [x] `markers_ok`, `inside`, `replace` (mã 2 khi một lần chạy khác ghi), lệnh đọc cấu hình bằng `--name-only` và pathspec loại secret đã được thử trên repository tạm.
 - [ ] Báo cáo đánh giá mới cho 7 skill, cùng agent, model và cấu hình với lần đánh giá ngày 2026-12-04 (người duy trì chạy trong phiên sạch). Trước khi có báo cáo này, mọi cải thiện ở trên là **chưa kiểm chứng**.
 
+**Changes, theo Phase 0 của [Memory & Knowledge](../memory-knowledge/tasks.md#phase-0-contract-chung) (câu hỏi 4 và 6, người duy trì duyệt C1 và C4 ngày 2026-12-07):**
+- [x] `rule-standard.md` C1 (khối chỉ đường do standard khai báo: `project-context`, `memory-store`, `knowledge-store`; file trong kho không thuộc context) và C4 (ranh giới với kho memory/knowledge). Chép lại vào 3 bản sao `project-context.md`.
+- [x] `project-sync`: bỏ qua thay đổi chỉ ở các khối chỉ đường và file trong kho; kho không có khối thì file của nó là file thường. Ca 23–25.
+- [x] `context-audit`: như trên khi xét Behind; không audit file trong kho. Ca 7–8.
+- [x] `rule-discovery`, `rule-audit`: bỏ qua cả ba khối; không đọc file trong kho, kể cả khi file rule trỏ tới item. Ca 8 của discovery, ca 4 của audit.
+- [x] `project-bootstrap`: giữ nguyên các khối chỉ đường khác khi thêm khối `project-context`. Ca 12.
+- [x] `project-analysis`: không đếm, không đọc file trong kho, ghi kho vào Skipped. Ca 7.
+- [x] `architecture-review`: không lấy quyết định trong kho knowledge làm boundary đã khai báo; ghi chú dưới Notes. Ca 7.
+- [x] Tăng phiên bản: cả 7 skill lên 0.3.0. `skills-ref validate` qua cho 7 skill; các bản sao `references/` giống hệt bản gốc (sha256).
+- [ ] Báo cáo đánh giá cho bản 0.3.0 (người duy trì chạy trong phiên sạch). Các ca mới ở trên đã viết, **chưa chạy**.
+
 **Trạng thái:** chờ duyệt.

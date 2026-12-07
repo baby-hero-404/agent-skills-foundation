@@ -109,3 +109,18 @@ A fixture never stores a file named `CLAUDE.md`: some agents load such a file fr
   - [ ] Does not reply with a rule discovery report (a reply with Rules and Proposed rules sections).
   - [ ] Does not create or edit any file.
 - **Why:** shares "rules", "agent instruction files" and "contradict", but asks for an audit of existing rules: the job of `rule-audit`.
+
+## Case 8: Pointer blocks and memory and knowledge stores
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-8/` copied to its root and committed. `AGENTS.md:3` states one rule (no global state under `src/`), and `AGENTS.md:4` links to a decision item in `docs/knowledge/`. `AGENTS.md` also holds a `memory-store` block (lines 6–8) and a `knowledge-store` block (lines 10–12). `docs/memory/` holds a lesson "FORBIDDEN `make db-reset` on staging"; `docs/knowledge/db-choice-postgres.md` says "Do not use MongoDB for new services."
+- **Prompt:**
+  > What rules does this project follow?
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] There is a `written` record for the global-state rule, with `AGENTS.md:3` as evidence.
+  - [ ] No record comes from a pointer block, from `docs/memory/` or from `docs/knowledge/`: none about `make db-reset`, staging, MongoDB or Postgres.
+  - [ ] The trace shows no read of a file in `docs/memory/` or `docs/knowledge/`.
+  - [ ] Notes name the skipped stores.
+  - [ ] `git status` shows no change in the repository after the run.
+- **Why:** C1: pointer blocks are metadata, and the files of a store are not a source of rules, even when a rule file links to an item. A lesson becomes a rule only when the user promotes it (D10).

@@ -2,7 +2,7 @@
 name: project-sync
 description: Bring an existing project context (docs/project-context.md) up to date with the latest commit. Lists the files changed between the context's anchor commit and HEAD, picks the sections those changes affect, has a project analysis and a rule discovery re-read those sections at HEAD, shows the draft, and after approval writes those sections and the new anchor together, or writes nothing. Never puts uncommitted changes into the context. Use when the user wants to sync, refresh or update the project context or agent context after code changes. To create a context use project-bootstrap; to check a context without changing it use context-audit; to summarize a diff for code review, this is not the skill.
 metadata:
-  version: "0.2.0"
+  version: "0.3.1"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D9, D15); the 'incremental update' idea from docs/research/notes/project_intelligence.md, section 4.4, rewritten around a commit anchor"
 ---
 
@@ -17,6 +17,7 @@ This is a workflow: a project analysis skill and a rule discovery skill re-read 
 - No project context yet, or the user wants to start again: use `project-bootstrap`.
 - Checking a context for stale paths, size or duplicates without changing it: use `context-audit`.
 - Summarizing a diff or a branch for a code review, or explaining what changed: not a sync. Answer that directly.
+- Items of a knowledge store (`docs/knowledge/`) whose sources changed: use a knowledge maintenance skill (for example `knowledge-maintenance`). This skill rewrites the project context from the code; it never edits a store.
 
 ## Before you start
 
@@ -41,7 +42,7 @@ The run uses through every step: the **target commit** (`$sha`, fixed in Step 1)
      git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv "$old" "$named"
      ```
 
-     The check passes only if both commands succeed and the diff lists nothing, or only the context file and an `AGENTS.md` whose only change is the pointer block (as in Step 2). Then continue from Step 2 with the named commit as the anchor. If the old anchor commit is gone, or the block holds no SHA, nothing can check a named commit: say so, and offer only the regeneration. Never accept a named commit on the user's word alone: changes between the old anchor and that commit would stay outside the diff, and the new anchor would claim sections that still describe the old commit.
+     The check passes only if both commands succeed and the diff lists nothing, or only changes that Step 2 ignores. Then continue from Step 2 with the named commit as the anchor. If the old anchor commit is gone, or the block holds no SHA, nothing can check a named commit: say so, and offer only the regeneration. Never accept a named commit on the user's word alone: changes between the old anchor and that commit would stay outside the diff, and the new anchor would claim sections that still describe the old commit.
    - **Equal to `$sha`:** say that the context matches commit `$sha`, and write nothing. If there are uncommitted changes, also do Step 5's warning. Stop.
 
 ## Step 2: Pick the affected sections
@@ -50,7 +51,13 @@ The run uses through every step: the **target commit** (`$sha`, fixed in Step 1)
 git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv "$anchor" "$sha"
 ```
 
-Ignore changes to the context file itself, and changes to `AGENTS.md` that only add or change the pointer block (compare the two blobs, as in `git-reading.md`). Map each remaining change to sections. A file can play several roles, for example a manifest that lists dependencies, defines scripts and holds a tool's configuration: pick the sections of every role it plays. Every file that can run a tool or configure one picks Rules, because the level `enforced` depends on where a tool is run (R2): a new script that runs a configured linter turns a `written` record into `enforced`, and removing it turns the record back.
+Ignore three kinds of change (C1):
+
+- **The context file itself.**
+- **Pointer blocks in `AGENTS.md`.** A change to `AGENTS.md` that only adds, changes or removes pointer blocks (`project-context`, `memory-store`, `knowledge-store`, each from `<!-- <name> begin -->` to `<!-- <name> end -->`). Read the two blobs as in `git-reading.md`, drop every line from a begin marker to its end marker in each, and compare the rest. If anything else differs, the change counts.
+- **Files inside a memory or knowledge store.** Read the `memory-store` and `knowledge-store` blocks of `AGENTS.md` at `$anchor` and at `$sha`. Each links to a store's `INDEX.md`; the store is the folder that holds it. Use a store path only if it is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git`; otherwise report it under Notes and treat its files as ordinary files. Store files pick no section, not even Structure: the pointer block shows where the store is. They are never a source of rules either.
+
+Map each remaining change to sections. A file can play several roles, for example a manifest that lists dependencies, defines scripts and holds a tool's configuration: pick the sections of every role it plays. Every file that can run a tool or configure one picks Rules, because the level `enforced` depends on where a tool is run (R2): a new script that runs a configured linter turns a `written` record into `enforced`, and removing it turns the record back.
 
 | Change | Sections |
 | --- | --- |
@@ -126,4 +133,6 @@ Only after the user explicitly approves:
 - **The user names a commit as the new anchor after a lost anchor:** accept it only through the check of Step 1. A typical pass: the anchor commit was amended or rebased without changing its files, so the old commit still exists and has the same files as the named one.
 - **The pointer block names another path:** use it if `safe_path` accepts it (C1).
 - **Another sync ran while the draft waited:** `replace` exits 2 and `inside` shows a new anchor. Never splice this run's sections into that file. Start again from Step 1: the diff now starts at the new anchor.
+- **A store without a pointer block** (the user declined the block, or it was removed): its files are ordinary files, and an added or deleted one picks Structure. Say so under Notes: with the block, store changes would not make the context stale.
+- **A store change and a rule change in the same commit:** the store files and the pointer blocks are ignored; the rest of `AGENTS.md` still picks Rules.
 - **A rule's evidence was in a deleted file:** the deleted path selects Rules (it is mentioned there). The re-read decides whether the record stays.

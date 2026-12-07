@@ -13,6 +13,7 @@ Tài liệu gốc: [docs/VISION.md](docs/VISION.md). Đọc nó trước khi là
 5. **Base không chứa cá nhân hóa.** Không đưa kiến thức chuyên ngành, sở thích hay quy tắc cá nhân vào `core/` hoặc `skills/`. Những thứ đó thuộc extension.
 6. **Chỉ tạo khi cần.** Chỉ tạo thư mục khi có nội dung thực sự cần quản lý (VISION mục 3).
 7. **Một agent tại một thời điểm.** Không chạy song song nhiều agent trên repository này. Không xóa lịch sử git, không `reset --hard`, không `push --force`.
+8. **Không tự ý commit.** Agent chỉ chạy `git commit` khi người duy trì yêu cầu rõ trong lượt đó, và chỉ commit đúng phần được yêu cầu. Lần duyệt một bước không phải là yêu cầu commit. Không `git push` khi chưa được yêu cầu.
 
 Tài liệu viết bằng tiếng Việt. Thuật ngữ kỹ thuật giữ tiếng Anh. Các tệp trong `docs/research/notes/` chỉ là tài liệu tham khảo, không phải quyết định.
 
@@ -34,3 +35,4 @@ Người duy trì cập nhật cột trạng thái.
 | 8 | Skill Engineering P1: `skill-improvement`, `skill-audit` ([OpenSpec](docs/openspecs/skill-engineering-p1/proposal.md)) | Đã duyệt (2026-12-04). Còn chờ báo cáo đánh giá |
 | 9 | Skill Engineering P2: `skill-composition` ([OpenSpec](docs/openspecs/skill-composition/spec.md)) | Đã duyệt (2026-12-04). Còn chờ báo cáo đánh giá |
 | 10 | Project Intelligence: 7 skill, làm song song với bước 7–9 ([OpenSpec](docs/openspecs/project-intelligence/proposal.md)) | OpenSpec, Phase 0, 1a và 1b đã duyệt (2026-12-04). Phase 1c–8 chờ duyệt. Còn chờ báo cáo đánh giá của 7 skill |
+| 11 | Memory & Knowledge: 7 skill (`memory-management`, `knowledge-extraction`, `knowledge-management`, `knowledge-validation`, `session-reflection`, `memory-consolidation`, `knowledge-maintenance`) và 2 standard ([OpenSpec](docs/openspecs/memory-knowledge/proposal.md)) | Chờ duyệt (đề xuất thêm bước này; trạng thái từng phase ghi trong [tasks.md](docs/openspecs/memory-knowledge/tasks.md)). Còn chờ báo cáo đánh giá của 7 skill |

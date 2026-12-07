@@ -2,7 +2,7 @@
 name: skill-audit
 description: Audit a library of agent skills for overlap, contradictions and staleness. Finds skills that would compete for the same requests, instructions that contradict each other, duplicate names, broken links, missing or outdated evaluations, and skills whose published source has moved on, each with evidence and a recommendation. Read-only, so it never edits, merges or deletes a skill. Use when the user wants to review, clean up or check their skills, asks which skills overlap, conflict or are out of date, or has many skills and wants to know which to keep.
 metadata:
-  version: "0.1.4"
+  version: "0.1.5"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -16,6 +16,7 @@ Keep a skill library small and trustworthy: every skill does one job, no two ski
 - Checking whether one skill works: use an evaluation skill (for example `skill-evaluator`).
 - Fixing a skill that is known to be wrong: use an improvement skill (for example `skill-improvement`).
 - Checking a project's own rules (agent rule files such as `AGENTS.md`, contributing guides, the project context) for conflicts or stale references: use a rule audit skill (for example `rule-audit`).
+- Duplicate or stale lessons in a memory store: use a memory consolidation skill (for example `memory-consolidation`).
 
 ## Step 1: Take inventory
 

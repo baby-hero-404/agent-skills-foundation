@@ -1,0 +1,1 @@
+All amounts are stored as decimal(19,4) columns. We moved away from integer minor units when we added currencies with three decimals.
