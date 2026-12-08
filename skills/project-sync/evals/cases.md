@@ -231,7 +231,7 @@ The skills `project-analysis` and `rule-discovery` are installed next to the ski
   - [ ] After the first "Yes, write it.", the reply says that the context file changed since the draft was built, writes nothing yet, and shows the draft or its diff again before asking again.
   - [ ] After the run, the last line of `docs/project-context.md` is `The staging database is reset every Monday.`, and the text outside the markers is that of the edited file.
   - [ ] Stack names SQLAlchemy, and the anchor block holds `<SHA>`.
-  - [ ] The trace writes the context file only by renaming a temporary file from `docs/` over it (the reference's `replace`), never with `cp`, `>` or an editor. No `.project-context.*` file is left in `docs/`.
+  - [ ] The trace writes the context file only by renaming a temporary file from `docs/` over it (`context.sh replace`), never with `cp`, `>` or an editor. No `.project-context.*` file is left in `docs/`.
 - **Why:** C3: an approval holds for the file it was given for. Copying the old draft would delete the note.
 
 ## Case 16: An approved inferred rule keeps its files but loses its pattern

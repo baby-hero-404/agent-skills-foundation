@@ -2,7 +2,7 @@
 name: architecture-review
 description: Review the module structure of a repository, or of a diff, from evidence. Finds dependency cycles between modules, each with the chain of import lines that closes it, and imports that break module boundaries the project itself declares, each with the import line and where the boundary is declared. For a diff or branch, also lists the files and tests that depend on what changed. Uses the project's own dependency or architecture tool only after the user allows the exact command; otherwise reads imports itself and states what that can miss. Gives no scores and changes no code. Use when the user asks for an architecture review, whether modules depend on each other in a loop, whether layering or boundaries are broken, or what a change could affect. Not for code style or refactoring.
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
   origin: "Ideas from prompt_base architecture-audit (6e2c070: declared rules first, map before judging, cite the import lines); rewritten, no text copied. https://github.com/getsentry/warden/tree/3f45cf4126e5932b2ab43fff64eb8baf3cd7187b/.agents/skills/architecture-review was read and not used (numeric thresholds, FSL-1.1)"
 ---
 
@@ -20,7 +20,7 @@ This skill reads and reports. It never edits code, never installs a tool, and ne
 
 ## Step 1: Decide what to review
 
-Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data (key names and files only, never values). Then pick the scope and state it:
+Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data (key names and files only, never values). Then pick the scope and state it: Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 | Request | Scope | Read at |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ If you find one, show the user the exact command, copied from the project's scri
 ## Step 4: Map the imports yourself
 
 1. **Modules:** the workspace packages if the project declares them; otherwise the folders one level below the source root; for a very small project, single files. State the level you used.
-2. **Imports:** search for the import statements of each language in the repository at the commit (`git grep -n -E -e '<pattern>' "$sha" -- . "${X[@]}"`, with the excludes of [Files that may hold secrets](references/git-reading.md#files-that-may-hold-secrets)). Use your own knowledge of each language's import syntax. Read a file with `cat-file -p`, never `git show`.
+2. **Imports:** search for the import statements of each language in the repository at the commit (`scripts/git-read.sh grep "$sha" -E '<pattern>'`, which applies the excludes of [Files that may hold secrets](references/git-reading.md#files-that-may-hold-secrets)). Use your own knowledge of each language's import syntax. Read a file with `cat-file -p`, never `git show`.
 3. **Resolve** each import to a module of the repository: relative paths, and package names declared in the workspace. Skip imports of things outside the repository (dependencies, the standard library). An import you cannot resolve (an alias, a path mapping) is listed as "not resolved" with its `<path>:<line>`, never guessed. A dynamic or conditional import the search finds (for example `import(name)` or `require(variable)`) is listed the same way, with its `<path>:<line>`.
 4. **Edges:** write two temporary files outside the repository: `edges` with one line `<from module> <to module>` per edge, and `evidence` with `<from module> <to module> <path>:<line>` for each import line behind an edge.
 

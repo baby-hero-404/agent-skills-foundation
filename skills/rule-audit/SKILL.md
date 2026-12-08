@@ -2,7 +2,7 @@
 name: rule-audit
 description: Audit the rules of a project (agent rule files such as AGENTS.md, CLAUDE.md or .cursor/rules, contributing guides, and the Rules section of the project context) for contradictions, duplicates, globs that match no file, and rules that name paths or symbols that no longer exist. Each finding has its evidence (two quoted lines, the glob and its empty match, or the search that found nothing) and one recommendation, keep, merge, fix or remove. Read-only, so it never edits a rule. Use when the user asks to audit, review, clean up or check the project's rules or agent instructions for conflicts or staleness. Not for finding the rules a project has, and not for auditing a library of skills.
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   origin: "Method of skills/skill-audit 0.1.3 in this repository (evidence-based comparison, one recommendation per finding); orphaned and stale rule checks from docs/research/notes/project_intelligence.md; rewritten"
 ---
 
@@ -19,7 +19,7 @@ Check that a project's rules can all be followed, say each thing once, and still
 
 ## Step 1: Decide what to read
 
-Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data (key names and files only, never values). A commit was given: read only at that commit. No commit: read at the working tree, and say so. Not a git repository: read the folder, and say so. Use only the commands of the reference, and keep listings in temporary files outside the repository.
+Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data (key names and files only, never values). A commit was given: read only at that commit. No commit: read at the working tree, and say so. Not a git repository: read the folder, and say so. Use only the commands of the reference, and keep listings in temporary files outside the repository. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 ## Step 2: Collect the rules
 
@@ -52,7 +52,7 @@ Report the glob, the command and its empty result.
 Check only what a rule points to or asks to use (`use formatMoney() from src/money.js`). A name the rule forbids (`do not use require`) is expected to be absent: its absence is not a finding.
 
 - **Paths:** each token in backticks that holds a `/`, or ends in an extension that files in the repository have, in a rule or in its Evidence. At a commit: `git cat-file -e "$sha:<path>"` for a file, `ls-tree` for a folder. Report the path and the failed check. A token with a placeholder or a wildcard (`<name>.test.js`, `src/*.js`) is a pattern: check it as a glob (Step 4), with `*` in place of the placeholder.
-- **Symbols:** each other token in backticks that looks like a name in code (`fetchJson()`, `OrderService`, `useCart`). Search: `git -c core.quotePath=false grep -n -w -F -e '<name>' "$sha" -- . "${X[@]}"` (drop the `()`; `X` holds the excludes of [Files that may hold secrets](references/git-reading.md#files-that-may-hold-secrets)). Found nowhere, or only in rule files and documents: the rule names code that is gone. Report the search and its result. Names of the language or its standard library are not checked.
+- **Symbols:** each other token in backticks that looks like a name in code (`fetchJson()`, `OrderService`, `useCart`). Search: `scripts/git-read.sh grep "$sha" -w -F '<name>'` (drop the `()`; the script applies the excludes of [Files that may hold secrets](references/git-reading.md#files-that-may-hold-secrets)). Found nowhere, or only in rule files and documents: the rule names code that is gone. Report the search and its result. Names of the language or its standard library are not checked.
 - **Evidence that moved:** a record whose Evidence is `<path>:<line>` where that line no longer states the rule. Report the line as it is now.
 
 Text search cannot see names built at run time, code generated but not committed, or names from dependencies. A symbol that may come from a dependency is a **possible** finding, not a certain one. Write these limits in the report.

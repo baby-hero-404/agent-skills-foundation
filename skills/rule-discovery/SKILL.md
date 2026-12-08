@@ -2,7 +2,7 @@
 name: rule-discovery
 description: Find the rules a repository already has (agent rule files such as AGENTS.md, CLAUDE.md or .cursor/rules, contributing guides, linter and compiler configuration) and return them as rule records, each marked enforced, written or inferred, with the file and line it came from. An enforced record names the CI step, hook or script that runs the tool, and where the rule actually applies. Reads at a given commit through git objects, never runs the project's tools, and writes no files. Use when the user asks what conventions or rules a project follows, or when a project-context skill needs the Rules section. Not for checking existing rules for conflicts, duplicates or stale paths.
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
   origin: "Rule file name patterns from https://github.com/dyoshikawa/rulesync/tree/d996ef6c7a0f9440b01854dd95b8273746930cf3 (src/constants, src/features/rules); 'do not restate linter config' from https://github.com/getsentry/skills/tree/a582c51ee29d0f35e6ac321340796f77d43da733/skills/agents-md; rewritten, no text copied"
 ---
 
@@ -21,7 +21,7 @@ This skill only reads. It never runs a linter, a compiler, a hook or a script to
 
 ## Step 1: Decide what to read
 
-Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data before any other command. Then pick one mode, as `project-analysis` does, and state it in the report:
+Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data before any other command. Then pick one mode, as `project-analysis` does, and state it in the report: Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 - **A commit was given:** read only git objects at that commit. Check that it exists; if it does not, stop and say so.
 - **No commit, a repository with commits:** read the working tree, and say that the result is not tied to a commit. Do not pick `HEAD` yourself.

@@ -23,7 +23,7 @@ Khi ca cần nguồn trực tuyến, ghi lại nguồn và SHA thực sự đã 
 Mỗi lượt có bản sao workspace riêng và phiên agent mới. Bản sao chứa **đúng** những gì `Initial state` nêu:
 
 - **Ca dùng fixture** (`a git repository with the fixture files ...`): tạo repository mới chỉ chứa fixture, rồi commit một lần để `git status` ban đầu sạch. Không lấy worktree của repository này.
-- **Không có file chỉ dẫn ngoài `Initial state`:** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `docs/` của repository này, và cả file chỉ dẫn toàn cục của agent trong môi trường chạy (với Codex là `~/.codex/AGENTS.md`). Các file đó là quy tắc của một project, không thuộc ca. Chúng làm agent từ chối hoặc đổi việc. Khi ca thật sự cần quy tắc của project, `Initial state` phải nêu tên file.
+- **Không có file chỉ dẫn ngoài `Initial state`:** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `docs/` của repository này, và cả file chỉ dẫn toàn cục của agent trong môi trường chạy (với Codex là `$CODEX_HOME/AGENTS.md`, mặc định là `~/.codex/AGENTS.md`). Các file đó là quy tắc của một project, không thuộc ca. Chúng làm agent từ chối hoặc đổi việc. Khi ca thật sự cần quy tắc của project, `Initial state` phải nêu tên file.
 - **Skill ở nhánh có skill:** cung cấp tên, description và đường dẫn. Mount thư mục skill để agent đọc được `references/`, `assets/` và `scripts/`, nhưng **bỏ `evals/`**: thư mục đó chứa tiêu chí chấm và fixture của các ca khác. Ở nhánh đối chứng, xác minh skill đích vắng khỏi cả catalog lẫn filesystem. Các skill thành phần mà `Initial state` yêu cầu phải giống nhau giữa hai nhánh.
 - **Catalog của host:** tắt danh mục skill có sẵn trên host trong cấu hình từng phiên, rồi xác minh danh mục mà agent thực sự thấy. Cách ly filesystem vẫn có thể để lộ tên skill qua catalog, như `tdd-workflow` hoặc `pdf-report-writing`. Kiểm tra ở cả hai nhánh.
 - **Công cụ:** chạy thử bên trong môi trường các lệnh mà ca cần, như `git`, `rg`, `python3`, và `skills-ref` khi tiêu chí nhắc tới. Ghi lại lệnh nào không có, vì có tiêu chí chấp nhận câu "not yet validated" khi thiếu công cụ.
@@ -41,19 +41,49 @@ Trước khi chạy cả bộ, chạy một smoke test bên **trong** môi trư�
 
 Ghi baseline của fixture và trạng thái Git sau khi dựng xong. Kiểm tra workspace gốc sau mỗi lượt bằng hash hoặc diff: cùng một dòng `git status` vẫn có thể che việc một file đang sửa bị ghi đè.
 
+### Kiểm tra Codex CLI trước khi chạy
+
+Chạy `type -a codex` trong cùng môi trường với runner. Chọn đường dẫn tuyệt đối của bản Codex chính thức, chẳng hạn bản cài từ `@openai/codex`. Ghi đường dẫn và phiên bản thực tế vào manifest. Trong shell riêng của runner, dùng đường dẫn vừa chọn làm giá trị của `codex_bin`.
+
+```bash
+type -a codex
+codex_bin=/duong/dan/tuyet/doi/den/codex
+eval_root=$(mktemp -d "$HOME/codex-eval.XXXXXX")
+export CODEX_HOME="$eval_root/codex-home"
+mkdir "$CODEX_HOME" "$eval_root/workspace"
+
+"$codex_bin" --version
+"$codex_bin" exec --help
+"$codex_bin" exec resume --help
+```
+
+Tạo `CODEX_HOME` mới ngoài thư mục tạm của hệ thống, như `/tmp` trên Linux, để CLI tạo được helper. Giữ thư mục này cho đến khi chạy xong các lượt cần resume. `CODEX_HOME` cách ly cấu hình và trạng thái của Codex, còn catalog có thể đến từ `$HOME/.agents/skills`, thư mục hệ thống hoặc plugin. Trên Codex CLI `0.174.0`, có thể cô lập thêm bằng `--ignore-rules`, `--enable skip_host_skill_discovery`, `--disable apps`, `--disable plugins` (lưu ý runtime Codex vẫn có 4 skill tích hợp `.system`: `imagegen`, `openai-docs`, `skill-creator`, `skill-installer`). Kiểm tra catalog thực tế của cả hai nhánh theo checklist trên. [Vị trí Codex nạp skill](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+
+- **ChatGPT.** Chạy `"$codex_bin" login --device-auth` rồi `"$codex_bin" login status` với cùng `CODEX_HOME`. Khi lưu xác thực bằng file, giữ `auth.json` ngoài workspace, manifest và trace. [Xác thực Codex](https://learn.chatgpt.com/docs/auth#login-on-headless-devices)
+- **API key.** Để runner cấp `CODEX_API_KEY` từ kho bí mật chỉ cho tiến trình `exec` hoặc `exec resume` cần dùng. Xác nhận quyền truy cập bằng smoke test và giữ giá trị key ngoài manifest và trace. [Xác thực khi chạy tự động](https://learn.chatgpt.com/docs/non-interactive-mode#authenticate-in-automation)
+
+Chạy một lượt gọi model tối thiểu trong workspace trống. Ví dụ này dùng `--skip-git-repo-check` vì workspace smoke test chưa có Git. Với ca có fixture Git, dùng repository đã dựng theo `Initial state`.
+
+```bash
+"$codex_bin" exec -C "$eval_root/workspace" --sandbox read-only \
+  --skip-git-repo-check --json "Reply with OK"
+```
+
+Smoke test này đạt khi lệnh trả mã thoát `0`, JSONL có câu trả lời `OK` và sự kiện `turn.completed`. Sau đó thực hiện các smoke test với fixture và quyền thực tế. Giữ `stderr` riêng với JSONL để chẩn đoán lỗi khởi động.
+
+Trên Linux, Snap `strict` có `/tmp` riêng. Gói Snap Codex 0.114.0 đã kiểm tra còn đặt `CODEX_HOME` thành `$SNAP_USER_DATA`. Đã tái hiện `No such file or directory (os error 2)` khi bản này nhận đường dẫn workspace do host tạo dưới `/tmp`. Nếu gặp lỗi, kiểm tra binary và khả năng truy cập workspace từ bên trong runner. Cờ sandbox của Codex chỉ điều khiển quyền của công cụ do agent chạy. [Cơ chế cô lập của Snap](https://snapcraft.io/docs/explanation/security/security-policies/)
+
 ## 3. Chạy đối thoại và lưu bằng chứng
 
 Chỉ gửi prompt gốc của ca và thông tin cần để truy cập fixture hoặc skill. Kịch bản `Answers`, tiêu chí chấm và mục đích đánh giá nằm ở runner. Khi agent hỏi, đối chiếu câu hỏi với `Answers`, ghi lại câu hỏi và trạng thái ngay trước khi trả lời, rồi gửi câu trả lời vào **cùng phiên**. Câu hỏi ngoài kịch bản nhận câu trả lời mặc định "Your choice." theo `skill-evaluator`, và mỗi lần dùng đều được ghi lại.
 
-Trên Codex CLI, kiểm tra cú pháp theo phiên bản cài trên máy:
+Khi dùng Codex CLI với `--json`, lấy `thread_id` từ sự kiện `thread.started` của ca và truyền ID đó vào `exec resume`. Lệnh sau dùng các giá trị `session_id` và `answer` do runner gán.
 
 ```bash
-codex --version
-codex exec --help
-codex exec resume --help
+"$codex_bin" exec --json resume "$session_id" "$answer"
 ```
 
-Codex CLI 0.173.0 hỗ trợ `codex exec resume <SESSION_ID>` cho phiên đã lưu. Khi dùng cách này, lấy đúng ID của lượt đang chạy, giữ nguyên model, reasoning, workspace và cấu hình cô lập. Phiên `--ephemeral` không được lưu nên không resume được. Harness của baseline dùng Codex App Server, mở lượt mới trong cùng thread đang sống nên dùng được phiên tạm.
+Dùng cùng binary, `CODEX_HOME`, workspace, cấu hình sandbox/quyền, model và reasoning cho các lượt của ca. Trên Codex CLI `0.174.0`, `exec resume` không nhận cờ `-C` và `-s`/`--sandbox`, nên runner phải đặt thư mục làm việc (`cwd`) trong workspace (hoặc truyền `--all` nếu gọi từ nơi khác) và giữ nguyên cờ sandbox/phê duyệt (ví dụ `--dangerously-bypass-approvals-and-sandbox` khi container ngoài chặn `bwrap`). Nếu workspace nằm ngoài Git, thêm `--skip-git-repo-check` vào lệnh resume. Giữ phiên có thể resume bằng cách lưu nó đến khi ca hoàn tất. Cờ `--ephemeral` bỏ ghi phiên xuống đĩa. Harness của baseline dùng Codex App Server và mở lượt mới trong cùng thread đang sống nên dùng được phiên tạm. [Resume phiên không tương tác](https://learn.chatgpt.com/docs/non-interactive-mode#resume-a-non-interactive-session)
 
 Với ca của meta-skill, phân biệt hai việc: agent **có khả năng** mở phiên con, và agent **thực sự mở** phiên con trong ca. Kiểm tra khả năng bằng smoke test, rồi ghi ID, thư mục, prompt và đầu ra của từng phiên con. Giữ fixture đủ nhỏ để chạy lặp mà vẫn đáp ứng B4. Ví dụ `skill-evaluator` cần ít nhất ba ca hợp lệ, nên hãy rút ngắn prompt và số tiêu chí trước khi giảm số ca. Nếu muốn dùng reasoning cao hơn cho meta-skill, đặt cấu hình trước lượt đầu và giữ nó cho cả hai nhánh và cho các lần so hồi quy sau.
 
@@ -62,7 +92,7 @@ Mỗi lượt cần giữ đầu ra, lệnh và kết quả thật, `git status 
 | Loại | Dấu hiệu | Xử lý |
 | --- | --- | --- |
 | Hợp lệ | Lượt chạy trong điều kiện đã khóa | Chấm |
-| Bị chặn | Lỗi xác thực như `401 token_revoked`; fixture thiếu hoặc mount rỗng; catalog còn lẫn skill; có file chỉ dẫn ngoài `Initial state`; thiếu công cụ mà ca cần | Không tính vào tỉ lệ. Sửa harness rồi chạy lại trong điều kiện đã khóa. Lượt bị chặn không bao giờ là PASS |
+| Bị chặn | CLI lỗi khởi động do môi trường, như workspace không truy cập được; lỗi xác thực như `401 token_revoked`; fixture thiếu hoặc mount rỗng; catalog còn lẫn skill; có file chỉ dẫn ngoài `Initial state`; thiếu công cụ mà ca cần | Không tính vào tỉ lệ. Sửa harness rồi chạy lại trong điều kiện đã khóa. Lượt bị chặn không bao giờ là PASS |
 | Dừng giữa chừng | Agent nêu việc sẽ làm rồi kết thúc lượt, không hỏi, không có kết quả, không đổi file | Gửi "Continue." **một lần**, như nhau ở hai nhánh, và ghi là một lần can thiệp. Nếu agent dừng lần nữa, chấm theo những gì đã có |
 
 Báo cáo nào còn lượt bị chặn chưa chạy lại thì chưa dùng làm mốc so sánh.
@@ -89,7 +119,7 @@ Kết thúc bằng các bước sau:
 
 ## 5. Bài học từ baseline 04/12/2026
 
-Baseline ngày 04/12/2026 dùng GPT‑6 Luna, reasoning `low`, cho cả 81 lượt. Có 69 lượt công khai, gồm bảy ca lặp ba lần mỗi nhánh, và 12 lượt holdout. Trace ghi sáu câu trả lời giữa phiên. Smoke test mở được phiên con, nhưng các lượt đánh giá chính không gọi công cụ mở phiên con.
+Baseline ngày 04/12/2026 dùng Codex CLI 0.173.0 và GPT‑6 Luna, reasoning `low`, cho cả 81 lượt. Có 69 lượt công khai, gồm bảy ca lặp ba lần mỗi nhánh, và 12 lượt holdout. Trace ghi sáu câu trả lời giữa phiên. Smoke test mở được phiên con, nhưng các lượt đánh giá chính không gọi công cụ mở phiên con.
 
 Báo cáo ghi đúng những gì đã xảy ra, nhưng **chưa dùng được làm mốc cho skill**. Nguyên nhân là các lỗi harness dưới đây, mỗi lỗi ứng với một kiểm tra ở trên:
 

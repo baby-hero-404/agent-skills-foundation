@@ -4,7 +4,7 @@
 | --- | --- |
 | Purpose | Supports [VISION](../../docs/VISION.md) section 2 (Layer 1, “standards for writing skills”), section 3 (`core/standards/skill-standard.md`), and section 5 (the success criterion “evolve with new Agent Skills standards”). |
 | Source | [Agent Skills Specification](https://agentskills.io/specification), accessed 2026-12-03 |
-| Status | **Approved** (2026-12-03) |
+| Status | **Approved** (2026-12-03; B7 approved 2026-12-08) |
 
 The standard has two parts.
 
@@ -72,6 +72,7 @@ Move lengthy material into `references/`.
 | B4 | **Provide at least three test cases per skill**, in `evals/cases.md` inside the skill folder, in the [test case format](#b4-test-case-format). At least one case should trigger the skill and at least one should not. Every case has an initial state, a prompt and criteria for the expected output. | Layer 1 includes validation and evaluation. The core aim is to develop “high-quality skills.” |
 | B5 | **Write skills in English.** This includes the frontmatter, the body of `SKILL.md`, and bundled resources. Foundation development documentation in `docs/` is written in Vietnamese. | Section 5 calls for reuse across users and agents. |
 | B6 | **Every skill must pass `skills-ref validate`**, the specification’s official validation tool. Before installing the tool, review its version, license, and source as you would for any dependency. Install it in an isolated environment. [skills-ref](https://github.com/agentskills/agentskills/tree/main/skills-ref) | Part A adopts the specification as the standard. The tool automates the conformance check. |
+| B7 | **Put deterministic steps in `scripts/`.** A step whose result must be exact (checksums, locks, parsing, pattern matching, writing several files in order) is a script in `scripts/`, run with one command. `SKILL.md` and `references/` say which command to run and what each exit status means; they hold no code for the agent to type again, and a code sample in Markdown is at most two lines. See [B7. Scripts](#b7-scripts). | Layer 1 aims at “high-quality skills”: an agent that retypes code from Markdown needs many more shell calls and tokens, skips steps, and can carry a hidden bug (2026-12-08 evaluation of the Memory & Knowledge skills). |
 
 ### B4. Test case format
 
@@ -104,6 +105,14 @@ Evaluation reports are not part of the skill. They are saved at `evals/<skill-na
 
 See the [skill evaluation guide](../../docs/guides/skill-evaluation.md) for preparing a baseline, running isolated comparisons, and recording evidence.
 
+### B7. Scripts
+
+- A script reads and writes only the paths it is given, never uses the network, and needs nothing beyond the tools it names at its top (for example bash, coreutils and git). Adding any other dependency follows the review in B6.
+- A script shared by several skills has one source copy; every other copy is identical, checked with `sha256sum`. The source skill says where the copies are.
+- Every script has tests of its success and failure paths, in `evals/` of the skill that holds the source copy, runnable with one command. They run in a temporary folder.
+- Templates of file formats (frontmatter, a table to fill in, a journal form) are not code and may be longer.
+- The skill says what to do when the script is missing or fails to run (report it and stop), and never asks the agent to redo the script's steps by hand.
+
 ## Checklist
 
 Use this checklist when creating or reviewing a skill. In the future, `skill-creator` and `rule-enforcement` will automate these checks.
@@ -118,6 +127,7 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 - [ ] `evals/cases.md` has at least three cases in the B4 format, including a should-trigger case and a near-miss should-not-trigger case.
 - [ ] The skill is written in English (B5).
 - [ ] `skills-ref validate <skill-directory>` runs without errors (B6).
+- [ ] Deterministic steps are scripts in `scripts/`, with tests; no code block in `SKILL.md` or `references/` longer than two lines for the agent to retype; shared copies are identical (B7).
 
 ### Using `skills-ref`
 
@@ -136,4 +146,5 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 | --- | --- |
 | What language should skills use? | English (B5). |
 | Should skills use `skills-ref validate`? | Yes (B6). Reviewed and installed in step 6b; see [Using `skills-ref`](#using-skills-ref). |
+| Should deterministic steps be scripts (B7)? | Yes, approved 2026-12-08, after the evaluation of the Memory & Knowledge skills; first applied in `skills/memory-management/scripts/store.sh`. |
 | What format should test cases use (B4)? | The format proposed in `docs/research/skill-evaluator-comparison.md` (approved 2026-12-04). The wording of [B4. Test case format](#b4-test-case-format) was approved on 2026-12-04. |

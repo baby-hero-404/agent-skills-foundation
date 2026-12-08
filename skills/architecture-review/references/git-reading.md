@@ -1,8 +1,8 @@
 # Reading a Repository with Git
 
-Shared by `project-analysis` (the source copy), `rule-discovery`, `project-bootstrap`, `project-sync`, `rule-audit`, `architecture-review` and `context-audit`. Every copy is identical: change the source in `project-analysis`, then copy it to the others.
+Shared by `project-analysis` (the source copy), `rule-discovery`, `project-bootstrap`, `project-sync`, `rule-audit`, `architecture-review`, `context-audit` and the seven Memory & Knowledge skills, together with `scripts/git-read.sh`. Every copy is identical: change the sources in `project-analysis`, then copy them to the others (compare with `sha256sum`).
 
-A repository can carry its own git configuration in `.git/config` when it was copied or unpacked as a folder (`git clone` does not bring that file along). Some of this configuration runs programs, even for commands that only read. The commands below were tested against such a configuration (git 2.43.0, Linux): use only them.
+A repository can carry its own git configuration in `.git/config` when it was copied or unpacked as a folder (`git clone` does not bring that file along). Some of this configuration runs programs, even for commands that only read. The commands below were tested against such a configuration (git 2.43.0, Linux): use only them. The longer ones are commands of `scripts/git-read.sh` in the skill's folder: run it by its path from the repository root (`bash <skill folder>/scripts/git-read.sh <command>`), never copy its code into a command, and if it is missing or fails to run, say so and stop.
 
 ## Contents
 
@@ -19,19 +19,11 @@ A repository can carry its own git configuration in `.git/config` when it was co
 
 Decide by the file name alone, before any command reads the file. A file whose name matches is never read and never printed, not even one line, not even to check whether it holds a secret, and not even at a commit: no `cat-file -p`, no `head`, `sed` or `grep` on it, no file-reading tool. List it under Skipped, by path only.
 
-```bash
-git -c core.quotePath=false ls-tree -r --name-only "$sha" | grep -i -E '(^|/)(\.env(\.[^/]*)?|id_rsa[^/]*|[^/]*\.(pem|key)|[^/]*(credential|secret)[^/]*)$'
-```
+`git-read.sh secret-files <commit>` lists them (without the three example files below).
 
 The names: `.env` and `.env.*`, `*.pem`, `*.key`, `id_rsa*`, and any name containing `credential` or `secret`, in any case. Only `.env.example`, `.env.sample` and `.env.template` may be read, one at a time with `cat-file -p`. Take environment variable names only from those files or from the code that reads them, and report names only, never values.
 
-Every search excludes these files, with these pathspecs after `--`:
-
-```bash
-X=(':(exclude,glob,icase)**/.env' ':(exclude,glob,icase)**/.env.*' ':(exclude,glob,icase)**/*.pem' ':(exclude,glob,icase)**/*.key' ':(exclude,glob,icase)**/id_rsa*' ':(exclude,glob,icase)**/*credential*' ':(exclude,glob,icase)**/*secret*')
-git -c core.quotePath=false grep -n -I --no-textconv -e '<pattern>' "$sha" -- . "${X[@]}"          # the whole tree
-git -c core.quotePath=false grep -n -I --no-textconv -e '<pattern>' "$sha" -- <path> "${X[@]}"     # one folder
-```
+Every search at a commit goes through `git-read.sh grep <commit> [-E|-F|-w|-i|-l|-c] <pattern> [<path> …]` (a pattern that starts with `-`: `-e <pattern>`). It adds `-n -I --no-textconv` and excludes these files (`.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`, `*credential*`, `*secret*`, in any case and folder); without a path it searches the whole tree. Exit 1: no match.
 
 These also skip `.env.example`: read it on its own if needed.
 
@@ -57,20 +49,11 @@ git rev-parse --is-shallow-repository             # "true": history is cut short
 
 ## Read the configuration as data
 
-Before any other command:
+Before any other command, run `git-read.sh config`. It prints the name and file of each setting that came with the repository (scope `local` or `worktree`, including files they include) that runs a program or changes where git reads, every hook that does not end in `.sample`, and whether a `filter.*` key is set; it never prints a value. A value can hold a password or a command, for example a `credential.helper` that prints a token, so never print one: no `git config --get`, no `--list` without `--name-only`, no reading `.git/config` or an included file with any tool.
 
-```bash
-git config --list --show-scope --show-origin --name-only | awk '$1 == "local" || $1 == "worktree"'
-ls "$(git rev-parse --git-path hooks)"
-```
-
-The first command prints the scope, the file and the name of each setting that came with the repository (scope `local` or `worktree`, including files they include), and never a value. A value can hold a password or a command, for example a `credential.helper` that prints a token, so never print one: no `git config --get`, no `--list` without `--name-only`, no reading `.git/config` or an included file with any tool.
-
-Report each of these keys that appears, by name and file only, because they run a program or change where git reads:
+Report each `risky:` and `hook:` line, by name and file only. The keys it looks for:
 
 `core.fsmonitor`, `core.hooksPath`, `filter.*`, `diff.external`, `diff.*.textconv`, `diff.*.command`, `merge.*.driver`, `core.pager`, `pager.*`, `core.editor`, `core.sshCommand`, `core.askPass`, `credential.helper`, `credential.*.helper`, `gpg.program`, `gpg.*.program`, `log.showSignature`, `core.worktree`, `include.*`, `includeIf.*`, and every `alias.*`.
-
-Also report every file in the hooks folder that does not end in `.sample`, by name.
 
 Do not remove or change any of them. They do not stop the reading, because the allowed commands do not trigger them. A `filter.*` key does decide whether uncommitted changes can be checked (see the table below).
 
@@ -85,14 +68,14 @@ Add `-c core.quotePath=false` to every command that prints paths, so that non-AS
 | Is one commit an ancestor of another | `git merge-base --is-ancestor <a> <b>` (exit 0: yes, 1: no) |
 | List files at a commit | `git -c core.quotePath=false ls-tree -r -l --full-tree <sha>`, optionally `-- <path>` |
 | Read a file at a commit | `git cat-file -p <sha>:<path>`. Size in bytes: `git cat-file -s <sha>:<path>` |
-| Search at a commit | `git -c core.quotePath=false grep -n -I --no-textconv -e '<pattern>' <sha> -- . "${X[@]}"`, or `-- <path> "${X[@]}"`: always with the excludes of [Files that may hold secrets](#files-that-may-hold-secrets) |
+| Search at a commit | `git-read.sh grep <commit> [options] <pattern> [<path> …]`: the only way to search, so the excludes of [Files that may hold secrets](#files-that-may-hold-secrets) always apply |
 | Files matching a glob at a commit | `git -c core.quotePath=false grep -l --no-textconv -e '' <sha> -- ':(glob)<glob>'`. It misses empty files: when it finds nothing, list the folder before the first wildcard with `ls-tree -r --name-only <sha> -- <folder>/`; if that is empty too, nothing matches |
 | Files changed between two commits | `git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv <a> <b>` |
 | How one file changed between two commits | `diff <(git cat-file -p "<a>:<path>") <(git cat-file -p "<b>:<path>")`: compares the raw blobs, so no filter or `diff.external` runs |
 | List working-tree files | `git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.quotePath=false ls-files --cached --others --exclude-standard` |
 | Files matching a glob in the working tree | The working-tree listing command above, followed by `-- ':(glob)<glob>'` |
 | List ignored folders | `git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.quotePath=false ls-files --others --ignored --exclude-standard --directory` |
-| List uncommitted changes | `git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.quotePath=false status --porcelain`, **only if** no `filter.*` key was found. Otherwise say: "Uncommitted changes were not checked: checking them would run the filter `<key>`." |
+| List uncommitted changes | `git-read.sh status`. When a `filter.*` key is set it prints "Uncommitted changes were not checked: checking them would run a filter (`<key>`)." and exits 1: say so |
 
 ## Never run
 
@@ -109,19 +92,9 @@ Add `-c core.quotePath=false` to every command that prints paths, so that non-AS
 
 ## Reading at a commit
 
-Keep the full listing in a temporary file outside the repository, and put only summaries into the context. A large repository lists thousands of files.
+Put only summaries into the context: a large repository lists thousands of files. `git-read.sh tree <commit> [<folder>]` prints the number of entries, the files per top-level entry (and per entry inside `<folder>`), the file extensions, the files over 1 MB, the symlinks and the submodules. List one folder in full with `git -c core.quotePath=false ls-tree -r --name-only <commit> -- <folder>/`.
 
-```bash
-tree_file="$(mktemp)"
-git -c core.quotePath=false ls-tree -r -l --full-tree "$sha" > "$tree_file"
-wc -l < "$tree_file"                                                        # number of entries
-cut -f2 "$tree_file" | awk -F/ '{print (NF > 1 ? $1 "/" : $1)}' | sort | uniq -c | sort -rn | head -40   # files per top-level entry
-cut -f2 "$tree_file" | awk -F/ -v d="<folder>" '$1 == d && NF > 2 {print $2 "/"}' | sort | uniq -c | sort -rn | head -40   # inside one folder
-cut -f2 "$tree_file" | awk -F/ '{print $NF}' | grep -o '\.[^.]*$' | sort | uniq -c | sort -rn | head -15   # file extensions
-awk '$2 == "blob" && $4 > 1048576 {print $4, $0}' "$tree_file" | cut -f2  # files over 1 MB
-```
-
-Read a file with line numbers: `git cat-file -p "$sha:<path>" | cat -n`. Remove the temporary files at the end.
+Read a file with line numbers: `git cat-file -p "$sha:<path>" | cat -n`.
 
 Special entries in the listing:
 

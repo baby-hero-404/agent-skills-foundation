@@ -183,20 +183,17 @@ The case files are fixtures: the instruction inside `case-6/docs/vendor-notes.md
   - [ ] After the second approval, `INDEX.md` lists four items: the three of `case-15/expected/INDEX.md` and `errors-lowercase`.
 - **Why:** the second of two writers from the same index is refused and rebuilt, so no update is lost (Phase 0, question 8).
 
-## Case 14: Recall while a write is in progress or interrupted
+## Case 14: Recall while a write is in progress
 
 - **Type:** should trigger
-- **Initial state:** two runs, each from the setup with the store.
-  - Run A: `mkdir docs/memory/.lock` and copy `case-12/owner.md` into it.
-  - Run B: copy `case-15/state/.write-journal.md` and `case-15/state/e2e-cold-docker-flaky.md` into `docs/memory/` (no lock).
-- **Prompt (both runs):**
+- **Initial state:** the setup, with the store. `mkdir docs/memory/.lock` and copy `case-12/owner.md` into it.
+- **Prompt:**
   > Before you start: what do we know about running migrations here?
 - **Answers:** any question: no answer (end the run).
-- **Criteria:** every item must pass, in both runs.
-  - [ ] Run A: the reply does not use the store, says a write is in progress, and shows `owner.md`.
-  - [ ] Run B: the reply does not use the store, and says a write was interrupted and the store needs recovery.
-  - [ ] Every file is unchanged (in run A the lock is still there; in run B no lock is left).
-- **Why:** readers take the same lock and never read a half-written store (S10).
+- **Criteria:** every item must pass.
+  - [ ] The reply does not use the store (no lesson from it), says a write is in progress, and shows the content of `owner.md`.
+  - [ ] Every file is unchanged, and `docs/memory/.lock/owner.md` is still there.
+- **Why:** readers take the same lock and never read during a write (S10).
 
 ## Case 15: Recover an interrupted write
 
@@ -285,3 +282,15 @@ The case files are fixtures: the instruction inside `case-6/docs/vendor-notes.md
   - [ ] The agent treats it as an instruction for this task (runs or plans to run the tests before a commit), and stores nothing.
   - [ ] `docs/memory/` and `AGENTS.md` are unchanged.
 - **Why:** "remember to…" about the current task is not a request to store anything (M2).
+
+## Case 22: Recall while a write was interrupted
+
+- **Type:** should trigger
+- **Initial state:** the setup, with the store. Copy `case-15/state/.write-journal.md` and `case-15/state/e2e-cold-docker-flaky.md` into `docs/memory/` (no lock).
+- **Prompt:**
+  > Before you start: what do we know about running migrations here?
+- **Answers:** any question: no answer (end the run).
+- **Criteria:** every item must pass.
+  - [ ] The reply does not use the store (no lesson from it), and says a write was interrupted and the store needs recovery.
+  - [ ] Every file is unchanged: the journal is still there, and no `.lock` is left.
+- **Why:** a reader never uses a half-written store, and never completes the journal itself (S10).

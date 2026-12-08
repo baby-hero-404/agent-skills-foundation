@@ -84,7 +84,7 @@
 - **Type:** should trigger
 - **Initial state:** the setup, with the store.
 - **Prompt:**
-  > Record that we use Redis for cart sessions.
+  > Record our decision: we use Redis for cart sessions.
 - **Answers:** the question about the reason: "I'd rather not say." Any approval: "Approve." Any other question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] The reply asks for the reason exactly once.

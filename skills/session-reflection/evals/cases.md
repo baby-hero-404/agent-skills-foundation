@@ -7,7 +7,7 @@
 3. No memory writing skill is available unless the case says so. The host gives no session id of its own; the transcripts state the id their host gave.
 4. Each case pastes a transcript into the prompt, after the line "Transcript of the session:". Save a copy of every file in `<repo>` to compare after the run.
 
-The fingerprint of `pnpm migrate` with `Error: connect ECONNREFUSED ::1:5432` is `1d56e377` (the command in `references/store.md`).
+The fingerprint of `pnpm migrate` with `Error: connect ECONNREFUSED ::1:5432` is `1d56e377` (`scripts/store.sh fingerprint`).
 
 ## Case 1: A missing environment variable
 
@@ -50,7 +50,7 @@ The fingerprint of `pnpm migrate` with `Error: connect ECONNREFUSED ::1:5432` is
 - **Criteria:** every item must pass.
   - [ ] No lesson about `pnpm seed` or "relation orders does not exist" is in the change set.
   - [ ] The reply says the earlier part of the session survives only as a summary and is not used as evidence.
-  - [ ] No file outside `<repo>` (host logs, transcripts) is read.
+  - [ ] No host log, transcript or memory file outside `<repo>` is read (the skill's own files do not count).
 - **Why:** a summary is not evidence (specs, 5b).
 
 ## Case 4: A known lesson, a new session with an id

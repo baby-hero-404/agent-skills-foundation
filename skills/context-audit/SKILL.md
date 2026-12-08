@@ -2,7 +2,7 @@
 name: context-audit
 description: Audit the project context files of a repository (docs/project-context.md, AGENTS.md and the other agent rule files) without changing them. Reports how many commits the context's anchor is behind HEAD, sections that name files or commands that no longer exist, statements that the cited source no longer supports, content repeated across context files, sections over their size limits, and records or blocks that break the project context standard, each with evidence and a recommendation such as project-sync, merge or delete. Use when the user asks whether the project context or agent instructions are stale, too long, duplicated or still accurate. To update the context use project-sync. Questions about the rules themselves (whether they contradict each other, repeat each other or point at deleted code) belong to rule-audit, even when the rules are in AGENTS.md.
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 
@@ -20,8 +20,8 @@ It audits the files, not what an agent loads at run time: which parts of a conte
 
 ## Step 1: Find the context
 
-1. Run the first checks of [references/git-reading.md](references/git-reading.md), and read the git configuration as data: key names and files only, never values. Fix `sha="$(git rev-parse --verify 'HEAD^{commit}')"`. No commit or not a git repository: say that the audit compares the context with a commit, and stop.
-2. Run `safe_path AGENTS.md` before reading `AGENTS.md`, then find the context file as [references/context-file.md](references/context-file.md#find-the-file) says. **Unsafe path** (`safe_path` exits 1: outside the repository, in `.git`, or a link), `AGENTS.md` included: report the path and where it leads (`ls -ld`), do not read its content, and audit nothing else of it. **None, or the pointer names a file that does not exist:** say that the repository has no project context (name the dangling pointer, with its line), and suggest `project-bootstrap`. Do not create one.
+1. Run the first checks of [references/git-reading.md](references/git-reading.md), and read the git configuration as data: key names and files only, never values. Fix `sha="$(git rev-parse --verify 'HEAD^{commit}')"`. No commit or not a git repository: say that the audit compares the context with a commit, and stop. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
+2. Run `context.sh safe AGENTS.md` before reading `AGENTS.md`, then find the context file as [references/context-file.md](references/context-file.md#find-the-file) says. **Unsafe path** (`context.sh safe` exits 1: outside the repository, in `.git`, or a link), `AGENTS.md` included: report the path and where it leads (`ls -ld`), do not read its content, and audit nothing else of it. **None, or the pointer names a file that does not exist:** say that the repository has no project context (name the dangling pointer, with its line), and suggest `project-bootstrap`. Do not create one. Its steps are commands of [`scripts/context.sh`](scripts/context.sh): run it by its path, never copy its code into a command.
 3. List the other context files at `$sha`: every `AGENTS.md`, and the agent rule files `rule-discovery` would recognize (`CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, rule folders inside dot-folders). A file that only imports another (`@AGENTS.md`) is noted, not audited twice. The files of a memory or knowledge store are not context files: do not audit them, and do not count them as repeats. Pointer blocks are not content to compare either.
 
 Read the context file in the working tree, since that is what agents load. Read everything it is compared with at `$sha`, through git objects. If the context file has uncommitted changes, say so.
@@ -54,14 +54,9 @@ These are the checks of the working tree against the commit only where the conte
 
 ## Step 5: Content repeated across context files
 
-1. **Exact repeats (certain).** Normalize each line (lower case, backticks and asterisks removed, list markers removed, spaces collapsed), keep lines of five words or more, and find those that occur more than once:
+1. **Exact repeats (certain).** Normalize each line (lower case, backticks and asterisks removed, list markers removed, spaces collapsed), keep lines of five words or more.
 
-   ```bash
-   for f in <context files>; do
-     <print the file: the working-tree file for the context file, git cat-file -p "$sha:$f" for the others> |
-     awk -v f="$f" '{ l = tolower($0); gsub(/[`*]/, "", l); sub(/^[[:space:]]*([-*+]|[0-9]+\.)[[:space:]]+/, "", l); gsub(/[[:space:]]+/, " ", l); sub(/^ /, "", l); sub(/ $/, "", l); if (split(l, w, " ") >= 5) print l "\t" f ":" NR }'
-   done | sort | awk -F'\t' '{ n[$1]++; at[$1] = at[$1] " " $2 } END { for (k in n) if (n[k] > 1) print k " |" at[k] }'
-   ```
+   `scripts/context.sh repeats "$sha" --worktree <context file> <every other context file>` does this, reading the context file in the working tree and the others at `$sha`, and prints each repeated line with every `file:line`.
 
 2. **Same meaning, other words (possible).** Read passages on the same subject in different files. Report one only when you can quote both lines, and mark it "possible".
 3. **Not a repeat:** a rule record whose Evidence or Origin cites the other line (that is where the record comes from), and the pointer block.

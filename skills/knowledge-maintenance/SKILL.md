@@ -2,7 +2,7 @@
 name: knowledge-maintenance
 description: Keep a knowledge store current with its sources. Finds the items whose source file changed, was renamed or was deleted since the item was recorded (git for files in the repository, checksums for others), re-reads the quoted lines, and returns a change set for the knowledge writer that updates items still true and supersedes items whose source now says otherwise, quoting both sides. At most 20 items per run; never writes a file and never guesses about a deleted source. Use when the user asks to update, refresh or maintain the stored knowledge, asks which knowledge is out of date, or after validation found changed sources. Not for the project context (project-sync).
 metadata:
-  version: "0.1.0"
+  version: "0.1.4"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 7); ideas from ERRAND (arXiv 2609.29545), Graphiti edge invalidation (736cc2a) and github/awesome-copilot docs-sync-audit (8d5f0a6); no text copied"
 ---
 
@@ -10,20 +10,24 @@ metadata:
 
 Check stored knowledge against the sources it cites, cheaply first and deeply only where something changed, and propose the smallest change set that brings the store back in line. Knowledge keeps its history: an item whose source now says something else is superseded, never edited into the opposite. This skill writes nothing; a knowledge writing skill (for example `knowledge-management`) asks the user row by row and writes.
 
-[references/store.md](references/store.md) holds the item format, the change set format and how to check each source form. [references/git-reading.md](references/git-reading.md) holds the safe git commands. Use only those.
+**References.** Before Step 1, read these sections, and only these, in one command; never open a whole reference file:
+
+`bash <this skill's folder>/scripts/store.sh read "store-core#The store script" "store-core#Project stores" "store-core#Items and the index" "store-core#Change sets" "store-core#Checks before writing" "store-core#Secrets and instruction-like lines" "store-core#Reading a store" "store-evidence#Sources and checking them again" "git-reading#Files that may hold secrets" "git-reading#First checks" "git-reading#Read the configuration as data" "git-reading#Allowed commands" "git-reading#Never run" "git-reading#A folder that is not a git repository" "git-reading#Reading at a commit"`
+
+Read more the same way only when the run needs it: `"store-core#The personal store"` (a personal store). Links into `references/` below point into these sections. [`scripts/store.sh`](scripts/store.sh) does the mechanical steps (the table in [The store script](references/store-core.md#the-store-script)); never copy its code into a command. Use only the git commands the `git-reading` sections allow.
 
 ## When not to use
 
-- The project context (`docs/project-context.md`) is stale after code changes: use `project-sync`. That skill rewrites context sections from the code; this one checks knowledge items against the sources they cite.
+- The project context (`docs/project-context.md`) is stale after code changes: use `project-sync`. That skill rewrites context sections from the code; this one checks knowledge items against the sources they cite. Say so, name that skill, and stop: do not create or edit the project context in this run, even if the user then says "your choice".
 - Only a report on whether items still hold, without proposed changes: use `knowledge-validation`.
 - Lessons and preferences: use `memory-consolidation`.
 - Recording a new decision: use `knowledge-management`.
 
 ## Step 1: Read the store
 
-- Find it ([Finding the stores](references/store.md#finding-the-stores)); project by default, personal when the user names it.
-- [Reading a store](references/store.md#reading-a-store): busy or interrupted means stop and report. Copy the index and the `active` items to a temporary folder outside the repository, release the lock, and work on the copies. `superseded` items are history and are not checked.
-- Run the [git-reading.md](references/git-reading.md) first checks before any git command.
+- Find it ([Finding the stores](references/store-core.md#finding-the-stores)); project by default, personal when the user names it.
+- [Reading a store](references/store-core.md#reading-a-store): busy or interrupted means stop and report. `store.sh snapshot` copies the store to a new folder outside the repository and releases the lock; work on the copies. `superseded` items are history and are not checked.
+- Run the [git-reading.md](references/git-reading.md) first checks before any git command. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 ## Step 2: Find the changed sources (all active items, cheap)
 
@@ -32,7 +36,7 @@ For every source of every `active` item, without reading file contents:
 | Source | Check | Result |
 | --- | --- | --- |
 | `file <path>:<line>@<commit>` | `git rev-parse --verify --quiet '<commit>^{commit}'`, then `git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv <commit> HEAD -- <path>` (for a rename, without `-- <path>`, and look for the `R` line naming `<path>`) | No line: unchanged. `M`: changed. `R<n> <path> <new>`: renamed. `D`: deleted. Commit gone: changed, compare with `HEAD` only |
-| `file <path>:<line> sha256:<hex>` | `sum_of <path>` | Same: unchanged. Different: changed. `absent`: deleted |
+| `file <path>:<line> sha256:<hex>` | `store.sh sum <path>` | Same: unchanged. Different: changed. `absent`: deleted |
 | `conversation …`, URL | none | Cannot be checked: list for confirmation, with `verified` |
 
 ## Step 3: Re-read the changed ones (at most 20)
@@ -50,7 +54,7 @@ For each, before reading: check the path against the credential list and that it
 
 ## Step 4: Build and hand over
 
-- One change set ([Change sets](references/store.md#change-sets)), at most 20 rows, with a Base taken now. Run [Checks before writing](references/store.md#checks-before-writing) on every new or changed item.
+- One change set ([Change sets](references/store-core.md#change-sets)), at most 20 rows, with a Base taken now. Run [Checks before writing](references/store-core.md#checks-before-writing) on every new or changed item.
 - Show it (masked), with both quotes for every `supersede`. Say that a rejected `update` leaves the item to be checked again next run.
 - Offer to pass it to a knowledge writing skill; none available: say nothing was written.
 

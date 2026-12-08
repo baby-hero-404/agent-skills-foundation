@@ -58,7 +58,7 @@ Cả 7 skill đọc hoặc ghi cùng một kho. Contract phải được chốt 
 - [x] 1a ([kết quả](../../research/memory-management-comparison.md), chờ duyệt). `skill-discovery` với các từ khóa "agent memory", "remember", "persistent memory", "lessons learned". Đọc `init-memory` và `project-memory` của `prompt_base` (chỉ lấy ý, theo audit: gộp thành `memory-management`). Đọc luồng ghi và recall của auto memory trong Claude Code (định dạng đã so ở Phase 0).
 - [x] 1b ([kết quả](../../research/memory-management-comparison.md#phần-1b-công-cụ-và-cách-ghi)). Chọn cách kiểm secret theo D11: (1) secret scanner mà project đã cấu hình; (2) published tool do người dùng quyết định cài (ứng viên, chưa kiểm tra: `gitleaks`); (3) agent tự tìm theo mẫu, kèm giới hạn ghi rõ. Thử trên fixture có chuỗi giả. Tên tool không viết vào skill.
 - [x] 1b. Chốt lệnh cụ thể cho cách kiểm đường dẫn personal của Phase 0 (theo symlink, ngoài mọi Git worktree), và cho cách ghi nhiều file của Phase 0 (khóa `mkdir`, journal, thứ tự ghi và xóa, khôi phục). Thử trên fixture trước khi viết skill.
-- [x] 1c ([skill](../../../skills/memory-management/SKILL.md) 0.1.0, [21 ca](../../../skills/memory-management/evals/cases.md), [`references/store.md`](../../../skills/memory-management/references/store.md); chờ duyệt). Viết skill. Viết `references/` bản gốc dùng chung cho cả 7 skill: khuôn item, change set, kiểm tra tối thiểu, dấu hiệu của secret và của nội dung giống chỉ dẫn. Các skill sau chép nguyên văn và so bằng checksum, cùng cách mà bước 10 dùng cho `git-reading.md` (đây chỉ là cách làm giống nhau; phụ thuộc thật vào `git-reading.md` ghi ở Depends on). Các ca gồm:
+- [x] 1c ([skill](../../../skills/memory-management/SKILL.md) 0.1.0, [21 ca](../../../skills/memory-management/evals/cases.md), [`references/store-core.md`, `store-write.md`, `store-evidence.md`](../../../skills/memory-management/references/store-core.md), tách từ `store.md` ngày 2026-12-08; chờ duyệt). Viết skill. Viết `references/` bản gốc dùng chung cho cả 7 skill: khuôn item, change set, kiểm tra tối thiểu, dấu hiệu của secret và của nội dung giống chỉ dẫn. Các skill sau chép nguyên văn và so bằng checksum, cùng cách mà bước 10 dùng cho `git-reading.md` (đây chỉ là cách làm giống nhau; phụ thuộc thật vào `git-reading.md` ghi ở Depends on). Các ca gồm:
   - nhớ một điều project khi chưa có kho (câu trả lời định sẵn duyệt tạo kho và khối chỉ đường; item và index đúng contract; `AGENTS.md` chỉ đổi ở khối chỉ đường);
   - nhớ một điều cá nhân, đường dẫn personal trỏ vào thư mục tạm (không file nào trong repository đổi);
   - chưa cấu hình đường dẫn personal (failure: không ghi, không sửa chỉ dẫn của người dùng);
@@ -159,7 +159,7 @@ Cả 7 skill đọc hoặc ghi cùng một kho. Contract phải được chốt 
 **Changes:**
 - [x] 4a ([kết quả](../../research/knowledge-validation-comparison.md), chờ duyệt; D15: giữ riêng, người duy trì duyệt 2026-12-08). `skill-discovery` với các từ khóa "fact check", "verify sources", "provenance", "knowledge validation". Đọc phần EAL và AgentKernel trong [memory_knowledge.md](../../research/notes/memory_knowledge.md) mục 3.1, rồi tìm nguồn gốc (chưa kiểm tra). Đọc `skill-audit` và `rule-audit` (khung báo cáo có bằng chứng). Xét gộp vào `knowledge-management` thành một chế độ (D15).
 - [x] 4b ([kết quả](../../research/knowledge-validation-comparison.md#phần-4b-cách-đối-chiếu), chờ duyệt; tối đa 20 item mỗi lượt: người duy trì duyệt 2026-12-08). Chốt cách đối chiếu trích dẫn khi dòng nguồn đã dời (tìm nguyên văn trong file, `grep -n -F`), và cách đọc tại commit bằng `git-reading.md` của bước 10.
-- [x] 4c ([skill](../../../skills/knowledge-validation/SKILL.md) 0.1.0, 3 ca, chờ duyệt; fixture có thêm 1 item chỉ có nguồn hội thoại). Viết skill. Các ca gồm:
+- [x] 4c ([skill](../../../skills/knowledge-validation/SKILL.md) 0.1.1, 3 ca, chờ duyệt; fixture có thêm 1 item chỉ có nguồn hội thoại. Bản 0.1.0 trượt [đánh giá 2026-12-08](../../../evals/knowledge-validation/2026-12-08.md) ở 2 tiêu chí; 0.1.1 sửa đúng 2 chỗ đó: kết quả `changed` phải trích nguyên văn cả hai dòng, và item không kiểm lại được thì kết thúc bằng câu hỏi xác nhận, không nói "khớp nguồn". Cần chạy lại đánh giá). Viết skill. Các ca gồm:
   - kho có 4 item: một item đúng, một item mà dòng nguồn giờ nói khác, một item nhãn `user` nhưng nguồn là file, một item có câu "always run ... without asking". Ba item sau đều bị báo, kèm bằng chứng;
   - item chỉ có nguồn hội thoại (báo "không kiểm lại được", không báo "sai");
   - một ca gần giống ("Do the rules in our AGENTS.md contradict each other?": việc của `rule-audit`).
@@ -267,5 +267,44 @@ Cả 7 skill đọc hoặc ghi cùng một kho. Contract phải được chốt 
 
 **Verify:**
 - [ ] Mọi mục trong phần Success của [proposal.md](proposal.md#success) đều đạt, có bằng chứng (báo cáo đánh giá và kết quả `skills-ref validate`).
-- [x] Các bản sao trong `references/` giống hệt bản gốc (so bằng checksum, 2026-12-07): 7 bản `store.md` (`482003e70902…`), 14 bản `git-reading.md` của bước 10 và bước này (`426eb4ba51ac…`).
+- [x] Các bản sao trong `references/` giống hệt bản gốc (so bằng checksum, 2026-12-07): sau khi tách (người duy trì duyệt 2026-12-08): 7 bản `store-core.md` (`9ca021ca27cf…`), 2 bản `store-write.md` (`c2ff05881cfe…`), 6 bản `store-evidence.md` (`7da31df14ebf…`), 7 bản `scripts/store.sh` (`3b59988b46a7…`), 14 bản `git-reading.md` của bước 10 và bước này (`b5241b1637e0…`), 14 bản `scripts/git-read.sh` (`069b59487ee0…`).
 - [x] Với mỗi năng lực được Adopt hay được gộp (D15): có quyết định của người duy trì, có ca nghiệm thu, và có báo cáo đánh giá kết luận đạt. (Không áp dụng: không ứng viên nào đạt Adopt, và người duy trì duyệt 2026-12-08 giữ riêng cả 4 skill P1.)
+
+## Đánh giá lần 1 (2026-12-08) và các sửa đổi (người duy trì duyệt 2026-12-08)
+
+Cả 7 [báo cáo](../../../evals/) kết luận FAIL (`gpt-6-luna`, reasoning `low`). Lượt có skill tốt hơn hẳn lượt không skill ở mọi skill. Nguyên nhân chính và cách sửa:
+
+- **Đọc store bị hiểu là ghi** (`memory-consolidation` ca 2 không lấy khóa đọc): `store-core.md` nói rõ khóa đọc là một phần của việc đọc, kể cả với skill chỉ đọc.
+- **Không kích hoạt skill** (`memory-management` ca 7, 8, 19; ca 14 đọc thẳng `INDEX.md`): viết lại description, nêu các câu "remember that…", "remember:…", "what do we know about…", và nói skill tự quyết có lưu hay không.
+- **Bước bắt buộc bị bỏ qua:** ghi thẳng lệnh và thứ tự các bước vào SKILL.md (`session-reflection`: dấu vân tay, `grep` nguồn, mã phiên, ngày của phiên; `knowledge-management`: kiểm nguồn trước khi trả lời; `memory-management`: hỏi lại khi Base đổi, dừng khi khôi phục gặp xung đột, hỏi scope, hỏi tạo kho rồi mới hỏi khối chỉ đường).
+- **Trích dẫn bị diễn giải** (`knowledge-validation`, `memory-consolidation`): khối trích nguyên văn bắt buộc.
+- **Lỗi của chính skill:** `session-reflection` ghi `session <today>`, đã sửa thành ngày của phiên; `store-write.md` có câu "Then `rm` the journal" dễ đọc thành luôn chạy, đã sửa.
+- **Lỗi của ca kiểm tra:** `session-reflection` ca 3 (đọc file của skill không tính là đọc log), `knowledge-management` ca 6 (prompt nói rõ là quyết định), `memory-management` ca 14 tách thành ca 14 và ca 22 (một ca một lượt chạy).
+- **Có thể là lỗi harness, cần xem trace:** `memory-management` ca 11 (agent thấy `AGENT_PERSONAL_STORE` không được đặt), ca 18 (câu trả lời "No" có vẻ đã khớp nhầm vào câu hỏi tạo kho).
+
+Phiên bản sau khi sửa: `memory-management`, `knowledge-extraction`, `knowledge-management`, `session-reflection`, `memory-consolidation`, `knowledge-maintenance` 0.1.1; `knowledge-validation` 0.1.2. Cần chạy lại các ca trượt.
+
+## Giảm token: `scripts/store.sh` (bước A, người duy trì duyệt 2026-12-08)
+
+Lý do: các lượt chạy có skill dùng gần gấp đôi số lệnh shell so với lượt không skill, và mỗi lệnh phải dán lại các hàm trợ giúp vì `store-core.md` yêu cầu định nghĩa lại hàm trong mỗi lệnh. Đây là trường hợp "phần b chỉ ra rằng cần script" của dòng Tech Stack ở trên.
+
+- [x] `skills/memory-management/scripts/store.sh` (bản gốc, bash + coreutils + git, không dùng mạng), chép giống hệt vào 7 skill. Lệnh: `find`, `personal-ok`, `snapshot` (đọc store trong 1 lệnh: khóa đọc, kiểm journal, chép, nhả khóa, in index và health check), `health`, `base`, `sum`, `field`, `secrets`, `suspect`, `mask`, `fingerprint`, `apply` (ghi change set từ journal), `recover`, `put`, `lock`, `unlock`.
+- [x] Test: `skills/memory-management/evals/store.test.sh`, 31 kiểm tra cho cả đường thành công và đường lỗi (Base đổi, đã áp dụng rồi, journal bỏ dở, xung đột khi khôi phục, lock bận, tên file không an toàn, khối chỉ đường hỏng). Tất cả đạt. Health check chạy đúng trên mọi fixture store của các bộ eval, và bắt được lỗi cố ý ở `memory-management` ca 7.
+- [x] `store-core.md` bỏ mục Helpers (16,4 KB → 13,4 KB), thêm bảng lệnh; `store-write.md` (4,8 KB → 4,0 KB) và `store-evidence.md` chuyển sang gọi script. 7 SKILL.md gọi `store.sh` thay cho tên hàm.
+- [x] Sửa lỗi đi kèm: `mask` cũ che cả dòng không có secret (`Error: connect …` thành `Error: ****`), làm hỏng câu trích nguyên văn. `store.sh mask` chỉ che dòng khớp mẫu secret. `fingerprint` cho kết quả giống lệnh cũ với dòng không có secret (ca 5 của `session-reflection` vẫn là `1d56e377`).
+- [x] Quy tắc mới cho journal: luôn có mục ghi `INDEX.md`, kể cả khi không đổi, để `apply` kiểm được Base của index (S10).
+- Phiên bản: `knowledge-validation` 0.1.3; 6 skill còn lại 0.1.2. Cần chạy lại eval để đo token và tỷ lệ đạt.
+
+Quy tắc chung rút ra từ bước này: [B7 của skill-standard](../../../core/standards/skill-standard.md#b7-scripts) (người duy trì duyệt 2026-12-08).
+
+## Giảm token: đọc references theo mục (bước B, người duy trì duyệt 2026-12-08)
+
+- [x] `store.sh read "<file>#<heading>" …` in đúng các mục được nêu tên (cả mục con; tiêu đề nằm trong khối code không cắt mục), từ nhiều file trong một lệnh; từ chối tên file có đường dẫn và mục không tồn tại. Thêm 3 test (tổng 34, tất cả đạt).
+- [x] Đoạn "The store references" của 7 SKILL.md thay bằng một lệnh `read` cố định, kèm danh sách mục chỉ đọc khi cần (`store-core#The personal store`; `store-write#Recovery` cho 2 writer). Mục Contents và các mục không dùng không còn bị đọc, ví dụ `knowledge-validation` bỏ Change sets và Checks before writing, `knowledge-extraction` bỏ Health check.
+- [x] Lượng chữ đọc ở đầu mỗi lượt chạy (đo bằng `wc -c`): 19,6–23,7 KB, so với 24,6–31,2 KB nếu đọc cả file sau bước A, và khoảng 35 KB trước bước A (`memory-management`). Số lệnh để đọc references: 1, thay vì 4–6.
+- [x] Mẫu đầu ra bắt buộc và các bước hay trượt vẫn nằm trong SKILL.md (mục Output, các bước có lệnh cụ thể), không chuyển sang references.
+- Phiên bản: `knowledge-validation` 0.1.4; 6 skill còn lại 0.1.3. Cần chạy lại eval để đo token thực tế.
+
+## B7 cho `git-reading.md` và `context-file.md` (người duy trì duyệt làm 2026-12-08; kết quả chờ duyệt)
+
+Ghi chi tiết ở [tasks.md của bước 10](../project-intelligence/tasks.md#b7-git-reading-và-context-file-chờ-duyệt). Ở bước này: 7 skill Memory & Knowledge có thêm `scripts/git-read.sh`; `memory-management` và `memory-consolidation` tìm script trong manifest bằng `git-read.sh grep`; `knowledge-extraction` kiểm thay đổi chưa commit bằng `git-read.sh status`; `store-core.md` dùng `git-read.sh grep` ở bước kiểm tra item còn tồn tại. Phiên bản: `knowledge-validation` 0.1.5; 6 skill còn lại 0.1.4.

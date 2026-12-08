@@ -54,6 +54,6 @@
 | Bằng chứng | Chỉ những gì còn thấy nguyên văn trong hội thoại: lệnh đã chạy và dòng lỗi đầu tiên, hoặc câu người dùng sửa agent. Không đọc log, transcript hay bộ nhớ riêng của host. |
 | Phiên đã bị nén | Bản tóm tắt không phải bằng chứng. Nói rõ phần đầu của phiên không còn thấy. Không đoán lại lệnh hay lỗi. |
 | Mã phiên | Chỉ dùng khi host đưa nguyên văn; không thì `no-id` (M3). |
-| Dấu vân tay | Lệnh trong `references/store.md` (mục Lessons and seen). |
+| Dấu vân tay | Lệnh trong `references/store-evidence.md` (mục Lessons and seen). |
 | Dựng phiên trong ca kiểm tra | Transcript dán vào prompt (lặp lại được, không phụ thuộc host), đánh dấu rõ là "transcript of the session". Một ca chạy tác vụ ngắn trước trong cùng lượt để kiểm đường thật. |
 | Đích của từng loại phát hiện | Bài học: change set cho kho memory. Lỗi do skill: đề xuất `skill-improvement`. Điều đọc được từ code: đề xuất `project-sync`. Quyết định hay sự thật: đề xuất `knowledge-management`. |

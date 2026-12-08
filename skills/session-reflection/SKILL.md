@@ -2,7 +2,7 @@
 name: session-reflection
 description: Look back at a working session and turn what went wrong or was corrected into short lessons with evidence (the command, the error line, or the user's correcting sentence), counted by distinct sessions, and return them as a change set for the memory store. Uses only what is still visible in the conversation, never invents a lesson, and never writes a file. Use when the user asks to reflect on the session, run a retro, capture lessons learned, or asks what to do differently next time. Not for summarizing a session for a handoff or a PR description, and not for fixing a skill (skill-improvement).
 metadata:
-  version: "0.1.0"
+  version: "0.1.4"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 5); ideas from Reflexion (arXiv 2303.11366), obra/superpowers diagnosing-superpowers (22f0b46), mattpocock/skills retro (b2fb441), jwilger/agent-skills session-reflection (e2f5e19) and willhama/md-file-study GOTCHAS (c19de1e); no text copied"
 ---
 
@@ -10,7 +10,11 @@ metadata:
 
 Find the lessons a session taught, each tied to evidence seen in it, in the one-line form `TAG trigger -> action. why`, and hand them to the memory writer as a change set. No evidence, no lesson. This skill writes nothing; a memory writing skill (for example `memory-management`) asks the user row by row and writes.
 
-[references/store.md](references/store.md) holds the item format, the change set format, the checks, and the rules for `seen`. [references/git-reading.md](references/git-reading.md) holds the safe git commands, for checking that a path in a lesson exists.
+**References.** Before Step 1, read these sections, and only these, in one command; never open a whole reference file:
+
+`bash <this skill's folder>/scripts/store.sh read "store-core#The store script" "store-core#Project stores" "store-core#Items and the index" "store-core#Change sets" "store-core#Checks before writing" "store-core#Secrets and instruction-like lines" "store-core#Reading a store" "store-evidence#Lessons and seen" "git-reading#Files that may hold secrets" "git-reading#First checks" "git-reading#Read the configuration as data" "git-reading#Allowed commands" "git-reading#Never run" "git-reading#A folder that is not a git repository"`
+
+Read more the same way only when the run needs it: `"store-core#The personal store"` (a personal store). Links into `references/` below point into these sections. [`scripts/store.sh`](scripts/store.sh) does the mechanical steps (the table in [The store script](references/store-core.md#the-store-script)); never copy its code into a command. Use only the git commands the `git-reading` sections allow. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 ## When not to use
 
@@ -43,18 +47,24 @@ Write the first line of each lesson as `TAG trigger -> action. why`, commands an
 
 ## Step 3: Compare with the store
 
-Read the memory store ([Finding the stores](references/store.md#finding-the-stores), [Reading a store](references/store.md#reading-a-store)). Busy or interrupted: say so; build `add` rows only and note that duplicates were not checked. For each lesson:
+Read the memory store ([Finding the stores](references/store-core.md#finding-the-stores), [Reading a store](references/store-core.md#reading-a-store)). Busy or interrupted: say so; build `add` rows only and note that duplicates were not checked. For each lesson:
 
-- Compute the fingerprint of its evidence ([Lessons and seen](references/store.md#lessons-and-seen)).
-- Same lesson already in the store (same trigger and action, even worded differently): apply the `seen` table of that section: `none`; `update` adding the source with `seen` + 1; `update` adding the source with `seen` unchanged; or nothing. The user saying in their own words that the evidence comes from another session counts as rule 5: quote their sentence as a `conversation` source.
+- **Same lesson already in the store** (same trigger and action, even worded differently): decide its row with these steps, in order, and show each result in the Reason column. Do not skip a step, and stop at the first that decides.
+  1. Fingerprint the evidence (command as run, then the first failing output line):
+     `store.sh fingerprint "<command>" "<output line>"`
+  2. `grep -c -F 'ev:<fingerprint>' <copy>/<item>.md` (the item in the snapshot). Found: the row is `none` and `seen` does not change. Stop. (This is the case when reflection runs again on evidence already stored, even with a new or different session id.)
+  3. The session ids already recorded: `grep -o "session [0-9-]* [^ ]* ev:" <copy>/<item>.md`. This session has an id given by the host that is not among them: `update`, add the source, `seen` + 1.
+  4. The user says, in their own words, that this evidence comes from a different session: `update`, `seen` + 1, and **two** sources: the `session … no-id …` source, and their sentence, word for word, as `conversation <today>: "<their sentence>"`.
+  5. Otherwise (`no-id`, or an id already recorded): `update` that adds the source; `seen` stays.
+  The Content column states the new `seen` value and every source added.
 - Not in the store: `add`, `seen: 1`, trust `agent` (inferred from the session), or `user` when the lesson is the user's own correcting sentence.
 
 ## Step 4: Build and hand over the change set
 
-- Source of each lesson: `session <today> <session-id|no-id> ev:<8 hex>: <command> -> "<output line>"`, or a `conversation` quote for a correction. Masked.
+- Source of each lesson: `session <date of the session> <session-id|no-id> ev:<8 hex>: <command> -> "<output line>"`, where the date is the day the session ran (a pasted transcript states it in its header), not today; or a `conversation` quote for a correction. Masked.
 - Scope: `project` when it is about this repository; `personal` when it is about how this person works. Unclear: ask once.
-- Run [Checks before writing](references/store.md#checks-before-writing) 1–8 on every row; list failing rows with the reason.
-- At most 20 rows. Base: `sum_of` of `INDEX.md` and every touched item, taken now.
+- Run [Checks before writing](references/store-core.md#checks-before-writing) 1–8 on every row; list failing rows with the reason.
+- At most 20 rows. Base: `store.sh base <store> <every touched item>`, run now.
 - Show the change set (masked). Offer to pass it to a memory writing skill. None available: say nothing was written. Never write a file yourself.
 
 ## Output
@@ -65,7 +75,7 @@ Read the memory store ([Finding the stores](references/store.md#finding-the-stor
 **Evidence read:** <the visible part of the session, or the pasted transcript> | **Not visible:** <the summarized part, or "none">
 **Session id:** <id given by the host | no-id>
 
-<the change set, from store.md: "## Change set: session-reflection <date>", Base, table>
+<the change set, from store-core.md: "## Change set: session-reflection <date>", Base, table>
 
 **Elsewhere:** <skill fix → skill-improvement; project context → project-sync; knowledge → knowledge-management; each with its evidence | "none">
 **No lesson because:** <only when nothing was found: what was checked>

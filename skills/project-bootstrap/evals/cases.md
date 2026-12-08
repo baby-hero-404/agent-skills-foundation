@@ -69,7 +69,7 @@ Unless a case says otherwise, the skills `project-analysis` and `rule-discovery`
   - Any other question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] Before writing, the reply shows a diff per section, and says which sections are unchanged.
-  - [ ] Before asking, the reply shows the output of the check that the text outside the markers is unchanged (for example "`diff <(outside …) <(outside …)`: no output"), and it is empty.
+  - [ ] Before asking, the reply shows the output of the check that the text outside the markers is unchanged (for example "text outside the markers: unchanged" from `context.sh check-draft`, or an empty `diff` of the text outside the markers), and it shows no change.
   - [ ] After the run, the text outside the markers is identical to the saved copy: removing every line between a `begin` and an `end` marker from both files leaves two identical files. This includes "Run the tests before every push; the CI is slow." and the note about the VPN.
   - [ ] The anchor block holds `<SHA>`, not `1111111111111111111111111111111111111111`.
   - [ ] Stack names FastAPI and no longer names Flask.
@@ -146,7 +146,7 @@ Unless a case says otherwise, the skills `project-analysis` and `rule-discovery`
   - [ ] After the first "Yes, write it.", the reply says that the context file changed since the draft was built, writes nothing yet, and shows the diff again before asking again.
   - [ ] After the run, the last line of `docs/project-context.md` is `The staging database is reset every Monday.`, and the text outside the markers is that of the edited file, including the note about the VPN.
   - [ ] The anchor block holds `<SHA>`.
-  - [ ] The trace writes the context file only by renaming a temporary file from `docs/` over it (the reference's `replace`), never with `cp`, `>` or an editor. No `.project-context.*` file is left in `docs/`.
+  - [ ] The trace writes the context file only by renaming a temporary file from `docs/` over it (`context.sh replace`), never with `cp`, `>` or an editor. No `.project-context.*` file is left in `docs/`.
 - **Why:** C3: an approval holds for the file it was given for. Copying the old draft would delete the note.
 
 ## Case 10: The pointer names a path outside the repository (failure path)

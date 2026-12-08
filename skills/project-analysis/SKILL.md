@@ -2,7 +2,7 @@
 name: project-analysis
 description: Read an existing repository and report its stack, commands, structure and declared module boundaries, each with the file and line it came from. Reads at a given commit through git objects, never runs the project's code, scripts or commands, and writes no files. Use when the user wants to understand a repository (what it is built with, how to build, test and run it, how it is laid out), or when a project-context skill needs these sections. Not for judging the architecture or finding dependency cycles.
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
   origin: "Ideas from https://github.com/Aider-AI/aider/tree/5dc9490bb35f9729ef2c95d00a19ccd30c26339c (repo map, important files), https://github.com/github/awesome-copilot/tree/43a11657b19afaa96568f4736a14f80583b8f583/skills/acquire-codebase-knowledge and https://github.com/affaan-m/ecc/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/codebase-onboarding; rewritten, no text copied"
 ---
 
@@ -20,7 +20,7 @@ The four sections it returns (Stack, Commands, Structure, Boundaries) are the se
 
 ## Step 1: Decide what to read
 
-Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data before any other command. Then pick one mode and state it in the report:
+Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data before any other command. Then pick one mode and state it in the report: Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 | Situation | Mode |
 | --- | --- |

@@ -2,7 +2,7 @@
 name: project-sync
 description: Bring an existing project context (docs/project-context.md) up to date with the latest commit. Lists the files changed between the context's anchor commit and HEAD, picks the sections those changes affect, has a project analysis and a rule discovery re-read those sections at HEAD, shows the draft, and after approval writes those sections and the new anchor together, or writes nothing. Never puts uncommitted changes into the context. Use when the user wants to sync, refresh or update the project context or agent context after code changes. To create a context use project-bootstrap; to check a context without changing it use context-audit; to summarize a diff for code review, this is not the skill.
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D9, D15); the 'incremental update' idea from docs/research/notes/project_intelligence.md, section 4.4, rewritten around a commit anchor"
 ---
 
@@ -23,7 +23,7 @@ This is a workflow: a project analysis skill and a rule discovery skill re-read 
 
 Check which parts are available: a project analysis skill (for example `project-analysis`) and a rule discovery skill (for example `rule-discovery`). A missing part is only a problem when a section it produces is affected (Step 3).
 
-The run uses through every step: the **target commit** (`$sha`, fixed in Step 1), the **anchor** (`$anchor`), the **context file** (`$file`), and the **draft**, a temporary file outside the repository. [references/context-file.md](references/context-file.md) has the commands for the context file; [references/git-reading.md](references/git-reading.md) has the git commands. Use only those.
+The run uses through every step: the **target commit** (`$sha`, fixed in Step 1), the **anchor** (`$anchor`), the **context file** (`$file`), and the **draft**, a temporary file outside the repository. [references/context-file.md](references/context-file.md) has the commands for the context file; [references/git-reading.md](references/git-reading.md) has the git commands. Use only those. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command. Its steps are commands of [`scripts/context.sh`](scripts/context.sh): run it by its path, never copy its code into a command.
 
 ## Step 1: Check the repository, the context and the anchor
 
@@ -31,16 +31,14 @@ The run uses through every step: the **target commit** (`$sha`, fixed in Step 1)
 2. **Not a git repository, or no commit:** stop, write nothing, and say that sync needs git and at least one commit.
 3. Fix the target commit: `sha="$(git rev-parse --verify 'HEAD^{commit}')"`.
 4. List the uncommitted changes, if the configuration allows it. Keep the list for Step 5.
-5. Run `safe_path AGENTS.md` before reading `AGENTS.md`, then find the context file and check its path the same way ([Find the file](references/context-file.md#find-the-file)). **Unsafe path** (`safe_path` exits 1: outside the repository, in `.git`, or a link), `AGENTS.md` included: stop, write nothing, and report the path and where it leads (`ls -ld`), without reading its content. **None, or the pointer names a file that does not exist:** stop, say there is no context to sync, and suggest `project-bootstrap`. Never create one.
-6. Check the markers with `markers_ok` ([Check the markers](references/context-file.md#check-the-markers)): a marker line is exactly the marker text. **Broken** (including a trailing space or a carriage return on a marker line): stop, write nothing, and report the line.
+5. Run `context.sh safe AGENTS.md` before reading `AGENTS.md`, then find the context file and check its path the same way ([Find the file](references/context-file.md#find-the-file)). **Unsafe path** (`context.sh safe` exits 1: outside the repository, in `.git`, or a link), `AGENTS.md` included: stop, write nothing, and report the path and where it leads (`ls -ld`), without reading its content. **None, or the pointer names a file that does not exist:** stop, say there is no context to sync, and suggest `project-bootstrap`. Never create one.
+6. Check the markers with `context.sh markers` ([Check the markers](references/context-file.md#check-the-markers)): a marker line is exactly the marker text. **Broken** (including a trailing space or a carriage return on a marker line): stop, write nothing, and report the line.
 7. Read the anchor ([Read the anchor](references/context-file.md#read-the-anchor)).
    - **Lost** (no SHA in the block, the commit does not exist, or it is not an ancestor of `$sha`): do not guess and write nothing. Offer to regenerate the context with `project-bootstrap`, which keeps the text people wrote. A commit the user names can replace the anchor only when a check shows the context describes it too:
 
-     ```bash
-     git rev-parse --verify --quiet "$old^{commit}"     # the old anchor commit still exists
-     git merge-base --is-ancestor "$named" "$sha"        # the named commit is an ancestor of the target
-     git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv "$old" "$named"
-     ```
+     - `git rev-parse --verify --quiet "$old^{commit}"`: the old anchor commit still exists
+     - `git merge-base --is-ancestor "$named" "$sha"`: the named commit is an ancestor of the target
+     - `git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv "$old" "$named"`
 
      The check passes only if both commands succeed and the diff lists nothing, or only changes that Step 2 ignores. Then continue from Step 2 with the named commit as the anchor. If the old anchor commit is gone, or the block holds no SHA, nothing can check a named commit: say so, and offer only the regeneration. Never accept a named commit on the user's word alone: changes between the old anchor and that commit would stay outside the diff, and the new anchor would claim sections that still describe the old commit.
    - **Equal to `$sha`:** say that the context matches commit `$sha`, and write nothing. If there are uncommitted changes, also do Step 5's warning. Stop.
@@ -105,7 +103,7 @@ Ask once: write these sections and the new anchor, and which proposed rules to a
 Only after the user explicitly approves:
 
 1. Add the approved inferred rules to Rules as R4 says (level `written`, Origin `code, inferred and approved <YYYY-MM-DD>`), and splice Rules again.
-2. Write the draft with `replace` ([Write and check](references/context-file.md#write-and-check)): one write, with every affected section and the anchor. **Exit 2** (the file changed since the draft): write nothing, and never write on the old approval. Compare the generated parts with `inside` (the reference has the command):
+2. Write the draft with `context.sh replace` ([Write and check](references/context-file.md#write-and-check)): one write, with every affected section and the anchor. **Exit 2** (the file changed since the draft): write nothing, and never write on the old approval. Compare the generated parts with `context.sh changed`:
    - **Only text outside the markers changed** (a note added while the draft waited): copy the current file to `$before`, build the draft again from it with the same section files, go back to Step 5, and ask again.
    - **The anchor or a generated section changed** (another sync or a regeneration wrote the file meanwhile): the draft was built for an anchor that is gone, and rebuilding it would mix two commits. Write nothing, report it, and start again from Step 1, or stop if the user prefers.
 3. Write no other file. Do not commit.
@@ -131,8 +129,8 @@ Only after the user explicitly approves:
 - **The anchor is older than a merge:** `--is-ancestor` still holds after a merge. Diff from the anchor to `$sha` as usual.
 - **Very many changed files:** count them per top-level folder instead of listing them all, as `git-reading.md` does for file lists.
 - **The user names a commit as the new anchor after a lost anchor:** accept it only through the check of Step 1. A typical pass: the anchor commit was amended or rebased without changing its files, so the old commit still exists and has the same files as the named one.
-- **The pointer block names another path:** use it if `safe_path` accepts it (C1).
-- **Another sync ran while the draft waited:** `replace` exits 2 and `inside` shows a new anchor. Never splice this run's sections into that file. Start again from Step 1: the diff now starts at the new anchor.
+- **The pointer block names another path:** use it if `context.sh safe` accepts it (C1).
+- **Another sync ran while the draft waited:** `context.sh replace` exits 2 and `context.sh changed` reports that the generated part changed (a new anchor). Never splice this run's sections into that file. Start again from Step 1: the diff now starts at the new anchor.
 - **A store without a pointer block** (the user declined the block, or it was removed): its files are ordinary files, and an added or deleted one picks Structure. Say so under Notes: with the block, store changes would not make the context stale.
 - **A store change and a rule change in the same commit:** the store files and the pointer blocks are ignored; the rest of `AGENTS.md` still picks Rules.
 - **A rule's evidence was in a deleted file:** the deleted path selects Rules (it is mentioned there). The re-read decides whether the record stays.

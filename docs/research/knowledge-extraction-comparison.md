@@ -45,7 +45,7 @@
 | Loại file đọc được (v0.1) | File văn bản: kiểm bằng `grep -Iq . <file>` (file nhị phân thì thất bại). PDF, Office, ảnh: không đọc, gợi ý người dùng chuyển thành văn bản. |
 | File lớn | Đọc theo đoạn 200 dòng (`sed -n 'a,bp'`). Tối đa 2000 dòng mỗi file mỗi lượt; phần chưa đọc được nói rõ (dòng nào tới dòng nào), và đề xuất lượt sau. |
 | Nguồn `file …@<commit>` | Chỉ khi file nằm trong repository, được git theo dõi (lệnh liệt kê file của `git-reading.md`, với `-- <path>`) và không có thay đổi chưa commit (lệnh `status --porcelain` của `git-reading.md`, với `-- <path>`, rỗng; có khóa `filter.*` thì không chạy, dùng checksum). Commit là `git rev-parse HEAD` (đầy đủ). Còn lại: `file <path>:<line> sha256:<hex>`. |
-| File credential | Danh sách theo dạng tên trong `references/store.md` (mục Secrets): `.env*` trừ mẫu, `*.pem`, `*.key`, `id_rsa*`, tên chứa `credential` hay `secret`, `~/.ssh`, `~/.aws`. Kiểm symlink bằng `ls -ld` trước khi đọc. |
+| File credential | Danh sách theo dạng tên trong `references/store-core.md` (mục Secrets): `.env*` trừ mẫu, `*.pem`, `*.key`, `id_rsa*`, tên chứa `credential` hay `secret`, `~/.ssh`, `~/.aws`. Kiểm symlink bằng `ls -ld` trước khi đọc. |
 | URL, trang web, lịch sử git | Không đọc (D9). Gợi ý lưu thành file local. |
 | Engine | Không cần. |
 | Bài học, sở thích | Không vào change set knowledge. Liệt kê riêng thành một change set cho kho memory, để `memory-management` áp. |

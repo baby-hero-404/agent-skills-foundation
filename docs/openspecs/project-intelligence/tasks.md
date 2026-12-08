@@ -302,3 +302,14 @@ Báo cáo đánh giá ngày 2026-12-04 (`evals/<skill>/2026-12-04.md`) cho thấ
 - [ ] Báo cáo đánh giá cho bản 0.3.0 (người duy trì chạy trong phiên sạch). Các ca mới ở trên đã viết, **chưa chạy**.
 
 **Trạng thái:** chờ duyệt.
+
+## B7: git-reading và context-file (chờ duyệt)
+
+Người duy trì duyệt làm ngày 2026-12-08, theo quy tắc [B7 của skill-standard](../../../core/standards/skill-standard.md#b7-scripts). Kết quả chờ duyệt.
+
+- [x] `skills/project-analysis/scripts/git-read.sh` (bản gốc; 14 bản giống hệt, `069b59487ee0…`). Lệnh: `config` (in tên các cài đặt nguy hiểm và hook, không bao giờ in giá trị), `secret-files`, `grep` (luôn kèm excludes; chỉ nhận `-E -F -w -i -l -c`), `tree` (tóm tắt cây ở một commit), `status` (từ chối khi có `filter.*`). Test `skills/project-analysis/evals/git-read.test.sh`: 14 kiểm tra đều đạt, trong đó kiểm `core.fsmonitor` không bị chạy.
+- [x] `git-reading.md` (`b5241b1637e0…`) không còn khối code dài hơn 2 dòng; tên các mục giữ nguyên. Sửa kèm: `secret-files` không liệt kê `.env.example`, `.env.sample`, `.env.template` (tài liệu cho phép đọc 3 file này, nhưng lệnh cũ vẫn in ra).
+- [x] `skills/project-bootstrap/scripts/context.sh` (bản gốc; 3 bản giống hệt). Lệnh: `find`, `safe`, `markers`, `anchor`, `section`, `outside`, `inside`, `sizes`, `splice`, `check-draft`, `replace`, `changed`, `verify`, `repeats` (dòng lặp giữa các file context, dùng cho `context-audit` bước 5). Test `skills/project-bootstrap/evals/context.test.sh`: 32 kiểm tra đều đạt (khối marker hỏng, anchor mất, file đổi trong lúc chờ duyệt, ghi qua link, file tạm còn sót…).
+- [x] `context-file.md` viết lại theo các lệnh trên (11,3 KB → 8,4 KB). `project-bootstrap`, `project-sync`, `context-audit` gọi `context.sh` thay cho `safe_path`, `markers_ok`, `replace`, `inside`; khối 3 lệnh của `project-sync` thành danh sách; khối awk của `context-audit` thành `context.sh repeats`. Ca kiểm tra `project-bootstrap` (ca dùng `diff <(outside …)`, ca `replace`) và `project-sync` (ca `replace`) đổi theo tên lệnh mới.
+- [x] Mỗi SKILL.md dùng các file này có một câu giới thiệu script. Phiên bản: `architecture-review`, `context-audit`, `project-analysis`, `project-bootstrap`, `rule-discovery` 0.3.1; `project-sync`, `rule-audit` 0.3.2.
+- Còn ngoài phạm vi: `skill-discovery/references/sources.md` (1 khối 4 dòng) và `skill-evaluator/references/isolation.md` (4 khối 3–5 dòng) chưa theo B7.
