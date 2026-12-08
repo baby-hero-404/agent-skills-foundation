@@ -1,0 +1,652 @@
+#!/usr/bin/env python3
+"""Manifest, D3 path safety, D11 ownership, and D12 3-way sync for adapters."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+MANIFEST_REL = Path(".agents/.foundation-adapter-manifest.json")
+LOCK_REL = Path(".agents/.foundation-adapter-manifest.lock")
+
+
+class AdapterError(Exception):
+    """Fatal validation or manifest error; caller exits non-zero without mutating."""
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    return sha256_bytes(path.read_bytes())
+
+
+def tree_hashes(root_dir: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for p in sorted(root_dir.rglob("*")):
+        if p.is_symlink() or not p.is_file():
+            continue
+        rel = p.relative_to(root_dir).as_posix()
+        if rel == "evals" or rel.startswith("evals/"):
+            continue
+        out[rel] = sha256_file(p)
+    return out
+
+
+def check_dest_in_root(allowed_root: Path, dest: Path) -> tuple[bool, str]:
+    """Verify dest's existing parent chain never escapes realpath(allowed_root) (D3)."""
+    real_root = Path(os.path.realpath(allowed_root))
+    rel = dest.relative_to(allowed_root) if dest.is_relative_to(allowed_root) else None
+    if rel is None:
+        return False, f"{dest} is outside allowed root {allowed_root}"
+    cur = allowed_root
+    for part in rel.parent.parts:
+        cur = cur / part
+        if cur.is_symlink() or cur.exists():
+            real_cur = Path(os.path.realpath(cur))
+            if not real_cur.is_relative_to(real_root):
+                return False, f"parent {cur} resolves outside {real_root} (-> {real_cur})"
+            if cur.is_symlink() and not cur.exists():
+                return False, f"broken symlink in parent path: {cur}"
+    return True, ""
+
+
+def check_source_skill(source_root: Path, skill_dir: Path) -> tuple[bool, str]:
+    """Verify skill_dir resolves inside realpath(source_root) and has SKILL.md (D3)."""
+    real_src_root = Path(os.path.realpath(source_root))
+    if not skill_dir.exists():
+        return False, f"skill source does not exist: {skill_dir}"
+    real_skill = Path(os.path.realpath(skill_dir))
+    if not real_skill.is_relative_to(real_src_root):
+        return False, f"source {skill_dir} resolves outside {real_src_root} (-> {real_skill})"
+    if not real_skill.is_dir():
+        return False, f"source is not a directory: {skill_dir}"
+    skill_md = real_skill / "SKILL.md"
+    if not skill_md.is_file() or not Path(os.path.realpath(skill_md)).is_relative_to(real_src_root):
+        return False, f"missing valid SKILL.md in {skill_dir}"
+    for cur, dirs, files in os.walk(real_skill):
+        cur_p = Path(cur)
+        for name in dirs + files:
+            item = cur_p / name
+            if item.is_symlink():
+                real_item = Path(os.path.realpath(item))
+                if not item.exists() or not real_item.is_relative_to(real_src_root):
+                    return False, f"internal symlink {item} escapes {real_src_root} (-> {real_item})"
+    return True, ""
+
+
+def discover_skills(source_root: Path, only: list[str] | None) -> list[Path]:
+    if not source_root.is_dir():
+        raise AdapterError(f"source directory not found: {source_root}")
+    if only:
+        skills = [source_root / name for name in only]
+        for s in skills:
+            if not s.exists() and not s.is_symlink():
+                raise AdapterError(f"requested skill not found in {source_root}: {s.name}")
+        return skills
+    return sorted(
+        d for d in source_root.iterdir()
+        if (d.is_dir() or (d.is_symlink() and d.is_dir())) and (d / "SKILL.md").is_file()
+    )
+
+
+def load_manifest(allowed_root: Path, require_exists: bool = False) -> dict:
+    mpath = allowed_root / MANIFEST_REL
+    if not mpath.exists():
+        if require_exists:
+            raise AdapterError(f"manifest missing: {mpath}")
+        return {"version": 1, "entries": {}}
+    try:
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise AdapterError(f"manifest unreadable or corrupt JSON ({mpath}): {err}") from err
+    if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("entries"), dict):
+        raise AdapterError(f"invalid manifest schema in {mpath}")
+    return data
+
+
+class ManifestLock:
+    def __init__(self, allowed_root: Path) -> None:
+        self.lock_dir = allowed_root / LOCK_REL
+
+    def __enter__(self) -> None:
+        self.lock_dir.parent.mkdir(parents=True, exist_ok=True)
+        for _ in range(50):
+            try:
+                self.lock_dir.mkdir()
+                return
+            except FileExistsError:
+                time.sleep(0.05)
+        raise AdapterError(f"could not acquire manifest lock: {self.lock_dir}")
+
+    def __exit__(self, *args) -> None:
+        try:
+            self.lock_dir.rmdir()
+        except OSError:
+            pass
+        agents_dir = self.lock_dir.parent
+        mpath = agents_dir / MANIFEST_REL.name
+        try:
+            if not mpath.exists() and agents_dir.is_dir() and not any(agents_dir.iterdir()):
+                agents_dir.rmdir()
+        except OSError:
+            pass
+
+
+def save_manifest(allowed_root: Path, data: dict) -> None:
+    mpath = allowed_root / MANIFEST_REL
+    if not data["entries"]:
+        if mpath.exists():
+            mpath.unlink()
+        agents_dir = mpath.parent
+        if agents_dir.is_dir() and not any(agents_dir.iterdir()):
+            agents_dir.rmdir()
+        return
+    mpath.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".manifest.", suffix=".tmp", dir=mpath.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        os.replace(tmp_name, mpath)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+
+
+def prune_empty_parents(path: Path, stop_at: Path) -> None:
+    cur = path
+    while cur != stop_at and cur.is_relative_to(stop_at):
+        if cur.is_dir() and not cur.is_symlink() and not any(cur.iterdir()):
+            cur.rmdir()
+            cur = cur.parent
+        else:
+            break
+
+
+def entry_matches_disk(allowed_root: Path, rel_path: str, entry: dict) -> tuple[bool, str]:
+    dest = allowed_root / rel_path
+    kind = entry.get("kind")
+    if kind == "symlink":
+        if not dest.is_symlink():
+            return False, "not a symlink" if dest.exists() else "missing"
+        expected = entry.get("target")
+        actual = os.path.realpath(dest) if dest.exists() else os.readlink(dest)
+        if not dest.exists():
+            return False, f"broken symlink -> {os.readlink(dest)}"
+        if actual != expected:
+            return False, f"target changed: {actual} (manifest: {expected})"
+        return True, "ok"
+    if kind == "file":
+        if dest.is_symlink() or not dest.is_file():
+            return False, "not a regular file" if dest.exists() or dest.is_symlink() else "missing"
+        actual_hash = sha256_file(dest)
+        if actual_hash != entry.get("sha256"):
+            return False, f"sha256 changed: {actual_hash} (manifest: {entry.get('sha256')})"
+        return True, "ok"
+    if kind == "dir_copy":
+        if dest.is_symlink() or not dest.is_dir():
+            return False, "not a directory" if dest.exists() or dest.is_symlink() else "missing"
+        expected_map = entry.get("sha256") or {}
+        actual_map = tree_hashes(dest)
+        if actual_map != expected_map:
+            return False, "directory contents differ from manifest"
+        return True, "ok"
+    return False, f"unknown entry kind: {kind}"
+
+
+def copy_skill_tree(src: Path, dest: Path) -> dict[str, str]:
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("evals", "__pycache__", "*.pyc"))
+    return tree_hashes(dest)
+
+
+def plan_install(args: argparse.Namespace) -> tuple[list[dict], list[str], list[str]]:
+    allowed_root = Path(os.path.abspath(args.root))
+    source_root = Path(os.path.abspath(args.source))
+    if not allowed_root.is_dir():
+        raise AdapterError(f"allowed root does not exist: {allowed_root}")
+    manifest = load_manifest(allowed_root, require_exists=False)
+    skills = discover_skills(source_root, args.skill)
+    if not skills:
+        raise AdapterError(f"no valid skills (with SKILL.md) found in {source_root}")
+
+    actions: list[dict] = []
+    warnings: list[str] = []
+    notes: list[str] = []
+
+    seen_names: dict[str, Path] = {}
+    for skill_dir in skills:
+        ok, msg = check_source_skill(source_root, skill_dir)
+        if not ok:
+            raise AdapterError(msg)
+        if skill_dir.name in seen_names:
+            raise AdapterError(f"duplicate skill name '{skill_dir.name}': {seen_names[skill_dir.name]} and {skill_dir}")
+        seen_names[skill_dir.name] = skill_dir
+
+        real_skill = str(Path(os.path.realpath(skill_dir)))
+        rel_dest = f"{args.skills_dir}/{skill_dir.name}"
+        dest = allowed_root / rel_dest
+        ok, msg = check_dest_in_root(allowed_root, dest)
+        if not ok:
+            raise AdapterError(msg)
+
+        existing = manifest["entries"].get(rel_dest)
+        if existing:
+            if existing.get("source_dir") and existing["source_dir"] != real_skill:
+                raise AdapterError(
+                    f"skill name conflict for '{skill_dir.name}': already installed from {existing['source_dir']} vs {real_skill}"
+                )
+            matched, reason = entry_matches_disk(allowed_root, rel_dest, existing)
+            if matched:
+                actions.append({
+                    "rel": rel_dest, "op": "reuse", "kind": existing["kind"],
+                    "target": existing.get("target"), "source_dir": real_skill,
+                    "owner": existing["owner"],
+                })
+            else:
+                warnings.append(f"skip {rel_dest}: exists and differs from manifest ({reason})")
+            continue
+
+        if dest.exists() or dest.is_symlink():
+            if args.mode == "symlink" and dest.is_symlink() and dest.exists() and str(Path(os.path.realpath(dest))) == real_skill:
+                actions.append({
+                    "rel": rel_dest, "op": "adopt_user", "kind": "symlink",
+                    "target": real_skill, "source_dir": real_skill, "owner": "user",
+                })
+            elif args.mode == "copy" and dest.is_dir() and not dest.is_symlink() and tree_hashes(dest) == tree_hashes(Path(real_skill)):
+                actions.append({
+                    "rel": rel_dest, "op": "adopt_user", "kind": "dir_copy",
+                    "target": None, "source_dir": real_skill, "owner": "user",
+                    "sha256": tree_hashes(dest),
+                })
+            else:
+                existing_src = os.path.realpath(dest) if dest.is_symlink() else str(dest)
+                warnings.append(f"skip {rel_dest}: target already exists ({existing_src} vs {real_skill})")
+            continue
+
+        actions.append({
+            "rel": rel_dest,
+            "op": "create",
+            "kind": "symlink" if args.mode == "symlink" else "dir_copy",
+            "target": real_skill if args.mode == "symlink" else None,
+            "source_dir": real_skill,
+            "owner": "adapter",
+        })
+
+    if args.scope == "project" and args.rule_file:
+        agents_md = allowed_root / "AGENTS.md"
+        if not agents_md.is_file():
+            notes.append("no AGENTS.md at repository root: installed skills only, skipped rule wiring")
+        else:
+            rule_dest = allowed_root / args.rule_file
+            ok, msg = check_dest_in_root(allowed_root, rule_dest)
+            if not ok:
+                raise AdapterError(msg)
+            expected_text = args.rule_line + "\n"
+            expected_hash = sha256_bytes(expected_text.encode("utf-8"))
+            existing_rule = manifest["entries"].get(args.rule_file)
+            if existing_rule:
+                matched, reason = entry_matches_disk(allowed_root, args.rule_file, existing_rule)
+                if matched:
+                    actions.append({
+                        "rel": args.rule_file, "op": "reuse", "kind": "file",
+                        "sha256": expected_hash, "owner": existing_rule["owner"],
+                    })
+                else:
+                    warnings.append(
+                        f"skip {args.rule_file}: modified ({reason}). Add manually: {args.rule_line}"
+                    )
+            elif rule_dest.exists() or rule_dest.is_symlink():
+                if rule_dest.is_file() and not rule_dest.is_symlink() and sha256_file(rule_dest) == expected_hash:
+                    actions.append({
+                        "rel": args.rule_file, "op": "adopt_user", "kind": "file",
+                        "sha256": expected_hash, "owner": "user",
+                    })
+                else:
+                    warnings.append(
+                        f"skip {args.rule_file}: already exists with custom content. Add manually: {args.rule_line}"
+                    )
+            else:
+                actions.append({
+                    "rel": args.rule_file, "op": "create", "kind": "file",
+                    "content": expected_text, "sha256": expected_hash, "owner": "adapter",
+                })
+    elif args.scope == "personal" and args.rule_file:
+        notes.append(f"personal scope: skipped global rules (add '{args.rule_line}' manually if desired)")
+
+    return actions, warnings, notes
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    allowed_root = Path(os.path.abspath(args.root))
+    actions, warnings, notes = plan_install(args)
+
+    for n in notes:
+        print(f"note: {n}")
+    for w in warnings:
+        print(f"warning: {w}", file=sys.stderr)
+
+    print(f"install plan (agent={args.agent}, scope={args.scope}, root={allowed_root}):")
+    for act in actions:
+        dest = allowed_root / act["rel"]
+        extra = f" -> {act['target']}" if act.get("target") else ""
+        print(f"  [{act['op']}] {dest} ({act['kind']}){extra}")
+
+    if args.dry_run:
+        print("dry-run: no changes written")
+        return 0
+
+    if not args.yes:
+        if args.scope == "personal":
+            print("personal scope writes under home/personal root listed above.")
+        if not sys.stdin.isatty():
+            raise AdapterError("confirmation required (pass --yes for non-interactive install)")
+        reply = input("Proceed? [y/N] ").strip().lower()
+        if reply not in {"y", "yes"}:
+            print("aborted")
+            return 1
+
+    with ManifestLock(allowed_root):
+        manifest = load_manifest(allowed_root, require_exists=False)
+        for act in actions:
+            dest = allowed_root / act["rel"]
+            ok, msg = check_dest_in_root(allowed_root, dest)
+            if not ok:
+                raise AdapterError(msg)
+            if act["op"] == "create":
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if act["kind"] == "symlink":
+                    os.symlink(act["target"], dest)
+                elif act["kind"] == "file":
+                    dest.write_text(act["content"], encoding="utf-8")
+                elif act["kind"] == "dir_copy":
+                    act["sha256"] = copy_skill_tree(Path(act["source_dir"]), dest)
+            entry = manifest["entries"].get(act["rel"])
+            if entry:
+                if args.agent not in entry["adapters"]:
+                    entry["adapters"].append(args.agent)
+            else:
+                manifest["entries"][act["rel"]] = {
+                    "kind": act["kind"],
+                    "target": act.get("target"),
+                    "sha256": act.get("sha256"),
+                    "owner": act["owner"],
+                    "adapters": [args.agent],
+                    "source_dir": act.get("source_dir"),
+                }
+        save_manifest(allowed_root, manifest)
+    print("installed")
+    return 0
+
+
+def three_way_diff(src_dir: Path, copy_dir: Path, snap: dict[str, str]) -> dict[str, list[str]]:
+    src_map = tree_hashes(src_dir)
+    copy_map = tree_hashes(copy_dir)
+    all_files = sorted(set(src_map) | set(copy_map) | set(snap))
+    result: dict[str, list[str]] = {"sync": [], "keep_local": [], "conflict": []}
+    for rel in all_files:
+        s, c, b = src_map.get(rel), copy_map.get(rel), snap.get(rel)
+        if s == c:
+            continue
+        if c == b and s != b:
+            result["sync"].append(rel)
+        elif s == b and c != b:
+            result["keep_local"].append(rel)
+        else:
+            result["conflict"].append(rel)
+    return result
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    allowed_root = Path(os.path.abspath(args.root))
+    manifest = load_manifest(allowed_root, require_exists=True)
+    issues = 0
+    for rel, entry in sorted(manifest["entries"].items()):
+        dest = allowed_root / rel
+        ok, msg = check_dest_in_root(allowed_root, dest)
+        if not ok:
+            print(f"FAIL {rel}: {msg}")
+            issues += 1
+            continue
+        if entry["kind"] == "dir_copy" and entry.get("source_dir"):
+            src_dir = Path(entry["source_dir"])
+            if not src_dir.is_dir():
+                print(f"FAIL {rel}: source missing ({src_dir})")
+                issues += 1
+                continue
+            if not dest.is_dir() or dest.is_symlink():
+                print(f"FAIL {rel}: copy missing or not a directory")
+                issues += 1
+                continue
+            diff = three_way_diff(src_dir, dest, entry.get("sha256") or {})
+            if not any(diff.values()):
+                print(f"OK   {rel} (dir_copy, adapters={','.join(entry['adapters'])})")
+            else:
+                if diff["sync"]:
+                    print(f"SYNC {rel}: needs sync from source: {', '.join(diff['sync'])}")
+                if diff["keep_local"]:
+                    print(f"EDIT {rel}: local modifications: {', '.join(diff['keep_local'])}")
+                if diff["conflict"]:
+                    print(f"CONF {rel}: both sides changed: {', '.join(diff['conflict'])}")
+                issues += 1
+        else:
+            matched, reason = entry_matches_disk(allowed_root, rel, entry)
+            if matched:
+                print(f"OK   {rel} ({entry['kind']}, owner={entry['owner']}, adapters={','.join(entry['adapters'])})")
+            else:
+                print(f"FAIL {rel}: {reason}")
+                issues += 1
+    return 1 if issues else 0
+
+
+def cmd_sync(args: argparse.Namespace) -> int:
+    allowed_root = Path(os.path.abspath(args.root))
+    manifest = load_manifest(allowed_root, require_exists=True)
+    had_conflict = False
+    with ManifestLock(allowed_root):
+        manifest = load_manifest(allowed_root, require_exists=True)
+        for rel, entry in sorted(manifest["entries"].items()):
+            if entry["kind"] != "dir_copy":
+                continue
+            if args.agent and args.agent not in entry["adapters"]:
+                continue
+            dest = allowed_root / rel
+            ok, msg = check_dest_in_root(allowed_root, dest)
+            if not ok:
+                print(f"refused {rel}: {msg}", file=sys.stderr)
+                had_conflict = True
+                continue
+            src_dir = Path(entry["source_dir"])
+            ok, msg = check_source_skill(src_dir.parent, src_dir)
+            if not ok:
+                print(f"refused {rel}: {msg}", file=sys.stderr)
+                had_conflict = True
+                continue
+            diff = three_way_diff(src_dir, dest, entry.get("sha256") or {})
+            for f in diff["keep_local"]:
+                print(f"kept local edit: {rel}/{f}")
+            for f in diff["conflict"]:
+                print(f"conflict (both changed): {rel}/{f}", file=sys.stderr)
+                had_conflict = True
+            for f in diff["sync"]:
+                src_file = src_dir / f
+                dst_file = dest / f
+                if args.dry_run:
+                    op = "update" if src_file.is_file() else "delete"
+                    print(f"dry-run [{op}]: {dst_file}")
+                    continue
+                if src_file.is_file():
+                    dst_file.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src_file, dst_file)
+                    entry["sha256"][f] = sha256_file(dst_file)
+                    print(f"synced: {rel}/{f}")
+                else:
+                    if dst_file.exists():
+                        dst_file.unlink()
+                    entry["sha256"].pop(f, None)
+                    prune_empty_parents(dst_file.parent, dest)
+                    print(f"deleted (removed in source): {rel}/{f}")
+        if not args.dry_run:
+            save_manifest(allowed_root, manifest)
+    return 1 if had_conflict else 0
+
+
+def cmd_uninstall(args: argparse.Namespace) -> int:
+    allowed_root = Path(os.path.abspath(args.root))
+    manifest = load_manifest(allowed_root, require_exists=True)
+
+    targets = [
+        (rel, entry) for rel, entry in sorted(manifest["entries"].items())
+        if args.agent in entry.get("adapters", [])
+    ]
+    if not targets:
+        print(f"nothing installed for agent '{args.agent}' in {allowed_root}")
+        return 0
+
+    plan: list[tuple[str, str, str]] = []
+    for rel, entry in targets:
+        dest = allowed_root / rel
+        ok, msg = check_dest_in_root(allowed_root, dest)
+        if not ok:
+            plan.append((rel, "refuse_escape", msg))
+            continue
+        remaining = [a for a in entry["adapters"] if a != args.agent]
+        if remaining:
+            plan.append((rel, "detach", f"still used by: {', '.join(remaining)}"))
+            continue
+        if entry["owner"] == "user":
+            plan.append((rel, "keep_user", "owned by user"))
+            continue
+        matched, reason = entry_matches_disk(allowed_root, rel, entry)
+        if not matched:
+            plan.append((rel, "keep_modified", reason))
+            continue
+        plan.append((rel, "remove", entry["kind"]))
+
+    print(f"uninstall plan (agent={args.agent}, root={allowed_root}):")
+    for rel, action, detail in plan:
+        print(f"  [{action}] {allowed_root / rel} ({detail})")
+
+    if args.dry_run:
+        print("dry-run: no changes written")
+        return 0
+
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise AdapterError("confirmation required (pass --yes for non-interactive uninstall)")
+        reply = input("Proceed? [y/N] ").strip().lower()
+        if reply not in {"y", "yes"}:
+            print("aborted")
+            return 1
+
+    removed_paths: list[Path] = []
+    had_warning = False
+    with ManifestLock(allowed_root):
+        manifest = load_manifest(allowed_root, require_exists=True)
+        for rel, action, detail in plan:
+            entry = manifest["entries"].get(rel)
+            if not entry:
+                continue
+            dest = allowed_root / rel
+            if action == "refuse_escape":
+                print(f"refused {dest}: {detail}", file=sys.stderr)
+                had_warning = True
+                continue
+            if action == "detach":
+                entry["adapters"] = [a for a in entry["adapters"] if a != args.agent]
+                continue
+            if action == "keep_user":
+                entry["adapters"] = [a for a in entry["adapters"] if a != args.agent]
+                if not entry["adapters"]:
+                    manifest["entries"].pop(rel, None)
+                continue
+            if action == "keep_modified":
+                print(f"kept modified target {dest}: {detail}", file=sys.stderr)
+                had_warning = True
+                continue
+            if action == "remove":
+                ok, msg = check_dest_in_root(allowed_root, dest)
+                if not ok:
+                    print(f"refused {dest}: {msg}", file=sys.stderr)
+                    had_warning = True
+                    continue
+                if dest.is_symlink() or dest.is_file():
+                    dest.unlink()
+                elif dest.is_dir():
+                    shutil.rmtree(dest)
+                prune_empty_parents(dest.parent, allowed_root)
+                manifest["entries"].pop(rel, None)
+                removed_paths.append(dest)
+        save_manifest(allowed_root, manifest)
+
+    for p in removed_paths:
+        if os.path.lexists(p):
+            raise AdapterError(f"post-uninstall check failed: {p} still exists")
+    return 1 if had_warning else 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    p_in = sub.add_parser("install")
+    p_in.add_argument("--agent", required=True)
+    p_in.add_argument("--source", required=True)
+    p_in.add_argument("--scope", choices=["project", "personal"], required=True)
+    p_in.add_argument("--root", required=True)
+    p_in.add_argument("--skills-dir", required=True)
+    p_in.add_argument("--rule-file", default="")
+    p_in.add_argument("--rule-line", default="")
+    p_in.add_argument("--mode", choices=["symlink", "copy"], default="symlink")
+    p_in.add_argument("--skill", action="append", default=[])
+    p_in.add_argument("--dry-run", action="store_true")
+    p_in.add_argument("--yes", action="store_true")
+
+    p_chk = sub.add_parser("check")
+    p_chk.add_argument("--root", required=True)
+
+    p_sync = sub.add_parser("sync")
+    p_sync.add_argument("--agent", default="")
+    p_sync.add_argument("--root", required=True)
+    p_sync.add_argument("--dry-run", action="store_true")
+    p_sync.add_argument("--yes", action="store_true")
+
+    p_un = sub.add_parser("uninstall")
+    p_un.add_argument("--agent", required=True)
+    p_un.add_argument("--root", required=True)
+    p_un.add_argument("--dry-run", action="store_true")
+    p_un.add_argument("--yes", action="store_true")
+    return p
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    try:
+        if args.cmd == "install":
+            return cmd_install(args)
+        if args.cmd == "check":
+            return cmd_check(args)
+        if args.cmd == "sync":
+            return cmd_sync(args)
+        if args.cmd == "uninstall":
+            return cmd_uninstall(args)
+        return 2
+    except AdapterError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    except OSError as err:
+        print(f"os error: {err}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

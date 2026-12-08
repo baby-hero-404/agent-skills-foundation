@@ -1,8 +1,8 @@
 ---
 name: knowledge-maintenance
-description: Keep a knowledge store current with its sources. Finds the items whose source file changed, was renamed or was deleted since the item was recorded (git for files in the repository, checksums for others), re-reads the quoted lines, and returns a change set for the knowledge writer that updates items still true and supersedes items whose source now says otherwise, quoting both sides. At most 20 items per run; never writes a file and never guesses about a deleted source. Use when the user asks to update, refresh or maintain the stored knowledge, asks which stored knowledge is stale or out of date, or after validation found changed sources. Not for checking item by item whether knowledge is still correct, trustworthy or free of secrets (knowledge-validation), or for the project context (project-sync).
+description: Check a knowledge store against its sources. Finds items whose source changed, was renamed or deleted, and returns a change set to update or supersede them; writes nothing. Use when asked to update, refresh or maintain stored knowledge, asks what is stale, or after validation found changed sources. Not for checking correctness or secrets (knowledge-validation), or project context (project-sync).
 metadata:
-  version: "0.1.7"
+  version: "0.1.8"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 7); ideas from ERRAND (arXiv 2609.29545), Graphiti edge invalidation (736cc2a) and github/awesome-copilot docs-sync-audit (8d5f0a6); no text copied"
 ---
 

@@ -34,6 +34,14 @@ These explain the result. They do not change the verdict.
 | --- | --- | --- | --- | --- |
 | Case 1, with skill | <yes: how you know | no | not measurable> | <number | not available> | <none | the question and "Your choice."> | <none | "Continue." after <what the run had said>> |
 
+### With skill versus without
+
+<the table printed by `scripts/compare.sh <this report>`, pasted unchanged, or "not available" if the script could not run>
+
+- **Gain:** <criteria passed with minus without, in percentage points, over the paired cases>
+- **Cost:** <token overhead of the with-skill arm, or "not available">
+- **Reading:** <one line: worth its cost, or not; name any case where the skill cost more and gained nothing>
+
 - **Setup failures:** <runs that could not run or were blocked by their setup, with the reason, or "none">
 - **Global instructions loaded by the agent:** <files, "none", or "not known">
 

@@ -2,7 +2,7 @@
 name: skill-composition
 description: Combine existing agent skills into one workflow skill. Checks that each part exists and that the parts do not overlap or contradict, defines what each step hands to the next, decides what happens when a part is missing or a step fails, and writes a workflow SKILL.md that calls the other skills by name instead of copying them. Use when the user keeps running the same sequence of skills and wants it as one workflow, or asks to chain, combine, orchestrate or pipeline several skills.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 
@@ -15,6 +15,14 @@ Turn a sequence of skills the user keeps running by hand into one workflow skill
 - A repeated workflow that does not use other skills: use a skill-creation skill (for example `skill-creator`).
 - The sequence will run once: just use the skills one after another in the conversation.
 - One existing skill already covers the whole sequence: point the user to it.
+
+## Stop points
+
+Stop and wait for the user's reply at each of these. Do not go past one in the same reply, and write no file until every one that applies is cleared:
+
+- **A step has no skill** (Step 2).
+- **Two parts contradict each other** (Step 3): quote both lines with their paths first.
+- **The plan is not confirmed** (Step 5): the parts table and the location were shown, and the user answered.
 
 ## Step 1: Confirm a workflow is worth it
 
@@ -54,7 +62,7 @@ A workflow never creates or installs a missing *part* to work around a gap: a mi
 
 ## Step 5: Write the workflow skill
 
-Ask where it belongs: base, pack, or extension. A workflow that encodes one team's way of working belongs in an extension. Confirm the plan (the parts table and the location) with the user once. If the user already confirmed in their message, that confirmation counts. After it, copy [the workflow template](assets/workflow.template.md) and fill it in without asking again.
+Ask where it belongs: base, pack, or extension. A workflow that encodes one team's way of working belongs in an extension. Show the parts table and the location, and wait for the user's answer. A request such as "make that one workflow" is not a confirmation and does not choose a location; a message counts only if it already names the location and accepts the parts. Do not default to `skills/`. After the answer, copy [the workflow template](assets/workflow.template.md) and fill it in without asking again.
 
 - Refer to each part by name. Do not copy its steps.
 - The `description` says what the whole workflow achieves and when to use it. It also says which single-step requests belong to the parts instead, so the workflow does not steal them.

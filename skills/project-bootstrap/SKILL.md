@@ -2,7 +2,7 @@
 name: project-bootstrap
 description: Create the project context of a repository, docs/project-context.md plus a pointer in AGENTS.md, describing one fixed commit. Runs a project analysis and a rule discovery at that commit, shows the draft, asks the user to approve it and each inferred rule separately, and only then writes. Regenerates an existing context on request, keeping every line people wrote outside the generated blocks. Use when the user wants to set up, initialize, bootstrap or regenerate the project context or agent context for a repository. For only the stack, commands or structure use project-analysis; for only the rules use rule-discovery; to bring an existing context up to date after new commits use project-sync.
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   origin: "Ideas from prompt_base init-memory and init-context (6e2c070), and from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver (report first, then show each change as a diff); rewritten, no text copied"
 ---
 
@@ -102,7 +102,7 @@ Only after the user explicitly approves:
 **Not produced:** <sections and the missing skill | "none">
 **Uncommitted changes not in the context:** <files | "none">
 
-**Next:** <suggestions, for example: commit the context file; if an agent here reads `CLAUDE.md` and it does not import `AGENTS.md`, add `@AGENTS.md` to it (not done by this skill); turn checkable written rules into checks with a rule enforcement skill>
+**Next:** <suggestions, for example: commit the context file; if an agent here reads another rule file, wire it to `AGENTS.md` via the project's adapter or import (not done by this skill); turn checkable written rules into checks with a rule enforcement skill>
 ```
 
 ## Edge cases

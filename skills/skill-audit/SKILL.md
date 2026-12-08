@@ -2,7 +2,7 @@
 name: skill-audit
 description: Audit a library of agent skills for overlap, contradictions and staleness. Finds skills that would compete for the same requests, instructions that contradict each other, duplicate names, broken links, missing or outdated evaluations, and skills whose published source has moved on, each with evidence and a recommendation. Read-only, so it never edits, merges or deletes a skill. Use when the user wants to review, clean up or check their skills, asks which skills overlap, conflict or are out of date, or has many skills and wants to know which to keep.
 metadata:
-  version: "0.1.6"
+  version: "0.1.8"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -55,6 +55,7 @@ Report only signals you can check:
 | A relative link points to a missing file | Open every relative link in the skill's files |
 | No test cases | `evals/cases.md` is missing |
 | No evaluation, or the evaluation is older than the last change | Compare the version the report evaluated with the current `metadata.version`: a different version means outdated, even when both fall on the same date. Fall back to dates only when the report records no version; if the evaluated snapshot cannot be determined, say "not verified", never "still valid" |
+| Description or body over the size budget (skill-standard A3) | Run `bash scripts/size.sh <skills folder>` (path inside this skill). Exit 0: all within budget. Exit 1: report each row whose status starts with `over` or `unreadable`, with its numbers. The total line is what every session keeps in context. If the script is missing or exits 64, report that and skip this signal; do not count by hand |
 | The published source has newer commits | See below |
 
 For a skill whose `metadata.origin` names a repository and commit, run `git ls-remote <repository-url> HEAD` and compare. If the commits differ, give the comparison link `https://github.com/<owner>/<repo>/compare/<old>...<new>` for GitHub sources. This shows that the repository moved, not that this skill's folder changed; say so.
@@ -63,7 +64,7 @@ Without network access, skip this signal and say that upstream was not checked.
 
 ## Step 5: Recommend
 
-Give each finding one recommendation and the skill that carries it out:
+Give each finding one recommendation and the skill that carries it out. When two rows fit one finding, choose the stronger (Merge over Sharpen) and put the other fact in the Evidence column; never write two recommendations in one row:
 
 | Finding | Recommendation |
 | --- | --- |
@@ -73,6 +74,8 @@ Give each finding one recommendation and the skill that carries it out:
 | Invalid frontmatter, broken link | **Fix**, with a skill-creation skill |
 | No test cases | **Add cases**, with a skill-creation skill |
 | No evaluation, or an outdated one | **Re-evaluate**, with an evaluation skill |
+| Description over budget | **Shorten** it with an improvement skill, then re-run its trigger cases; keep the shorter one only if they still pass |
+| Body over budget | **Move** lengthy material into `references/`, with an improvement skill |
 | Source has moved on | **Review the upstream diff**, then update (Extend) or keep the pinned commit on purpose |
 | Nothing in the library uses it and the user confirms it is unused | **Retire** |
 
@@ -83,7 +86,7 @@ Do not edit, move, merge or delete anything. Show the report; save it to a file 
 ```markdown
 ## Skill audit: <scope>, <N> skills, <date>
 
-**Checked:** names, descriptions against <N> test prompts, contradictions in <N> pairs, frontmatter, links, test cases, evaluation dates, upstream for <N> skills
+**Checked:** names, descriptions against <N> test prompts, contradictions in <N> pairs, frontmatter, size budget, links, test cases, evaluation dates, upstream for <N> skills
 **Test prompts used:** "<prompt>" (<skill>, case <N>); "<prompt>" (<skill>, case <N>); ...
 **Not checked:** <what and why, or "none">
 

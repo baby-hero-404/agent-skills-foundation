@@ -1,8 +1,8 @@
 ---
 name: context-audit
-description: Audit the project context files of a repository (docs/project-context.md, AGENTS.md and the other agent rule files) without changing them. Reports how many commits the context's anchor is behind HEAD, sections that name files or commands that no longer exist, statements that the cited source no longer supports, content repeated across context files, sections over their size limits, and records or blocks that break the project context standard, each with evidence and a recommendation such as project-sync, merge or delete. Use when the user asks whether the project context or agent instructions are stale, too long, duplicated or still accurate. To update the context use project-sync. Questions about the rules themselves (whether they contradict each other, repeat each other or point at deleted code) belong to rule-audit, even when the rules are in AGENTS.md.
+description: Audit a repository's project context and agent rule files (docs/project-context.md, AGENTS.md) without changing them. Finds a stale anchor, missing paths or commands, unsupported claims, repetition, oversized sections. Use when asked whether project context or agent instructions are stale, too long, duplicated or accurate. Updating it is project-sync; rules contradicting each other is rule-audit.
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 
