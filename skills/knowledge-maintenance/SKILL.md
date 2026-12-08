@@ -1,8 +1,8 @@
 ---
 name: knowledge-maintenance
-description: Keep a knowledge store current with its sources. Finds the items whose source file changed, was renamed or was deleted since the item was recorded (git for files in the repository, checksums for others), re-reads the quoted lines, and returns a change set for the knowledge writer that updates items still true and supersedes items whose source now says otherwise, quoting both sides. At most 20 items per run; never writes a file and never guesses about a deleted source. Use when the user asks to update, refresh or maintain the stored knowledge, asks to propose changes for out-of-date knowledge, or after validation found changed sources. Not for only reporting whether knowledge is still correct (knowledge-validation) or for the project context (project-sync).
+description: Keep a knowledge store current with its sources. Finds the items whose source file changed, was renamed or was deleted since the item was recorded (git for files in the repository, checksums for others), re-reads the quoted lines, and returns a change set for the knowledge writer that updates items still true and supersedes items whose source now says otherwise, quoting both sides. At most 20 items per run; never writes a file and never guesses about a deleted source. Use when the user asks to update, refresh or maintain the stored knowledge, asks which stored knowledge is stale or out of date, or after validation found changed sources. Not for checking item by item whether knowledge is still correct, trustworthy or free of secrets (knowledge-validation), or for the project context (project-sync).
 metadata:
-  version: "0.1.5"
+  version: "0.1.7"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 7); ideas from ERRAND (arXiv 2609.29545), Graphiti edge invalidation (736cc2a) and github/awesome-copilot docs-sync-audit (8d5f0a6); no text copied"
 ---
 
@@ -19,7 +19,7 @@ Read more the same way only when the run needs it: `"store-core#The personal sto
 ## When not to use
 
 - The project context (`docs/project-context.md`) is stale after code changes: use `project-sync`. That skill rewrites context sections from the code; this one checks knowledge items against the sources they cite. Say so, name that skill, and stop: do not create or edit the project context in this run, even if the user then says "your choice".
-- Only a report on whether items still hold, without proposed changes: use `knowledge-validation`.
+- Checking item by item whether knowledge is still correct, trustworthy or free of secrets: use `knowledge-validation`. A question about which items are stale (their source changed since they were recorded) stays here, even when nothing needs changing.
 - Lessons and preferences: use `memory-consolidation`.
 - Recording a new decision: use `knowledge-management`.
 
@@ -37,7 +37,7 @@ For every source of every `active` item, without reading file contents:
 | --- | --- | --- |
 | `file <path>:<line>@<commit>` | `git rev-parse --verify --quiet '<commit>^{commit}'`, then `git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv <commit> HEAD -- <path>` (for a rename, without `-- <path>`, and look for the `R` line naming `<path>`) | No line: unchanged. `M`: changed. `R<n> <path> <new>`: renamed. `D`: deleted. Commit gone: changed, compare with `HEAD` only |
 | `file <path>:<line> sha256:<hex>` | `store.sh sum <path>` | Same: unchanged. Different: changed. `absent`: deleted |
-| `conversation …`, URL | none | Cannot be checked: list for confirmation, with `verified` |
+| `conversation …`, URL | none | Cannot be checked: list for confirmation, each with its `verified` date. Not wrong, only not checkable |
 
 ## Step 3: Re-read the changed ones (at most 20)
 
@@ -46,7 +46,7 @@ Order the items with a changed, renamed or deleted source by `verified`, oldest 
 For each, before reading: check the path against the credential list and that it is not a link leading elsewhere. Then:
 
 - **Changed or renamed:** find the quote at `HEAD` with `git cat-file -p HEAD:<path> | grep -n -F -- '<quote>'` (or `grep -n -F` on the file for a `sha256` source). Mask both sides.
-  - Quote found (same or another line), same meaning: `update` — new line, `@<HEAD commit>` (or new checksum), new path if renamed, `verified` today. Not `none`: an old mark would bring the item back next run.
+  - Quote found (same or another line), same meaning: `update` — new line, `@<HEAD commit>` (or new checksum), new path if renamed, `verified` today. Not `none`: an old mark would bring the item back next run. Never report such an item as "unchanged" or "no action needed": its source changed, so it always gets this row.
   - Quote gone and the place now says something else: `supersede` — a new item stating what the source says now, with the new source and trust of the source (`external` for a file someone else wrote); the old item `superseded`. Quote the old line (at `<commit>`, with `git cat-file -p <commit>:<path>`) and the new line.
   - Quote gone and nothing replaces it: ask the user whether the item still holds; no row until they answer.
 - **Deleted, no rename found:** ask the user: keep the item (it stays; say its source is gone), supersede it, or delete it. Never guess.
@@ -55,6 +55,7 @@ For each, before reading: check the path against the credential list and that it
 ## Step 4: Build and hand over
 
 - One change set ([Change sets](references/store-core.md#change-sets)), at most 20 rows, with a Base taken now. Run [Checks before writing](references/store-core.md#checks-before-writing) on every new or changed item.
+- Every item re-read in Step 3 has exactly one row or one question. An item with no row and no question is a mistake: go back to Step 3.
 - Show it (masked), with both quotes for every `supersede`. Say that a rejected `update` leaves the item to be checked again next run.
 - Offer to pass it to a knowledge writing skill; none available: say nothing was written.
 
@@ -69,13 +70,13 @@ For each, before reading: check the path against the credential list and that it
 <the change set: "## Change set: knowledge-maintenance <date>", Base, table; Reason holds both quotes for a supersede>
 
 **Questions:** <deleted sources and quotes gone without replacement: keep, supersede or delete? | "none">
-**To confirm:** <items with only conversation or URL sources, with verified dates | "none">
+**To confirm:** <one line per item with only conversation or URL sources: `<name>`: verified <YYYY-MM-DD>, cannot be checked against a file | "none">
 **Written:** nothing. <"Pass to knowledge-management?" | "No knowledge writing skill is available.">
 ```
 
 ## Edge cases
 
-- **Nothing changed:** say so, with the number of items and sources scanned. No change set.
+- **Nothing changed:** say "no file source changed", with the number of items and sources scanned. No change set. Still list the items **To confirm**, with their `verified` dates.
 - **The source changed but the quoted line did not:** `update` (new commit or checksum and `verified`), never `supersede`.
 - **Several items cite the same changed file:** read the file once; each item still gets its own row.
 - **A rename and an edit in one commit:** use the new path, then compare the quote as for a change.

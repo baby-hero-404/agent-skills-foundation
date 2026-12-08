@@ -117,7 +117,7 @@ Base: `INDEX.md` sha256:<hex>; `<file>` sha256:<hex> | absent; …
 ```
 
 - Operations: `add`, `update`, `supersede` (`old` → `new`), `delete`, `none`. Store: `memory, project` and so on.
-- Base: `store.sh base <store> <every file a row touches>`, run when the change set is built.
+- Base: `store.sh base <store> <every file a row touches>`, run when the change set is built. Name each file relative to the store folder (`minor-units.md`, not `docs/knowledge/minor-units.md`): the script reads `<store>/<file>`, so a path from the repository root is reported `absent` even when the file exists. A file a row will create is `absent`, as it should be.
 - At most 20 rows; more: split into several change sets.
 - The writing skill asks for approval row by row. A group only when the user says so. "Remember X" approves exactly X.
 - A skill that cannot write (no writing skill available, or a read-only role) shows the change set, masked, and writes nothing.

@@ -2,7 +2,7 @@
 name: knowledge-validation
 description: Check the items of a knowledge store (or a memory store the user names) against their sources, item by item. Reports whether each source still exists and still says what the item says, whether the trust label fits the source, whether an item reads like an instruction or grants a permission, whether it holds a secret, and whether its superseded_by link is valid, each with the command run and the lines read. Read-only, so it never edits an item. Use when the user asks to validate, verify, fact-check or audit the knowledge store, or asks whether stored knowledge is still correct or trustworthy. Not for project rules (rule-audit) or the project context (context-audit).
 metadata:
-  version: "0.1.5"
+  version: "0.1.6"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 4); ideas from the EAL-Bench paper (arXiv 2609.01836), AgentKernel (arXiv 2609.29647), and this repository's rule-audit and skill-audit; no text copied"
 ---
 
@@ -20,7 +20,7 @@ Read more the same way only when the run needs it: `"store-core#The personal sto
 
 - Rules of the project contradict each other or name missing files: use a rule audit skill (for example `rule-audit`).
 - The project context is stale or too long: use `context-audit`.
-- Producing the fixes as a change set for changed sources: use `knowledge-maintenance`.
+- Finding which items are stale (their source changed since they were recorded), or producing the fixes as a change set: use `knowledge-maintenance`.
 - A store that is damaged (index and files disagree, a journal left behind): that is the health check of the writing skill; this skill reports it and stops.
 
 ## Step 1: Choose the store and the items
