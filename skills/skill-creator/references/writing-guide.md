@@ -60,7 +60,7 @@ Agents usually skip skills for simple one-step requests they can handle directly
 | Folder | Use for | Guidance |
 | --- | --- | --- |
 | `references/` | Detailed material that only some runs need | One topic per file. Say in `SKILL.md` when to read each file. Add a contents list to files over 300 lines. |
-| `scripts/` | Steps that must be exact or that agents would otherwise rewrite every time | Self-contained, with clear error messages. Document any dependency. No network access unless the task needs it. |
+| `scripts/` | Steps that must be exact or that agents would otherwise rewrite every time | Self-contained, with clear error messages. Document any dependency. Never uses the network (standard B7): if the task needs data from the network, fetch it in a separate step and pass the file to the script. A script that parses or transforms data has tests for success and failure, and the instructions say to stop if it cannot run. |
 | `assets/` | Templates, schemas, images and data used to produce output | Name files by what they produce. |
 
 When a skill supports several variants (for example several cloud providers), keep the shared workflow in `SKILL.md` and put each variant in its own reference file, so the agent reads only the one it needs.

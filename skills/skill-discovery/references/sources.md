@@ -29,15 +29,15 @@ Notes reflect the commits read on 2026-12-04. Always record the commit you actua
 ## Reading a repository
 
 ```bash
-src_dir="$(mktemp -d)"
-git clone --quiet --depth 1 https://github.com/<owner>/<repo>.git "$src_dir/repo"
-git -C "$src_dir/repo" rev-parse HEAD                     # record the commit
-find "$src_dir/repo" -name SKILL.md -not -path '*/node_modules/*'
+d="$(mktemp -d)/repo" && git clone --quiet --depth 1 https://github.com/<owner>/<repo>.git "$d"
+bash <this skill's folder>/scripts/repo-skills.sh "$d"
 ```
+
+The clone uses the network, so it is not in the script. `<this skill's folder>` is where this skill is installed (the folder that holds its `SKILL.md`). `repo-skills.sh` prints `commit: <hash>` (record it) and the path of each `SKILL.md`. If the script is missing or fails to run, report it and stop.
 
 Read only the frontmatter of each `SKILL.md` first (the lines between the first two `---` lines). Open the body, the license and `scripts/` only for shortlisted candidates.
 
-Never run anything inside the clone: no install commands, no scripts, no package managers. When done, remove `$src_dir`.
+Never run anything inside the clone: no install commands, no scripts, no package managers. When done, remove the temporary folder that holds the clone.
 
 If `git` is not available, read files through `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/<path>` with the agent's web tool.
 

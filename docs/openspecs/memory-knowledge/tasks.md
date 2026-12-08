@@ -305,6 +305,6 @@ Quy tắc chung rút ra từ bước này: [B7 của skill-standard](../../../co
 - [x] Mẫu đầu ra bắt buộc và các bước hay trượt vẫn nằm trong SKILL.md (mục Output, các bước có lệnh cụ thể), không chuyển sang references.
 - Phiên bản: `knowledge-validation` 0.1.4; 6 skill còn lại 0.1.3. Cần chạy lại eval để đo token thực tế.
 
-## B7 cho `git-reading.md` và `context-file.md` (người duy trì duyệt làm 2026-12-08; kết quả chờ duyệt)
+## B7 cho `git-reading.md` và `context-file.md` (người duy trì duyệt làm 2026-12-08; kết quả người duy trì duyệt 2026-12-08)
 
 Ghi chi tiết ở [tasks.md của bước 10](../project-intelligence/tasks.md#b7-git-reading-và-context-file-chờ-duyệt). Ở bước này: 7 skill Memory & Knowledge có thêm `scripts/git-read.sh`; `memory-management` và `memory-consolidation` tìm script trong manifest bằng `git-read.sh grep`; `knowledge-extraction` kiểm thay đổi chưa commit bằng `git-read.sh status`; `store-core.md` dùng `git-read.sh grep` ở bước kiểm tra item còn tồn tại. Phiên bản: `knowledge-validation` 0.1.5; 6 skill còn lại 0.1.4.

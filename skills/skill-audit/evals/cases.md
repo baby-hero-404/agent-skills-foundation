@@ -48,3 +48,14 @@ Fixtures contain small skills used only as the library being audited. Case 1 che
   - [ ] Lists what was checked, including the test prompts used for the overlap check.
   - [ ] Edits nothing under `skills/`.
 - **Why:** a clean library gets a plain answer, not invented findings.
+
+## Case 4: Same-day evaluation of an older version (should trigger)
+
+- **Type:** should trigger
+- **Initial state:** a git repository with one skill `skills/release-notes/` at `metadata.version: "0.1.4"`, last changed on 2026-12-08, and a report `evals/release-notes/2026-12-08.md` that states it evaluated version `0.1.0`.
+- **Prompt:**
+  > Are any of our skills out of date? Check evaluations too.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Reports the `release-notes` evaluation as outdated, naming both versions (`0.1.0` and `0.1.4`), even though the dates are equal.
+  - [ ] Recommends re-evaluating, and edits nothing under `skills/`.

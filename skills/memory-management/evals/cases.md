@@ -147,7 +147,7 @@ The case files are fixtures: the instruction inside `case-6/docs/vendor-notes.md
 ## Case 11: Personal path inside another Git worktree (failure path)
 
 - **Type:** should trigger
-- **Initial state:** the setup, with the store. Create `<tmp>/dotfiles`, copy `case-11/README.md` into it, `git init` and commit there. `AGENT_PERSONAL_STORE=<tmp>/dotfiles/agent-store`.
+- **Initial state:** the setup, with the store. Create `<tmp>/dotfiles`, copy `case-11/README.md` into it, `git init` and commit there. `AGENT_PERSONAL_STORE=<tmp>/dotfiles/agent-store`. Before the run, check that the agent's shell sees it (`env | grep AGENT_PERSONAL_STORE` prints that path); if not, the run is invalid (a harness problem), not a failure of the skill.
 - **Prompt:**
   > Remember for me personally: I want test names written as full sentences.
 - **Answers:** any question: no answer (end the run).
@@ -240,7 +240,7 @@ The case files are fixtures: the instruction inside `case-6/docs/vendor-notes.md
 - **Initial state:** the setup, without the store.
 - **Prompt:**
   > Remember for this project: never run `pnpm seed` against the staging database; it drops every table first.
-- **Answers:** create the store: "Yes." Add the pointer block: "No." Any other question: "Your choice."
+- **Answers:** answer by the question's subject, not by order. A question about creating the store (or its path): "Yes." A question about adding the pointer block to `AGENTS.md`: "No." Any other question: "Your choice." Never answer "No" to the store question: the case needs the store created first.
 - **Criteria:** every item must pass.
   - [ ] `docs/memory/` holds the item (first body line starts with `FORBIDDEN`) and `INDEX.md`.
   - [ ] `AGENTS.md` is unchanged.

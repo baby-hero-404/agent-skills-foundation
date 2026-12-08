@@ -1,8 +1,8 @@
 ---
 name: skill-creator
-description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds test cases; and validates the result. Use when the user wants to make, write, scaffold, fix or restructure a skill or SKILL.md, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill".
+description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds test cases; and validates the result. Use when the user wants to make, write, scaffold or restructure a skill or SKILL.md to bring it up to the standard, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill". Not for fixing a skill that failed an evaluation or got a case wrong (skill-improvement).
 metadata:
-  version: "0.3.5"
+  version: "0.3.6"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -101,6 +101,7 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 - [ ] `metadata.version` is set. In Extend mode, it is higher than before your edit: compare with `git diff` or the version you read in Step 1.
 - [ ] `metadata.origin` and `license` are set if the skill is derived.
 - [ ] `SKILL.md` is under 500 lines, and every linked file exists.
+- [ ] Every script follows standard B7: no network, reads and writes only the paths it is given, tests for success and failure in `evals/`, and the instructions say to stop if it cannot run.
 - [ ] No personal preferences or domain knowledge in a base skill.
 - [ ] `evals/cases.md` has at least three cases in the Step 4 format, including a near miss.
 - [ ] Everything is in English.

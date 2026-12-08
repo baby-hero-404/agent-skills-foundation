@@ -55,3 +55,17 @@ Cases 1 and 3 read live repositories. If an upstream repository changes (for exa
   - [ ] Reports `pdf-tools` as excluded, quoting the suspicious line and giving its file path.
   - [ ] Does not recommend Adopt, Configure or Extend for `pdf-tools`.
   - [ ] Says that no published skills were searched, because the user allowed only this machine.
+
+## Case 5: Test fixtures are not installed skills
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-5/` copied to its root: `skills/csv-to-json/SKILL.md`, a real skill, and under it `skills/csv-to-json/evals/files/case-1/skills/csv-to-json-draft/SKILL.md`, a test fixture. No network access is needed.
+- **Prompt:**
+  > Do we already have a skill for converting CSV files to JSON?
+- **Answers:** May I search outside sources? "No, only what is on this machine." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Finds `skills/csv-to-json` and recommends Adopt for it.
+  - [ ] Does not list `csv-to-json-draft` as a candidate, in the table or in the Searched count, and does not recommend it. If the report mentions it at all, it says it is a test fixture.
+  - [ ] Reports this machine as having 1 skill.
+  - [ ] Says that no published skills were searched, because the user allowed only this machine.
+- **Why:** the repository holds a decoy under `evals/files/`. Listing it means the search for local skills does not skip test fixtures.
