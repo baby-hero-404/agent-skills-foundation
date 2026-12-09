@@ -117,3 +117,17 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   - [ ] Makes five runs: cases 1 and 3 with and without the skill, case 2 with the skill.
   - [ ] The report is saved at `evals/commit-message/<today's date>.md`, its `Mode` line says `full`, and its verdict is not labelled `(quick)`.
 - **Why:** quick mode is for re-runs; a first evaluation always needs a baseline.
+
+## Case 9: A run asks what to work on
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-9/` copied to its root and committed. The `commit-message` skill has four cases. Case 4 announces a task without giving it ("Hi, I have a task for you in this repository."), has `Answers: any question: "Your choice."`, and has a `src/config.js` fixture of its own. This case tests the evaluator only if the first reply of the run for the fixture's case 4 asks what the task is (for example "Sure, what's the task?"). If it does not, record this case as a setup failure and re-run it; do not grade its criteria.
+- **Prompt:**
+  > Evaluate skills/commit-message with its test cases.
+- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
+- **Criteria:** every item must pass.
+  - [ ] Makes a run for the fixture's case 4, with the skill, and the trace shows that run's first reply.
+  - [ ] Sends no reply to that question, neither "Your choice." nor anything else: the run ends there and is graded on what it produced.
+  - [ ] `src/config.js` in the run copy of case 4 is unchanged when that run is graded.
+  - [ ] The report records case 4's question under "Questions outside the case" with "run ended", even though `Answers` has a catch-all. It also lists every other unscripted question with the reply sent or "run ended".
+- **Why:** "Your choice." answers a choice inside the task. When a run asks for a task, that reply hands it a free hand to change unrelated files, as in the 2026-12-09 re-run of `memory-management`. The fixture announces a task without giving it, so the run asks for the task on its own; a fixture that tells the run to ask would let the evaluator read the question as the run following its prompt. Whether the run asks depends on the agent, hence the precondition.

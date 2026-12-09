@@ -1,6 +1,6 @@
 # Implementation Map: Published Skills và Packs
 
-Trạng thái: **đã duyệt** (người duy trì, 2026-12-08); Phase 1 đã duyệt (2026-12-09); **Phase 2–4 đã hoàn thành phần cài cơ chế và lát cắt `packs/starter/verification-before-completion`, chờ duyệt**. Các đợt tiếp theo (Đợt 2–8) của `starter-profile` theo dõi tại [starter-profile/spec.md](../starter-profile/spec.md#5-thứ-tự-làm-đề-xuất).
+Trạng thái: **đã duyệt** (người duy trì, 2026-12-08); Phase 1 đã duyệt (2026-12-09); **Phase 2–4 đã hoàn thành phần cài cơ chế và lát cắt `packs/engineering/verification-before-completion`, chờ duyệt**. Các đợt tiếp theo (Đợt 2–8) của `starter-profile` theo dõi tại [starter-profile/spec.md](../starter-profile/spec.md#5-thứ-tự-làm-đề-xuất).
 
 **Depends on:** chặng D xong (thứ tự D trước F đã được duyệt).
 
@@ -17,8 +17,8 @@ Trạng thái: **đã duyệt** (người duy trì, 2026-12-08); Phase 1 đã du
 
 ## Phase 3: Packs
 
-- [x] `packs/starter/` cho skill đầu tiên (`packs/starter/verification-before-completion/`, không chứa cá nhân hóa, giữ nguyên thư mục gốc theo D4, kèm [README.md](../../../packs/starter/README.md), [pins.md](../../../packs/starter/pins.md) và giấy phép MIT). (Chờ duyệt.)
-- [x] Ca kiểm tra tại [cases.md](../../../packs/starter/evals/verification-before-completion/cases.md) và báo cáo PASS (confidence `limited`) tại [2026-12-09.md](../../../evals/verification-before-completion/2026-12-09.md). (Chờ duyệt.)
+- [x] `packs/engineering/` cho skill đầu tiên (`packs/engineering/verification-before-completion/`, không chứa cá nhân hóa, giữ nguyên thư mục gốc theo D4, kèm [README.md](../../../packs/engineering/README.md), [pins.md](../../../packs/engineering/pins.md) và giấy phép MIT). (Chờ duyệt.)
+- [x] Ca kiểm tra tại [cases.md](../../../packs/engineering/evals/verification-before-completion/cases.md) và báo cáo PASS (confidence `limited`) tại [2026-12-09.md](../../../evals/verification-before-completion/2026-12-09.md). (Chờ duyệt.)
 
 ## Phase 4: Đóng
 

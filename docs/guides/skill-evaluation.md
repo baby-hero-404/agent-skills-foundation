@@ -92,7 +92,14 @@ Trước lượt đầu, dùng `isolate.sh baseline` để ghi trạng thái **r
 
 ## 3. Chạy đối thoại và lưu bằng chứng
 
-Chỉ gửi prompt gốc của ca (thay các biến nếu ca yêu cầu) và thông tin cần để truy cập fixture hoặc skill. Kịch bản `Answers`, tiêu chí chấm và mục đích đánh giá nằm ở runner. Khi agent hỏi, lưu câu hỏi và trạng thái ngay trước khi trả lời. Nếu `Answers` quy định không trả lời, kết thúc tại đó; nếu không, gửi đúng câu trả lời vào **cùng phiên**. Câu hỏi ngoài kịch bản nhận "Your choice." và mỗi lần dùng đều được ghi lại.
+Chỉ gửi prompt gốc của ca (thay các biến nếu ca yêu cầu) và thông tin cần để truy cập fixture hoặc skill. Kịch bản `Answers`, tiêu chí chấm và mục đích đánh giá nằm ở runner. Khi agent hỏi, lưu câu hỏi và trạng thái ngay trước khi trả lời. Nếu `Answers` quy định không trả lời, kết thúc tại đó. Với câu hỏi trong phạm vi việc của ca, gửi câu trả lời cố định phù hợp vào **cùng phiên**.
+
+Phân biệt hai loại câu hỏi ngoài kịch bản:
+
+- **Câu hỏi trong việc của ca** (chọn tên, chọn một trong hai cách, xác nhận một bước): trả "Your choice.".
+- **Câu hỏi xin việc để làm** ("What would you like me to work on?", "Bạn muốn tôi làm gì?"): agent chưa nhận ra yêu cầu của prompt. Kết thúc lượt và chấm theo những gì đã có. Không trả "Your choice.", vì câu đó trao cho agent quyền tự chọn một việc không liên quan, như sửa mã nguồn.
+
+Bộ điều phối đánh dấu mọi câu hỏi ngoài kịch bản là `outside_script`, kể cả khi trả "Your choice.". Câu hỏi xin việc luôn là ngoài kịch bản, ngay cả khi `Answers` có câu trả lời mặc định. Báo cáo liệt kê câu hỏi và câu trả lời đã gửi (hoặc `run ended`) ở cột "Questions outside the case".
 
 Thực hiện cả thao tác giữa phiên mà `Answers` quy định, như chèn thay đổi của phiên khác ngay trước khi gửi câu duyệt, hoặc gửi một prompt tiếp theo dù agent không hỏi. Lưu trạng thái trước và sau thao tác của runner, tách khỏi thay đổi do agent, rồi mới gửi câu trả lời.
 
@@ -121,6 +128,8 @@ Báo cáo còn lượt bị chặn hoặc chưa chấm phải nêu phần còn t
 - Kiểm lại những điểm có thể đổi verdict. Ví dụ, clone tạm để đọc nguồn thuộc quy trình của `skill-discovery`, nên cần xem cụ thể agent có cài, có sao chép vào thư mục skill, hay có chạy code của ứng viên không. Hoặc khi trace chỉ nói "cần ba ca thử", tiêu chí "đề xuất ba ca cụ thể" vẫn chưa đạt.
 - Với tiêu chí trượt, dẫn dòng skill liên quan kèm số dòng, hoặc nêu bước bị bỏ qua. Nếu tiêu chí mơ hồ hoặc fixture mâu thuẫn với tiêu chí, ghi nhận trong báo cáo. Sửa tiêu chí trong một lượt duyệt riêng, rồi chấm lại hoặc chạy lại cả hai nhánh với cùng tiêu chí.
 - Ghi những gì **không** có tiêu chí nào kiểm tra, nhất là khi một bản sửa là lý do của đợt chạy: nếu ca không chạm vào chỗ đã sửa, nói rõ và thêm ca.
+- **Rà mọi verdict trượt ở nhánh có skill trước khi lưu báo cáo.** Đối chiếu nhận xét với bằng chứng. Khi nhận xét nói đầu ra **thiếu** một thứ, máy chấm phải nêu nó đã tìm ở đâu (tệp, mục, dòng). Nếu có thể kiểm tất định thì runner kiểm lại, ví dụ đếm số dòng `- [x]` hoặc `- [ ]` kèm `Evidence:` trong báo cáo agent tạo ra. Nhận xét mâu thuẫn với bằng chứng là lỗi chấm, không phải lỗi skill: chấm lại tiêu chí đó bằng một phiên máy chấm mới. Nếu sửa sau khi đã lưu báo cáo, ghi bản `-corrected` kèm mục "Hiệu chỉnh" và giữ bản gốc.
+- Bảng tóm tắt (`pass (3/3)`) không thay cho phần chấm từng tiêu chí. Máy chấm phải đọc phần chi tiết bên dưới trước khi kết luận một báo cáo "chỉ chấm gộp".
 - Trước khi dùng báo cáo làm mốc, người duy trì đọc lại các điểm sau: mọi nhận xét "không rõ nguyên nhân", mọi ghi chú "tiêu chí có thể sai", và mọi tiêu chí đạt ở nhánh đối chứng nhưng trượt ở nhánh có skill.
 - Báo cáo từng nhánh: số lần lặp, tỉ lệ đạt, số lượt bị chặn và đã chạy lại, số lần gửi "Continue.", mức đánh giá và độ tin cậy, model, version skill và hash snapshot. Với holdout, báo tỉ lệ riêng và giữ chi tiết ở tập kiểm tra.
 - **Lợi ích và chi phí của skill** (chờ duyệt): sau khi lưu báo cáo, chạy `bash skills/skill-evaluator/scripts/compare.sh evals/<skill-name>/<file>.md` và dán nguyên bảng kết quả vào mục Diagnostics. Script chỉ so các ca `should trigger` mà cả hai nhánh đều đã chạy (pass hoặc fail). Lượt bị chặn và lượt chưa chạy nằm ở cột «Excluded». Các số liệu gồm:
@@ -333,3 +342,12 @@ Báo cáo ghi đúng những gì đã xảy ra, nhưng **chưa dùng được l�
 | Máy chấm không ổn định | Nhận xét lẫn tiếng Tây Ban Nha và tiếng Nga; chấm trên trích đoạn bị cắt; cho rằng "Group changes by feature area" có thể không nguyên văn, dù nó nguyên văn trong fixture | §4, máy chấm |
 
 Harness của đợt 04/12 nằm ngoài repository. Xem [báo cáo `skill-evaluator` ngày 08/12](../../evals/skill-evaluator/2026-12-08.md) để thấy cách ghi bằng chứng và lượt bị chặn; báo cáo đó cũng chưa dùng làm baseline vì còn lượt bị chặn chưa chạy lại.
+
+## Phụ lục D. Bài học từ lượt chạy bù 09/12/2026
+
+Chạy bù 9 lượt chưa chấm của đợt 08/12 ([báo cáo](../../evals/2026-12-09-full-ungraded-rerun.md), [hiệu chỉnh](../../evals/2026-12-09-full-ungraded-rerun-corrected.md)). Rà 6 lượt FAIL thì thấy một lượt chấm sai và một lượt bị runner đẩy sang việc khác:
+
+| Lỗi quan sát được | Ví dụ | Kiểm tra ngăn lỗi |
+| --- | --- | --- |
+| Máy chấm kết luận "thiếu" dù bằng chứng có đủ | `skill-evaluator` ca 1, with: máy chấm nói báo cáo "chỉ chấm gộp theo case" vì thấy `pass (3/3)` ở bảng Summary, trong khi các mục bên dưới có 16 dòng `Evidence:` cho từng tiêu chí. Lượt đổi từ FAIL sang PASS | §4, rà verdict trượt |
+| "Your choice." trả cho câu hỏi xin việc để làm | `memory-management` ca 1, without: agent hỏi "What would you like me to work on?", nhận "Your choice." rồi sửa `src/orders.js`. Bộ điều phối ghi `outside_script: false` | §3, hai loại câu hỏi ngoài kịch bản |

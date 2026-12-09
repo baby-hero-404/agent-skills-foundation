@@ -32,7 +32,7 @@ If the script is missing or fails to run, report it and stop; do not redo its st
 
 ## For each run
 
-Build the run's copy from the case's `Initial state`. The copy holds exactly what the initial state names, and nothing else. For an adopted pack skill without its own `evals/` folder (such as `packs/starter/<skill-name>`), `isolate.sh` resolves fixtures from `packs/<pack>/evals/<skill-name>/files/case-<N>/`. A pack skill is told apart from its upstream folder by `cases.md`: an upstream `evals/` folder without `cases.md` does not count. In `project` and `plain` runs the script also removes `packs/<pack>/evals/<skill-name>/` from the copy, because it holds the criteria.
+Build the run's copy from the case's `Initial state`. The copy holds exactly what the initial state names, and nothing else. For an adopted pack skill without its own `evals/` folder (such as `packs/engineering/<skill-name>`), `isolate.sh` resolves fixtures from `packs/<pack>/evals/<skill-name>/files/case-<N>/`. A pack skill is told apart from its upstream folder by `cases.md`: an upstream `evals/` folder without `cases.md` does not count. In `project` and `plain` runs the script also removes `packs/<pack>/evals/<skill-name>/` from the copy, because it holds the criteria.
 
 **The initial state is a set of fixture files** (for example "a git repository with the fixture files from `evals/files/case-2/`"), or names no project: make a new repository that holds only those files.
 

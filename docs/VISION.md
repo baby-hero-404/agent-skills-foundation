@@ -223,6 +223,24 @@ Extension này sử dụng chung tiêu chuẩn từ base nhưng không đưa ki�
 
 Tương tự, bạn có thể xây dựng `education-extension`, `backend-extension` hay `mobile-design-extension` hoàn toàn độc lập.
 
+### Thứ tự ưu tiên: Adopt → Adapt → Build
+
+Khi cần một năng lực, xét theo thứ tự:
+
+1. **Adopt:** published skill đã giải quyết tốt bài toán chung thì dùng nguyên, ghim phiên bản.
+2. **Adapt:** chỉ thêm một lớp mỏng theo workflow (Configure hoặc Extend ở trên).
+3. **Build:** chỉ tự xây những thứ tạo giá trị riêng mà chưa nguồn nào có (Create ở trên).
+
+Muốn Build phải ghi lại đã tìm ở đâu và vì sao nguồn có sẵn không đạt.
+
+### Catalog không phải danh sách bật
+
+Foundational Skills Catalog gồm meta-skills của base (4.1–4.3) và shared capabilities (Layer 2), xếp theo nhóm: Engineering, Research, Architecture, Context, Memory, Meta. Đây là danh mục để chọn. Mỗi project hoặc profile chỉ bật những skill phù hợp.
+
+### Một nguồn cho mỗi loại tài liệu
+
+Khi dùng nhiều bộ skill cùng lúc (ví dụ một bộ quản lý đặc tả và một bộ quản lý quy trình engineering), mỗi feature chỉ có một bộ plan và một bộ design. Skill nào ép tạo tài liệu song song thì phải Adapt hoặc cấu hình để trỏ về nguồn chính.
+
 ## 5. Research & Architecture Redesign
 
 ### Vision

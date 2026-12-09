@@ -2,7 +2,7 @@
 name: skill-discovery
 description: Find published agent skills that already do what the user needs, before anyone writes a new one. Searches the skills on this machine and a list of approved sources, checks each candidate's license, commit and content, and recommends Adopt, Configure, Extend, or "no suitable skill, create one". Read-only, so it never installs or runs what it finds. Use when the user asks whether a skill exists for something, wants to find, search or compare existing skills, or is about to create a new skill.
 metadata:
-  version: "0.1.7"
+  version: "0.1.8"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 

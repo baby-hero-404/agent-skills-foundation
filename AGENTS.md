@@ -17,6 +17,11 @@ Tài liệu gốc: [docs/VISION.md](docs/VISION.md). Đọc nó trước khi là
 
 Tài liệu viết bằng tiếng Việt. Thuật ngữ kỹ thuật giữ tiếng Anh. Các tệp trong `docs/research/notes/` chỉ là tài liệu tham khảo, không phải quyết định.
 
+## Kiểm tra
+
+- `make verify`: chạy toàn bộ kiểm tra tĩnh và kiểm thử trước khi báo hoàn thành hoặc trước khi commit (`skills-ref validate`, bản sao dùng chung, `pins` của pack, và toàn bộ `*.test.sh`).
+- `make verify-fast`: chỉ chạy `validate`, `copies` và `pins` khi chỉ sửa Markdown.
+
 ## Lộ trình
 
 Người duy trì cập nhật cột trạng thái.

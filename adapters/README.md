@@ -21,6 +21,6 @@ bash adapters/adapter.sh uninstall --agent claude-code --root /path/to/repo --ye
 ```
 
 - Phạm vi mặc định là `project`. Chỉ truyền `--scope personal` khi muốn cài vào thư mục `$HOME`.
-- Chỉ dùng `--source <extension-skills-dir>` khi cài skill từ một extension, hoặc `--source packs/<tên>` khi cài một pack tùy chọn (ví dụ `packs/starter`). Mỗi lần chạy nhận một `--source`: cài base rồi extension hoặc pack bằng các lệnh liên tiếp. Skill trùng tên với skill đã cài từ nguồn khác bị từ chối. Xem [extensions/README.md](../extensions/README.md) và [packs/starter/README.md](../packs/starter/README.md).
+- Chỉ dùng `--source <extension-skills-dir>` khi cài skill từ một extension, hoặc `--source packs/<tên>` khi cài một pack tùy chọn (ví dụ `packs/engineering`). Mỗi lần chạy nhận một `--source`: cài base rồi extension hoặc pack bằng các lệnh liên tiếp. Skill trùng tên với skill đã cài từ nguồn khác bị từ chối. Xem [extensions/README.md](../extensions/README.md) và [packs/engineering/README.md](../packs/engineering/README.md).
 - Chạy bộ kiểm thử: `bash adapters/tests/adapter.test.sh`.
 - Trạng thái từng agent nằm ở [bảng tương thích](../docs/architecture/cross-agent-compatibility.md). `Codex CLI` và `Antigravity` là `supported`. `Claude Code` cài và nạp skill được, nhưng việc nạp quy tắc của project (`AGENTS.md`) **chưa được xác minh**; đừng giả định quy tắc đó có hiệu lực.

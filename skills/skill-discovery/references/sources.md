@@ -14,11 +14,13 @@ Candidates from these repositories may be recommended for Adopt, Configure or Ex
 
 | Repository | URL | License | Notes |
 | --- | --- | --- | --- |
+| `affaan-m/ecc` | https://github.com/affaan-m/ecc | MIT, root `LICENSE` | Broad collection of workflow skills. Some skills write agent files such as `CLAUDE.md` (for example `codebase-onboarding` at commit `4adeee6`) or depend on external services (`knowledge-ops`: MCP memory, vector store, Supabase). Read the body before recommending, and list every file it writes and every service it needs under Match. |
 | `anthropics/skills` | https://github.com/anthropics/skills | Per skill: a `LICENSE.txt` in each skill folder; no root license | Maintained by the authors of the Agent Skills format. The README calls the skills demonstrations "for demonstration and educational purposes", so recommend evaluating a skill before real use. Some skills have no license file (for example `doc-coauthoring` at commit `6e83444`): those are "unknown license". |
+| `Fission-AI/OpenSpec` | https://github.com/Fission-AI/OpenSpec | MIT, root `LICENSE` | Spec-driven workflow (`openspec/specs/`, `openspec/changes/`). At commit `7413e41`, `skills/openspec` and the 12 `openspec-*` skills declare `allowed-tools: Bash(openspec:*)` and need the `openspec` CLI: list that dependency under Match. |
 | `obra/superpowers` | https://github.com/obra/superpowers | MIT, whole repository | Software development workflows (planning, test-driven development, debugging, review). Some skills name others as `superpowers:<skill>`; for example, at commit `22f0b46`, `executing-plans` names eight, while `test-driven-development` names none. Search each candidate for `superpowers:` and list the skills it names under Match. |
 | `vercel-labs/agent-skills` | https://github.com/vercel-labs/agent-skills | Per skill: the `license` field in frontmatter; no root license | Web, React and Next.js skills. At commit `5a37a63`, 5 of 9 skills had no `license` field: those are "unknown license". |
 
-Notes reflect the commits read on 2026-12-04. Always record the commit you actually read.
+Notes reflect the commits read on 2026-12-04 (`Fission-AI/OpenSpec` and `affaan-m/ecc`: added 2026-12-09). Always record the commit you actually read.
 
 ## Search index
 

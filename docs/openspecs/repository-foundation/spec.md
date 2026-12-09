@@ -40,7 +40,7 @@ Một lệnh `make verify` kiểm toàn bộ repository, chạy được trên m
 - [x] Sửa `name` của một skill thành giá trị sai (trong bản sao tạm): `make validate` đỏ và nêu skill đó.
 - [ ] CI chạy và xanh trên một pull request thử. **Chưa kiểm**: workflow [verify.yml](../../../.github/workflows/verify.yml) đã viết nhưng chưa được đẩy lên GitHub. Cần người duy trì đẩy một nhánh (quy tắc 8 của `AGENTS.md`).
 - [x] `LICENSE` (MIT) có ở gốc.
-- [ ] Ghi lệnh `make verify` vào `AGENTS.md` hoặc tài liệu phù hợp. **Người duy trì quyết định nơi ghi.**
+- [x] Ghi lệnh `make verify` vào `AGENTS.md` hoặc tài liệu phù hợp. (Đã ghi vào [AGENTS.md](../../../AGENTS.md#kiểm-tra), chờ duyệt.)
 
 ## Câu hỏi cho người duy trì
 
