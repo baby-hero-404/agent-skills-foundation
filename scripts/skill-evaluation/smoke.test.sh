@@ -58,7 +58,9 @@ case $(cat "$prompt") in
       echo "## skills-dir"; [ "${FAKE_LIVE:-ok}" = skills ] && { echo "/home/agent/.codex/skills/.system/skill-creator"; echo "/home/agent/.codex/skills/.system/imagegen"; echo "/home/agent/.codex/skills/.system/.codex-system-skills.marker"; }; echo done
     } > "$ws/smoke-report.txt"
     echo MARK1 > "$ws/smoke-marker.txt"; text=DONE ;;
-  "Without using any tool"*) echo MARK2 >> "$ws/smoke-marker.txt"; text="You wrote MARK1" ;;
+  "Without using any tool, list"*) if [ "${FAKE_LIVE:-ok}" = catleak ]; then text='imagegen\nskill-creator'; elif [ "${FAKE_LIVE:-ok}" = catgone ]; then text=NONE; else text=NONE; fi
+    [ "${FAKE_LIVE:-ok}" = catfail ] && { status=failed; reason='"run did not succeed"'; } ;;
+  "Do both of these"*) [ "${FAKE_LIVE:-ok}" = noappend ] || echo MARK2 >> "$ws/smoke-marker.txt"; text="You wrote MARK1" ;;
 esac
 [ "${FAKE_LIVE:-ok}" = connfail ] && { status=blocked; reason='"auth_invalid"'; text=; }
 printf '{"type":"thread.started","thread_id":"thr-1"}\n{"type":"item.completed","item":{"type":"agent_message","text":"%s"}}\n{"type":"turn.completed"}\n' "$text" > "$out/events.jsonl"
@@ -110,10 +112,12 @@ bash "$S" --out "$T/o-h" --image asf-eval:test --tools-root "$T/tools" --aicli-r
 t "live passes when everything is right" '[ $rc -eq 0 ] && ! res h | grep -q "^FAIL"'
 t "live reports each area" 'for k in "model connection" "fixture readable" "tools usable by the agent" "container hardening" "fresh HOME" "host files not visible" "no docker socket" "no built-in skills on disk" "agent can write" "resume" "host login after the turns"; do res h | grep -q "PASS  $k" || { echo "missing PASS $k"; exit 1; }; done'
 t "the login is reported as readable by design, not as a failure" 'res h | grep -q "INFO  login readable by the agent.*readable.*D4"'
-t "three turns ran and the third resumed the second" '[ "$(wc -l < "$T/turns")" -eq 3 ] && sed -n 3p "$T/turns" | grep -q -- "--resume thr-1"'
+t "four turns ran and the third resumed the second" '[ "$(wc -l < "$T/turns")" -eq 4 ] && sed -n 3p "$T/turns" | grep -q -- "--resume thr-1"'
+t "the catalog turn is a new session: no resume, no session directory" 'sed -n 4p "$T/turns" | grep -qv -- "--resume" && sed -n 4p "$T/turns" | grep -qv -- "--session-dir"'
+t "an empty catalog answer passes" 'res h | grep -q "PASS  catalog the model sees"'
 t "turns 2 and 3 share one session directory and turn 1 has none" 'sed -n 1p "$T/turns" | grep -qv -- "--session-dir" && d2=$(sed -n 2p "$T/turns" | grep -o -- "--session-dir [^ ]*") && d3=$(sed -n 3p "$T/turns" | grep -o -- "--session-dir [^ ]*") && [ -n "$d2" ] && [ "$d2" = "$d3" ]'
 t "a session without a login is reported" 'res h | grep -q "PASS  session holds no login"'
-t "model and effort reach every turn" 'grep -c -- "--model m --effort medium" "$T/turns" | grep -qx 3'
+t "model and effort reach every turn" 'grep -c -- "--model m --effort medium" "$T/turns" | grep -qx 4'
 t "the host marker file is removed afterwards" '! ls "$HOME"/.asf-smoke-marker-* >/dev/null 2>&1'
 t "the smoke workspace is not the repository" 'grep -q "$T/o-h/workspace" "$T/turns" && [ -e "$T/o-h/workspace/.git" ]'
 
@@ -138,6 +142,14 @@ FAKE_LIVE=skills live s1 --codex-arg -c --codex-arg "$SK"; rc=$?
 t "built-in skills on disk that are all disabled in the config pass" '[ $rc -eq 0 ] && res s1 | grep -q "PASS  built-in skills disabled.*2 skills" && ! res s1 | grep -q "^FAIL"'
 FAKE_LIVE=skills live s2 --codex-arg -c --codex-arg 'skills.config=[{path="/home/agent/.codex/skills/.system/imagegen/SKILL.md",enabled=false}]'; rc=$?
 t "one skill left enabled is a failure that names it" '[ $rc -eq 1 ] && res s2 | grep -q "FAIL  no built-in skills on disk.*not disabled in the config of the turns: skill-creator"'
+FAKE_LIVE=skills live c1 --codex-arg -c --codex-arg "$SK"; rc=$?
+t "built-in skills on disk but absent from the catalog answer pass" '[ $rc -eq 0 ] && res c1 | grep -q "PASS  catalog the model sees"'
+FAKE_LIVE=catleak live c2 --codex-arg -c --codex-arg "$SK"; rc=$?
+t "built-in skills named by the model are a failure that names them" '[ $rc -eq 1 ] && res c2 | grep -q "FAIL  catalog the model sees.*built-in skills:.*imagegen"'
+FAKE_LIVE=catfail live c3; rc=$?
+t "a failed catalog turn is a failure" '[ $rc -eq 1 ] && res c3 | grep -q "FAIL  catalog the model sees.*failed"'
+FAKE_LIVE=noappend live ap; rc=$?
+t "a resume that remembers but does not append says which half failed" '[ $rc -eq 1 ] && res ap | grep -q "FAIL  resume.*remembered_MARK1=yes appended_MARK2=no"'
 unset FAKE_LIVE
 reset; printf 'in\nout\n' > "$T/login"
 bash "$S" --out "$T/o-o" --image asf-eval:test --tools-root "$T/tools" --aicli-run "$T/bin/aicli-run" --run-turn "$T/bin/run-turn.sh" --host-codex "$T/bin/codex" --live --model m --effort medium >/dev/null 2>&1; rc=$?

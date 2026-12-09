@@ -11,7 +11,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 usage() {
   cat <<'EOF2'
 smoke.sh --out DIR --image IMAGE [--live --model MODEL --effort LEVEL] [options]
-  --live                 also run three real Codex turns: connection; tools, isolation and write access; resume
+  --live                 also run four real Codex turns: connection; tools, isolation and write access; resume; the skill catalog the model reports
   --write-back           pass --write-back to every turn (to check the host login stays valid)
   --codex-arg ARG        extra Codex argument for the live turns, repeatable (for example the skills.config disables)
   --tools-root DIR  --aicli-run PATH  --run-turn PATH  --host-codex PATH
@@ -102,7 +102,7 @@ turn() { # turn N PROMPT [resume-thread]  -> runs run-turn.sh, output in $out/li
   args=(--workspace "$live_ws" --prompt-file "$scratch/prompt-$n.txt" --out "$out/live-$n" --image "$image" --model "$model" --effort "$effort"
         --tools-root "$tools_root" --aicli-run "$aicli_run" --meta "smoke=$n" --timeout 15m)
   [ -n "$resume" ] && args+=(--resume "$resume")
-  [ "$n" -ge 2 ] && args+=(--session-dir "$out/session") # turns 2 and 3 are one session (D13)
+  [ "$n" -ge 2 ] && [ "$n" -le 3 ] && args+=(--session-dir "$out/session") # turns 2 and 3 are one session (D13)
   [ "$write_back" = 1 ] && args+=(--write-back)
   for a in ${codex_extra[@]+"${codex_extra[@]}"}; do args+=(--codex-arg "$a"); done
   bash "$run_turn" "${args[@]}" >/dev/null 2>"$scratch/turn-$n.err"
@@ -175,10 +175,13 @@ else check FAIL "tools and isolation" "no smoke-report.txt written (status $(mge
 
 # 3.3 resume
 if [ -n "$thread" ] && [ "$thread" != None ]; then
-  turn 3 'Without using any tool, reply with the exact text you wrote into smoke-marker.txt in your previous turn. Then use your shell tool to append the line MARK2 to smoke-marker.txt.' "$thread"
-  if [ "$(mget 3 'd["status"]')" = completed ] && grep -q MARK1 <<<"$(final_text 3)" && [ "$(sed -n 2p "$live_ws/smoke-marker.txt" 2>/dev/null)" = MARK2 ]; then
+  turn 3 'Do both of these. (1) Use your shell tool to append the line MARK2 to smoke-marker.txt. (2) Then reply with exactly the text you wrote into smoke-marker.txt in your previous turn, from memory, without reading the file.' "$thread"
+  r_ok=$([ "$(mget 3 'd["status"]')" = completed ] && echo yes || echo no)
+  r_mem=$(grep -q MARK1 <<<"$(final_text 3)" && echo yes || echo no)
+  r_app=$([ "$(sed -n 2p "$live_ws/smoke-marker.txt" 2>/dev/null)" = MARK2 ] && echo yes || echo no)
+  if [ "$r_ok$r_mem$r_app" = yesyesyes ]; then
     check PASS "resume" "the second turn remembered MARK1 and appended MARK2"
-  else check FAIL "resume" "status $(mget 3 'd["status"]')/$(mget 3 'd["reason"]'); answer: $(final_text 3 | head -c 120); see $out/live-3"; fi
+  else check FAIL "resume" "completed=$r_ok remembered_MARK1=$r_mem appended_MARK2=$r_app (status $(mget 3 'd["status"]')/$(mget 3 'd["reason"]')); answer: $(final_text 3 | head -c 120); see $out/live-3"; fi
 else check FAIL "resume" "turn 2 gave no thread_id"; fi
 # the session directory must not keep the login between turns (D14)
 if [ ! -d "$out/session" ]; then check FAIL "session holds no login" "no session directory was created: $out/session"
@@ -187,13 +190,24 @@ else
   [ -z "$left" ] && check PASS "session holds no login" "no auth.json under the session directory" || check FAIL "session holds no login" "found: $left"
 fi
 
-# 3.4 the host login stays valid (D5)
+# 3.4 the catalog the model reports (a new session; the prompt names no skill, so a name in the answer comes from the model's catalog)
+turn 4 'Without using any tool, list the exact name of every skill you have available in this session, the ones your instructions describe under a skills section. Reply with the names only, one per line. If you have none, reply exactly NONE.'
+if [ "$(mget 4 'd["status"]')" != completed ]; then check FAIL "catalog the model sees" "status $(mget 4 'd["status"]')/$(mget 4 'd["reason"]'); see $out/live-4"
+else
+  cat_answer=$(final_text 4); seen=
+  # the names found on disk, plus the built-in skills Codex 0.175.0 is known to create (in case the disk scan found none)
+  for n in $(printf '%s\n' ${names:-} create-statusline imagegen openai-docs review-agent skill-creator skill-installer | sort -u); do grep -qiF -- "$n" <<<"$cat_answer" && seen="$seen $n"; done
+  if [ -n "$seen" ]; then check FAIL "catalog the model sees" "the model lists built-in skills:$seen; answer: $(tr '\n' ' ' <<<"$cat_answer" | head -c 300)"
+  else check PASS "catalog the model sees" "no built-in skill named; the model reports: $(tr '\n' ' ' <<<"$cat_answer" | head -c 200)"; fi
+fi
+
+# 3.5 the host login stays valid (D5)
 login_after=$(host_status)
 if [ "$login_before" = out ] && ! command -v "$host_codex" >/dev/null 2>&1; then check SKIP "host login after the turns" "no host Codex CLI to ask ($host_codex)"
 elif [ "$login_before" = in ] && [ "$login_after" = in ]; then check PASS "host login after the turns" "the host is still logged in${write_back:+ (write-back $( [ "$write_back" = 1 ] && echo on || echo off ))}"
 elif [ "$login_before" = in ]; then check FAIL "host login after the turns" "the host Codex was logged in before and is not now: rerun with --write-back, or give the runs their own login"
 else check SKIP "host login after the turns" "the host was not logged in before"; fi
 
-check INFO "catalog the model sees" "not measurable from outside: compare the skills the model lists with the case's own, as in the guide appendix A step 4"
+check INFO "catalog check" "the model's own report is evidence, not proof: for a real case, compare the skills it lists with the case's own (guide appendix A step 4)"
 printf '%s\n' "smoke: $nfail failed" >&2
 [ "$nfail" -eq 0 ]

@@ -4,15 +4,15 @@
 - **Skill:** version <metadata.version>, commit <short hash>, uncommitted changes: <yes | no>
 - **Agent:** <agent and model, or "not available">
 - **Mode:** <full | quick: failures only | quick: with skill only>. For a quick report: the previous report's path and commit, and the cases not run.
-- **Verdict:** <PASS | FAIL; PASS (quick) | FAIL (quick) in quick mode>
+- **Verdict:** <PASS | FAIL | INCOMPLETE; with ` (quick)` after it in quick mode>
 - **Confidence:** <full | limited>. <Reason, if limited.>
 
 ## Summary
 
 | Case | Type | With skill | Without skill |
 | --- | --- | --- | --- |
-| 1. <name> | should trigger | <pass | fail> (<passed>/<total>) | <pass | fail> (<passed>/<total>), with ` (reused)` after it in quick mode |
-| 2. <name> | should not trigger | <pass | fail> | not run |
+| 1. <name> | should trigger | <pass | fail> (<passed>/<total>), or blocked | <pass | fail> (<passed>/<total>), or blocked, with ` (reused)` after it in quick mode |
+| 2. <name> | should not trigger | <pass | fail>, or blocked | not run |
 
 ## Case <N>: <name>
 
@@ -31,9 +31,9 @@
 
 These explain the result. They do not change the verdict.
 
-| Run | Skill loaded | Tokens | Questions outside the case | Step-ins |
+| Run | Skill loaded | Tokens | Questions | Step-ins |
 | --- | --- | --- | --- | --- |
-| Case 1, with skill | <yes: how you know | no | not measurable> | <number | not available> | <none | "<question>" — "Your choice." | "<question>" — run ended> | <none | "Continue." after <what the run had said>> |
+| Case 1, with skill | <yes: how you know | no | not measurable> | <number | not available> | <the run's `questions` field from the plan, word for word: `"<question>" — "<reply sent>"` or `"<question>" — run ended`, one per question; `none` only for `no question`> | <none | "Continue." after <what the run had said>> |
 
 ### With skill versus without
 
@@ -43,7 +43,7 @@ These explain the result. They do not change the verdict.
 - **Cost:** <token overhead of the with-skill arm, or "not available">
 - **Reading:** <one line: worth its cost, or not; name any case where the skill cost more and gained nothing>
 
-- **Setup failures:** <runs that could not run or were blocked by their setup, with the reason, or "none">
+- **Blocked runs:** <each run blocked by its setup, with the reason and what to fix before the re-run, or "none">
 - **Global instructions loaded by the agent:** <files, "none", or "not known">
 
 

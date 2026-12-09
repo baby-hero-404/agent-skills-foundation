@@ -5,7 +5,7 @@
 | Phục vụ | [VISION](../../VISION.md) mục 5 (Architecture Requirements 6, Evaluation) và mục 3, 4.1 (cách ly khi chạy). Nối tiếp [skill-evaluation.md](../../guides/skill-evaluation.md) mục 2, phụ lục A và B. |
 | Liên quan | [skill-engineering-p0](../skill-engineering-p0/proposal.md) (`skill-evaluator`); [`build-image.sh`](../../../scripts/skill-evaluation/build-image.sh) hiện có; thư viện [aicli](https://github.com/baby-hero-404/aicli) (checkout cục bộ `/home/ubuntu/my_projects/aicli`). |
 | Quy mô | Medium |
-| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-09). Người duy trì chọn (2026-12-09): **phạm vi bước này chỉ có Codex**; Claude Code và Antigravity `agy` để sau; tên `aicli-run` được chấp nhận. Phase 0 đã làm (mục «Phát hiện ở Phase 0»). Phase 1 chờ duyệt OpenSpec phía aicli. Chưa implement ở cả hai repository. |
+| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-09). Người duy trì chọn (2026-12-09): **phạm vi bước này chỉ có Codex**; Claude Code và Antigravity `agy` để sau; tên `aicli-run` được chấp nhận. Các Phase 0–5 đã làm và đã được người duy trì duyệt (Phase 3 duyệt 2026-12-09; trạng thái từng phase ghi trong [tasks.md](tasks.md)). Việc còn mở: chạy lại `smoke --live` cho kiểm skill đã sửa, và đo catalog mà model thấy. |
 
 ## Problem
 

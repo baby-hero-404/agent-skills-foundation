@@ -1,6 +1,6 @@
 # Expected Behavior: Môi trường chạy eval cô lập bằng aicli (Codex)
 
-Quyết định D1–D15 nằm trong [proposal.md](proposal.md). Trạng thái: **chờ duyệt**; chưa implement.
+Quyết định D1–D15 nằm trong [proposal.md](proposal.md). Trạng thái: **đã duyệt** (người duy trì, 2026-12-09) và đã implement; trạng thái từng phase ghi trong [tasks.md](tasks.md).
 
 ## Scenario: Chốt phiên bản mới nhất
 
@@ -68,9 +68,9 @@ Quyết định D1–D15 nằm trong [proposal.md](proposal.md). Trạng thái: 
 
 **Then (offline, không gọi model):** bản Codex đã cài và helper `codex-code-mode-host` có mặt; image có `git`, `rg`, `awk`, `sed`, `python3`, `skills-ref` và `awk` chạy đúng; `codex --version` chạy qua `aicli-run` trong container báo đúng bản đã cài (bản mount, không phải bản dự phòng trong image).
 
-**Then (`--live`, ba lượt Codex thật):** (1) kết nối: trả lời `OK` và có `turn.completed`; (2) công cụ, cô lập và ghi: agent đọc được fixture, các công cụ chạy được, `CapEff` bằng 0 và `NoNewPrivs` bằng 1, HOME không có mục của host (`.agents`, `.gemini`, `.claude`, `.ssh`, `.aws`, `.config`, `.gnupg`), file đánh dấu trong HOME của host không thấy được, không có `docker.sock`, ghi được file trong workspace, và **không có skill tích hợp trên đĩa** (`~/.codex/skills`): nếu có, in sẵn đoạn `skills.config` để tắt; (3) resume: lượt sau nhớ nội dung lượt trước và ghi tiếp. Sau các lượt, host vẫn đăng nhập (D5), hoặc `SKIP` nếu host không có CLI hay chưa đăng nhập từ trước. Việc agent đọc được `auth.json` chỉ ghi `INFO` (D4).
+**Then (`--live`, bốn lượt Codex thật):** (1) kết nối: trả lời `OK` và có `turn.completed`; (2) công cụ, cô lập và ghi: agent đọc được fixture, các công cụ chạy được, `CapEff` bằng 0 và `NoNewPrivs` bằng 1, HOME không có mục của host (`.agents`, `.gemini`, `.claude`, `.ssh`, `.aws`, `.config`, `.gnupg`), file đánh dấu trong HOME của host không thấy được, không có `docker.sock`, ghi được file trong workspace, và **không có skill tích hợp trên đĩa** (`~/.codex/skills`): nếu có, in sẵn đoạn `skills.config` để tắt; (3) resume: lượt sau nhớ nội dung lượt trước và ghi tiếp, cùng một thư mục phiên (D13), và thư mục đó không còn file xác thực (D14); (4) catalog: một phiên mới hỏi model liệt kê các skill nó có (prompt không nêu tên skill nào); `FAIL` nếu câu trả lời nêu tên một skill tích hợp (tên tìm thấy trên đĩa cộng danh sách đã biết của Codex 0.175.0). Sau các lượt, host vẫn đăng nhập (D5), hoặc `SKIP` nếu host không có CLI hay chưa đăng nhập từ trước. Việc agent đọc được `auth.json` chỉ ghi `INFO` (D4).
 
-**Và:** catalog mà **model** thấy không đo được từ bên ngoài, nên smoke test chỉ ghi `INFO` nhắc kiểm theo guide; kiểm đó vẫn thuộc người duy trì, ở cả hai nhánh. Kết quả từng mục ở `smoke.txt`, không in bí mật.
+**Và:** câu trả lời của model về catalog là bằng chứng, không phải chứng minh (model có thể bỏ sót hoặc bịa), nên smoke test vẫn ghi `INFO` nhắc rằng với ca thật phải đối chiếu các skill model liệt kê với skill của chính ca đó theo guide, ở cả hai nhánh. Kết quả từng mục ở `smoke.txt`, không in bí mật.
 
 ## Scenario: Kiểm thử không cần mạng và xác thực
 

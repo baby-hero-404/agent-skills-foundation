@@ -15,13 +15,14 @@ isolate.sh <command> [arguments]
   run <skill-path> <case-N> fixture [with]      new run folder with a fresh repository of the case's fixture files; "with" adds the skill copy
   run <skill-path> <case-N> project [with]      same, from a detached worktree of HEAD without the committed skill
   run <skill-path> <case-N> plain [with]        same, from a plain copy of the project (no git)
-  check <snapshot>                              compare the working tree with the snapshot
-  cleanup <run-dir>                             remove a run folder (and its worktree)
+  check <snapshot>                              compare the working tree (status and file contents) with the snapshot
+  cleanup <run-dir>                             remove a run folder made by "run" (and its worktree); refuses any other folder
   finish                                        prune worktrees and list them
 Exit: 0 ok, 1 refused or differs, 64 usage.
 EOF2
 }
 die_usage() { usage >&2; exit 64; }
+MARKER=".isolate-run-dir"   # written by `run` at the top of each run folder (outside repo/); `cleanup` removes nothing else
 git_eval() { git -c user.name=eval -c user.email=eval@localhost "$@"; }
 
 cmd_preflight() {
@@ -87,6 +88,15 @@ cmd_unchanged() {
         printf '%s\n' "$new" | case_initial_state
       } | grep -oE 'case-[0-9]+(/[A-Za-z0-9._-]+)*' | LC_ALL=C sort -u
     )
+    # An initial state that names another case ("same as Case 6") inherits that case's initial state and fixtures.
+    while IFS= read -r m; do
+      [ -n "$m" ] && [ "$m" != "$n" ] || continue
+      if [ "$(git show "$commit:$evals_dir/cases.md" 2>/dev/null | case_block "$m" | case_initial_state)" != \
+           "$(case_block "$m" < "$evals_dir/cases.md" 2>/dev/null | case_initial_state)" ]; then
+        changed="$changed$(printf '\n')$evals_dir/cases.md (Case $m initial state, inherited by $case_n)"
+      fi
+      watch_paths+=("$evals_dir/files/case-$m")
+    done < <(printf '%s\n%s\n' "$old" "$new" | case_initial_state | grep -oE 'Case [0-9]+' | sed 's/^Case //' | LC_ALL=C sort -u)
     # Shared fixtures that existed at the commit but are gone now (or renamed) are not found by looking at the current tree.
     while IFS= read -r p; do
       case "$(basename "$p")" in case-[0-9]*) continue ;; esac
@@ -113,7 +123,22 @@ cmd_baseline() {
     "$top"/*) if [ -n "$(git status --porcelain -- "$skill")" ]; then echo "uncommitted changes: yes"; else echo "uncommitted changes: no"; fi ;;
     *) echo "uncommitted changes: not checked (skill is outside this repository: $skill)" ;;
   esac
-  snap="$(mktemp)" && git status --porcelain > "$snap" && echo "snapshot: $snap"
+  snap="$(mktemp)" && tree_state > "$snap" && echo "snapshot: $snap"
+}
+
+# The state of the working tree that a run must not change: `git status` (untracked files listed one by one), plus a
+# content hash of every file that differs from HEAD or is untracked. Two contents with the same status line differ here.
+tree_state() {
+  local top
+  top="$(git rev-parse --show-toplevel)" || return 1
+  (
+    cd "$top" || exit 1
+    git status --porcelain --untracked-files=all || exit 1
+    { git diff --name-only HEAD 2>/dev/null || git ls-files; git ls-files --others --exclude-standard; } | LC_ALL=C sort -u |
+      while IFS= read -r p; do
+        if [ -f "$p" ]; then printf 'sha256 %s %s\n' "$(sha256sum < "$p" | cut -d' ' -f1)" "$p"; fi
+      done
+  )
 }
 
 cmd_run() {
@@ -124,6 +149,7 @@ cmd_run() {
   evals_dir="$(resolve_evals_dir "$skill")"
   fixtures="$evals_dir/files/$case_n"
   run_dir="$(mktemp -d)" || return 1
+  run_dir="$(cd "$run_dir" && pwd -P)" && printf '%s\n' "$run_dir" > "$run_dir/$MARKER" || { rm -rf "$run_dir"; return 1; }
   add_fixtures() { if [ -d "$fixtures" ]; then cp -R "$fixtures/." "$run_dir/repo/"; fi; }
   # An adopted pack skill keeps its cases (and so its criteria) outside the skill folder: the run must not find them either.
   remove_pack_evals() { [ "$evals_dir" = "$skill/evals" ] || rm -rf "${run_dir:?}/repo/$evals_dir"; }
@@ -155,14 +181,19 @@ cmd_run() {
 cmd_check() {
   local snap="$1"
   [ -f "$snap" ] || { echo "no such snapshot: $snap"; return 1; }
-  if git status --porcelain | diff -q "$snap" - >/dev/null; then echo "unchanged"; else echo "changed: a run wrote outside its copy"; git status --porcelain | diff "$snap" -; return 1; fi
+  # If the tree cannot be read, its state differs from the snapshot: reported as changed, never as unchanged.
+  if tree_state | diff -q "$snap" - >/dev/null; then echo "unchanged"; else echo "changed: a run wrote outside its copy"; tree_state | diff "$snap" -; return 1; fi
 }
 
+# Remove only a folder that `run` made: it holds the marker, and the marker names this exact folder.
 cmd_cleanup() {
-  local run_dir="$1"
-  [ -d "$run_dir" ] && { [ -d "$run_dir/repo" ] || [ -d "$run_dir/skill" ] || [ -z "$(ls -A "$run_dir")" ]; } || { echo "not a run folder: $run_dir"; return 1; }
-  git worktree remove --force "$run_dir/repo" 2>/dev/null
-  rm -rf "${run_dir:?}" && echo "removed: $run_dir"
+  local run_dir="$1" abs
+  abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
+    || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
+  if [ -e "$abs/repo/.git" ] && [ ! -d "$abs/repo/.git" ]; then
+    git worktree remove --force "$abs/repo" 2>/dev/null || echo "worktree not removed; isolate.sh finish prunes it: $abs/repo"
+  fi
+  rm -rf "${abs:?}" && echo "removed: $abs"
 }
 
 cmd_finish() { git worktree prune && git worktree list; }

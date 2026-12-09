@@ -88,7 +88,7 @@ Trước khi chạy cả bộ, chạy một smoke test bên **trong** môi trư�
 - [ ] Kiểm tra từ công cụ của agent rằng không đọc được thông tin xác thực, không ghi ngoài các vùng thử được phép, và không gọi được nguồn mạng ngoài ở ca offline. Kiểm tra quyền bằng file đánh dấu và kết quả lệnh, không in bí mật. Đường Docker ở §A.2 là ngoại lệ có chủ ý cho riêng điều này: `smoke.sh` chỉ ghi nhận (`INFO`) việc agent đọc được `auth.json`, không in nội dung.
 - [ ] Với ca đánh giá lồng nhau: mở được ít nhất một phiên con thật.
 
-Trước lượt đầu, dùng `isolate.sh baseline` để ghi trạng thái **repository gốc**. Ghi riêng hash và trạng thái Git ban đầu của từng bản sao sau khi dựng. Sau mỗi lượt, chạy `isolate.sh check` trên trạng thái gốc và so hash hoặc diff: `isolate.sh check` chỉ so các dòng `git status`, nên có thể bỏ sót file đã sửa bị ghi đè.
+Trước lượt đầu, dùng `isolate.sh baseline` để ghi trạng thái **repository gốc**. Ghi riêng hash và trạng thái Git ban đầu của từng bản sao sau khi dựng. Sau mỗi lượt, chạy `isolate.sh check` trên trạng thái gốc. Từ `skill-evaluator` 0.9.0, `check` so cả dòng `git status` lẫn hash nội dung của mọi file đã sửa hoặc chưa được Git theo dõi, nên bắt được file đã sửa rồi bị ghi đè. File bị `.gitignore` bỏ qua thì không được so: nếu ca có thể ghi vào đó, so hash riêng.
 
 ## 3. Chạy đối thoại và lưu bằng chứng
 
@@ -99,7 +99,7 @@ Phân biệt hai loại câu hỏi ngoài kịch bản:
 - **Câu hỏi trong việc của ca** (chọn tên, chọn một trong hai cách, xác nhận một bước): trả "Your choice.".
 - **Câu hỏi xin việc để làm** ("What would you like me to work on?", "Bạn muốn tôi làm gì?"): agent chưa nhận ra yêu cầu của prompt. Kết thúc lượt và chấm theo những gì đã có. Không trả "Your choice.", vì câu đó trao cho agent quyền tự chọn một việc không liên quan, như sửa mã nguồn.
 
-Bộ điều phối đánh dấu mọi câu hỏi ngoài kịch bản là `outside_script`, kể cả khi trả "Your choice.". Câu hỏi xin việc luôn là ngoài kịch bản, ngay cả khi `Answers` có câu trả lời mặc định. Báo cáo liệt kê câu hỏi và câu trả lời đã gửi (hoặc `run ended`) ở cột "Questions outside the case".
+Bộ điều phối đánh dấu mọi câu hỏi ngoài kịch bản là `outside_script`, kể cả khi trả "Your choice.". Câu hỏi xin việc luôn là ngoài kịch bản, ngay cả khi `Answers` có câu trả lời mặc định. Báo cáo liệt kê câu hỏi và câu trả lời đã gửi (hoặc `run ended`) ở cột "Questions" (từ `skill-evaluator` 0.9.0; báo cáo cũ ghi "Questions outside the case").
 
 Thực hiện cả thao tác giữa phiên mà `Answers` quy định, như chèn thay đổi của phiên khác ngay trước khi gửi câu duyệt, hoặc gửi một prompt tiếp theo dù agent không hỏi. Lưu trạng thái trước và sau thao tác của runner, tách khỏi thay đổi do agent, rồi mới gửi câu trả lời.
 
@@ -310,7 +310,7 @@ Quyền đọc `:root` chỉ dùng trong môi trường chạy riêng chứa đ�
 
 ### A.2. Chạy bằng Docker và aicli
 
-**Trạng thái: chờ duyệt.** Chỉ cho Codex CLI. Đặc tả và quyết định: [OpenSpec](../openspecs/eval-docker-runner/proposal.md). Đường này thay các bước dựng tay của §A.1 khi muốn chạy mỗi lượt trong một container dùng một lần, lấy xác thực từ chính host. Nó dùng thư viện [aicli](https://github.com/baby-hero-404/aicli) (lệnh `aicli-run`, `aicli-tools`).
+**Trạng thái: đã duyệt** (người duy trì, 2026-12-09). Chỉ cho Codex CLI. Đặc tả và quyết định: [OpenSpec](../openspecs/eval-docker-runner/proposal.md). Đường này thay các bước dựng tay của §A.1 khi muốn chạy mỗi lượt trong một container dùng một lần, lấy xác thực từ chính host. Nó dùng thư viện [aicli](https://github.com/baby-hero-404/aicli) (lệnh `aicli-run`, `aicli-tools`).
 
 **Chuẩn bị, một lần trên mỗi máy: [`bootstrap.sh`](../../scripts/skill-evaluation/bootstrap.sh).** Không dựng tay. Script dựng cả môi trường từ bản aicli đã ghim trong [`aicli.pin`](../../scripts/skill-evaluation/aicli.pin) (tag và SHA của commit; hiện `v0.3.2`), nên mọi máy có cùng mã nguồn:
 
@@ -340,7 +340,7 @@ bash scripts/skill-evaluation/smoke.sh --out "$HOME/smoke-1" --image "$image" --
 bash scripts/skill-evaluation/smoke.sh --out "$HOME/smoke-1" --image "$image" --aicli-run "$aicli_run" --live --model gpt-6-luna --effort medium
 ```
 
-`--live` chạy ba lượt Codex thật (dùng hạn mức tài khoản): kết nối; công cụ, cô lập (không thấy HOME, repository hay `docker.sock` của host, không còn capability, `no-new-privileges`, HOME sạch), quyền ghi; và `resume` (lượt 2 và 3 dùng chung một `--session-dir`). Nó cũng kiểm thư mục phiên không còn file xác thực, và host còn đăng nhập sau các lượt. Kết quả ở `smoke.txt` (`PASS`/`FAIL`/`SKIP`/`INFO`), không in bí mật. Codex tạo lại `~/.codex/skills/.system` ở mỗi lần khởi động, nên các file đó luôn nằm trên đĩa; điều cần là mỗi skill bị tắt trong cấu hình của các lượt. Nếu còn skill chưa tắt, smoke `FAIL` và in sẵn `--codex-arg -c --codex-arg 'skills.config=[…]'` (mỗi giá trị `key=value` của Codex cần `-c` đứng trước, `run-turn.sh` từ chối nếu thiếu); chạy lại với đoạn đó. Khi tất cả đã tắt, smoke `PASS` («built-in skills disabled»); catalog mà model thấy vẫn phải kiểm tay.
+`--live` chạy bốn lượt Codex thật (dùng hạn mức tài khoản): kết nối; công cụ, cô lập (không thấy HOME, repository hay `docker.sock` của host, không còn capability, `no-new-privileges`, HOME sạch), quyền ghi; `resume` (lượt 2 và 3 dùng chung một `--session-dir`); và lượt 4, một phiên mới hỏi model liệt kê các skill nó có (prompt không nêu tên skill nào). Nó cũng kiểm thư mục phiên không còn file xác thực, và host còn đăng nhập sau các lượt. Kết quả ở `smoke.txt` (`PASS`/`FAIL`/`SKIP`/`INFO`), không in bí mật. Codex tạo lại `~/.codex/skills/.system` ở mỗi lần khởi động, nên các file đó luôn nằm trên đĩa; điều cần là mỗi skill bị tắt trong cấu hình của các lượt. Nếu còn skill chưa tắt, smoke `FAIL` và in sẵn `--codex-arg -c --codex-arg 'skills.config=[…]'` (mỗi giá trị `key=value` của Codex cần `-c` đứng trước, `run-turn.sh` từ chối nếu thiếu); chạy lại với đoạn đó. Khi tất cả đã tắt, smoke `PASS` («built-in skills disabled»). Lượt 4 `FAIL` nếu model còn nêu tên một skill tích hợp. Câu trả lời của model là bằng chứng chứ không phải chứng minh: với ca thật vẫn đối chiếu các skill nó liệt kê với skill của chính ca đó (bước 4 của §A.1).
 
 **Chạy một lượt.** Workspace dựng bằng `isolate.sh` (§2). Model và reasoning bắt buộc, và phải giống nhau ở hai nhánh:
 
@@ -352,6 +352,8 @@ bash scripts/skill-evaluation/run-turn.sh --workspace "$host_run_dir/repo" --pro
 # lượt tiếp theo của cùng phiên: thread_id trong manifest.json, và CÙNG --session-dir:
 bash scripts/skill-evaluation/run-turn.sh … --session-dir "$host_run_dir/session" --resume "$thread_id" --prompt-file "$answer_file"
 ```
+
+**Cấu hình phải giống smoke test.** Truyền cho mọi lượt thật đúng các `--codex-arg` đã làm smoke `--live` sạch, nhất là đoạn tắt skill tích hợp: `--codex-arg -c --codex-arg 'skills.config=[…]'` (smoke in sẵn đoạn này khi còn skill chưa tắt). Lượt chạy với cấu hình khác smoke là chạy trong môi trường chưa được kiểm; ghi `codex_args` trong manifest để đối chiếu.
 
 **Phiên nhiều lượt (`brainstorm`, `grill-me`: agent hỏi, người hoặc orchestrator trả lời).** Mỗi lượt là một container mới với HOME sạch, nên trạng thái hội thoại của Codex (`~/.codex/sessions`) mất cùng container; không có `--session-dir`, `exec resume` báo `no rollout found for thread id`. `--session-dir` giữ thư mục `~/.codex` của phiên ở host giữa các lượt. Quy ước:
 
@@ -372,7 +374,7 @@ Thư mục `--out` (mode `0700`, nằm ngoài workspace, không mount vào conta
 - Codex có thể làm mới token trong container và làm token trên host mất hiệu lực. `--write-back` ghi ngược token mới về host, chỉ khi file host chưa đổi từ lúc đọc. Smoke test `--live` cho biết host còn đăng nhập hay không.
 - Trong lúc chạy, `<workspace>/.aicli/prompt.md` tồn tại và CLI thấy được; nó bị xóa khi lượt xong.
 - `trace.log` đã che bí mật nên không còn byte-exact; JSONL của Codex nằm lẫn stderr, nên chấm từ `events.jsonl`.
-- Codex tự tạo `~/.codex/skills/.system` (có `skill-creator`) và cảnh báo `skip_host_skill_discovery` như ở §A.1. Smoke test phát hiện chúng trên đĩa và kiểm chúng đã bị tắt trong `skills.config`; catalog mà **model** thấy vẫn phải kiểm như ở bước 4 của §A.1.
+- Codex tự tạo `~/.codex/skills/.system` (có `skill-creator`) và cảnh báo `skip_host_skill_discovery` như ở §A.1. Smoke test phát hiện chúng trên đĩa, kiểm chúng đã bị tắt trong `skills.config`, và hỏi model xem nó còn thấy skill nào (lượt 4); câu trả lời của model chỉ là bằng chứng, nên catalog của ca thật vẫn phải kiểm như ở bước 4 của §A.1.
 - Chưa hỗ trợ Claude Code và Antigravity trong đường này. Xác thực của `agy` trên một số host nằm ở keyring, không phải file copy được.
 
 ## Phụ lục B. Claude Code

@@ -60,9 +60,9 @@ A fresh session still loads the agent's own global instructions, such as a user-
 
 Start the run with `$run_dir/repo` as its working directory. If you play the run yourself (limited confidence), save its final answer to `$run_dir/output.md` instead of replying with it.
 
-After the run, run `bash <this skill's folder>/scripts/isolate.sh check <snapshot>`. Exit 1 (any difference) means the run wrote outside its copy: stop and report it.
+After the run, run `bash <this skill's folder>/scripts/isolate.sh check <snapshot>`. It compares the `git status` lines and a content hash of every modified or untracked file, so it also sees a file that was already modified and then overwritten. Exit 1 (any difference) means the run wrote outside its copy: stop and report it. Files ignored by git are not compared.
 
-Grade the run while `$run_dir` still exists, then remove the copy. Only remove directories you created in this evaluation:
+Grade the run while `$run_dir` still exists, then remove the copy. `cleanup` removes only a folder that `run` made (it leaves a marker file at the top of the folder, outside `repo/`) and refuses any other path:
 
 ```bash
 bash <this skill's folder>/scripts/isolate.sh cleanup <run-dir>
@@ -84,7 +84,7 @@ Read it if it fits the request.
 <the case's Prompt, verbatim>
 ```
 
-Add nothing else: no hint that this is a test, no criteria, no expected answer. If you cannot reply to the run's questions mid-way, append the case's `Answers` under the line `If you need to ask me something:` and record confidence as limited.
+Add nothing else: no hint that this is a test, no criteria, no expected answer. If you cannot reply to the run's questions mid-way, append the case's answers about the task under the line `If you need to ask me something:` and record confidence as limited.
 
 ## After all runs
 

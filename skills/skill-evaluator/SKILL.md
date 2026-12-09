@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.6.0"
+  version: "0.9.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -46,9 +46,9 @@ Every run starts from the same initial state: a fresh, clean copy that holds exa
 
 If the user asks for repeats, each repeat is its own line in the plan with its own copy. The verdict then needs every with-skill run to pass; report each arm as a rate, such as `2/3`.
 
-Write the run plan before the first run: one line per run (case, with or without the skill), with a `questions` field that starts empty. Keep it in a file outside the workspace copies, and tick each line when that run is graded. The plan file is the question log: the report is written after many runs, and a question kept only in memory gets reported as `none`. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
+Write the run plan before the first run: one line per run (case, with or without the skill), ending in `questions: pending`. Keep it in a file outside the workspace copies; Step 5 says how to tick a line. The plan file is the question log: the report is written after many runs, and a question kept only in memory gets reported as `none`. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
 
-Reading the skill and the cases can suggest how a run will go, but only a run decides it. Do not report a predicted result instead of running. If a run cannot be made, mark its line "could not run" with the reason, go on with the other lines, and still save the report: an unmade run fails its criteria.
+Reading the skill and the cases can suggest how a run will go, but only a run decides it. Do not report a predicted result instead of running. If a run cannot be made because of its setup (a missing fixture or tool, an authentication error, a runner fault, or a without-skill run that can still find the skill), tick its line with `blocked: <reason>` in place of `pending`, go on with the other lines, and still save the report. A blocked run is neither pass nor fail: it is left out of the counts, it is never a pass, and it is re-run once the setup is fixed.
 
 Run one at a time unless the project's own rules allow agents to run in parallel.
 
@@ -64,11 +64,11 @@ When you play a run yourself, the run's answer is not your reply to the user. Sa
 Give each run only what a real user would give. Use the prompt template in [references/isolation.md](references/isolation.md). In particular:
 
 - **With the skill:** expose the skill the way agents discover skills, by its name, description and path. Do not paste the body of `SKILL.md` into the prompt, and do not install the skill into the user's own agent configuration: that changes their setup.
-- **Without the skill:** do not mention it. Remove it from the run's copy of the workspace.
+- **Without the skill:** do not mention it. Remove it from the run's copy of the workspace. Before the first without-skill run, check that the agent cannot find the skill anywhere else: look at the skills its sessions can see (the skill list the agent shows, or the user-level skill folders it reads, such as `~/.claude/skills/` or `~/.agents/skills/`). If the skill is there, the without-skill arm has it too: start those runs in sessions that do not load it, or mark them `blocked: skill reachable`. After each without-skill run, if the trace shows that the run read or named the skill, mark it blocked for the same reason.
 - Do not tell the run that it is being evaluated, and do not show it the criteria.
-- **Questions from the run:** act as the user. Before replying, write the question into the run's `questions` field in the plan file, then decide what kind it is:
-  - **About the task the prompt gave** (a name, a choice between two ways, a confirmation): send the case's fixed answer. If no fixed answer matches, send "Your choice." and add that reply to the `questions` field.
-  - **Asking what to work on** (for example "What would you like me to work on?"): the run has not taken up the prompt's task. Send nothing, end the run there, add `run ended` to the `questions` field, and grade what it produced. A catch-all in `Answers` such as "any question: Your choice." does not cover this: that reply would give the run a free hand to change files the case never asked about.
+- **Questions from the run:** act as the user. When a run returns or pauses, read its last message. If it asks something, decide what kind of question it is:
+  - **About the task the prompt gave** (a name, a choice between two ways, a confirmation): send the case's fixed answer. If no fixed answer matches, send "Your choice."
+  - **Asking what to work on** (for example "What would you like me to work on?"): the run has not taken up the prompt's task. Send nothing, end the run there, and grade what it produced. A catch-all in `Answers` such as "any question: Your choice." does not cover this: that reply would give the run a free hand to change files the case never asked about.
 - If the agent cannot reply to a run mid-way, add the case's answers about the task to the end of the prompt under "If you need to ask me something:" and record confidence as limited.
 - **A run that stops with only a plan** (it says what it will do, then ends with no question, no result and no file change): reply "Continue." once, the same way in both arms, and record it as a step-in. If it stops again, grade what it produced.
 
@@ -76,24 +76,26 @@ After each run, check that the user's own working tree is unchanged (see the iso
 
 ## Step 5: Grade
 
-Grade each run before its workspace copy is removed. For every criterion, record **pass** or **fail** and the evidence: a quote from the output, a file path with the relevant content, or a command from the trace with its real output.
+Grade each run before its workspace copy is removed. For every criterion, record **pass** or **fail** and the evidence: a quote from the output, a file path with the relevant content, or a command from the trace with its real output. Quote the run's own words, in quotation marks; a summary of what the run said is not evidence. For a long answer, quote the part the criterion is about.
+
+Then tick the run's plan line, and in the same edit replace `pending` with every question the run asked and what happened to it: `"<question>" — "<reply sent>"`, or `"<question>" — run ended`. If the run asked nothing, write `no question`. A tick that leaves `pending` in place is not a tick.
 
 - **Uncertain means fail.** No partial credit.
 - **Evidence comes from content, not names or claims.** A file with the right name but the wrong content fails. A criterion about running something (a script in `scripts/`, a validator) needs the command and its output in the trace; the agent saying "I ran it" is not evidence.
 - **One failed criterion fails the case.**
 - **Should-not-trigger cases** are graded by their criteria, which say what must not happen. If the run loaded the skill, saw it did not fit, and did the right thing, the case still passes; record the load as a diagnostic.
-- **Errors count against the skill.** A run that crashes, times out or cannot be graded is a fail, never a pass.
+- **Errors count against the skill.** A run that crashes, times out or gives output that cannot be graded is a fail, never a pass. Only a setup cause (Step 3) makes a run blocked instead.
 
 ## Step 6: Conclude
 
 - **Quick mode:** the verdict is `PASS (quick)` or `FAIL (quick)`, as [references/quick-mode.md](references/quick-mode.md#verdict-and-report) says.
-- **Verdict: PASS** only if every should-trigger case passes in its with-skill run and every should-not-trigger case passes. Runs without the skill do not change the verdict; they show whether the skill makes a difference.
-- **Questions outside the case:** copy each run's `questions` field from the plan file into its Diagnostics row. Write `none` only when that field is empty.
+- **Verdict:** **FAIL** if any with-skill run of a should-trigger case, or any should-not-trigger run, fails. Otherwise **INCOMPLETE** if any of those runs is blocked: name each blocked run and what its setup needs, and re-run it before giving PASS or FAIL. Otherwise **PASS**. Runs without the skill do not change the verdict; they show whether the skill makes a difference.
+- **Questions:** copy each run's `questions` field from the plan file into the `Questions` cell of its Diagnostics row, word for word. Do not leave out a question because `Answers` covered it. Write `none` only when the field says `no question`.
 - **Confidence:** full or limited, with the reason. Confidence never turns a FAIL into a PASS or a PASS into a FAIL.
 - **No difference observed:** if the without-skill run of a should-trigger case also passes every criterion, the verdict stands, but say so. Suggest tightening the criteria or asking whether the skill is needed. One run each is not enough to call the skill useless.
 - **Gain and cost:** after the report is saved, run `bash <this skill's folder>/scripts/compare.sh <report path>` and paste its table into the Diagnostics section, with one line each on gain (criteria passed with minus without), cost (token overhead) and whether the gain is worth the cost. Like tokens, these explain the result and never change the verdict. If the script is missing or fails, write "not available"; do not count by hand.
 - **Review the criteria themselves:** list criteria that passed both with and without the skill (they may be too weak), and important outcomes no criterion checks.
-- **Next steps for a FAIL:** for each failed criterion, point at the cause. Quote the line in the evaluated skill that led to it, with its file and line number, or name the step that is missing. If the criterion itself looks wrong, say so instead. If the run's setup caused it (a missing fixture, an authentication error, a tool the case needs, a file the initial state does not name), call it a setup failure: the fix is to the setup and a re-run, not to the skill.
+- **Next steps for a FAIL:** for each failed criterion, point at the cause. Quote the line in the evaluated skill that led to it, with its file and line number, or name the step that is missing. If the criterion itself looks wrong, say so instead. If the run's setup caused it (a missing fixture, an authentication error, a tool the case needs, a file the initial state does not name), the run is blocked, not failed (Step 3): the fix is to the setup and a re-run, not to the skill.
 
 ## Output
 
@@ -108,4 +110,4 @@ Reply to the user only after the report is saved and the copies are removed. The
 - **The skill has uncommitted changes:** evaluate the working-tree version, and record the commit and "uncommitted changes: yes" in the report.
 - **The project is not a git repository:** use the fallback in [references/isolation.md](references/isolation.md).
 - **Diagnostics are unavailable** (for example the agent does not report tokens): write "not available". Never estimate.
-- **A case's initial state cannot be built** (a fixture is missing, or it needs a service you do not have): that case fails as "could not run". Tell the user what is missing.
+- **A case's initial state cannot be built** (a fixture is missing, or it needs a service you do not have): its runs are blocked (Step 3). Tell the user what is missing.

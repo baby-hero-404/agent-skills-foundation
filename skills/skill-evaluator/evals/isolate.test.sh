@@ -56,6 +56,22 @@ echo stray > stray.txt
 t "check: stray file detected" '! bash "$S" check "$snap" >/dev/null'
 rm stray.txt
 t "check: missing snapshot refused" '! bash "$S" check "$tmp/nope" >/dev/null'
+# an already-modified file overwritten with other content keeps the same `git status` line
+echo one > AGENTS.md; mkdir -p untracked/sub && echo a > untracked/sub/f.txt
+snap2="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
+t "check: modified file, same status" 'bash "$S" check "$snap2" | grep -q unchanged'
+echo two > AGENTS.md
+t "check: same status, different content detected" '! bash "$S" check "$snap2" >/dev/null'
+echo one > AGENTS.md; echo b > untracked/sub/f.txt
+t "check: content change inside an untracked folder detected" '! bash "$S" check "$snap2" >/dev/null'
+git checkout -q AGENTS.md; rm -rf untracked
+
+# cleanup removes only folders that `run` made
+mkdir -p "$outside/fake/repo" "$outside/empty" "$outside/copied/repo"; echo keep > "$outside/fake/repo/keep.txt"
+t "cleanup refuses a folder with repo/ but no marker" '! bash "$S" cleanup "$outside/fake" >/dev/null && [ -f "$outside/fake/repo/keep.txt" ]'
+t "cleanup refuses an empty folder" '! bash "$S" cleanup "$outside/empty" >/dev/null && [ -d "$outside/empty" ]'
+cp "$rd/.isolate-run-dir" "$outside/copied/"
+t "cleanup refuses a marker copied from another run folder" '! bash "$S" cleanup "$outside/copied" >/dev/null && [ -d "$outside/copied/repo" ]'
 
 for d in "$rd" "$rd2" "$rd3" "$rd4" "$rd5"; do bash "$S" cleanup "$d" >/dev/null; done
 t "cleanup removes folders" '[ ! -e "$rd" ] && [ ! -e "$rd3" ]'
@@ -135,5 +151,23 @@ c5="$(git rev-parse HEAD)"
 # a shared fixture folder deleted since the commit is a change
 git rm -rq skills/proj/evals/files/shared && git -c user.name=t -c user.email=t@l commit -qm "drop shared"
 t "unchanged: a deleted shared fixture folder is detected" 'o="$(bash "$S" unchanged skills/proj "$c5" case-2)"; [ $? -eq 0 ] || true; o="$(bash "$S" unchanged skills/proj "$c4" case-2)"; [ $? -eq 1 ] && grep -q "shared/s.txt" <<<"$o"'
+
+# a case whose initial state says "same as Case 6" inherits case 6's initial state and fixtures
+mkdir -p skills/inherit/evals/files/case-6 skills/inherit/evals/files/case-8
+echo ik > skills/inherit/SKILL.md; echo r0 > skills/inherit/evals/files/case-6/report.md; echo o > skills/inherit/evals/files/case-8/own.txt
+printf '%s\n' '## Case 6: base' '- **Initial state:** the fixture files from `evals/files/case-6/`, committed.' \
+  '## Case 7: builds on 6' '- **Initial state:** same as Case 6, then edit the skill.' \
+  '## Case 8: unrelated' '- **Initial state:** the fixture files from `evals/files/case-8/`.' > skills/inherit/evals/cases.md
+git add -A && git -c user.name=t -c user.email=t@l commit -qm inherit
+c6="$(git rev-parse HEAD)"
+t "unchanged: inheriting case at the same commit" 'bash "$S" unchanged skills/inherit "$c6" case-7 | grep -q "^unchanged"'
+echo r1 > skills/inherit/evals/files/case-6/report.md
+t "unchanged: a fixture edit of Case 6 changes Case 7" 'o="$(bash "$S" unchanged skills/inherit "$c6" case-7)"; [ $? -eq 1 ] && grep -q "case-6/report.md" <<<"$o"'
+t "unchanged: a fixture edit of Case 6 leaves unrelated Case 8 unchanged" 'bash "$S" unchanged skills/inherit "$c6" case-8 | grep -q "^unchanged"'
+git checkout -q skills/inherit/evals/files/case-6/report.md
+sed -i 's/, committed\./, committed twice./' skills/inherit/evals/cases.md
+t "unchanged: an initial-state edit of Case 6 changes Case 7" 'o="$(bash "$S" unchanged skills/inherit "$c6" case-7)"; [ $? -eq 1 ] && grep -q "inherited by case-7" <<<"$o"'
+t "unchanged: an initial-state edit of Case 6 leaves Case 8 unchanged" 'bash "$S" unchanged skills/inherit "$c6" case-8 | grep -q "^unchanged"'
+git checkout -q skills/inherit/evals/cases.md
 
 echo "isolate.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]
