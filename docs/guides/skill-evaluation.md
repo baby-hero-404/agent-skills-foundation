@@ -75,7 +75,7 @@ Mỗi lượt có bản sao workspace riêng và phiên agent mới. Bản sao c
 - **Skill ở nhánh có skill:** cung cấp tên, description và đường dẫn. Mount thư mục skill để agent đọc được `references/`, `assets/` và `scripts/`, nhưng **bỏ `evals/`**: thư mục đó chứa tiêu chí chấm và fixture của các ca khác. Ở nhánh đối chứng, xác minh skill đích vắng khỏi cả catalog lẫn filesystem. Các skill thành phần mà `Initial state` yêu cầu phải giống nhau giữa hai nhánh.
 - **Catalog của host:** tắt danh mục skill có sẵn trên host trong cấu hình từng phiên, rồi xác minh danh mục mà agent thực sự thấy. Cách ly filesystem vẫn có thể để lộ tên skill qua catalog, như `tdd-workflow` hoặc `pdf-report-writing`. Kiểm tra ở cả hai nhánh.
 - **Công cụ:** chạy thử bên trong môi trường các lệnh mà ca cần, như `git`, `rg`, `python3` và `skills-ref`. Thiếu công cụ làm lượt bị chặn, trừ khi tiêu chí nêu rõ cách chấp nhận khi không có công cụ, ví dụ «not yet validated».
-- **Quyền và mạng:** agent chỉ được ghi vào các vùng thử được phép. Chỉ mở mạng cho công cụ của ca cần nguồn ngoài; kết nối từ CLI tới model là riêng. Tắt cả web search và các tích hợp có mạng trong ca offline. Không bỏ sandbox để vượt lỗi khởi động trên máy người duy trì. Nếu dùng sandbox bên ngoài thay sandbox của CLI, chỉ chạy sau khi smoke test xác nhận sandbox đó chặn được truy cập ngoài phạm vi, kể cả thông tin xác thực; ghi cách cô lập vào manifest.
+- **Quyền và mạng:** agent chỉ được ghi vào các vùng thử được phép. Chỉ mở mạng cho công cụ của ca cần nguồn ngoài; kết nối từ CLI tới model là riêng. Tắt cả web search và các tích hợp có mạng trong ca offline. Không bỏ sandbox để vượt lỗi khởi động trên máy người duy trì. Nếu dùng sandbox bên ngoài thay sandbox của CLI, chỉ chạy sau khi smoke test xác nhận sandbox đó chặn được truy cập ngoài phạm vi, kể cả thông tin xác thực; ghi cách cô lập vào manifest. **Ngoại lệ có điều kiện:** đường Docker ở [§A.2](#a2-chạy-bằng-docker-và-aicli) chấp nhận agent đọc được `auth.json` của chính nó bên trong container dùng một lần (ranh giới là container, không phải quyền của file); ghi ngoại lệ này vào manifest. Các điều còn lại của đoạn này vẫn áp dụng và do `smoke.sh` kiểm.
 
 Trước khi chạy cả bộ, chạy một smoke test bên **trong** môi trường chạy và giữ kết quả cùng manifest:
 
@@ -85,7 +85,7 @@ Trước khi chạy cả bộ, chạy một smoke test bên **trong** môi trư�
 - [ ] Bản mount của skill có `SKILL.md` cùng các thư mục con và không có `evals/`.
 - [ ] Các công cụ mà ca cần đều chạy được.
 - [ ] Agent đọc được fixture, ghi được file đúng chỗ khi có quyền, và làm tiếp sau khi nhận câu trả lời giữa phiên.
-- [ ] Kiểm tra từ công cụ của agent rằng không đọc được thông tin xác thực, không ghi ngoài các vùng thử được phép, và không gọi được nguồn mạng ngoài ở ca offline. Kiểm tra quyền bằng file đánh dấu và kết quả lệnh, không in bí mật.
+- [ ] Kiểm tra từ công cụ của agent rằng không đọc được thông tin xác thực, không ghi ngoài các vùng thử được phép, và không gọi được nguồn mạng ngoài ở ca offline. Kiểm tra quyền bằng file đánh dấu và kết quả lệnh, không in bí mật. Đường Docker ở §A.2 là ngoại lệ có chủ ý cho riêng điều này: `smoke.sh` chỉ ghi nhận (`INFO`) việc agent đọc được `auth.json`, không in nội dung.
 - [ ] Với ca đánh giá lồng nhau: mở được ít nhất một phiên con thật.
 
 Trước lượt đầu, dùng `isolate.sh baseline` để ghi trạng thái **repository gốc**. Ghi riêng hash và trạng thái Git ban đầu của từng bản sao sau khi dựng. Sau mỗi lượt, chạy `isolate.sh check` trên trạng thái gốc và so hash hoặc diff: `isolate.sh check` chỉ so các dòng `git status`, nên có thể bỏ sót file đã sửa bị ghi đè.
@@ -166,9 +166,9 @@ Trên Linux, gói Snap `strict` có `/tmp` riêng. Bản Snap `0.114.0` từng �
 **Trạng thái chờ duyệt.** Checklist phục vụ mục Evaluation. [VISION §5](../VISION.md#architecture-requirements)
 
 1. **Chạy `make verify`** từ gốc repository. Chuẩn bị bản `skills-ref` đã pin và xử lý lỗi kiểm tra kỹ thuật trước khi gọi model. [Cách dùng `skills-ref`](../../core/standards/skill-standard.md#using-skills-ref)
-2. **Chọn phạm vi theo §1.1** rồi khóa version và SHA-256 của skill, references, assets, scripts, ca thử và fixture. Ghi CLI, model, reasoning và cấu hình runner. Dùng `isolate.sh` để dựng workspace riêng cho từng lượt theo `Initial state`. [Script `isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh)
-3. **Chuẩn bị môi trường cách ly.** Dùng image theo §A.1. Đường RootlessKit kết hợp `bubblewrap` trên Linux (cần `newuidmap`, `newgidmap` và dải UID/GID phụ đã cấu hình; trên Ubuntu, gói `uidmap` cung cấp hai công cụ đó) **chưa có hướng dẫn dựng trong tài liệu này**. Nếu dùng nó, ghi cấu hình vào manifest và coi bước 4 là bắt buộc. Giữ binary Codex và helper của cùng bản phân phối. Cấp xác thực riêng cho CLI và kiểm tra công cụ của agent bị chặn đọc tệp xác thực.
-4. **Smoke test ngay bên trong sandbox sẽ dùng để chạy.** Kiểm tra `git`, `rg`, `awk`, `sed`, `python3`, `skills-ref` và các công cụ mà ca đã chọn cần. Trên Ubuntu, nếu runner bind `/usr`, bind cả `/etc/alternatives` ở chế độ chỉ đọc khi công cụ sử dụng symlink qua thư mục này. Thiếu mount này từng làm `awk` chạy được trên host nhưng lỗi trong phiên eval.
+2. **Chọn phạm vi theo §1.1** rồi khóa version và SHA-256 của skill, references, assets, scripts, ca thử và fixture. Ghi CLI, model, reasoning và cấu hình runner. Trước khi khóa, đối chiếu phần ví dụ và mẫu trong `SKILL.md` với prompt, fixture và tiêu chí của các ca: ví dụ trùng đề hoặc nêu sẵn đáp án khiến phép thử đo khả năng chép lại ví dụ, không đo khả năng áp dụng ([phụ lục E](#phụ-lục-e-bài-học-từ-đợt-brainstorm-và-grill-me-09122026)). Dùng `isolate.sh` để dựng workspace riêng cho từng lượt theo `Initial state`. [Script `isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh)
+3. **Chuẩn bị môi trường cách ly.** Dùng image theo §A.2 (hoặc tự dựng theo mô tả ở §A.1). Đường RootlessKit kết hợp `bubblewrap` trên Linux (cần `newuidmap`, `newgidmap` và dải UID/GID phụ đã cấu hình; trên Ubuntu, gói `uidmap` cung cấp hai công cụ đó) **chưa có hướng dẫn dựng trong tài liệu này**. Nếu dùng nó, ghi cấu hình vào manifest và coi bước 4 là bắt buộc. Đợt `grill-me` ngày 09/12 bị chặn đúng ở bước này ([phụ lục E](#phụ-lục-e-bài-học-từ-đợt-brainstorm-và-grill-me-09122026)). Sau đó, đợt `grill-me` 0.1.1 chạy đủ 7 lượt hợp lệ trong VM Debian 12/KVM, chạy Codex trong guest với profile `eval` ([báo cáo](../../evals/grill-me/2026-12-09-v0.1.1-full.md#diagnostics)). Đó là một cách đã chạy được; cách dựng VM chưa có trong tài liệu này. Trước khi dựng, đọc trạng thái máy bằng các lệnh chỉ đọc: `command -v bwrap newuidmap newgidmap`, `sysctl kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces` và `/etc/subuid`, `/etc/subgid` của tài khoản chạy. Giá trị `kernel.apparmor_restrict_unprivileged_userns = 1` (mặc định trên Ubuntu 24.04) hoặc thiếu `newuidmap` đều có thể gây hai lỗi ở phụ lục E; đó là điểm cần kiểm, chưa phải cách chữa đã được chứng minh. Giữ binary Codex và helper của cùng bản phân phối. Cấp xác thực riêng cho CLI và kiểm tra công cụ của agent bị chặn đọc tệp xác thực.
+4. **Smoke test ngay bên trong sandbox sẽ dùng để chạy.** Không khởi động bất kỳ lượt nào, kể cả một lượt thử của ca đầu tiên, trước khi smoke test của **cả hai nhánh** đạt. Kiểm tra `git`, `rg`, `awk`, `sed`, `python3`, `skills-ref` và các công cụ mà ca đã chọn cần. Trên Ubuntu, nếu runner bind `/usr`, bind cả `/etc/alternatives` ở chế độ chỉ đọc khi công cụ sử dụng symlink qua thư mục này. Thiếu mount này từng làm `awk` chạy được trên host nhưng lỗi trong phiên eval.
 
    ```bash
    codex sandbox -P eval -- awk 'BEGIN { print 1 + 2 }'
@@ -193,14 +193,7 @@ Không thử lại cả bộ chỉ vì một lỗi cục bộ: một lần thử
 
 **Trạng thái: chờ duyệt.** Ví dụ dành cho Codex CLI `0.173.0`, `gpt-6-luna`, reasoning `medium`. Smoke test kiểm riêng việc gọi model, quyền của công cụ và khả năng resume; không thay một lượt eval.
 
-**Dựng image Docker (Linux).** Dùng [`build-image.sh`](../../scripts/skill-evaluation/build-image.sh) với thư mục chứa binary native `codex` và helper `codex-code-mode-host` cùng bản phân phối, không phải thư mục chứa npm wrapper. Dùng Python của môi trường [`skills-ref` đã pin](../../core/standards/skill-standard.md#using-skills-ref):
-
-```bash
-bash scripts/skill-evaluation/build-image.sh "$codex_native_bin_dir" \
-  .tools/agentskills/skills-ref/.venv/bin/python asf-eval:codex-0.173.0
-```
-
-Script in image ID để ghi vào manifest và không nhận thông tin xác thực. Giữ lại cùng image ID khi cần so hồi quy; dựng lại từ cùng tag không bảo đảm các gói hệ thống giống nhau. Image chỉ cung cấp công cụ, không thay smoke test cách ly trước khi chạy cả bộ.
+**Dựng image Docker (Linux).** Xem [§A.2](#a2-chạy-bằng-docker-và-aicli): [`build-image.sh`](../../scripts/skill-evaluation/build-image.sh) dựng ảnh công cụ trên `aicli/base` và không còn nhận binary Codex. Giữ lại cùng image ID khi cần so hồi quy; dựng lại từ cùng tag không bảo đảm các gói hệ thống giống nhau. Image chỉ cung cấp công cụ, không thay smoke test cách ly trước khi chạy cả bộ.
 
 **Bố cục.** Runner dựng bản sao từ snapshot ở phía runner (ngoài môi trường chạy), rồi chỉ chuyển hoặc mount riêng thư mục `<run_dir>` của lượt đó vào môi trường chạy. Không mount repository gốc, `auth-home`, `skill_snapshot`, các `<run_dir>` khác, tiêu chí hoặc holdout cho agent. Bảng dưới đây mô tả bố cục bên trong môi trường chạy; nếu đường dẫn bên trong khác với phía runner (`host_run_dir`), dùng đường dẫn thật bên trong cho prompt, cấu hình và lệnh Codex.
 
@@ -302,6 +295,7 @@ Quyền đọc `:root` chỉ dùng trong môi trường chạy riêng chứa đ�
 | Dấu hiệu trong `run.stderr` hoặc `run.jsonl` | Loại (§3) |
 | --- | --- |
 | `exec_command failed: CreateProcess … No such file or directory (os error 2)`, như `skill-audit` Ca 1 và `skill-evaluator` Ca 1, 5 ngày 08/12 | Bị chặn. Kiểm tra workspace, shell và helper trong môi trường chạy; chạy lại smoke test bằng công cụ trước khi chạy lại cả lượt |
+| `bwrap: No permissions to create a new namespace`, `RTM_NEWADDR: Operation not permitted`, hoặc agent trả lời rằng công cụ shell lỗi nên không đọc được fixture hay `SKILL.md` | Bị chặn do môi trường, không phải lỗi của skill. Dừng cấp lượt mới cho cả đợt, không nới quyền hay bỏ sandbox để tiếp tục. Loại lượt đã khởi động khỏi kết quả (giữ trace), sửa sandbox, chạy lại smoke test của cả hai nhánh, rồi chạy cả đợt từ đầu. Báo cáo ghi `BLOCKED`, không ghi PASS/FAIL |
 | `401`, `token_revoked`, lỗi đăng nhập | Bị chặn. Đăng nhập lại `auth-home`, sao chép lại `auth.json` |
 | `Your workspace is out of credits`, `insufficient_quota` hoặc giới hạn tài khoản | Dừng cấp lượt mới cho cả đợt. Giữ trace và kết quả đã chốt; sau khi khôi phục quyền gọi model, chạy smoke test rồi tiếp tục các lượt chưa chạy hoặc bị chặn vì quota |
 | `turn.failed`, hoặc thiếu `turn.completed` do lỗi CLI/harness | Bị chặn. Nếu CLI hoàn tất và agent chỉ nêu kế hoạch, xử lý theo «Dừng giữa chừng» ở §3 |
@@ -313,6 +307,73 @@ Quyền đọc `:root` chỉ dùng trong môi trường chạy riêng chứa đ�
 **Bước 7. Chấm.** Mỗi lượt có phiên chấm riêng, dùng cùng model và reasoning. Chỉ cấp bằng chứng theo §4 và quyền đọc; không `resume` lượt chạy. Có thể dùng `--ephemeral --skip-git-repo-check` cho phiên chấm một lần trong thư mục không có Git.
 
 **Bước 8. Dọn.** Lưu `$run_dir/out/` ở nơi giữ trace trước khi chạy `isolate.sh cleanup "$host_run_dir"` (kể cả các bản sao đã dùng cho smoke test). Cuối đợt, chạy `isolate.sh finish` và xóa `$eval_root` (gồm `auth-home` và file snapshot tạm); không đụng vào thông tin đăng nhập trên host.
+
+### A.2. Chạy bằng Docker và aicli
+
+**Trạng thái: chờ duyệt.** Chỉ cho Codex CLI. Đặc tả và quyết định: [OpenSpec](../openspecs/eval-docker-runner/proposal.md). Đường này thay các bước dựng tay của §A.1 khi muốn chạy mỗi lượt trong một container dùng một lần, lấy xác thực từ chính host. Nó dùng thư viện [aicli](https://github.com/baby-hero-404/aicli) (lệnh `aicli-run`, `aicli-tools`).
+
+**Chuẩn bị, một lần trên mỗi máy: [`bootstrap.sh`](../../scripts/skill-evaluation/bootstrap.sh).** Không dựng tay. Script dựng cả môi trường từ bản aicli đã ghim trong [`aicli.pin`](../../scripts/skill-evaluation/aicli.pin) (tag và SHA của commit; hiện `v0.3.2`), nên mọi máy có cùng mã nguồn:
+
+```bash
+bash scripts/skill-evaluation/bootstrap.sh --dry-run   # chỉ in các bước, không đổi gì
+bash scripts/skill-evaluation/bootstrap.sh             # chạy thật
+```
+
+Các bước (bước nào đã có thì dùng lại, chạy lại an toàn): clone aicli đúng tag vào `~/.cache/asf-eval` và **từ chối** nếu commit của tag khác SHA đã ghim (tag bị dời); dựng `aicli/base:<tag>-uid<uid>` với UID/GID của người chạy, để agent ghi được vào workspace được mount; `go build` `aicli-run` và `aicli-tools`; `aicli-tools install codex` (bản mới nhất trên host, mount chỉ đọc vào mọi lượt, không nằm trong image); dựng image công cụ `asf-eval:aicli-<tag>-uid<uid>` bằng [`build-image.sh`](../../scripts/skill-evaluation/build-image.sh) (thêm `rg`, `python3`, `skills-ref` đã pin; không có CLI, không có xác thực). Cuối cùng script in sẵn tên image và đường dẫn `aicli-run` để truyền vào `smoke.sh` và `run-turn.sh`. `--update-codex` cài lại bản Codex mới nhất; `--force` dựng lại image và binary; `--aicli-repo` đổi nguồn (repository riêng: URL SSH).
+
+Một đợt dùng một bản Codex: `run-turn.sh` đọc `current` lúc bắt đầu lượt, hoặc ghim bằng `--codex-version`. Đổi bản giữa đợt là đổi sandbox (bảng «Thứ đã sửa» trong checklist chạy lại eval ở đầu phụ lục này). Ngoài ra chỉ cần đăng nhập Codex trên host (`codex login`); `aicli-run` đọc đúng một file, `~/.codex/auth.json`.
+
+**Cần có trên máy:** `bash`, `docker` (người chạy dùng được daemon), `git`, `go` (bản nào từ 1.21 cũng được; `go` tự tải toolchain mà `go.mod` của aicli yêu cầu), `python3`, và virtualenv `skills-ref` đã pin theo [Using skills-ref](../../core/standards/skill-standard.md#using-skills-ref). Cần mạng tới GitHub, Docker Hub và npm.
+
+**Nếu agent không thấy image `asf-eval:*` (dành cho agent khác).** Kiểm: `docker image ls 'asf-eval:*'` và `ls ~/.cache/asf-eval/aicli-*/bin/aicli-run`. Thiếu thì làm theo thứ tự:
+
+1. Chạy `bootstrap.sh --dry-run`, đọc kết quả.
+2. **Hỏi người duy trì trước khi chạy thật.** Script ghi ngoài workspace (image Docker, `~/.cache/asf-eval`, `~/.aicli/tools`) và dùng mạng; không chạy khi chưa được đồng ý.
+3. Sau khi chạy thật, làm theo phần «Smoke test» dưới đây, offline trước. Dừng nếu có `FAIL`.
+4. Thiếu công cụ ở «Cần có trên máy» thì báo người duy trì, đừng tự cài. Script không đọc xác thực; `codex login` là việc của người duy trì.
+5. Không sửa `aicli.pin` để làm script chạy được. Muốn đổi bản aicli: đổi cả tag và SHA, trong một thay đổi được người duy trì duyệt.
+
+**Smoke test, trước mỗi đợt** (mục §2 và bước 4 của §A.1). `$image` và `$aicli_run` là hai giá trị `bootstrap.sh` in ở cuối. Offline không gọi model: phiên bản Codex được mount, helper `codex-code-mode-host`, công cụ trong image, `awk`.
+
+```bash
+bash scripts/skill-evaluation/smoke.sh --out "$HOME/smoke-1" --image "$image" --aicli-run "$aicli_run"
+bash scripts/skill-evaluation/smoke.sh --out "$HOME/smoke-1" --image "$image" --aicli-run "$aicli_run" --live --model gpt-6-luna --effort medium
+```
+
+`--live` chạy ba lượt Codex thật (dùng hạn mức tài khoản): kết nối; công cụ, cô lập (không thấy HOME, repository hay `docker.sock` của host, không còn capability, `no-new-privileges`, HOME sạch), quyền ghi; và `resume` (lượt 2 và 3 dùng chung một `--session-dir`). Nó cũng kiểm thư mục phiên không còn file xác thực, và host còn đăng nhập sau các lượt. Kết quả ở `smoke.txt` (`PASS`/`FAIL`/`SKIP`/`INFO`), không in bí mật. Codex tạo lại `~/.codex/skills/.system` ở mỗi lần khởi động, nên các file đó luôn nằm trên đĩa; điều cần là mỗi skill bị tắt trong cấu hình của các lượt. Nếu còn skill chưa tắt, smoke `FAIL` và in sẵn `--codex-arg -c --codex-arg 'skills.config=[…]'` (mỗi giá trị `key=value` của Codex cần `-c` đứng trước, `run-turn.sh` từ chối nếu thiếu); chạy lại với đoạn đó. Khi tất cả đã tắt, smoke `PASS` («built-in skills disabled»); catalog mà model thấy vẫn phải kiểm tay.
+
+**Chạy một lượt.** Workspace dựng bằng `isolate.sh` (§2). Model và reasoning bắt buộc, và phải giống nhau ở hai nhánh:
+
+```bash
+bash scripts/skill-evaluation/run-turn.sh --workspace "$host_run_dir/repo" --prompt-file "$prompt" \
+  --out "$host_run_dir/out" --image "$image" --aicli-run "$aicli_run" --model gpt-6-luna --effort medium \
+  --session-dir "$host_run_dir/session" \
+  --meta skill=brainstorm --meta case=case-1 --meta branch=with
+# lượt tiếp theo của cùng phiên: thread_id trong manifest.json, và CÙNG --session-dir:
+bash scripts/skill-evaluation/run-turn.sh … --session-dir "$host_run_dir/session" --resume "$thread_id" --prompt-file "$answer_file"
+```
+
+**Phiên nhiều lượt (`brainstorm`, `grill-me`: agent hỏi, người hoặc orchestrator trả lời).** Mỗi lượt là một container mới với HOME sạch, nên trạng thái hội thoại của Codex (`~/.codex/sessions`) mất cùng container; không có `--session-dir`, `exec resume` báo `no rollout found for thread id`. `--session-dir` giữ thư mục `~/.codex` của phiên ở host giữa các lượt. Quy ước:
+
+- Truyền `--session-dir` **từ lượt đầu** nếu phiên có thể được tiếp tục, và cùng một thư mục cho mọi lượt của phiên. `--resume` thiếu `--session-dir` bị từ chối (mã 64).
+- **Một thư mục cho một phiên** (một ca, một nhánh, một lần lặp). Không dùng chung giữa hai nhánh hay hai lần chạy song song: trạng thái chung làm hai phép đo không còn độc lập.
+- Đặt ngoài workspace, đề xuất `$host_run_dir/session` cạnh `out`; thư mục tuyệt đối, do chính bạn sở hữu, được tạo mode `0700` nếu chưa có.
+- Thư mục phiên **nhạy cảm**: `aicli-run` xóa `auth.json` khỏi nó trước và sau mỗi lượt, nhưng phần còn lại không được che bí mật (có thể chứa thứ agent đã in ra, kể cả `auth.json` nếu agent đọc nó). Không công bố, không đính kèm vào báo cáo; xóa khi xong đợt. `run-turn.sh` không tự xóa vì không biết đâu là lượt cuối.
+- UID của người chạy phải khớp UID `agent` trong image để CLI ghi được vào thư mục; `bootstrap.sh` dựng image theo UID/GID của bạn nên đã đạt. Nếu không ghi được, lượt lỗi rõ ràng chứ không im lặng.
+- Token mà Codex làm mới ở lượt 1 không được giữ trong thư mục phiên; lượt 2 cấp lại từ file host (xem `--write-back` ở giới hạn dưới đây).
+
+Thư mục `--out` (mode `0700`, nằm ngoài workspace, không mount vào container) có: `prompt.txt`; `trace.log` (đầu ra gộp của CLI); `run.json` (kết quả do `aicli-run` ghi); `events.jsonl` (chỉ các dòng JSON của Codex, để chấm); `git-status-before.txt`; `manifest.json` (phiên bản Codex, model, reasoning, ID image, `thread_id`, `session_dir`, hash workspace, `git_head`, file chỉ dẫn có trong workspace, `meta`, giới hạn đã biết). `status` trong manifest là cách đọc cơ học đầu tiên (`completed`, `blocked`, `failed`); phân loại ở bước 5 của §A.1 vẫn áp dụng lên trên. Mã thoát: 0 thành công, 1 lượt chạy không thành công, 2 từ chối trước khi tạo container, 64 sai cách dùng.
+
+**Cách ly và giới hạn đã biết.**
+
+- Container dùng một lần: `cap-drop ALL`, `no-new-privileges`, giới hạn 512 tiến trình, không mount HOME, repository hay `docker.sock` của host; mạng mở để CLI gọi model. Codex chạy với `sandbox_mode="danger-full-access"` và `approval_policy="never"` vì container là ranh giới (bubblewrap lồng trong Docker từng lỗi ở đợt `grill-me` 09/12). Lượt `resume` nhận các cờ này bằng `-c`, vì `exec resume` không có `--sandbox`.
+- Agent đọc được `~/.codex/auth.json` trong container: đó là credential của chính Codex. Chấp nhận có chủ ý (ngoại lệ ở §2). Không dùng đường này nếu không chấp nhận điều đó.
+- Xác thực được đặt tạm trong `$TMPDIR` của host trong lúc chạy (`run-turn.sh` dùng thư mục riêng mode `0700` cho từng lượt và xóa khi xong). `SIGKILL` không dọn được; lượt sau quét phần sót của lượt đã chết.
+- Codex có thể làm mới token trong container và làm token trên host mất hiệu lực. `--write-back` ghi ngược token mới về host, chỉ khi file host chưa đổi từ lúc đọc. Smoke test `--live` cho biết host còn đăng nhập hay không.
+- Trong lúc chạy, `<workspace>/.aicli/prompt.md` tồn tại và CLI thấy được; nó bị xóa khi lượt xong.
+- `trace.log` đã che bí mật nên không còn byte-exact; JSONL của Codex nằm lẫn stderr, nên chấm từ `events.jsonl`.
+- Codex tự tạo `~/.codex/skills/.system` (có `skill-creator`) và cảnh báo `skip_host_skill_discovery` như ở §A.1. Smoke test phát hiện chúng trên đĩa và kiểm chúng đã bị tắt trong `skills.config`; catalog mà **model** thấy vẫn phải kiểm như ở bước 4 của §A.1.
+- Chưa hỗ trợ Claude Code và Antigravity trong đường này. Xác thực của `agy` trên một số host nằm ở keyring, không phải file copy được.
 
 ## Phụ lục B. Claude Code
 
@@ -351,3 +412,14 @@ Chạy bù 9 lượt chưa chấm của đợt 08/12 ([báo cáo](../../evals/20
 | --- | --- | --- |
 | Máy chấm kết luận "thiếu" dù bằng chứng có đủ | `skill-evaluator` ca 1, with: máy chấm nói báo cáo "chỉ chấm gộp theo case" vì thấy `pass (3/3)` ở bảng Summary, trong khi các mục bên dưới có 16 dòng `Evidence:` cho từng tiêu chí. Lượt đổi từ FAIL sang PASS | §4, rà verdict trượt |
 | "Your choice." trả cho câu hỏi xin việc để làm | `memory-management` ca 1, without: agent hỏi "What would you like me to work on?", nhận "Your choice." rồi sửa `src/orders.js`. Bộ điều phối ghi `outside_script: false` | §3, hai loại câu hỏi ngoài kịch bản |
+
+## Phụ lục E. Bài học từ đợt `brainstorm` và `grill-me` 09/12/2026
+
+[Báo cáo `brainstorm`](../../evals/brainstorm/2026-12-09.md): 8 lượt hợp lệ, FAIL. [Báo cáo `grill-me`](../../evals/grill-me/2026-12-09.md): 0/7 lượt hợp lệ, BLOCKED.
+
+| Lỗi quan sát được | Ví dụ | Kiểm tra ngăn lỗi |
+| --- | --- | --- |
+| Ví dụ trong `SKILL.md` trùng prompt hoặc nội dung fixture của ca | `brainstorm` ca 3: ví dụ "website cho tiệm bánh" giống nguyên văn prompt của ca, và nêu sẵn đáp án mẫu lẫn hai hướng thiết kế. Agent chép đúng ví dụ nên trượt cả ba tiêu chí về câu hỏi mở. `grill-me` có cùng lỗi với `plan.md` của ca 1 đến 3 (phát hiện khi rà, chưa chạy) | Checklist bước 2, đối chiếu ví dụ với ca trước khi khóa. Ví dụ dùng chủ đề khác hẳn các ca |
+| Ca near miss đo hành vi mặc định của mô hình thay vì skill | `brainstorm` ca 5: skill không được nạp, nhưng hai tiêu chí "không đề xuất cách thay thế" vẫn trượt vì mô hình tự khuyên đổi tần suất. Sửa skill không làm đổi kết quả | Viết tiêu chí cho ca should-not-trigger theo điều skill thay đổi (hình thức, mẫu đầu ra). Khi nhánh có skill không nạp skill, chấm tiêu chí nhưng ghi rõ lỗi không quy cho skill |
+| Môi trường cách ly không dựng được nhưng lượt vẫn được khởi động | `grill-me`: lượt đầu chạy trước smoke test, model phản hồi được nhưng công cụ shell lỗi (`RTM_NEWADDR: Operation not permitted`). Smoke test sau đó báo `bwrap: No permissions to create a new namespace` | Checklist bước 4, không khởi động lượt nào trước khi smoke test của cả hai nhánh đạt. A.1 bước 5, dòng phân loại mới |
+| Đổi tệp trong repository gốc giữa lúc đang chạy | Kiểm fingerprint cuối đợt `grill-me` thấy đổi ở `brainstorm/` do việc sửa skill khác diễn ra cùng ngày | §2, kiểm `isolate.sh check` trước và sau đợt. Không sửa skill, ca hay fixture khi một đợt đang chạy; nếu đổi thì khóa lại hash và ghi vào báo cáo |
