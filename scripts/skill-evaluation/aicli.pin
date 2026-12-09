@@ -1,0 +1,6 @@
+# The aicli release that the evaluation environment is built from (read by bootstrap.sh; plain key=value, never sourced).
+# The tag can be moved; bootstrap.sh refuses a checkout whose commit differs from the one pinned here.
+# If the repository is private on your machine, pass --aicli-repo with the SSH URL instead.
+repo=https://github.com/baby-hero-404/aicli.git
+tag=v0.3.3
+commit=a044abb36a9673c77bf3a7718c044f8411b992fb

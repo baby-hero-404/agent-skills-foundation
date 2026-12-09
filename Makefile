@@ -1,7 +1,7 @@
 # Checks for the whole repository. Spec: docs/openspecs/repository-foundation/spec.md
 SKILLS_REF ?= .tools/agentskills/skills-ref/.venv/bin/skills-ref
 SKILL_DIRS := $(sort $(dir $(wildcard skills/*/SKILL.md extensions/*/skills/*/SKILL.md examples/*/skills/*/SKILL.md packs/*/*/SKILL.md)))
-TESTS := $(sort $(wildcard scripts/*.test.sh skills/*/evals/*.test.sh extensions/*/skills/*/evals/*.test.sh examples/*/skills/*/evals/*.test.sh examples/*/*.test.sh packs/*/evals/*/*.test.sh packs/*/*/evals/*.test.sh)) adapters/tests/adapter.test.sh
+TESTS := $(sort $(wildcard scripts/*.test.sh skills/*/evals/*.test.sh extensions/*/skills/*/evals/*.test.sh examples/*/skills/*/evals/*.test.sh examples/*/*.test.sh packs/*/evals/*/*.test.sh packs/*/*/evals/*.test.sh scripts/skill-evaluation/*.test.sh)) adapters/tests/adapter.test.sh
 
 .PHONY: help verify verify-fast validate copies pins test
 
