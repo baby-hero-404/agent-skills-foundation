@@ -35,3 +35,16 @@
 ## Công cụ
 
 Không cần script. Kiểm tra skill thành phần có tồn tại không, và chạy `skills-ref validate`, đều làm bằng lệnh có sẵn.
+
+> **Cập nhật 2026-12-08:** nếu không có `skills-ref`, [SKILL.md](../../skills/skill-composition/SKILL.md) (Step 6) yêu cầu báo đúng câu "not yet validated: `skills-ref` is not available", không chỉ nói là không tìm thấy công cụ. Việc kiểm các skill được nêu tên có tồn tại không vẫn làm như bình thường.
+
+## Tệp hiện có (2026-12-08)
+
+```text
+skills/skill-composition/
+├── SKILL.md
+├── assets/workflow.template.md   # mẫu SKILL.md cho workflow
+└── evals/
+    ├── cases.md                  # các ca kiểm tra
+    └── files/                    # fixture cho case-3, case-4
+```

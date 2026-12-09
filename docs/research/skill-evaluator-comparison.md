@@ -89,6 +89,8 @@ Quy tắc của định dạng:
 
 Dùng Markdown thay cho JSON như A, vì v0.1 mặc định không có script (1b). Người dùng và agent đều đọc trực tiếp được. Nếu 1b quyết định cần script, có thể đổi sang định dạng có cấu trúc lúc đó.
 
+> **Cập nhật 2026-12-08:** skill đã có script (xem "Có cần script không" bên dưới), nhưng định dạng ca kiểm tra vẫn là Markdown. Không script nào đọc `evals/cases.md`: `isolate.sh` chỉ dùng số ca để tìm `evals/files/case-N/`, còn `compare.sh` đọc bảng Markdown trong báo cáo. Vì vậy chưa có lý do đổi sang định dạng có cấu trúc.
+
 Ví dụ: Case 1 của `skill-creator` theo định dạng mới.
 
 ```markdown
@@ -123,11 +125,42 @@ Trạng thái: **Đã duyệt** (người duy trì, 2026-12-04).
 
 **Repo không dùng git:** sao chép vào một thư mục tạm mới cho mỗi lượt, rồi tự dọn sau khi chạy.
 
+> **Cập nhật 2026-12-08:** các bước trong bảng trên giờ do [`scripts/isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh) làm (cách dùng ở [`references/isolation.md`](../../skills/skill-evaluator/references/isolation.md)). Những điểm khác với bảng:
+>
+> - `run <skill> case-N fixture|project|plain [with]` có ba chế độ. `fixture` tạo một git repository **mới** chỉ chứa fixture của ca, không dùng worktree của project. `project` là worktree `--detach` của `HEAD` như trong bảng. `plain` là bản sao thường, dùng khi repo không dùng git. Ở `project` và `plain`, script xóa thư mục skill khỏi bản sao.
+> - Với `with`, skill được chép từ working tree vào một thư mục riêng của lượt chạy, và **bỏ `evals/`** để agent không thấy ca kiểm tra và tiêu chí.
+> - `baseline` ghi commit, ghi skill có thay đổi chưa commit hay không, và chụp `git status`. `check` so lại với ảnh chụp đó để phát hiện lượt chạy ghi ra ngoài bản sao của nó.
+> - `cleanup <run-dir>` chỉ xóa thư mục do script tạo. `finish` chạy `git worktree prune` rồi liệt kê worktree.
+
 ### Có cần script không
 
 **Không cần ở v0.1.** Mỗi lượt chỉ có ba thao tác chuẩn: tạo worktree, chép fixture, xóa worktree. Agent làm được chính xác những việc này, và theo quy tắc của 1b thì chỉ thêm script khi agent không tự làm chính xác được. Các lệnh sẽ được ghi trong `references/` của skill ở phần 1c. Vì không có script, định dạng ca kiểm tra vẫn là Markdown.
 
 Xem lại khi một lần đánh giá có nhiều lượt tới mức agent hay làm sai bước dọn dẹp, hoặc khi cần chạy song song.
+
+> **Cập nhật 2026-12-08:** câu "Không cần ở v0.1" ở trên không còn đúng. Skill hiện có hai script:
+>
+> - [`scripts/isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh), test [`evals/isolate.test.sh`](../../skills/skill-evaluator/evals/isolate.test.sh). Làm theo tiêu chuẩn B7; người duy trì đã duyệt ngày 2026-12-08 ([project-intelligence/tasks.md](../openspecs/project-intelligence/tasks.md), mục B7).
+> - [`scripts/compare.sh`](../../skills/skill-evaluator/scripts/compare.sh), test [`evals/compare.test.sh`](../../skills/skill-evaluator/evals/compare.test.sh). Script này so lợi ích (tiêu chí đạt) và chi phí (token) giữa lượt có skill và lượt không có skill trong báo cáo đã lưu. **Chờ duyệt**, theo [docs/guides/skill-evaluation.md](../guides/skill-evaluation.md). Tuy vậy, `SKILL.md` của skill đã dùng nó.
+
+## Tệp hiện có (2026-12-08)
+
+```text
+skills/skill-evaluator/
+├── SKILL.md
+├── assets/report.template.md   # mẫu báo cáo đánh giá
+├── references/
+│   ├── case-format.md          # định dạng ca kiểm tra
+│   └── isolation.md            # cách cô lập mỗi lượt chạy, cách dùng isolate.sh
+├── scripts/
+│   ├── isolate.sh              # tạo và dọn bản sao cho mỗi lượt chạy
+│   └── compare.sh              # so lợi ích và chi phí giữa hai nhánh (chờ duyệt)
+└── evals/
+    ├── cases.md                # các ca kiểm tra
+    ├── isolate.test.sh
+    ├── compare.test.sh
+    └── files/                  # fixture cho các ca kiểm tra
+```
 
 ## Câu hỏi cho người duy trì
 

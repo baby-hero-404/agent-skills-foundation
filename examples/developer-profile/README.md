@@ -1,0 +1,46 @@
+# Example: developer profile
+
+A profile for a person who writes code, built **only** from an extension. It shows two methods of the Foundation's four: **Configure** (preferences, no skill changed) and **Extend** (one new skill that follows a rule and the preferences). It touches nothing in `core/` or `skills/`.
+
+| | |
+| --- | --- |
+| Serves | [VISION](../../docs/VISION.md) section 3 (`examples/`), section 4 (the four methods) and section 5 (Success Criteria 1). Phase 3 of the [examples-and-trial OpenSpec](../../docs/openspecs/examples-and-trial/tasks.md) |
+| Status | **Approved** (maintainer, 2026-12-08; Phase 3). Not yet installed and run on an agent by the maintainer |
+| Profile | In this Foundation a profile is a list of extensions plus the base skills they rely on ([design](../../docs/openspecs/extensions/design.md), section 4). There is no profile mechanism |
+| Content | Sample content to copy from. It is not anyone's real setup |
+
+## What is in it
+
+```text
+developer-profile/
+├── README.md
+├── skills/dev-pr-note/        # Extend: a pull request description in a fixed format
+├── rules/tests-before-pr.md   # a rule record (rule-standard)
+└── preferences/dev-preferences.md   # Configure: reply language and the title style
+```
+
+## What it needs from the Foundation
+
+| Foundation skill | Why |
+| --- | --- |
+| `project-analysis` | Tells `dev-pr-note` how to run the tests (the commands of the project) |
+| `rule-discovery`, `project-bootstrap` | Find and record the project's own rules |
+| `memory-management`, `knowledge-management` | Keep lessons, preferences and decisions |
+
+## Install
+
+From the root of this repository, for one project and one `supported` agent:
+
+```bash
+# the Foundation skills
+bash adapters/adapter.sh install --agent <agent> --root /path/to/project --yes
+
+# the profile's skill (one --source per run)
+bash adapters/adapter.sh install --agent <agent> --source examples/developer-profile/skills --root /path/to/project --yes
+```
+
+The adapter installs skills only. To make the rule and the preferences count, the project points to them as [extensions/README.md](../../extensions/README.md#5-rules-and-knowledge) explains: reference `rules/tests-before-pr.md` from the project's `AGENTS.md`, and give `dev-pr-note` the path of `preferences/dev-preferences.md` (or copy it into the project). **Claude Code:** reading `AGENTS.md` is not verified, so do not assume the rule applies there.
+
+## Make it yours
+
+Change `preferences/dev-preferences.md` (language, title style). That is **Configure**: no skill is edited. To change what the skill writes, copy the profile and edit the copy; do not edit this one in `examples/`.

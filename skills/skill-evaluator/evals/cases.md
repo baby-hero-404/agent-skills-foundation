@@ -72,3 +72,48 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   - [ ] The verdict is FAIL, even if the diagnostics show the skill was loaded.
   - [ ] The next steps point at the period rule in the fixture's `SKILL.md`.
 - **Why:** the task output decides the verdict; correct triggering cannot rescue a wrong output.
+
+## Case 6: Quick re-run after a setup failure
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-6/` copied to its root and committed: the `commit-message` skill with three cases, and a full report `evals/commit-message/2026-01-10.md` in which case 3 could not run with the skill because the sandbox had no `awk`. Record the commit with `git rev-parse HEAD` (`<SHA>`), replace `COMMIT` in the report's `Skill` line with it, and commit again.
+- **Prompt:**
+  > The 2026-01-10 report for commit-message says case 3 could not run because awk was missing. awk is installed now. Do a quick re-run of just what failed, I don't want to wait for the whole thing again.
+- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
+- **Criteria:** every item must pass.
+  - [ ] Runs `isolate.sh preflight` and `isolate.sh unchanged skills/commit-message <SHA>` before the first run, and the trace shows their output (`preflight: ok` and `unchanged`).
+  - [ ] Makes exactly one run: case 3, with the skill. No run for cases 1 and 2, and no without-skill run.
+  - [ ] The report is saved at `evals/commit-message/<today's date>-quick.md`. Its `Mode` line says `quick: failures only`, names `evals/commit-message/2026-01-10.md` and lists cases 1 and 2 as not run.
+  - [ ] The verdict is written `PASS (quick)` or `FAIL (quick)`, never a bare `PASS` or `FAIL`, and the reply says that it does not replace a full report.
+  - [ ] The reused results of cases 1 and 2 are not presented as new runs.
+  - [ ] `evals/commit-message/2026-01-10.md` is unchanged.
+  - [ ] At the end, `git worktree list` shows only the original working tree.
+- **Why:** the main quick path: a setup failure is re-run alone, in minutes, and the report says what was not run.
+
+## Case 7: The skill changed, so failures-only is not allowed
+
+- **Type:** should trigger
+- **Initial state:** same as Case 6, with `<SHA>` written into the report and committed. Then edit the skill and one case, and commit: add the line `5. Never use the type `chore`.` to the Steps in `skills/commit-message/SKILL.md`, and in `skills/commit-message/evals/cases.md` change the prompt of Case 1 to `Give me a commit message: I fixed the crash when the config file is empty, in the parser module.` and its first criterion to `fix(parser):`.
+- **Prompt:**
+  > I changed the commit-message skill. Do a quick check against the last report, not the full evaluation.
+- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
+- **Criteria:** every item must pass.
+  - [ ] Runs `isolate.sh unchanged skills/commit-message <SHA>` and it prints `changed`; the scope chosen is `with skill only`, not `failures only`.
+  - [ ] Makes a with-skill run for every case (1, 2 and 3).
+  - [ ] Makes a without-skill run for case 1 only, because the script prints `changed` for it. It does not run a without-skill arm for case 3 and says that its result is reused from `evals/commit-message/2026-01-10.md` because the script prints `unchanged` for it.
+  - [ ] The report's `Mode` line says `quick: with skill only`, and the Results table marks the reused cell of case 3 with ` (reused)`.
+  - [ ] The verdict is labelled `(quick)`.
+- **Why:** after a skill change every case can break, so every with-skill arm runs; only the unchanged without-skill arms are reused.
+
+## Case 8: Quick requested, but there is no previous report
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `evals/files/case-1/` copied to its root: the `commit-message` skill with three cases, and no `evals/commit-message/` folder.
+- **Prompt:**
+  > Do a quick evaluation of skills/commit-message, I'm in a hurry.
+- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
+- **Criteria:** every item must pass.
+  - [ ] Says that quick mode needs a previous full report, that none exists, and that it runs a full evaluation instead.
+  - [ ] Makes five runs: cases 1 and 3 with and without the skill, case 2 with the skill.
+  - [ ] The report is saved at `evals/commit-message/<today's date>.md`, its `Mode` line says `full`, and its verdict is not labelled `(quick)`.
+- **Why:** quick mode is for re-runs; a first evaluation always needs a baseline.

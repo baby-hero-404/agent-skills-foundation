@@ -65,6 +65,18 @@ ok "$([ $rc = 0 ] && has '| **Total (2 reports)** | 4 | 12/16 (75%) | 4/16 (25%)
 
 # ---- failure paths ----
 printf '# Evaluation: empty\n\nNo table here.\n' > "$T/e.md"
+cat > "$T/q.md" <<'EOF2'
+# Evaluation: quick
+
+| Case | Type | With skill | Without skill |
+| --- | --- | --- | --- |
+| 1. Main path | should trigger | pass (4/4, 1/1) | fail (1/4, 0/1) (reused) |
+
+| Run | Thread ID | Skill loaded | Tokens | Questions outside the case | Step-ins |
+| --- | --- | --- | --- | --- | --- |
+| Case 1, with skill | `t1` | yes | 300 | none | none |
+EOF2
+run "$T/q.md"; ok "$([ $rc = 0 ] && row quick | grep -q '4/4 (100%) | 1/4 (25%)' && row quick | grep -q 'not available'; echo $?)" "a reused without-skill cell is paired; tokens of a reused arm are not available"
 run "$T/e.md"; ok "$([ $rc = 1 ] && has 'no Results table'; echo $?)" "report without a Results table exits 1"
 run "$T/missing.md"; ok "$([ $rc = 1 ] && has 'not a file'; echo $?)" "missing file exits 1"
 run; ok "$([ $rc = 64 ]; echo $?)" "no arguments exits 64"

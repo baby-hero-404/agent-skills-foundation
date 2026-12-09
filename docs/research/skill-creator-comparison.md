@@ -51,6 +51,8 @@
 skills/skill-creator/
 ├── SKILL.md                  # quy trình 6 bước, mục tiêu dưới 150 dòng
 ├── assets/SKILL.template.md  # mẫu SKILL.md theo tiêu chuẩn
+├── evals/cases.md            # 3 ca kiểm tra (câu 3)
+├── evals/files/              # tệp mẫu cho các ca kiểm tra
 └── references/writing-guide.md  # hướng dẫn viết skill
 ```
 

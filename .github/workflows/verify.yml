@@ -1,0 +1,27 @@
+# Runs `make verify` on every push and pull request. Spec: docs/openspecs/repository-foundation/spec.md (D5).
+# skills-ref is installed as in core/standards/skill-standard.md ("Using skills-ref"): pinned commit, locked dependencies.
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - name: Install skills-ref (pinned)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv-venv"
+          "$RUNNER_TEMP/uv-venv/bin/pip" install --quiet uv==0.12.5
+          git clone --depth 1 https://github.com/agentskills/agentskills.git .tools/agentskills
+          git -C .tools/agentskills fetch --depth 1 origin 83021e2be457a9b6679148719c1f6074f0ad975e
+          git -C .tools/agentskills checkout --detach 83021e2be457a9b6679148719c1f6074f0ad975e
+          test "$(git -C .tools/agentskills rev-parse HEAD)" = 83021e2be457a9b6679148719c1f6074f0ad975e
+          (cd .tools/agentskills/skills-ref && "$RUNNER_TEMP/uv-venv/bin/uv" sync --frozen --no-dev)
+      - name: Verify
+        run: make verify

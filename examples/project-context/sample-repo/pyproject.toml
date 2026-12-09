@@ -1,0 +1,18 @@
+[project]
+name = "tasklist"
+version = "0.1.0"
+description = "A small command-line task list"
+requires-python = ">=3.11"
+dependencies = ["click>=8.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+tasklist = "tasklist.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

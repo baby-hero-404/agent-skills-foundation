@@ -92,15 +92,18 @@ Phạm vi của lát cắt: **một agent** (Claude Code), **một skill** đã 
 - [x] Nếu có script: test thành công và thất bại trong thư mục tạm, chạy được bằng một lệnh (B7). ([adapters/tests/adapter.test.sh](../../../adapters/tests/adapter.test.sh): `PASSED: 54, FAILED: 0`, 2026-12-08)
 - [x] Cài vào một repository fixture tạm. Chạy `skills-ref validate` trên dạng đã cài của skill trong lát cắt (D8). (`Valid skill: .../.claude/skills/memory-management`, exit `0`)
 - [ ] Chạy smoke test khởi động lạnh và lượt đối chứng chưa cài adapter (D13). Ghi kết quả vào bảng tương thích. (người duy trì từng chọn bỏ qua ngày 2026-12-08, rồi cho phép copy file credential vào `CLAUDE_CONFIG_DIR` cô lập để chạy. **Đã chạy phạm vi project** với `Claude Code 2.1.332`: đối chứng harness đạt (đọc file, `echo ok`); lượt đối chứng chưa cài adapter không nạp skill; lượt có adapter tự tìm và nạp `memory-management`, đọc `references/`, chạy `scripts/store.sh` từ thư mục đã cài, tạo store và khối chỉ đường sau hai câu trả lời "Yes.". **Đã chạy phạm vi personal** (`HOME` cô lập): tự tìm và nạp skill từ `~/.claude/skills/`, đọc `references/`, chạy `scripts/store.sh` từ thư mục đã cài, đạt; host `~/.claude/skills` không bị ghi; không nối quy tắc theo D10. Bằng chứng ở thư mục tạm của phiên, chưa lưu vào repo)
+  - **Cập nhật 2026-12-08 (người duy trì):** bỏ qua mọi test thực tế trên Claude Code ở chặng C (xem [ROADMAP](../../ROADMAP.md)). Ô này giữ chưa tích vì điều kiện gốc chưa đạt; bảng tương thích vẫn ghi trạng thái đã đo.
 - [x] Gỡ adapter. Xác nhận bằng `sha256` và đích link của mọi đường dẫn trong manifest, cộng danh sách file kể cả file bị ignore, rằng fixture giống trước khi cài. Không chỉ dựa vào `git status`. (`FIXTURE_SHA256_IDENTICAL`, 2026-12-08)
 - [x] Xác nhận thư mục home và cấu hình agent không bị đổi (so `sha256` các file trước và sau, không chỉ danh sách tên). (`HOST_CLAUDE_UNCHANGED`, 2026-12-08)
 
 **Verify:**
 - [ ] Agent có trạng thái theo D14: *supported*, *unsupported* (kèm bằng chứng và kiểm tra đối chứng đạt), hoặc *blocked/unverified*. Agent *blocked/unverified* thì phần này chưa xong. (hiện `blocked/unverified`: hết lỗi xác thực, nhưng tiêu chí nạp quy tắc chưa xác minh được, và personal chưa chạy → **chưa mở 4b** theo D16)
+  - **Cập nhật 2026-12-08 (người duy trì):** bỏ qua mọi test thực tế trên Claude Code ở chặng C (xem [ROADMAP](../../ROADMAP.md)). Ô này giữ chưa tích vì điều kiện gốc chưa đạt; bảng tương thích vẫn ghi trạng thái đã đo.
 - [x] Không file nào của hook, settings, quyền, MCP hay memory bị tạo hoặc sửa.
 
 **Verify (thêm cho lát cắt):**
 - [ ] Phiên sạch tự tìm skill, áp dụng quy tắc trong `AGENTS.md` của fixture và chạy được script của skill từ thư mục đã cài. (tìm skill: đạt; chạy script từ thư mục đã cài: đạt; áp dụng quy tắc: **chưa đạt**. Câu trả lời cuối không có `[CHECK: project-rule-ok]`. Hai lượt thăm dò không cho dùng công cụ, hỏi quy tắc đã có từ đầu phiên, đều trả lời "none", kể cả khi đặt quy tắc thẳng vào `CLAUDE.md` và khi seed trạng thái tin cậy thư mục. Vì lỗi lặp lại không phụ thuộc cú pháp `@AGENTS.md`, nguyên nhân nằm ở cách harness nạp `CLAUDE.md` hoặc ở cách tự báo cáo của model; chưa phân biệt được. Cần người duy trì quyết định cách điều tra tiếp)
+  - **Cập nhật 2026-12-08 (người duy trì):** bỏ qua mọi test thực tế trên Claude Code ở chặng C (xem [ROADMAP](../../ROADMAP.md)). Ô này giữ chưa tích vì điều kiện gốc chưa đạt; bảng tương thích vẫn ghi trạng thái đã đo.
 - [x] Sau khi gỡ, file của người dùng còn nguyên (kiểm bằng `sha256`, kể cả file đã bị sửa sau khi cài).
 
 **Cổng quyết định hình thức (D4, D16):** sau lát cắt, ghi lại cách native hoặc tài liệu cài tay có đáp ứng các ràng buộc D2, D3, D10–D12 hay không. Chỉ khi **không** đáp ứng thì viết installer (script theo B7) cho 4b. Ghi rõ ràng buộc nào không đáp ứng, và bỏ được phần nào của adapter mà kết quả giữ nguyên. Dừng chờ duyệt.
@@ -121,6 +124,7 @@ Chỉ bắt đầu sau khi cổng mở 4b đạt. Lặp lại quy trình của 4
 
 **Verify (mỗi agent):**
 - [ ] Agent có trạng thái theo D14: *supported*, *unsupported* (kèm bằng chứng và kiểm tra đối chứng đạt), hoặc *blocked/unverified*. Agent *blocked/unverified* thì phần này chưa xong. (**người duy trì chọn đi tiếp ngày 2026-12-08**, chưa chạy smoke test LLM cho 3 agent)
+  - **Cập nhật 2026-12-08 (người duy trì):** bỏ qua mọi test thực tế trên Claude Code ở chặng C (xem [ROADMAP](../../ROADMAP.md)). Ô này giữ chưa tích vì điều kiện gốc chưa đạt; bảng tương thích vẫn ghi trạng thái đã đo.
 - [x] Không file nào của hook, settings, quyền, MCP hay memory bị tạo hoặc sửa. (**đã duyệt 2026-12-08**)
 
 ---
@@ -152,12 +156,14 @@ Chỉ bắt đầu sau khi cổng mở 4b đạt. Lặp lại quy trình của 4
 
 **Verify (theo kết quả, không theo số báo cáo; D14):**
 - [ ] Có báo cáo cho mỗi (skill đại diện, agent, phạm vi được hỗ trợ). Cặp *unsupported* đã được duyệt thì ghi lý do thay cho báo cáo. (đủ cho `Codex` và `Antigravity`; `Claude Code` đang `blocked/unverified` vì thiếu auth cô lập)
+  - **Cập nhật 2026-12-08 (người duy trì):** bỏ qua phần Claude Code: không chạy thêm test thực tế và không đòi báo cáo PASS cho cặp này (xem [ROADMAP](../../ROADMAP.md), chặng C). Ô này giữ nguyên chưa tích vì điều kiện gốc chưa đạt.
 - [x] Không có tiêu chí nào trượt ở **tầng adapter** (skill không được nạp, quy tắc không được đọc, script không chạy được từ thư mục đã cài). Có thì cặp đó quay về *blocked/unverified* hoặc *unsupported*, và bước này chưa đóng. (0 lỗi tầng adapter trên `Codex` và `Antigravity`)
 - [x] Mỗi tiêu chí trượt do **hành vi của skill** có bằng chứng trong trace (đã nạp, đã đọc, đã chạy) và được ghi vào báo cáo đóng bước, kèm việc chuyển sang `skill-improvement`. (không có tiêu chí trượt trên `Codex` và `Antigravity`)
 - [x] Mỗi **khác biệt giữa agent** (trượt trên một agent, đạt trên các agent khác) đã được người duy trì quyết định chặn hay không. (không có khác biệt hành vi giữa `Codex` và `Antigravity`)
 - [x] Smoke test personal của mỗi agent có trạng thái D14 riêng trong bảng tương thích. (`Codex personal` và `Antigravity personal` = `supported`; `Claude Code` = `blocked/unverified`)
 - [x] `skills-ref validate` đạt trên dạng đã cài của 2 skill đại diện, và trên mọi skill đã sửa ở phần 5 (D8). (`Valid skill` cho cả `.claude/skills/` và `.agents/skills/` và `skills/project-bootstrap`)
 - [ ] Cổng đóng theo D14: mọi cặp (agent, phạm vi) *supported*, hoặc mỗi cặp *unsupported* có lần duyệt riêng của người duy trì. Không còn cặp *blocked/unverified*. (người duy trì chốt đóng ngày 2026-12-08: `Codex` & `Antigravity` = `supported`, `Claude Code` = `blocked/unverified` do thiếu auth cô lập, `Gemini CLI` = bỏ khỏi phạm vi)
+  - **Cập nhật 2026-12-08 (người duy trì):** chấp nhận cặp `Claude Code` ở trạng thái `blocked/unverified` mà không validate thêm, để chặng C của ROADMAP coi là đạt. Bảng tương thích vẫn ghi đúng trạng thái đã đo; ô này giữ nguyên chưa tích.
 
 ---
 
@@ -165,4 +171,4 @@ Chỉ bắt đầu sau khi cổng mở 4b đạt. Lặp lại quy trình của 4
 
 **Changes:**
 - [x] Cập nhật tài liệu liên quan: guide đánh giá (phụ lục A–B trỏ sang bảng tương thích), `CLAUDE.md` của repo nếu adapter Claude Code thay thế nó. (đã trỏ ở [skill-evaluation.md](../../guides/skill-evaluation.md#phụ-lục-a-codex-cli); `CLAUDE.md` ở gốc repo giữ nguyên `@AGENTS.md` vì trùng khớp mẫu của `claude-code.env`)
-- [x] Báo cáo ngắn cho người duy trì: điều đạt, điều "không hỗ trợ", việc để lại. (chờ duyệt đóng)
+- [x] Báo cáo ngắn cho người duy trì: điều đạt, điều "không hỗ trợ", việc để lại. (người duy trì duyệt đóng 2026-12-08, kèm quyết định bỏ qua Claude Code ở trên)

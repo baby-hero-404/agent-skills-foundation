@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.3.2"
+  version: "0.4.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -21,15 +21,19 @@ Links in this file (`references/`, `assets/`) are relative to the folder that ho
 
 ## Step 1: Read the test cases
 
-Open `evals/cases.md` in the skill folder. The format is in [references/case-format.md](references/case-format.md).
+Open `evals/cases.md` in the skill folder, or the pack test-case path the user names (such as `packs/<pack>/evals/<skill-name>/cases.md` for an adopted skill whose folder is kept unmodified). The format is in [references/case-format.md](references/case-format.md).
 
 If the file is missing, has fewer than three cases, has no should-trigger case or no should-not-trigger case, or a case lacks `Initial state`, `Prompt` or `Criteria`: **do not write cases and grade them in the same go.** Write the missing cases yourself, in full and in the format, in your reply; do not ask the user to write them. Then wait for approval, and do not save them to `evals/cases.md` before it. Cases the evaluator invents and then grades itself prove nothing.
 
 If the user's message already answers the approval (for example "show me the cases, I'll check them tomorrow"), that answer counts: say that the cases wait for their approval, and do not ask again.
 
+**Quick mode.** If the user asks for a quick or partial re-run and a full report of this skill already exists (for example after a fix), read [references/quick-mode.md](references/quick-mode.md) now. It changes Steps 3 and 6: fewer runs, and a verdict labelled quick. A first evaluation, a release check or a comparison for sharing is never quick.
+
 ## Step 2: Read the skill before running it
 
 A run executes the skill's instructions and scripts with the user's permissions. Read `SKILL.md` and everything in `scripts/` first. If the skill sends data anywhere, asks for secrets, downloads and runs code, or writes outside the working directory, stop and show the user the file and the lines before running anything.
+
+Then run `bash <this skill's folder>/scripts/isolate.sh preflight`. It names any missing tool (for example `awk`). If it exits 1, stop and tell the user what is missing: do not queue runs that would fail for it.
 
 ## Step 3: Plan the runs
 
@@ -79,6 +83,7 @@ Grade each run before its workspace copy is removed. For every criterion, record
 
 ## Step 6: Conclude
 
+- **Quick mode:** the verdict is `PASS (quick)` or `FAIL (quick)`, as [references/quick-mode.md](references/quick-mode.md#verdict-and-report) says.
 - **Verdict: PASS** only if every should-trigger case passes in its with-skill run and every should-not-trigger case passes. Runs without the skill do not change the verdict; they show whether the skill makes a difference.
 - **Confidence:** full or limited, with the reason. Confidence never turns a FAIL into a PASS or a PASS into a FAIL.
 - **No difference observed:** if the without-skill run of a should-trigger case also passes every criterion, the verdict stands, but say so. Suggest tightening the criteria or asking whether the skill is needed. One run each is not enough to call the skill useless.

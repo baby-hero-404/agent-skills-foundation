@@ -33,6 +33,22 @@ t "bad 4th argument refused, no folder left" '! bash "$S" run skills/demo case-1
 t "baseline outside the repository: not checked" 'o="$(bash "$S" baseline "$outside/sk")" && grep -q "not checked" <<<"$o"'
 t "finish with extra argument refused" '! bash "$S" finish extra >/dev/null 2>&1'
 t "bad mode refused" '! bash "$S" run skills/demo case-1 weird >/dev/null 2>&1'
+t "preflight: tools present" 'bash "$S" preflight | grep -q "preflight: ok"'
+t "preflight: a missing tool is named" 'o="$(PATH=/nonexistent /bin/bash "$S" preflight)"; [ $? -eq 1 ] && grep -q "^missing:.*awk" <<<"$o"'
+printf '## Case 1: a\n- x\n\n## Case 2: b\n- y\n' > skills/demo/evals/cases.md && git add -A && git -c user.name=t -c user.email=t@l commit -qm cases
+c1="$(git rev-parse HEAD)"
+t "unchanged: skill and case at the same commit" 'bash "$S" unchanged skills/demo "$c1" | grep -q "^unchanged" && bash "$S" unchanged skills/demo "$c1" case-1 | grep -q "^unchanged"'
+sed -i 's/- y/- z/' skills/demo/evals/cases.md
+t "unchanged: an edit to case 2 does not change case 1" 'bash "$S" unchanged skills/demo "$c1" case-1 | grep -q "^unchanged"'
+t "unchanged: an edit to case 2 is detected for case 2" 'o="$(bash "$S" unchanged skills/demo "$c1" case-2)"; [ $? -eq 1 ] && grep -q "case-2 text" <<<"$o"'
+t "unchanged: evals/ edits do not count for the skill itself" 'bash "$S" unchanged skills/demo "$c1" | grep -q "^unchanged"'
+echo z >> skills/demo/SKILL.md
+t "unchanged: a SKILL.md edit is detected" 'o="$(bash "$S" unchanged skills/demo "$c1")"; [ $? -eq 1 ] && grep -q "skills/demo/SKILL.md" <<<"$o"'
+git checkout -q skills/demo/SKILL.md skills/demo/evals/cases.md
+echo new > skills/demo/evals/files/case-1/b.txt
+t "unchanged: a new fixture file is detected for its case" 'o="$(bash "$S" unchanged skills/demo "$c1" case-1)"; [ $? -eq 1 ] && grep -q "b.txt" <<<"$o"'
+rm skills/demo/evals/files/case-1/b.txt
+t "unchanged: unknown commit and unknown case refused" '! bash "$S" unchanged skills/demo deadbeef >/dev/null && o="$(bash "$S" unchanged skills/demo "$c1" case-9)"; [ $? -eq 1 ]'
 t "usage exit 64" 'bash "$S" >/dev/null 2>&1; [ $? -eq 64 ]'
 
 t "check: unchanged" 'bash "$S" check "$snap" | grep -q unchanged'
@@ -45,5 +61,79 @@ for d in "$rd" "$rd2" "$rd3" "$rd4" "$rd5"; do bash "$S" cleanup "$d" >/dev/null
 t "cleanup removes folders" '[ ! -e "$rd" ] && [ ! -e "$rd3" ]'
 t "cleanup refuses a non-run folder" '! bash "$S" cleanup "$tmp" >/dev/null'
 t "finish lists only the main tree" '[ "$(bash "$S" finish | wc -l)" -eq 1 ]'
+
+mkdir -p packs/starter/adopted packs/starter/evals/adopted/files/case-1
+echo p > packs/starter/adopted/SKILL.md
+printf '## Case 1: a\n- x\n' > packs/starter/evals/adopted/cases.md
+echo pfx > packs/starter/evals/adopted/files/case-1/p.txt
+git add -A && git -c user.name=t -c user.email=t@l commit -qm pack
+c2="$(git rev-parse HEAD)"
+rd_pack="$(bash "$S" run packs/starter/adopted case-1 fixture with | sed -n 's/^run dir: //p')"
+t "pack external evals: fixture copied and skill copied" '[ -f "$rd_pack/repo/p.txt" ] && [ -f "$rd_pack/skill/adopted/SKILL.md" ]'
+bash "$S" cleanup "$rd_pack" >/dev/null
+t "pack external evals: unchanged matches" 'bash "$S" unchanged packs/starter/adopted "$c2" case-1 | grep -q "^unchanged"'
+echo changed >> packs/starter/evals/adopted/files/case-1/p.txt
+t "pack external evals: fixture edit detected" 'o="$(bash "$S" unchanged packs/starter/adopted "$c2" case-1)"; [ $? -eq 1 ] && grep -q "p.txt" <<<"$o"'
+
+mkdir -p skills/shared/evals/files/base skills/shared/evals/files/case-3 skills/shared/evals/files/case-2
+echo sk > skills/shared/SKILL.md
+echo base0 > skills/shared/evals/files/base/cfg.txt
+echo secret0 > skills/shared/evals/files/case-3/env.txt
+echo c2 > skills/shared/evals/files/case-2/only2.txt
+cat > skills/shared/evals/cases.md <<'EOF'
+# Test Cases: shared
+## Setup
+Use base/.
+## Case 1: uses base
+- **Initial state:** base
+## Case 2: own fixture
+- **Initial state:** case-2/only2.txt
+- **Why:** unlike case-3, tests isolated file
+## Case 4: uses case-3 fixture
+- **Initial state:** copy case-3/env.txt
+EOF
+git add -A && git -c user.name=t -c user.email=t@l commit -qm shared
+c3="$(git rev-parse HEAD)"
+echo secret1 > skills/shared/evals/files/case-3/env.txt
+t "unchanged: shared cross-case fixture edit detected on case-4" 'o="$(bash "$S" unchanged skills/shared "$c3" case-4)"; [ $? -eq 1 ] && grep -q "case-3/env.txt" <<<"$o"'
+t "unchanged: unrelated case-2 stays unchanged when case-3 changes" 'bash "$S" unchanged skills/shared "$c3" case-2 | grep -q "^unchanged"'
+git checkout -q skills/shared/evals/files/case-3/env.txt
+echo base1 > skills/shared/evals/files/base/cfg.txt
+t "unchanged: shared base/ fixture edit detected on case-1 and case-4" 'o1="$(bash "$S" unchanged skills/shared "$c3" case-1)"; [ $? -eq 1 ] && grep -q "base/cfg.txt" <<<"$o1" && o4="$(bash "$S" unchanged skills/shared "$c3" case-4)"; [ $? -eq 1 ]'
+git checkout -q skills/shared/evals/files/base/cfg.txt
+sed -i 's/Use base\//Use base\/ and git/' skills/shared/evals/cases.md
+t "unchanged: setup preamble change detected" 'o="$(bash "$S" unchanged skills/shared "$c3" case-1)"; [ $? -eq 1 ] && grep -q "(setup)" <<<"$o"'
+
+# pack skills: the cases (criteria) outside the skill folder must not reach a project or plain run
+rd="$(bash "$S" run packs/starter/adopted case-1 project with | sed -n 's/^run dir: //p')"
+t "pack project run: skill, its external cases and criteria removed; fixture present" '[ ! -e "$rd/repo/packs/starter/adopted" ] && [ ! -e "$rd/repo/packs/starter/evals/adopted" ] && [ -f "$rd/repo/p.txt" ]'
+bash "$S" cleanup "$rd" >/dev/null
+rd="$(bash "$S" run packs/starter/adopted case-1 plain | sed -n 's/^run dir: //p')"
+t "pack plain run: skill and its external cases removed" '[ ! -e "$rd/repo/packs/starter/adopted" ] && [ ! -e "$rd/repo/packs/starter/evals/adopted" ]'
+bash "$S" cleanup "$rd" >/dev/null
+
+# an upstream evals/ folder without cases.md does not hide the pack's cases
+mkdir -p packs/starter/adopted2/evals packs/starter/evals/adopted2/files/case-1
+echo up > packs/starter/adopted2/SKILL.md; echo notes > packs/starter/adopted2/evals/notes.txt
+printf '## Case 1: a\n- x\n' > packs/starter/evals/adopted2/cases.md; echo pfx2 > packs/starter/evals/adopted2/files/case-1/q.txt
+rd="$(bash "$S" run packs/starter/adopted2 case-1 fixture | sed -n 's/^run dir: //p')"
+t "pack evals: upstream evals/ without cases.md still uses the pack's fixtures" '[ -f "$rd/repo/q.txt" ]'
+bash "$S" cleanup "$rd" >/dev/null
+
+# a case whose initial state is the project itself depends on the repository
+mkdir -p skills/proj/evals
+echo pk > skills/proj/SKILL.md
+printf '## Case 1: on the project\n- **Initial state:** this repository\n## Case 2: on a fixture\n- **Initial state:** a repository with only case-2/f.txt\n' > skills/proj/evals/cases.md
+mkdir -p skills/proj/evals/files/case-2 skills/proj/evals/files/shared && echo f > skills/proj/evals/files/case-2/f.txt && echo sh > skills/proj/evals/files/shared/s.txt
+git add -A && git -c user.name=t -c user.email=t@l commit -qm proj
+c4="$(git rev-parse HEAD)"
+t "unchanged: project case at the same commit" 'bash "$S" unchanged skills/proj "$c4" case-1 | grep -q "^unchanged"'
+echo more >> AGENTS.md; git add -A && git -c user.name=t -c user.email=t@l commit -qm "project change"
+t "unchanged: a project change is detected for a project case" 'o="$(bash "$S" unchanged skills/proj "$c4" case-1)"; [ $? -eq 1 ] && grep -q "AGENTS.md" <<<"$o"'
+t "unchanged: a project change does not affect a fixture case" 'bash "$S" unchanged skills/proj "$c4" case-2 | grep -q "^unchanged"'
+c5="$(git rev-parse HEAD)"
+# a shared fixture folder deleted since the commit is a change
+git rm -rq skills/proj/evals/files/shared && git -c user.name=t -c user.email=t@l commit -qm "drop shared"
+t "unchanged: a deleted shared fixture folder is detected" 'o="$(bash "$S" unchanged skills/proj "$c5" case-2)"; [ $? -eq 0 ] || true; o="$(bash "$S" unchanged skills/proj "$c4" case-2)"; [ $? -eq 1 ] && grep -q "shared/s.txt" <<<"$o"'
 
 echo "isolate.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

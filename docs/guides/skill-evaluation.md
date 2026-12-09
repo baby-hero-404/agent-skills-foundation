@@ -44,6 +44,8 @@ Khi ca cần nguồn trực tuyến, ghi lại nguồn và SHA thực sự đã 
 
 Khi đã được phép chạy song song, có thể giao mỗi bộ còn lượt cho một worker riêng. Coordinator giữ cùng kế hoạch và báo cáo riêng theo bộ; worker không lấy ca của bộ khác. Cách này cho các bộ chạy đồng thời nhưng không mặc định nhanh hơn khi một bộ có nhiều lượt hoặc lượt lâu hơn.
 
+**Chạy lại một phần (chế độ quick của `skill-evaluator`, đã duyệt 2026-12-08).** Khi đã có báo cáo đầy đủ của skill, `skill-evaluator` chạy lại ít lượt hơn theo [quick-mode.md](../../skills/skill-evaluator/references/quick-mode.md): chỉ nhánh có skill, và chỉ các ca lỗi do môi trường hoặc không chạy được nếu skill không đổi; nhánh đối chứng dùng lại kết quả cũ khi `isolate.sh unchanged` báo ca và fixture không đổi. Trước khi xếp hàng chạy `isolate.sh preflight` để bắt công cụ thiếu (như `awk`). Đây là trục khác với mức **Nhanh** ở mục 0 (độ tin cậy `limited`): kết quả quick ghi `PASS (quick)` hoặc `FAIL (quick)`, không dùng làm mốc hồi quy hay quyết định phát hành, và báo cáo lưu thành `evals/<skill-name>/<YYYY-MM-DD>-quick.md`.
+
 **Chọn mức kiểm tra theo thứ đã đổi.** Mỗi mức chỉ chặn lỗi sớm, không thay mức Chuẩn khi lập baseline hay quyết định phát hành:
 
 | Thứ đã đổi | Kiểm tra trước | Khi nào lên mức Chuẩn |
@@ -149,6 +151,34 @@ Trên Linux, gói Snap `strict` có `/tmp` riêng. Bản Snap `0.114.0` từng �
 **Xác thực.** Dùng `codex login --device-auth` và `codex login status` với `CODEX_HOME` riêng, hoặc cấp `CODEX_API_KEY` từ kho bí mật cho tiến trình Codex, không truyền xuống công cụ của agent. File `auth.json` phải nằm ngoài workspace, manifest và trace, đồng thời bị chặn đọc từ sandbox của agent, kể cả khi file có mode `0600`. [Xác thực Codex](https://learn.chatgpt.com/docs/auth#login-on-headless-devices)
 
 **Tiếp tục phiên (§3).** Lấy `thread_id` từ sự kiện JSONL `thread.started`. Trên `0.173.0`, `exec resume` không nhận `-C` hoặc `--sandbox`: chạy từ workspace của lượt, với cùng `HOME`, `CODEX_HOME` và cấu hình sandbox. Với workspace không có Git, thêm `--skip-git-repo-check` ở cả lần gọi đầu và lần resume. Không dùng `--ephemeral` nếu cần resume từ đĩa. App Server có thể gửi lượt mới vào cùng thread khi tiến trình còn sống. [Resume phiên không tương tác](https://learn.chatgpt.com/docs/non-interactive-mode#resume-a-non-interactive-session)
+
+### Checklist chạy lại eval
+
+**Trạng thái chờ duyệt.** Checklist phục vụ mục Evaluation. [VISION §5](../VISION.md#architecture-requirements)
+
+1. **Chạy `make verify`** từ gốc repository. Chuẩn bị bản `skills-ref` đã pin và xử lý lỗi kiểm tra kỹ thuật trước khi gọi model. [Cách dùng `skills-ref`](../../core/standards/skill-standard.md#using-skills-ref)
+2. **Chọn phạm vi theo §1.1** rồi khóa version và SHA-256 của skill, references, assets, scripts, ca thử và fixture. Ghi CLI, model, reasoning và cấu hình runner. Dùng `isolate.sh` để dựng workspace riêng cho từng lượt theo `Initial state`. [Script `isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh)
+3. **Chuẩn bị môi trường cách ly.** Dùng image theo §A.1. Đường RootlessKit kết hợp `bubblewrap` trên Linux (cần `newuidmap`, `newgidmap` và dải UID/GID phụ đã cấu hình; trên Ubuntu, gói `uidmap` cung cấp hai công cụ đó) **chưa có hướng dẫn dựng trong tài liệu này**. Nếu dùng nó, ghi cấu hình vào manifest và coi bước 4 là bắt buộc. Giữ binary Codex và helper của cùng bản phân phối. Cấp xác thực riêng cho CLI và kiểm tra công cụ của agent bị chặn đọc tệp xác thực.
+4. **Smoke test ngay bên trong sandbox sẽ dùng để chạy.** Kiểm tra `git`, `rg`, `awk`, `sed`, `python3`, `skills-ref` và các công cụ mà ca đã chọn cần. Trên Ubuntu, nếu runner bind `/usr`, bind cả `/etc/alternatives` ở chế độ chỉ đọc khi công cụ sử dụng symlink qua thư mục này. Thiếu mount này từng làm `awk` chạy được trên host nhưng lỗi trong phiên eval.
+
+   ```bash
+   codex sandbox -P eval -- awk 'BEGIN { print 1 + 2 }'
+   ```
+
+   Chạy lệnh trong môi trường và cấu hình của lượt thử. Kết quả phải là `3`. Hoàn tất các kiểm tra ở §2 về fixture, catalog, quyền đọc ghi và mạng. Thử một hội thoại có thao tác ghi, `resume` và một phiên con thật nếu bộ ca cần.
+
+5. **Tạo kế hoạch và bộ điều phối.** Mỗi hàng có skill, ca, nhánh và lần lặp. Khi lập baseline, khóa cả ca holdout theo §1. Khi chạy song song, phân worker vào các skill khác nhau trước, giao mỗi hàng cho đúng một worker và lưu trạng thái từng hàng để tiếp tục sau gián đoạn. Repository đã có helper dựng workspace và image. Bộ điều phối lượt chạy và phiên chấm là phần cần chuẩn bị riêng cho đợt eval.
+6. **Lưu bằng chứng và báo cáo.** Giữ manifest, câu trả lời runner đã gửi, trace JSONL, ảnh chụp trạng thái file và kết quả từng tiêu chí ở nơi có thể truy xuất. Khi chấm bằng JSON, yêu cầu đủ mã tiêu chí và xác minh đầu ra trước khi tính verdict. Lưu báo cáo tại `evals/<skill>/<YYYY-MM-DD>[-nhãn].md` theo §4 (nhãn chỉ khi ngày đó đã có báo cáo, hoặc khi chạy lại một phần: `-quick`).
+
+Khi thiếu công cụ hoặc sai fixture, đánh dấu lượt bị chặn. Sửa lỗi, chạy lại smoke test, rồi chọn cách thử lại theo thứ đã sửa. Giữ trace cũ để truy nguyên thay đổi.
+
+| Thứ đã sửa | Thử lại |
+| --- | --- |
+| **Sandbox** (công cụ, mount, quyền): môi trường của cả hai nhánh đã đổi | Hai nhánh của các ca bị ảnh hưởng, với cùng cấu hình mới, để hai nhánh giữ cùng điều kiện |
+| **Runner** (hàng đợi, phiên chấm, ghi kết quả), sandbox không đổi | Chỉ các lượt bị chặn hoặc chưa chấm. Nhánh đã chấm giữ nguyên |
+| **Skill** | Không phải việc của mục này: dùng [chạy lại một phần ở §1.1](#11-chọn-phạm-vi-chạy) |
+
+Không thử lại cả bộ chỉ vì một lỗi cục bộ: một lần thử lại hàng loạt vì thiếu công cụ tốn nhiều hơn một lệnh kiểm ở bước 4.
 
 ### A.1. Công thức một đợt chạy mức chuẩn
 

@@ -60,6 +60,14 @@ ok "$([ $rc = 1 ] && has 'none'; echo $?)" "find: no knowledge store"
 run personal-ok relative/path; ok "$([ $rc = 1 ] && has 'not absolute'; echo $?)" "personal-ok refuses a relative path"
 run personal-ok "$R/docs/memory"; ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "personal-ok refuses a path in a repository"
 run personal-ok "$T/home/agent-store"; ok "$([ $rc = 0 ] && has "$T/home/agent-store"; echo $?)" "personal-ok accepts a path outside any repository"
+# an empty read-only .git directory is a mount point (some sandboxes create one), not a repository
+mkdir -p "$T/mount/.git"; chmod 555 "$T/mount/.git"
+run personal-ok "$T/mount/agent-store"; ok "$([ $rc = 0 ] && has "$T/mount/agent-store"; echo $?)" "personal-ok accepts a path beside an empty .git directory"
+# a .git directory with HEAD, and a .git file (linked worktree or submodule), still mark a repository
+mkdir -p "$T/fake/.git"; echo 'ref: refs/heads/main' > "$T/fake/.git/HEAD"
+run personal-ok "$T/fake/agent-store"; ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "personal-ok refuses a path beside a .git directory that has HEAD"
+mkdir -p "$T/linked"; echo 'gitdir: /elsewhere/.git/worktrees/x' > "$T/linked/.git"
+run personal-ok "$T/linked/agent-store"; ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "personal-ok refuses a path beside a .git file"
 
 # ---- health ----
 run health "$M"; ok "$([ $rc = 0 ] && has 'health: ok' && has 'items: 2 active, 1 superseded'; echo $?)" "health: a sound store (superseded item without a line is fine)"

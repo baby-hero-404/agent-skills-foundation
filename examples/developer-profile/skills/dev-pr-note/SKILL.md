@@ -1,0 +1,62 @@
+---
+name: dev-pr-note
+description: Write a pull request description for the current branch in three parts (Summary, Changes, How to test) from its commits and diff. Use when the user asks for a PR description, pull request text, or a summary of a branch to share with reviewers, even if they never say "PR". Not for commit messages, release notes or changelogs.
+metadata:
+  version: "0.1.0"
+---
+
+# Dev PR Note
+
+Turn the commits and diff of the current branch into a pull request description. This is a sample skill for the developer profile: it shows the **Extend** method, a skill that adds one step on top of what the Foundation skills already do.
+
+## When not to use
+
+- A commit message, release notes or a changelog: use the process that already handles those.
+- The user wants a code review, not a description of the change.
+
+## Steps
+
+1. **Read the change, never run it.** Use `git log` and `git diff` against the base branch the user names (ask if not named). Do not run the project's code. Use only what the commits and diff show.
+2. **Read the preferences.** Use `dev-preferences.md` from the path the user gives, or from the project if it has a copy. Without it, use English and a title in the imperative under 70 characters, no trailing period.
+3. **Find how to test.** If a project analysis skill (for example `project-analysis`) is available, take the test command from its report. Otherwise take it from the project's own files and say where you took it from. If no test command can be found, write `not found` and do not guess one.
+4. **Check for the rule `tests-before-pr`.** If the project has it, the How to test part must say whether the tests passed. You have not run them: write `not run by this note` unless the user tells you the result.
+5. **Write the description** in the output form below.
+
+## Output
+
+```markdown
+<title, following the preferences>
+
+## Summary
+<one or two sentences: what changed and why, from the commits>
+
+## Changes
+- <one bullet per meaningful change, from the diff>
+
+## How to test
+<the test command and its source; tests: passed | failed | not run by this note>
+```
+
+## Examples
+
+**Input:** branch `add-export` with two commits ("Add CSV export", "Test CSV export"); the project's Makefile has `make test`.
+**Output:**
+```markdown
+Add CSV export for task lists
+
+## Summary
+Adds a CSV export to the task list, with a test for it.
+
+## Changes
+- Add an export function that writes tasks as CSV
+- Add a test for the export
+
+## How to test
+`make test` (from `Makefile`); tests: not run by this note
+```
+
+## Edge cases
+
+- **No commits ahead of the base branch:** say there is nothing to describe. Do not write a description from nothing.
+- **A very large diff:** summarize by folder, say it was summarized, and do not list every file.
+- **The commits and the diff disagree:** describe the diff, and mention the disagreement.

@@ -2,7 +2,7 @@
 name: session-reflection
 description: Look back at a working session and turn what went wrong or was corrected into short lessons with evidence (the command, the error line, or the user's correcting sentence), counted by distinct sessions, and return them as a change set for the memory store. Uses only what is still visible in the conversation, never invents a lesson, and never writes a file. Use when the user asks to reflect on the session, run a retro, capture lessons learned, or asks what to do differently next time. Not for summarizing a session for a handoff or a PR description, and not for fixing a skill (skill-improvement).
 metadata:
-  version: "0.1.5"
+  version: "0.1.6"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 5); ideas from Reflexion (arXiv 2303.11366), obra/superpowers diagnosing-superpowers (22f0b46), mattpocock/skills retro (b2fb441), jwilger/agent-skills session-reflection (e2f5e19) and willhama/md-file-study GOTCHAS (c19de1e); no text copied"
 ---
 

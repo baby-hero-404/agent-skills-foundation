@@ -2,7 +2,7 @@
 name: memory-consolidation
 description: Clean up a memory store of lessons and preferences. Finds duplicates to merge (sources joined, lowest trust kept), pairs that contradict each other, items that name files or commands that no longer exist, and lessons seen in enough distinct sessions to be worth promoting to a rule, an AGENTS.md line or a skill, each with evidence. Returns a change set for the memory writer and only proposes promotions; never writes a file. Use when the user asks to clean up, consolidate, deduplicate or review the memory, or when the memory index is near its limit. Not for a library of skills (skill-audit) or for knowledge items (knowledge-maintenance).
 metadata:
-  version: "0.1.5"
+  version: "0.1.6"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 6); ideas from ExpeL (arXiv 2308.10144), Agent Workflow Memory (arXiv 2409.07429), Mem0's update operations, github/awesome-copilot memory-merger (8d5f0a6) and this repository's skill-audit and rule-audit; no text copied"
 ---
 

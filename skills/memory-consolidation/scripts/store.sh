@@ -44,7 +44,8 @@ personal_ok() {
   if [ "$(git -C "$real" rev-parse --is-inside-work-tree 2>/dev/null)" = true ]; then echo "inside a Git worktree: $real"; return 1; fi
   p="$real"
   while :; do
-    [ -e "$p/.git" ] && { echo "inside a Git worktree: $p"; return 1; }
+    # a .git file, or a .git directory with HEAD, marks a repository; an empty .git directory is only a mount point
+    if [ -f "$p/.git" ] || [ -e "$p/.git/HEAD" ]; then echo "inside a Git worktree: $p"; return 1; fi
     [ "$p" = / ] && break
     p="$(dirname "$p")"
   done

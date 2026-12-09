@@ -297,3 +297,100 @@ Một project mới có thể sử dụng foundation để phân tích codebase,
 Published skills có thể được bổ sung, thay thế hoặc cập nhật mà không phá vỡ toàn bộ hệ thống.
 
 Foundation phải duy trì tính đơn giản, độc lập, dễ bảo trì và có khả năng tiến hóa theo các tiêu chuẩn Agent Skills mới.
+
+## 6. Vòng đời phát triển repository
+
+Repository phát triển theo một vòng đời có thứ tự, không nhảy thẳng vào viết mã. Phần này chỉ đặt ra nguyên tắc chung, không gắn với công cụ, ngôn ngữ hay agent nào. Tài liệu tham khảo: [repository-development-lifecycle.md](research/notes/repository-development-lifecycle.md).
+
+### Bảy giai đoạn
+
+Vòng đời chia thành 7 giai đoạn. Các giai đoạn không chạy cùng lúc mà theo thứ tự thực thi từ tầm nhìn đến cải tiến liên tục; mức áp dụng tương xứng với quy mô và độ phức tạp của từng project, không phải quy trình thác nước cứng nhắc.
+
+1. Discovery & Definition
+2. Architecture & Design
+3. Repository Foundation
+4. AI Agent Foundation
+5. Planning
+6. Implementation & Delivery
+7. Continuous Improvement
+
+Giai đoạn 4 đứng trước giai đoạn 5: agent chỉ tham gia lập kế hoạch và triển khai hiệu quả khi nền tảng kỹ thuật và cấu trúc context (instructions, rules, knowledge, guardrails) đã được thiết lập.
+
+### Phân cấp tài liệu
+
+```text
+VISION → PRINCIPLES & SCOPE → REQUIREMENTS → ARCHITECTURE & ADR → SPECIFICATIONS & CONTRACTS → IMPLEMENTATION & TESTS
+```
+
+Năm quy tắc bất biến:
+
+- Mọi quyết định kỹ thuật phải truy ngược được về mục tiêu ban đầu.
+- Tài liệu cấp dưới phải phù hợp với định hướng của cấp trên.
+- Không sao chép kiến thức giữa các tài liệu.
+- Khi phát hiện mâu thuẫn, cập nhật nguồn có thẩm quyền.
+- Mọi thay đổi quan trọng đều được ghi nhận và rà soát.
+
+### Mô hình trưởng thành
+
+Repository ở một trong sáu cấp; chỉ áp dụng quy trình và cổng kiểm định phù hợp với cấp hiện tại.
+
+| Cấp | Giai đoạn | Trọng tâm |
+| --- | --- | --- |
+| 0 | Concept | Vision, problem, research |
+| 1 | Designed | Architecture, principles, contracts |
+| 2 | Foundation | Standards, tooling, quality gates |
+| 3 | Functional | MVP và các năng lực cốt lõi |
+| 4 | Extensible | Extensions và integrations |
+| 5 | Evolvable | Governance, evaluation, cải tiến liên tục |
+
+### Cổng kiểm định
+
+Chuyển giai đoạn khi đã qua cổng tương ứng.
+
+| Cổng | Điều kiện |
+| --- | --- |
+| Definition | Vision, problem, requirements, scope và success criteria rõ ràng |
+| Design | Kiến trúc phù hợp vision; module boundaries rõ; quyết định quan trọng có ADR |
+| Engineering | Môi trường tái lập được; build, lint, test chạy; không có credentials trong repository |
+| AI Agent | Agent hiểu mục tiêu, tìm được nguồn chính thức, tuân thủ rules, tự kiểm chứng được và dùng context hiệu quả |
+| Delivery | Đạt acceptance criteria; tests pass; có người chịu trách nhiệm review; tài liệu cập nhật |
+
+### 17 nguyên tắc kỹ thuật
+
+Mọi hành vi sinh mã và thiết kế đều bị ràng buộc bởi các nguyên tắc sau:
+
+1. KISS: giữ đơn giản.
+2. YAGNI: không xây thứ chưa cần.
+3. DRY: tránh trùng lặp logic và kiến thức.
+4. SOLID.
+5. Separation of Concerns: phân tách trách nhiệm.
+6. Single Source of Truth: một nguồn thông tin chính thức.
+7. High Cohesion, Low Coupling: giảm phụ thuộc giữa các module.
+8. Convention over Configuration: ưu tiên quy ước.
+9. Secure by Design: bảo mật ngay từ thiết kế.
+10. Testability by Design: thiết kế để dễ kiểm thử.
+11. Fail Fast: phát hiện lỗi sớm.
+12. Reproducibility: có khả năng tái lập.
+13. Extensibility: dễ mở rộng.
+14. Backward Compatibility: tương thích ngược khi cần.
+15. Progressive Disclosure: chỉ tải thông tin khi cần.
+16. Least Privilege: cấp quyền tối thiểu.
+17. Automation First: tự động hóa công việc lặp lại khi phù hợp.
+
+### 11 quy tắc vàng
+
+1. Hiểu trước khi thiết kế.
+2. Thiết kế trước khi triển khai.
+3. Kiểm chứng giả định sớm.
+4. Định nghĩa hợp đồng trước khi tích hợp.
+5. Tự động hóa công việc lặp lại khi có giá trị.
+6. Kiểm thử trước khi phát hành.
+7. Đo lường trước khi tối ưu.
+8. Đơn giản hóa trước khi trừu tượng hóa.
+9. Ghi lại lý do (`why`), không chỉ nội dung (`what`).
+10. Xây dựng cho nhu cầu thực tế, không phải yêu cầu giả định.
+11. Con người làm chủ tầm nhìn, agent hỗ trợ thực thi.
+
+### Anti-patterns cần tránh
+
+Code-first development, technology-first development, overengineering, premature optimization, premature abstraction, documentation duplication, uncontrolled dependencies, uncontrolled agent autonomy, big-bang implementation, missing quality gates, tool overload, missing feedback loop.

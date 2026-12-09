@@ -39,4 +39,16 @@
 - Khi cần quay về: liệt kê các file sẽ được khôi phục hoặc xóa, hỏi người dùng, rồi mới chạy `git restore --source=<commit> --staged --worktree -- <skill-path>` và xóa đúng những file mới mà vòng sửa đã tạo.
 - Không dùng `git reset` hay `git clean` trên cả repo.
 
+> **Cập nhật 2026-12-08:** [SKILL.md](../../skills/skill-improvement/SKILL.md) (Step 2) dùng cách sao lưu vào thư mục tạm cho cả trường hợp repo **không dùng git**, không chỉ khi người dùng không muốn commit. Khi cần quay về, skill khôi phục từ bản sao lưu đó thay cho `git restore`.
+
 **Script:** không cần. Mỗi vòng chỉ vài lệnh `git` chuẩn, và việc chạy lại ca kiểm tra do `skill-evaluator` đảm nhận.
+
+## Tệp hiện có (2026-12-08)
+
+```text
+skills/skill-improvement/
+├── SKILL.md
+└── evals/
+    ├── cases.md    # 4 ca kiểm tra
+    └── files/      # fixture cho case-1, case-3, case-4
+```

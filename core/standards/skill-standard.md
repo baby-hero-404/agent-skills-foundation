@@ -4,7 +4,7 @@
 | --- | --- |
 | Purpose | Supports [VISION](../../docs/VISION.md) section 2 (Layer 1, “standards for writing skills”), section 3 (`core/standards/skill-standard.md`), and section 5 (the success criterion “evolve with new Agent Skills standards”). |
 | Source | [Agent Skills Specification](https://agentskills.io/specification), accessed 2026-12-03 |
-| Status | **Approved** (2026-12-03; B7 approved 2026-12-08) |
+| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09) |
 
 The standard has two parts.
 
@@ -100,6 +100,8 @@ Rules:
 - The `Initial state` lists everything the run starts with. A run starts from those files only, so a case that needs a project file, such as its `AGENTS.md`, names it.
 - Should-not-trigger cases have criteria too, stating what must not happen. Example: “Does not create a `SKILL.md`.”
 - Every criterion can be checked by reading the output, the files, or the execution trace. A criterion about running something is checked against the command and its real output.
+
+**`evals/` is a Foundation extension of A1, not part of the specification.** The specification lists `scripts/`, `references/` and `assets/`; the test cases and fixtures live in `evals/` inside the skill folder because the cases must travel with the skill that they test. Two consequences: the adapter installs the whole skill folder, so `evals/` is installed with it, and an evaluation must keep it away from the run (`skill-evaluator` leaves `evals/` out of each run's copy, because it holds the criteria). If the specification later defines a place for evaluation files, move to it and update this section.
 
 Evaluation reports are not part of the skill. They are saved at `evals/<skill-name>/<YYYY-MM-DD>.md` from the repository root. If a report for that date already exists, add a short label after the date, such as `<YYYY-MM-DD>-rerun.md`. A report is never overwritten.
 

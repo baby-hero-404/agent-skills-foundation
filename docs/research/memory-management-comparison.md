@@ -77,6 +77,13 @@ Các kết quả skills.sh khác chỉ xem tên, **chưa mở**: phần lớn l�
 
 **Không cần engine** (D11). Các lệnh dùng chung nằm trong `references/` của `memory-management` (bản gốc, so bằng `sha256sum`), dạng hàm shell như `git-reading.md` của bước 10. Không thêm `scripts/`. Ban đầu là một file `store.md`; người duy trì duyệt 2026-12-08 tách thành ba file để mỗi skill chỉ tải phần nó cần: [`store-core.md`](../../skills/memory-management/references/store-core.md) (cả 7 skill), [`store-write.md`](../../skills/memory-management/references/store-write.md) (2 skill ghi), [`store-evidence.md`](../../skills/memory-management/references/store-evidence.md) (5 skill kiểm lại nguồn hay đếm `seen`). Cũng từ ngày đó, mỗi skill chỉ đọc các mục cần dùng của `git-reading.md`, ghi rõ trong SKILL.md.
 
+> **Cập nhật 2026-12-08:** câu "Không thêm `scripts/`" ở trên không còn đúng. Theo tiêu chuẩn B7, các hàm shell trong `references/` đã được chuyển thành script. Người duy trì đã duyệt ngày 2026-12-08 ([memory-knowledge/tasks.md](../openspecs/memory-knowledge/tasks.md), mục "Giảm token: `scripts/store.sh`" và mục B7):
+>
+> - [`scripts/store.sh`](../../skills/memory-management/scripts/store.sh): bản gốc ở `memory-management`, chép giống hệt sang 7 skill Memory & Knowledge. Test ở [`evals/store.test.sh`](../../skills/memory-management/evals/store.test.sh).
+> - `scripts/git-read.sh`: bản sao của [bản gốc ở `project-analysis`](../../skills/project-analysis/scripts/git-read.sh).
+>
+> `store-core.md`, `store-write.md`, `store-evidence.md` và `git-reading.md` giờ mô tả lệnh nào cần chạy và mã thoát của nó, thay cho hàm để agent gõ lại.
+
 | Việc | Cách chọn | Đã thử trên fixture tạm (2026-12-07) |
 | --- | --- | --- |
 | Kiểm secret | Theo thứ tự D11: (1) nếu project đã cấu hình một secret scanner thì đề xuất chạy thêm, sau khi người dùng đồng ý; (2) published tool: **không cài**, không ghi tên tool vào skill; (3) luôn chạy `secret_lines`: mẫu cho khóa, token, private key, mật khẩu trong URL và dạng `name = value`, kèm `mask` để che. Giới hạn ghi rõ trong `store-core.md`: chỉ bắt định dạng thường gặp | 6/6 dòng giả bị bắt và che đúng (`API_TOKEN=`, `AKIA…`, URL có mật khẩu, `ghp_…`, private key, `password:`); dòng sạch trả mã 1 |
