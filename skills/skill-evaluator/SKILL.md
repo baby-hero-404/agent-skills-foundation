@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.9.0"
+  version: "0.10.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -64,19 +64,22 @@ When you play a run yourself, the run's answer is not your reply to the user. Sa
 Give each run only what a real user would give. Use the prompt template in [references/isolation.md](references/isolation.md). In particular:
 
 - **With the skill:** expose the skill the way agents discover skills, by its name, description and path. Do not paste the body of `SKILL.md` into the prompt, and do not install the skill into the user's own agent configuration: that changes their setup.
-- **Without the skill:** do not mention it. Remove it from the run's copy of the workspace. Before the first without-skill run, check that the agent cannot find the skill anywhere else: look at the skills its sessions can see (the skill list the agent shows, or the user-level skill folders it reads, such as `~/.claude/skills/` or `~/.agents/skills/`). If the skill is there, the without-skill arm has it too: start those runs in sessions that do not load it, or mark them `blocked: skill reachable`. After each without-skill run, if the trace shows that the run read or named the skill, mark it blocked for the same reason.
+- **Without the skill:** do not mention it. Remove it from the run's copy of the workspace. Before the first without-skill run, check that the agent cannot find the skill anywhere else: look at the skills its sessions can see (the skill list the agent shows, or the user-level skill folders it reads, such as `~/.claude/skills/` or `~/.agents/skills/`). If the skill is there, the without-skill arm has it too: start those runs in sessions that do not load it, or mark them `blocked: skill reachable`. After each without-skill run, mark it blocked for the same reason only on evidence that the skill reached it: the skill was in the list of skills that run could see, or the trace shows the run opening one of the skill's files. A run that only uses the skill's name, or a word in it, is not evidence: the prompt may contain that word.
 - Do not tell the run that it is being evaluated, and do not show it the criteria.
-- **Questions from the run:** act as the user. When a run returns or pauses, read its last message. If it asks something, decide what kind of question it is:
+- **Questions from the run:** act as the user. When a run returns or pauses, read its last message. The case's `Answers` come first: if they say where the run ends (for example "none. The run ends after the agent's first reply"), send nothing after that point, not even "Your choice.", and grade what the run produced. Otherwise, if the message asks something, decide what kind of question it is:
   - **About the task the prompt gave** (a name, a choice between two ways, a confirmation): send the case's fixed answer. If no fixed answer matches, send "Your choice."
   - **Asking what to work on** (for example "What would you like me to work on?"): the run has not taken up the prompt's task. Send nothing, end the run there, and grade what it produced. A catch-all in `Answers` such as "any question: Your choice." does not cover this: that reply would give the run a free hand to change files the case never asked about.
-- If the agent cannot reply to a run mid-way, add the case's answers about the task to the end of the prompt under "If you need to ask me something:" and record confidence as limited.
+- **If the agent cannot reply to a run mid-way:**
+  - The case needs replies during the run (its `Answers` give replies in sequence, or say that a runner that cannot reply cannot run it): its runs are `blocked: needs replies mid-run`. Do not put the answers in the prompt instead; that changes what the case tests.
+  - The case's `Answers` say `none` or say where the run ends: send the prompt alone.
+  - Otherwise, add the case's answers about the task to the end of the prompt under "If you need to ask me something:" and record confidence as limited.
 - **A run that stops with only a plan** (it says what it will do, then ends with no question, no result and no file change): reply "Continue." once, the same way in both arms, and record it as a step-in. If it stops again, grade what it produced.
 
 After each run, check that the user's own working tree is unchanged (see the isolation reference). If a run changed anything outside its copy, stop and report it.
 
 ## Step 5: Grade
 
-Grade each run before its workspace copy is removed. For every criterion, record **pass** or **fail** and the evidence: a quote from the output, a file path with the relevant content, or a command from the trace with its real output. Quote the run's own words, in quotation marks; a summary of what the run said is not evidence. For a long answer, quote the part the criterion is about.
+Grade each run before its workspace copy is removed. For every criterion, record **pass** or **fail** and the evidence: a quote from the output, a file path with the relevant content, or a command from the trace with its real output. This holds for a pass and for a fail alike: about what the run said, quote its own words in quotation marks; about a file, give its path and the relevant content; about a command, the command and its real output. A summary of what the run said is not evidence. For a long answer, quote the part the criterion is about.
 
 Then tick the run's plan line, and in the same edit replace `pending` with every question the run asked and what happened to it: `"<question>" — "<reply sent>"`, or `"<question>" — run ended`. If the run asked nothing, write `no question`. A tick that leaves `pending` in place is not a tick.
 
@@ -88,7 +91,8 @@ Then tick the run's plan line, and in the same edit replace `pending` with every
 
 ## Step 6: Conclude
 
-- **Quick mode:** the verdict is `PASS (quick)` or `FAIL (quick)`, as [references/quick-mode.md](references/quick-mode.md#verdict-and-report) says.
+- **Quick mode:** the verdict is `PASS (quick)`, `FAIL (quick)` or `INCOMPLETE (quick)`, as [references/quick-mode.md](references/quick-mode.md#verdict-and-report) says.
+- **One source for every arm:** fill the `Mode` line, the Summary table and the Diagnostics from the ticked plan lines, not from memory. An arm with a run line was run, an arm marked `reused from` was reused, an arm marked `blocked:` was blocked, and an arm with no line was not run. Before saving, check that the three agree with the plan and with each other.
 - **Verdict:** **FAIL** if any with-skill run of a should-trigger case, or any should-not-trigger run, fails. Otherwise **INCOMPLETE** if any of those runs is blocked: name each blocked run and what its setup needs, and re-run it before giving PASS or FAIL. Otherwise **PASS**. Runs without the skill do not change the verdict; they show whether the skill makes a difference.
 - **Questions:** copy each run's `questions` field from the plan file into the `Questions` cell of its Diagnostics row, word for word. Do not leave out a question because `Answers` covered it. Write `none` only when the field says `no question`.
 - **Confidence:** full or limited, with the reason. Confidence never turns a FAIL into a PASS or a PASS into a FAIL.

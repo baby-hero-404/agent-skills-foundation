@@ -19,16 +19,18 @@ The user asks for a quick or partial re-run, or wants to re-run after a fix and 
 
 ## What it needs
 
-1. **A previous full report** of the same skill at `evals/<skill-name>/`, the newest report whose `Mode` is `full`, or a legacy report without a `Mode` line **only if** its Summary table covers every case in the skill's `evals/cases.md` with a final `PASS` or `FAIL` verdict and `full` confidence. Never treat a report missing `Mode` as full by default: partial/scoped reruns (such as single-case reruns or public-only runs omitting cases) and inconclusive reports do not qualify. Read its commit, its Summary table and its setup failures. None found: say so and run a full evaluation instead.
+1. **A previous full report** of the same skill at `evals/<skill-name>/`, the newest report whose `Mode` is `full`, or a legacy report without a `Mode` line **only if** its Summary table covers every case in the skill's `evals/cases.md` with a final `PASS` or `FAIL` verdict and `full` confidence. Never treat a report missing `Mode` as full by default: partial/scoped reruns (such as single-case reruns or public-only runs omitting cases) and inconclusive reports do not qualify. A report whose `Mode` is `full` qualifies even when some of its runs were blocked or could not run (its verdict is `INCOMPLETE`, or `FAIL` in a report older than skill-evaluator 0.9.0): those runs are what **Failures only** re-runs. "Inconclusive" above applies only to a legacy report without a `Mode` line. Read its commit, its Summary table and its blocked runs (older reports call them setup failures). None found: say so and run a full evaluation instead.
 2. **`isolate.sh preflight`** passes (also in a full evaluation: SKILL.md, Step 2).
 
 ## Pick the scope
+
+Two separate decisions: whether the previous report can be used at all ([What it needs](#what-it-needs)), and then which arms to re-run (this table). A blocked run in that report decides only the second: it is re-run, it does not disqualify the report.
 
 Ask which one fits if the user did not say. Run `bash <this skill's folder>/scripts/isolate.sh unchanged <skill-path> <previous report's commit>` first: it says whether the skill (without `evals/`) changed since that report.
 
 | Scope | Use when | Runs |
 | --- | --- | --- |
-| **Failures only** | The previous report's only gaps were blocked runs (a missing tool, a broken fixture, a runner fault), the setup is now fixed, and the script prints `unchanged` for the skill | The with-skill arm of each case that failed for a setup reason or could not run. Nothing else |
+| **Failures only** | The previous report's only gaps were blocked runs (a missing tool, a broken fixture, a runner fault), the setup is now fixed, and the script prints `unchanged` for the skill | Each arm, with or without the skill, that was blocked or could not run. Nothing else: an arm that ran is kept as it was |
 | **With skill only** | The skill changed (a fix, a new version), or the user wants every case re-checked | The with-skill arm of **every** case, and the without-skill arm of every should-trigger case whose previous result cannot be reused (see below) |
 
 The name **With skill only** means that only the with-skill arms are all re-run. It does not mean "no without-skill runs": a case whose without-skill result cannot be reused still gets one.
@@ -40,7 +42,7 @@ A failure the skill caused is not a setup failure: it goes in **With skill only*
 The without-skill arm does not contain the skill, so a change to the skill cannot change it. Reuse the previous report's without-skill result for a should-trigger case when `bash <this skill's folder>/scripts/isolate.sh unchanged <skill-path> <previous report's commit> case-<N>` prints `unchanged` (the case text and its fixture files are the same, and so are the initial state and fixtures of any case it names, as in "same as Case 6"; for a case whose initial state is the project itself, the project files outside the skill and its evals too).
 
 - **Printed `changed`:** run both arms of that case, as in a full evaluation.
-- **The previous without-skill arm was blocked, could not run, or has no result:** run it.
+- **The previous without-skill arm was blocked, could not run, or has no result:** run it, in either scope.
 - **The environment changed** (a different agent, model, or sandbox): the old result no longer shares conditions with the new run. Run it, or do not reuse.
 
 ## Plan and run

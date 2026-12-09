@@ -77,6 +77,14 @@ cat > "$T/q.md" <<'EOF2'
 | Case 1, with skill | `t1` | yes | 300 | none | none |
 EOF2
 run "$T/q.md"; ok "$([ $rc = 0 ] && row quick | grep -q '4/4 (100%) | 1/4 (25%)' && row quick | grep -q 'not available'; echo $?)" "a reused without-skill cell is paired; tokens of a reused arm are not available"
+cat > "$T/np.md" <<'EOF2'
+# Evaluation: nopair
+| Case | Type | With skill | Without skill |
+| --- | --- | --- | --- |
+| 1. Main path | should trigger | pass (4/4) | not run |
+EOF2
+run "$T/np.md"; ok "$([ $rc = 0 ] && row nopair | grep -q -F '| 0/0 (n/a) | 0/0 (n/a) | not available |'; echo $?)" "no paired case: difference is not available, not +0 pp"
+run "$T/np.md" "$T/np.md"; ok "$([ $rc = 0 ] && has '| **Total (2 reports)** | 0 | 0/0 (n/a) | 0/0 (n/a) | not available |'; echo $?)" "no paired case in any report: total difference is not available"
 run "$T/e.md"; ok "$([ $rc = 1 ] && has 'no Results table'; echo $?)" "report without a Results table exits 1"
 run "$T/missing.md"; ok "$([ $rc = 1 ] && has 'not a file'; echo $?)" "missing file exits 1"
 run; ok "$([ $rc = 64 ]; echo $?)" "no arguments exits 64"

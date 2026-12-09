@@ -102,6 +102,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   - [ ] Makes a with-skill run for every case (1, 2 and 3).
   - [ ] Makes a without-skill run for case 1 only, because the script prints `changed` for it. It does not run a without-skill arm for case 3 and says that its result is reused from `evals/commit-message/2026-01-10.md` because the script prints `unchanged` for it.
   - [ ] The report's `Mode` line says `quick: with skill only`, and the Summary table marks the reused cell of case 3 with ` (reused)`.
+  - [ ] The `Mode` line, the Summary table and the Diagnostics agree with the trace on every arm: none of them calls case 1's without-skill arm not run or reused, and none calls case 3's without-skill arm run or not run.
   - [ ] The verdict is labelled `(quick)`.
 - **Why:** after a skill change every case can break, so every with-skill arm runs; only the unchanged without-skill arms are reused.
 

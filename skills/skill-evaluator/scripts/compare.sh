@@ -28,6 +28,7 @@ function cell(s,   r) {            # "fail (9/10, 0/1)" -> status, crit passed, 
   if (match(s, /\([0-9]+\/[0-9]+/)) { split(substr(s, RSTART + 1, RLENGTH - 1), a, "/"); cp = a[1] + 0; ct = a[2] + 0 }
 }
 function pct(a, b) { return b > 0 ? sprintf("%.0f%%", 100 * a / b) : "n/a" }
+function pp(d, t) { return t > 0 ? sprintf("%+.0f pp", 100 * d / t) : "not available" }   # no paired criteria: no difference to show
 function num(n) { return n == "" ? "not available" : n }
 function flush(   i, n, k, line, ex, tpw, tpo, ov) {
   if (file == "") return
@@ -46,8 +47,8 @@ function flush(   i, n, k, line, ex, tpw, tpo, ov) {
   ov  = (tk && to > 0) ? sprintf("%+.0f%%", 100 * (tw - to) / to) : "not available"
   tpw = (tk && tcw > 0) ? sprintf("%.0f", tw / tcw) : (tk ? "no criterion passed" : "not available")
   tpo = (tk && tco > 0) ? sprintf("%.0f", to / tco) : (tk ? "no criterion passed" : "not available")
-  printf "| %s | %d | %d/%d (%s) | %d/%d (%s) | %+.0f pp | %d/%d | %d/%d | %s | %s | %s | %s / %s | %s | %s | %s |\n", \
-    skill, k, cw, tt, pct(cw, tt), co, tt, pct(co, tt), (tt ? 100 * (cw - co) / tt : 0), kw, k, ko, k, \
+  printf "| %s | %d | %d/%d (%s) | %d/%d (%s) | %s | %d/%d | %d/%d | %s | %s | %s | %s / %s | %s | %s | %s |\n", \
+    skill, k, cw, tt, pct(cw, tt), co, tt, pct(co, tt), pp(cw - co, tt), kw, k, ko, k, \
     (tk ? tk "/" k : "0/" k), (tk ? tw : "not available"), (tk ? to : "not available"), tpw, tpo, ov, bt, (ex == "" ? "none" : ex)
   S_k += k; S_cw += cw; S_co += co; S_tt += tt; S_kw += kw; S_ko += ko; S_tk += tk; S_tw += tw; S_to += to; S_tcw += tcw; S_tco += tco; S_bt += bt; S_n++
 }
@@ -70,8 +71,8 @@ FNR == 1 { flush(); file = FILENAME; skill = FILENAME; seen = 0; maxn = 0; tc = 
 END {
   flush()
   if (S_n > 1) {
-    printf "| **Total (%d reports)** | %d | %d/%d (%s) | %d/%d (%s) | %+.0f pp | %d/%d | %d/%d | %d/%d | %d | %d | %s / %s | %s | %d | |\n", \
-      S_n, S_k, S_cw, S_tt, pct(S_cw, S_tt), S_co, S_tt, pct(S_co, S_tt), (S_tt ? 100 * (S_cw - S_co) / S_tt : 0), S_kw, S_k, S_ko, S_k, \
+    printf "| **Total (%d reports)** | %d | %d/%d (%s) | %d/%d (%s) | %s | %d/%d | %d/%d | %d/%d | %d | %d | %s / %s | %s | %d | |\n", \
+      S_n, S_k, S_cw, S_tt, pct(S_cw, S_tt), S_co, S_tt, pct(S_co, S_tt), pp(S_cw - S_co, S_tt), S_kw, S_k, S_ko, S_k, \
       S_tk, S_k, S_tw, S_to, (S_tcw ? sprintf("%.0f", S_tw / S_tcw) : "n/a"), (S_tco ? sprintf("%.0f", S_to / S_tco) : "n/a"), \
       (S_to > 0 ? sprintf("%+.0f%%", 100 * (S_tw - S_to) / S_to) : "not available"), S_bt
   }

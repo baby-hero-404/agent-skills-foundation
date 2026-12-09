@@ -84,7 +84,7 @@ Read it if it fits the request.
 <the case's Prompt, verbatim>
 ```
 
-Add nothing else: no hint that this is a test, no criteria, no expected answer. If you cannot reply to the run's questions mid-way, append the case's answers about the task under the line `If you need to ask me something:` and record confidence as limited.
+Add nothing else: no hint that this is a test, no criteria, no expected answer. If you cannot reply to the run's questions mid-way, follow SKILL.md Step 4: a case that needs replies during the run is blocked, a case whose `Answers` say `none` or where the run ends gets the prompt alone, and any other case gets its answers about the task under the line `If you need to ask me something:`, with confidence recorded as limited.
 
 ## After all runs
 

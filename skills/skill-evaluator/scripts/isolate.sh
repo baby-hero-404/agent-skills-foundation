@@ -63,14 +63,15 @@ cmd_unchanged() {
   if [ -z "$case_n" ]; then
     changed="$(git diff --name-only "$commit" -- "$skill" ":!$skill/evals"; git ls-files --others --exclude-standard -- "$skill" ":!$skill/evals")"
   else
-    case "$case_n" in case-[0-9]*) n="${case_n#case-}" ;; *) die_usage ;; esac
+    [[ "$case_n" =~ ^case-[0-9]+$ ]] || die_usage
+    n="${case_n#case-}"
     old_pre="$(git show "$commit:$evals_dir/cases.md" 2>/dev/null | case_preamble)"
     new_pre="$(case_preamble < "$evals_dir/cases.md" 2>/dev/null)"
     if [ "$old_pre" != "$new_pre" ]; then changed="$evals_dir/cases.md (setup)"; fi
     old="$(git show "$commit:$evals_dir/cases.md" 2>/dev/null | case_block "$n")"
     new="$(case_block "$n" < "$evals_dir/cases.md" 2>/dev/null)"
-    if [ -z "$old" ] || [ -z "$new" ]; then changed="$changed$(printf '\n')$evals_dir/cases.md ($case_n missing at the commit or now)"
-    elif [ "$old" != "$new" ]; then changed="$changed$(printf '\n')$evals_dir/cases.md ($case_n text)"; fi
+    if [ -z "$old" ] || [ -z "$new" ]; then changed="$changed"$'\n'"$evals_dir/cases.md ($case_n missing at the commit or now)"
+    elif [ "$old" != "$new" ]; then changed="$changed"$'\n'"$evals_dir/cases.md ($case_n text)"; fi
     watch_paths+=("$evals_dir/files/$case_n")
     if [ -d "$evals_dir/files" ]; then
       while IFS= read -r p; do
@@ -79,24 +80,34 @@ cmd_unchanged() {
       done < <(find "$evals_dir/files" -mindepth 1 -maxdepth 1 | LC_ALL=C sort)
     fi
     while IFS= read -r ref; do
-      [ -n "$ref" ] || continue
-      watch_paths+=("$evals_dir/files/$ref")
-    done < <(
-      {
-        printf '%s\n%s\n' "$old_pre" "$new_pre"
-        printf '%s\n' "$old" | case_initial_state
-        printf '%s\n' "$new" | case_initial_state
-      } | grep -oE 'case-[0-9]+(/[A-Za-z0-9._-]+)*' | LC_ALL=C sort -u
-    )
-    # An initial state that names another case ("same as Case 6") inherits that case's initial state and fixtures.
-    while IFS= read -r m; do
-      [ -n "$m" ] && [ "$m" != "$n" ] || continue
-      if [ "$(git show "$commit:$evals_dir/cases.md" 2>/dev/null | case_block "$m" | case_initial_state)" != \
-           "$(case_block "$m" < "$evals_dir/cases.md" 2>/dev/null | case_initial_state)" ]; then
-        changed="$changed$(printf '\n')$evals_dir/cases.md (Case $m initial state, inherited by $case_n)"
+      [ -n "$ref" ] && watch_paths+=("$evals_dir/files/$ref")
+    done < <(printf '%s\n%s\n' "$old_pre" "$new_pre" | grep -oE 'case-[0-9]+(/[A-Za-z0-9._-]+)*' | LC_ALL=C sort -u)
+    # The case's inputs, followed through every level: the fixture paths its initial state names ("case-1/..."), and the
+    # initial state and fixtures of each case it names ("same as Case 4"), then of each case those name, and so on.
+    # A named case missing at the commit or now cannot be shown unchanged, so it counts as a change.
+    local -a queue=("$n") seen_cases=("$n")
+    local cur old_is new_is k all_old
+    all_old="$(git show "$commit:$evals_dir/cases.md" 2>/dev/null)"
+    while [ "${#queue[@]}" -gt 0 ]; do
+      cur="${queue[0]}"; queue=("${queue[@]:1}")
+      if [ "$cur" = "$n" ]; then
+        old_is="$(printf '%s\n' "$old" | case_initial_state)"; new_is="$(printf '%s\n' "$new" | case_initial_state)"
+      else
+        old_is="$(printf '%s\n' "$all_old" | case_block "$cur" | case_initial_state)"
+        new_is="$(case_block "$cur" < "$evals_dir/cases.md" 2>/dev/null | case_initial_state)"
+        if [ -z "$old_is" ] || [ -z "$new_is" ]; then changed="$changed"$'\n'"$evals_dir/cases.md (Case $cur, inherited by $case_n, missing at the commit or now)"
+        elif [ "$old_is" != "$new_is" ]; then changed="$changed"$'\n'"$evals_dir/cases.md (Case $cur initial state, inherited by $case_n)"; fi
+        watch_paths+=("$evals_dir/files/case-$cur")
       fi
-      watch_paths+=("$evals_dir/files/case-$m")
-    done < <(printf '%s\n%s\n' "$old" "$new" | case_initial_state | grep -oE 'Case [0-9]+' | sed 's/^Case //' | LC_ALL=C sort -u)
+      while IFS= read -r ref; do
+        [ -n "$ref" ] && watch_paths+=("$evals_dir/files/$ref")
+      done < <(printf '%s\n%s\n' "$old_is" "$new_is" | grep -oE 'case-[0-9]+(/[A-Za-z0-9._-]+)*' | LC_ALL=C sort -u)
+      while IFS= read -r k; do
+        [ -n "$k" ] || continue
+        case " ${seen_cases[*]} " in *" $k "*) continue ;; esac
+        seen_cases+=("$k"); queue+=("$k")
+      done < <(printf '%s\n%s\n' "$old_is" "$new_is" | grep -oE 'Case [0-9]+' | sed 's/^Case //' | LC_ALL=C sort -u)
+    done
     # Shared fixtures that existed at the commit but are gone now (or renamed) are not found by looking at the current tree.
     while IFS= read -r p; do
       case "$(basename "$p")" in case-[0-9]*) continue ;; esac
@@ -128,31 +139,62 @@ cmd_baseline() {
 
 # The state of the working tree that a run must not change: `git status` (untracked files listed one by one), plus a
 # content hash of every file that differs from HEAD or is untracked. Two contents with the same status line differ here.
+# File names are read NUL-separated, never from quoted text: Git quotes non-ASCII names ("t\341\273\207p.txt"), and a
+# quoted name is not a path on disk, so its file would go unhashed.
 tree_state() {
   local top
   top="$(git rev-parse --show-toplevel)" || return 1
   (
     cd "$top" || exit 1
     git status --porcelain --untracked-files=all || exit 1
-    { git diff --name-only HEAD 2>/dev/null || git ls-files; git ls-files --others --exclude-standard; } | LC_ALL=C sort -u |
-      while IFS= read -r p; do
-        if [ -f "$p" ]; then printf 'sha256 %s %s\n' "$(sha256sum < "$p" | cut -d' ' -f1)" "$p"; fi
+    { git diff --name-only -z HEAD 2>/dev/null || git ls-files -z; git ls-files -z --others --exclude-standard; } | LC_ALL=C sort -zu |
+      while IFS= read -r -d '' p; do
+        if [ -f "$p" ]; then printf 'sha256 %s %q\n' "$(sha256sum < "$p" | cut -d' ' -f1)" "$p"; fi
       done
   )
 }
 
+# The path of $1 relative to the top of this repository, or fail if it is not inside it.
+repo_rel() {
+  local top abs
+  top="$(cd "$(git rev-parse --show-toplevel)" && pwd -P)" && abs="$(cd "$1" 2>/dev/null && pwd -P)" || return 1
+  case "$abs" in "$top"/?*) printf '%s\n' "${abs#"$top"/}" ;; *) return 1 ;; esac
+}
+
+# Remove <rel> inside the run folder $1, only if the real path of its parent is inside that folder.
+rm_inside() {
+  local base="$1" rel="$2" parent
+  case "/$rel/" in //|*/../*|*/./*) echo "refused to remove: $rel" >&2; return 1 ;; esac
+  [ -e "$base/$rel" ] || [ -L "$base/$rel" ] || return 0
+  parent="$(cd "$base/$(dirname "$rel")" 2>/dev/null && pwd -P)" || return 1
+  case "$parent/" in
+    "$base"/*) rm -rf -- "${parent:?}/$(basename "$rel")" ;;
+    *) echo "refused to remove outside the run folder: $rel" >&2; return 1 ;;
+  esac
+}
+
 cmd_run() {
-  local skill="${1%/}" case_n="$2" mode="$3" with="$4" run_dir name evals_dir fixtures
+  local skill="${1%/}" case_n="$2" mode="$3" with="$4" run_dir name evals_dir fixtures skill_rel evals_rel=""
   [ -z "$with" ] || [ "$with" = with ] || die_usage
+  case "$mode" in fixture|project|plain) ;; *) die_usage ;; esac
+  [[ "$case_n" =~ ^case-[0-9]+$ ]] || die_usage
   [ -d "$skill" ] || { echo "no such skill folder: $skill"; return 1; }
   name="$(basename "$skill")"
+  case "$name" in .|..|'') echo "not a skill folder: $skill"; return 1 ;; esac
   evals_dir="$(resolve_evals_dir "$skill")"
   fixtures="$evals_dir/files/$case_n"
+  # project and plain copy the repository and then remove the skill from the copy: that path must be inside the repository.
+  if [ "$mode" != fixture ]; then
+    skill_rel="$(repo_rel "$skill")" || { echo "the skill must be inside this repository for a $mode run: $skill"; return 1; }
+    if [ "$evals_dir" != "$skill/evals" ]; then
+      evals_rel="$(repo_rel "$evals_dir")" || { echo "the skill's cases must be inside this repository: $evals_dir"; return 1; }
+    fi
+  fi
   run_dir="$(mktemp -d)" || return 1
   run_dir="$(cd "$run_dir" && pwd -P)" && printf '%s\n' "$run_dir" > "$run_dir/$MARKER" || { rm -rf "$run_dir"; return 1; }
   add_fixtures() { if [ -d "$fixtures" ]; then cp -R "$fixtures/." "$run_dir/repo/"; fi; }
   # An adopted pack skill keeps its cases (and so its criteria) outside the skill folder: the run must not find them either.
-  remove_pack_evals() { [ "$evals_dir" = "$skill/evals" ] || rm -rf "${run_dir:?}/repo/$evals_dir"; }
+  remove_pack_evals() { [ -z "$evals_rel" ] || rm_inside "$run_dir" "repo/$evals_rel"; }
   case "$mode" in
     fixture)
       mkdir "$run_dir/repo" && git -C "$run_dir/repo" init -q || return 1
@@ -161,18 +203,13 @@ cmd_run() {
       git_eval -C "$run_dir/repo" commit -q --allow-empty -m "initial state" ;;
     project)
       git worktree add --detach "$run_dir/repo" HEAD >/dev/null 2>&1 || { echo "git worktree failed"; rm -rf "$run_dir"; return 1; }
-      rm -rf "${run_dir:?}/repo/$skill"
-      remove_pack_evals
-      add_fixtures ;;
+      rm_inside "$run_dir" "repo/$skill_rel" && remove_pack_evals && add_fixtures ;;
     plain)
       mkdir "$run_dir/repo" && cp -R ./. "$run_dir/repo/" || return 1
-      rm -rf "${run_dir:?}/repo/$skill"
-      remove_pack_evals
-      add_fixtures ;;
-    *) rm -rf "$run_dir"; die_usage ;;
+      rm_inside "$run_dir" "repo/$skill_rel" && remove_pack_evals && add_fixtures ;;
   esac || { echo "could not build the run folder"; cmd_cleanup "$run_dir" >/dev/null; return 1; }
   if [ "$with" = with ]; then
-    mkdir -p "$run_dir/skill" && cp -R "$skill" "$run_dir/skill/" && rm -rf "${run_dir:?}/skill/$name/evals" \
+    mkdir -p "$run_dir/skill" && cp -R "$skill" "$run_dir/skill/" && rm_inside "$run_dir" "skill/$name/evals" \
       || { echo "could not copy the skill"; cmd_cleanup "$run_dir" >/dev/null; return 1; }
   fi
   echo "run dir: $run_dir"

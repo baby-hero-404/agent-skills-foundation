@@ -170,4 +170,41 @@ t "unchanged: an initial-state edit of Case 6 changes Case 7" 'o="$(bash "$S" un
 t "unchanged: an initial-state edit of Case 6 leaves Case 8 unchanged" 'bash "$S" unchanged skills/inherit "$c6" case-8 | grep -q "^unchanged"'
 git checkout -q skills/inherit/evals/cases.md
 
+# a chain of inherited cases (9 -> 4 -> 3, and 3 uses case 1's fixtures) is followed to the end
+mkdir -p skills/chain/evals/files/case-1 skills/chain/evals/files/case-3 skills/chain/evals/files/case-8
+echo ck > skills/chain/SKILL.md; echo a0 > skills/chain/evals/files/case-1/app.txt; echo c0 > skills/chain/evals/files/case-3/ctx.txt
+echo o > skills/chain/evals/files/case-8/own.txt
+printf '%s\n' '## Case 1: base' '- **Initial state:** the fixture files from `evals/files/case-1/`.' \
+  '## Case 3: on top' '- **Initial state:** the files from `evals/files/case-1/`, then `evals/files/case-3/` over them.' \
+  '## Case 4: like 3' '- **Initial state:** same as Case 3, with a copy saved.' \
+  '## Case 8: unrelated' '- **Initial state:** the fixture files from `evals/files/case-8/`.' \
+  '## Case 9: like 4' '- **Initial state:** same as Case 4.' > skills/chain/evals/cases.md
+git add -A && git -c user.name=t -c user.email=t@l commit -qm chain
+c7="$(git rev-parse HEAD)"
+t "unchanged: chained case at the same commit" 'bash "$S" unchanged skills/chain "$c7" case-9 | grep -q "^unchanged"'
+echo a1 > skills/chain/evals/files/case-1/app.txt
+t "unchanged: a fixture two levels down (case-1 via Case 4 and Case 3) changes Case 9" 'o="$(bash "$S" unchanged skills/chain "$c7" case-9)"; [ $? -eq 1 ] && grep -q "case-1/app.txt" <<<"$o"'
+t "unchanged: that fixture leaves unrelated Case 8 unchanged" 'bash "$S" unchanged skills/chain "$c7" case-8 | grep -q "^unchanged"'
+git checkout -q skills/chain/evals/files/case-1/app.txt
+sed -i 's/over them\./over them, committed./' skills/chain/evals/cases.md
+t "unchanged: an initial-state edit of Case 3 changes Case 9" 'o="$(bash "$S" unchanged skills/chain "$c7" case-9)"; [ $? -eq 1 ] && grep -q "Case 3 initial state, inherited by case-9" <<<"$o"'
+git checkout -q skills/chain/evals/cases.md
+sed -i 's/same as Case 4\./same as Case 5./' skills/chain/evals/cases.md
+t "unchanged: an inherited case that does not exist counts as changed" 'o="$(bash "$S" unchanged skills/chain "$c7" case-9)"; [ $? -eq 1 ] && grep -q "Case 5, inherited by case-9, missing" <<<"$o"'
+git checkout -q skills/chain/evals/cases.md
+
+# file names Git quotes (non-ASCII) are still hashed: an overwrite of an already-modified file is seen
+printf 'v1\n' > "tệp mới.txt"; git add -A && git -c user.name=t -c user.email=t@l commit -qm vi
+printf 'v2\n' > "tệp mới.txt"
+snap3="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
+printf 'v3\n' > "tệp mới.txt"
+t "check: overwrite of a modified file with a Vietnamese name detected" '! bash "$S" check "$snap3" >/dev/null'
+git checkout -q -- "tệp mới.txt"
+
+# run removes the skill only inside the copy, and only for a skill inside this repository
+t "run: case name with a path refused" 'bash "$S" run skills/demo "case-1/../.." fixture >/dev/null 2>&1; [ $? -eq 64 ]'
+t "run: a project run of a skill outside the repository refused, the folder kept" '! bash "$S" run "$outside/sk" case-1 project >/dev/null 2>&1 && [ -d "$outside/sk" ]'
+t "run: a plain run of a skill path that leaves the repository refused" '! bash "$S" run "../$(basename "$outside")/sk" case-1 plain >/dev/null 2>&1 && [ -d "$outside/sk" ]'
+t "run: a plain run of the repository root refused" '! bash "$S" run "skills/.." case-1 plain >/dev/null 2>&1 && [ -f AGENTS.md ]'
+
 echo "isolate.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

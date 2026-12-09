@@ -18,10 +18,12 @@
 
 ### With skill: <pass | fail>
 
+<!-- Evidence, for a pass and for a fail alike: about what the run said, "its own words, quoted"; about a file, its path and
+     the relevant content; about a command, the command and its real output. A summary of what the run said is not evidence. -->
 - [x] <criterion>
-  Evidence: <quote, file path and content, or command and its output>
+  Evidence: <quote, file and content, or command and output that shows it holds>
 - [ ] <criterion>
-  Evidence: <what was found instead>
+  Evidence: <quote, file and content, or command and output that shows what was there instead>
 
 ### Without skill: <pass | fail | not run>
 
