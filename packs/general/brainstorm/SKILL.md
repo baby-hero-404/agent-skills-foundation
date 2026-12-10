@@ -2,7 +2,7 @@
 name: brainstorm
 description: Helps the user work out what they want and compares two or three real ways to get it, with trade-offs and a recommendation, before anything is built. Use when the user says brainstorm, "help me think this through", "what are my options", "how should we approach this", or describes an idea whose goal or approach is still open. Writes no code and no files.
 metadata:
-  version: "0.1.5"
+  version: "0.0.1"
   origin: "Rewritten from ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/brainstorming (MIT) and https://github.com/sunshine12396/prompt_base/tree/b70da652d5405b26ad9ef873f7551dbc40cd2c98/skills/brainstorm"
 ---
 

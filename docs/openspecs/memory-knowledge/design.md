@@ -48,7 +48,7 @@ Ghi chú chỉ là tham khảo. Bảng này nói ý nào được dùng và ở 
 | Skill crystallization (ExpeL, AWM, Voyager) | Mục 3.3 | **Lấy ý** ở dạng đề xuất: bài học lặp lại được đề xuất cho `skill-creator`, không tự tạo skill (D10) | Phase 6 |
 | ERRAND: bảo trì theo giá trị thông tin | Mục 3.4 | **Lấy ý** "không kiểm lại tràn lan": chỉ kiểm item có nguồn đã đổi, và giới hạn số item mỗi lượt. **Bỏ** công thức và ngưỡng | Phase 7 |
 | Storage → Reflection → Experience; giữ bài học, không giữ transcript | [context-skill-lifecycle-2026.md](../../research/notes/context-skill-lifecycle-2026.md) mục 3.2 | **Lấy**: kho không chứa transcript | Phase 0 |
-| GOTCHAS một dòng `- TAG trigger -> action. why` và các thẻ `SLOW`, `REBUILD`, `FLAKY`, `ENV`, `FROZEN` | Mục 3.2 dòng 74; [skill_engineering.md](../../research/notes/skill_engineering.md) mục 6.2 | **Lấy** làm dạng của item loại bài học. Danh sách thẻ để Phase 0 quyết | Phase 0, Phase 5 |
+| GOTCHAS một dòng `- TAG trigger -> action. why` và các thẻ `SLOW`, `REBUILD`, `FLAKY`, `ENV`, `FROZEN` | Mục 3.2 dòng 74; [project_intelligence.md](../../research/notes/project_intelligence.md) mục 6.2 | **Lấy** làm dạng của item loại bài học. Danh sách thẻ để Phase 0 quyết | Phase 0, Phase 5 |
 | Không tự biến bài học thành rule hay skill khi chưa có evals và người duyệt | Mục 3.3 dòng 88 | **Lấy** (D10) | Phase 5, Phase 6 |
 | Repository Context Layer: context và memory đi cùng code qua git | Mục 3.4, dòng 24 | **Lấy** cho scope project (D2, D4) | Phase 0 |
 | Sổ tiến độ trên đĩa (superpowers) | Mục 3.2 dòng 78; [architecture-survey.md](../../research/notes/architecture-survey.md) mục 3 | **Bỏ** cho v0.1 (Non-goals) | |

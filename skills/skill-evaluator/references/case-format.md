@@ -2,7 +2,7 @@
 
 This mirrors rule B4 of the Foundation Skill Standard. If the two ever differ, the standard wins; update this file.
 
-Test cases live in `evals/cases.md` inside the skill folder. Fixture files for a case, if any, live in `evals/files/case-<N>/`.
+Test cases live outside the skill folder, in `cases.md` in the `cases dir` that `isolate.sh paths <skill-path>` prints (that script is the only place that defines it). Fixture files for a case, if any, live in `files/case-<N>/` next to `cases.md`.
 
 ```markdown
 # Test Cases: <skill-name>
@@ -10,7 +10,7 @@ Test cases live in `evals/cases.md` inside the skill folder. Fixture files for a
 ## Case 1: <short name>
 
 - **Type:** should trigger | should not trigger
-- **Initial state:** <what exists before the run>. Optional fixture files in `evals/files/case-1/`.
+- **Initial state:** <what exists before the run>. Optional fixture files in `files/case-1/`.
 - **Prompt:**
   > <the user's message, verbatim>
 - **Answers:** <fixed replies to the questions the skill is expected to ask>. Any other question about the task: "Your choice."

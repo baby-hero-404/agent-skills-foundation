@@ -2,7 +2,7 @@
 name: memory-management
 description: Store and recall lessons and preferences in a memory store (docs/memory/, or the memory-store block in AGENTS.md). Use whenever the user asks to remember something for later, even if it is known or not a lesson; this skill decides whether and where to store it. Also when asked what we learned, to forget, list or fix memory items, or to apply a memory change set. Not for a to-do in this task, or a session's lessons (session-reflection).
 metadata:
-  version: "0.1.7"
+  version: "0.0.1"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 1); ideas from prompt_base init-memory and project-memory (0e9f41f), Claude Code auto memory documentation, anthropics/knowledge-work-plugins memory-management (93a4bd1) and github/awesome-copilot remember (8d5f0a6); no text copied"
 ---
 

@@ -11,14 +11,14 @@ Trạng thái: **đã duyệt** (người duy trì, 2026-12-08); Phase 1 đã du
 
 ## Phase 2: Ghim, cập nhật, rollback
 
-- [x] Thiết kế bảng `pins` của pack (D2): `packs/<pack>/pins.md` (5 cột `skill`, `repo`, `commit`, `license`, `sha256`); thêm kiểm tra tự động [check-pins.sh](../../../scripts/check-pins.sh) (`6 passed, 0 failed` trong [check-pins.test.sh](../../../scripts/check-pins.test.sh)) chạy qua target `pins` của `make verify` và `make verify-fast`. Cập nhật [adapters/README.md](../../../adapters/README.md) cho `--source packs/<tên>`. (Chờ duyệt.)
+- [x] Thiết kế bảng `pins` của pack (D2): `packs/<pack>/pins.md` (5 cột `skill`, `repo`, `commit`, `license`, `sha256`); thêm kiểm tra tự động [check-pins.sh](../../../scripts/check-pins.sh) (`6 passed, 0 failed` trong [check-pins.test.sh](../../../tests/scripts/check-pins.test.sh)) chạy qua target `pins` của `make verify` và `make verify-fast`. Cập nhật [adapters/README.md](../../../adapters/README.md) cho `--source packs/<tên>`. (Chờ duyệt.)
 - [x] Mở rộng [Makefile](../../../Makefile) để `validate`, `pins` và `test` quét `packs/*/*/SKILL.md` và test của `packs/`, và cập nhật nhẹ [skill-evaluator](../../../skills/skill-evaluator/SKILL.md) (`0.4.1`) + [isolate.sh](../../../skills/skill-evaluator/scripts/isolate.sh) (`32 passed, 0 failed`) để đọc ca kiểm tra tại `packs/<pack>/evals/<skill>/cases.md`. (Chờ duyệt.)
 - [x] Thử thật trên một skill (`verification-before-completion` từ `obra/superpowers`): Adopt `9d8630d` → cập nhật `22f0b46` → rollback `9d8630d` (`make verify` xanh cả 3 lần) → giữ bản `22f0b46`, kèm thử cài qua `adapter.sh --agent codex --source packs/starter`. Bằng chứng ở [pack-pin-trial.md](../../research/pack-pin-trial.md). (Chờ duyệt.)
 
 ## Phase 3: Packs
 
 - [x] `packs/engineering/` cho skill đầu tiên (`packs/engineering/verification-before-completion/`, không chứa cá nhân hóa, giữ nguyên thư mục gốc theo D4, kèm [README.md](../../../packs/engineering/README.md), [pins.md](../../../packs/engineering/pins.md) và giấy phép MIT). (Chờ duyệt.)
-- [x] Ca kiểm tra tại [cases.md](../../../packs/engineering/evals/verification-before-completion/cases.md) và báo cáo PASS (confidence `limited`) tại [2026-12-09.md](../../../evals/verification-before-completion/2026-12-09.md). (Chờ duyệt.)
+- [x] Ca kiểm tra tại [cases.md](../../../evals/cases/engineering/verification-before-completion/cases.md) và báo cáo PASS (confidence `limited`) tại [2026-12-09.md](../../../evals/reports/engineering/verification-before-completion/2026-12-09.md). (Chờ duyệt.)
 
 ## Phase 4: Đóng
 

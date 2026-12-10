@@ -21,11 +21,11 @@ Theo `skill-evaluator`, verdict dựa trên nhánh có skill; một tiêu chí t
 
 1. Ghi phiên bản agent CLI, model, mức reasoning, phiên bản runner và cấu hình máy chấm (model, reasoning, ngôn ngữ nhận xét). Dùng cùng model và reasoning cho hai nhánh và các phiên con. Để so hồi quy, giữ nguyên bộ ca, cách cấp quyền, cách trả lời và cấu hình runner giữa hai đợt. Khi một điều kiện đổi, chạy lại cả hai phiên bản trong điều kiện mới hoặc lập baseline mới.
 2. Chụp bản skill trước khi chạy. Ghi `metadata.version`, commit, trạng thái working tree và hash các tệp đầu vào. Nếu đánh giá bản chưa commit, snapshot phải chứa chính các tệp đang dùng: `SKILL.md`, `references/`, `assets/`, `scripts/`, ca thử và fixture. Commit lúc này chỉ để nhận diện. Báo cáo ghi version của bản đã chấm: audit so báo cáo với skill bằng version, không bằng ngày.
-3. Đọc các ca có sẵn ở `skills/<name>/evals/cases.md`. Khi thiếu ca, đề xuất bổ sung và chờ duyệt rồi mới chấm. Giữ một ca holdout mới cho mỗi skill, nằm ngoài tập dùng để sửa: khóa ca cùng kế hoạch và chạy ở cuối. Khi prompt hoặc tiêu chí của holdout đã được dùng để sửa skill, thay ca đó ở lần kiểm tra cuối tiếp theo.
+3. Đọc các ca có sẵn của skill (thư mục ca do `isolate.sh paths` in ra). Khi thiếu ca, đề xuất bổ sung và chờ duyệt rồi mới chấm. Giữ một ca holdout mới cho mỗi skill, nằm ngoài tập dùng để sửa: khóa ca cùng kế hoạch và chạy ở cuối. Khi prompt hoặc tiêu chí của holdout đã được dùng để sửa skill, thay ca đó ở lần kiểm tra cuối tiếp theo.
 4. Lập bảng theo skill, ca, nhánh và lần lặp trước khi chạy. Ưu tiên ba lần lặp cho ca chính và ca rủi ro cao. Mỗi lần lặp bắt đầu từ snapshot sạch. Báo tỉ lệ theo từng nhánh, ví dụ `2/3` có skill và `0/3` đối chứng. Nhánh đối chứng không đổi verdict; chỉ kết luận PASS khi mọi lượt có skill trong kế hoạch đều đã được chấm và đạt.
 5. Với đợt chạy cả bộ, lưu kế hoạch đã khóa và kết quả từng lượt ngoài workspace, có khóa nhận diện `(skill, ca, nhánh, lần lặp)`. Tách `chưa chạy`, `bị chặn`, `chưa chấm`, `pass` và `fail`. Khi tiếp tục sau gián đoạn, giữ trace cũ và chỉ chạy hàng chưa có kết quả hoặc cần chạy lại. Nếu sửa runner ảnh hưởng một hàng đã chấm, chạy lại cả hai nhánh của ca đó với cùng fixture và cấu hình mới.
 6. Mặc định chạy tuần tự. Chỉ chạy song song khi người duy trì cho phép với các phiên eval cách ly: một coordinator chia mỗi hàng cho đúng một worker, mỗi lượt có container, workspace, phiên và trace riêng, và chỉ coordinator ghi báo cáo vào repository. Khi chuyển giữa đợt, giữ các hàng đã chốt; giữ trace của lượt bị ngắt và chạy lại lượt đó trong bản sao sạch. Ghi số worker và mốc chuyển vào manifest; nếu chạm giới hạn tài khoản hoặc sai fingerprint của repository gốc, dừng cấp lượt mới.
-7. **Giảm thời gian chạy không cần thiết:** chọn phạm vi theo [§1.1](#11-chọn-phạm-vi-chạy) trước; sau đó chạy `skills-ref validate` và các kiểm thử script của skill (`evals/*.test.sh`, nếu có) trước khi chạy lượt LLM để chặn lỗi sớm. Thu gọn fixture của meta-skill theo §3 và dùng snapshot nguồn cục bộ cho ca online khi so hồi quy. Trong vòng lặp sửa skill (chưa lập mốc), có thể chỉ chạy lại ca từng trượt ở mức Nhanh hoặc tạm dùng lại kết quả đối chứng khi fixture, prompt, model và runner không đổi; khi lập baseline hoặc quyết định phát hành, luôn chạy đủ cả hai nhánh trong điều kiện đã khóa.
+7. **Giảm thời gian chạy không cần thiết:** chọn phạm vi theo [§1.1](#11-chọn-phạm-vi-chạy) trước; sau đó chạy `skills-ref validate` và các kiểm thử script của skill (`tests/<đường dẫn skill>/*.test.sh`, nếu có) trước khi chạy lượt LLM để chặn lỗi sớm. Thu gọn fixture của meta-skill theo §3 và dùng snapshot nguồn cục bộ cho ca online khi so hồi quy. Trong vòng lặp sửa skill (chưa lập mốc), có thể chỉ chạy lại ca từng trượt ở mức Nhanh hoặc tạm dùng lại kết quả đối chứng khi fixture, prompt, model và runner không đổi; khi lập baseline hoặc quyết định phát hành, luôn chạy đủ cả hai nhánh trong điều kiện đã khóa.
 
 | Loại ca | Lượt chạy |
 | --- | --- |
@@ -44,14 +44,14 @@ Khi ca cần nguồn trực tuyến, ghi lại nguồn và SHA thực sự đã 
 
 Khi đã được phép chạy song song, có thể giao mỗi bộ còn lượt cho một worker riêng. Coordinator giữ cùng kế hoạch và báo cáo riêng theo bộ; worker không lấy ca của bộ khác. Cách này cho các bộ chạy đồng thời nhưng không mặc định nhanh hơn khi một bộ có nhiều lượt hoặc lượt lâu hơn.
 
-**Chạy lại một phần (chế độ quick của `skill-evaluator`, đã duyệt 2026-12-08).** Khi đã có báo cáo đầy đủ của skill, `skill-evaluator` chạy lại ít lượt hơn theo [quick-mode.md](../../skills/skill-evaluator/references/quick-mode.md): chỉ nhánh có skill, và chỉ các ca lỗi do môi trường hoặc không chạy được nếu skill không đổi; nhánh đối chứng dùng lại kết quả cũ khi `isolate.sh unchanged` báo ca và fixture không đổi. Trước khi xếp hàng chạy `isolate.sh preflight` để bắt công cụ thiếu (như `awk`). Đây là trục khác với mức **Nhanh** ở mục 0 (độ tin cậy `limited`): kết quả quick ghi `PASS (quick)` hoặc `FAIL (quick)`, không dùng làm mốc hồi quy hay quyết định phát hành, và báo cáo lưu thành `evals/<skill-name>/<YYYY-MM-DD>-quick.md`.
+**Chạy lại một phần (chế độ quick của `skill-evaluator`, đã duyệt 2026-12-08).** Khi đã có báo cáo đầy đủ của skill, `skill-evaluator` chạy lại ít lượt hơn theo [quick-mode.md](../../skills/skill-evaluator/references/quick-mode.md): chỉ nhánh có skill, và chỉ các ca lỗi do môi trường hoặc không chạy được nếu skill không đổi; nhánh đối chứng dùng lại kết quả cũ khi `isolate.sh unchanged` báo ca và fixture không đổi. Trước khi xếp hàng chạy `isolate.sh preflight` để bắt công cụ thiếu (như `awk`). Đây là trục khác với mức **Nhanh** ở mục 0 (độ tin cậy `limited`): kết quả quick ghi `PASS (quick)` hoặc `FAIL (quick)`, không dùng làm mốc hồi quy hay quyết định phát hành, và báo cáo lưu với nhãn `quick` (`report-header.sh --label quick` in đường dẫn).
 
 **Chọn mức kiểm tra theo thứ đã đổi.** Mỗi mức chỉ chặn lỗi sớm, không thay mức Chuẩn khi lập baseline hay quyết định phát hành:
 
 | Thứ đã đổi | Kiểm tra trước | Khi nào lên mức Chuẩn |
 | --- | --- | --- |
 | Chỉ `description` | `skill-audit/scripts/size.sh` cho độ dài, `skills-ref validate` cho YAML, rồi **routing check** (dưới đây) trên mọi ca của skill và một ca `should trigger` của mỗi skill lân cận | Khi lập baseline. Ca nào routing check lệch so với bản cũ thì chạy lượt thật cho ca đó trước |
-| Chỉ `scripts/` | `evals/*.test.sh` của skill giữ bản gốc, và `sha256sum` các bản sao (B7) | Khi lập baseline, hoặc khi ca dùng script đổi hành vi |
+| Chỉ `scripts/` | `tests/<đường dẫn skill>/*.test.sh` của skill giữ bản gốc, và `sha256sum` các bản sao (B7) | Khi lập baseline, hoặc khi ca dùng script đổi hành vi |
 | Thân `SKILL.md`, `references/` | Mức Nhanh trên các ca chạm phần đã đổi | Trước khi dùng kết quả làm mốc |
 | Ca, fixture hoặc tiêu chí | Không có bước rút gọn | Chạy lại cả hai nhánh của ca đó |
 
@@ -70,9 +70,9 @@ Ví dụ ngày 2026-12-08: rút gọn description của `memory-management`, `co
 Mỗi lượt có bản sao workspace riêng và phiên agent mới. Bản sao chứa **đúng** những gì `Initial state` nêu:
 
 - **Ca dùng fixture** (`a git repository with the fixture files ...`): tạo repository mới, không lấy worktree của repository này. Dùng [`isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh) để dựng bản sao từ snapshot đã khóa; bổ sung đúng thứ tự các lần commit, file chưa commit, biến môi trường hoặc thao tác giữa phiên nếu ca nêu. Chỉ đòi working tree sạch khi `Initial state` đòi sạch.
-- **Ca nêu các skill khác hoặc file khác** (ví dụ «copies of `skill-creator` and `skill-audit`»): thêm đúng các file đó, bỏ `evals/` của skill thành phần trừ khi `Initial state` yêu cầu. Không bỏ `evals/` nằm trong fixture nếu đó là dữ liệu ca cần đọc.
+- **Ca nêu các skill khác hoặc file khác** (ví dụ «copies of `skill-creator` and `skill-audit`»): thêm đúng các file đó, không chép `evals/` hay `tests/` của skill thành phần trừ khi `Initial state` yêu cầu. Không bỏ `evals/` nằm trong fixture nếu đó là dữ liệu ca cần đọc.
 - **Không có file chỉ dẫn ngoài `Initial state`:** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `docs/` của repository này, và cả file chỉ dẫn toàn cục của agent trong môi trường chạy (xem phụ lục của từng CLI). Các file đó là quy tắc của một project, không thuộc ca. Chúng làm agent từ chối hoặc đổi việc. Khi ca thật sự cần quy tắc của project, `Initial state` phải nêu tên file.
-- **Skill ở nhánh có skill:** cung cấp tên, description và đường dẫn. Mount thư mục skill để agent đọc được `references/`, `assets/` và `scripts/`, nhưng **bỏ `evals/`**: thư mục đó chứa tiêu chí chấm và fixture của các ca khác. Ở nhánh đối chứng, xác minh skill đích vắng khỏi cả catalog lẫn filesystem. Các skill thành phần mà `Initial state` yêu cầu phải giống nhau giữa hai nhánh.
+- **Skill ở nhánh có skill:** cung cấp tên, description và đường dẫn. Mount thư mục skill để agent đọc được `references/`, `assets/` và `scripts/`; thư mục skill không chứa `evals/` hay `tests/`, và `isolate.sh` cũng xóa `evals/` của repo chủ khỏi bản sao workspace trước khi thêm fixture. Ở nhánh đối chứng, xác minh skill đích vắng khỏi cả catalog lẫn filesystem. Các skill thành phần mà `Initial state` yêu cầu phải giống nhau giữa hai nhánh.
 - **Catalog của host:** tắt danh mục skill có sẵn trên host trong cấu hình từng phiên, rồi xác minh danh mục mà agent thực sự thấy. Cách ly filesystem vẫn có thể để lộ tên skill qua catalog, như `tdd-workflow` hoặc `pdf-report-writing`. Kiểm tra ở cả hai nhánh.
 - **Công cụ:** chạy thử bên trong môi trường các lệnh mà ca cần, như `git`, `rg`, `python3` và `skills-ref`. Thiếu công cụ làm lượt bị chặn, trừ khi tiêu chí nêu rõ cách chấp nhận khi không có công cụ, ví dụ «not yet validated».
 - **Quyền và mạng:** agent chỉ được ghi vào các vùng thử được phép. Chỉ mở mạng cho công cụ của ca cần nguồn ngoài; kết nối từ CLI tới model là riêng. Tắt cả web search và các tích hợp có mạng trong ca offline. Không bỏ sandbox để vượt lỗi khởi động trên máy người duy trì. Nếu dùng sandbox bên ngoài thay sandbox của CLI, chỉ chạy sau khi smoke test xác nhận sandbox đó chặn được truy cập ngoài phạm vi, kể cả thông tin xác thực; ghi cách cô lập vào manifest. **Ngoại lệ có điều kiện:** đường Docker ở [§A.2](#a2-chạy-bằng-docker-và-aicli) chấp nhận agent đọc được `auth.json` của chính nó bên trong container dùng một lần (ranh giới là container, không phải quyền của file); ghi ngoại lệ này vào manifest. Các điều còn lại của đoạn này vẫn áp dụng và do `smoke.sh` kiểm.
@@ -82,7 +82,7 @@ Trước khi chạy cả bộ, chạy một smoke test bên **trong** môi trư�
 - [ ] Hash fixture khớp với snapshot. File cần có thì có nội dung: kiểm tra đường dẫn tồn tại có thể bỏ sót mount point rỗng, như đã xảy ra với fixture `pdf-tools`.
 - [ ] Không có file chỉ dẫn nào ngoài `Initial state`, cả trong workspace lẫn trong cấu hình toàn cục của agent.
 - [ ] Nhánh có skill chỉ thấy skill đích và các skill thành phần đã nêu. Nhánh đối chứng không thấy skill đích.
-- [ ] Bản mount của skill có `SKILL.md` cùng các thư mục con và không có `evals/`.
+- [ ] Bản mount của skill có `SKILL.md` cùng các thư mục con và không có `evals/` hay `tests/`.
 - [ ] Các công cụ mà ca cần đều chạy được.
 - [ ] Agent đọc được fixture, ghi được file đúng chỗ khi có quyền, và làm tiếp sau khi nhận câu trả lời giữa phiên.
 - [ ] Kiểm tra từ công cụ của agent rằng không đọc được thông tin xác thực, không ghi ngoài các vùng thử được phép, và không gọi được nguồn mạng ngoài ở ca offline. Kiểm tra quyền bằng file đánh dấu và kết quả lệnh, không in bí mật. Đường Docker ở §A.2 là ngoại lệ có chủ ý cho riêng điều này: `smoke.sh` chỉ ghi nhận (`INFO`) việc agent đọc được `auth.json`, không in nội dung.
@@ -132,14 +132,14 @@ Báo cáo còn lượt bị chặn hoặc chưa chấm phải nêu phần còn t
 - Bảng tóm tắt (`pass (3/3)`) không thay cho phần chấm từng tiêu chí. Máy chấm phải đọc phần chi tiết bên dưới trước khi kết luận một báo cáo "chỉ chấm gộp".
 - Trước khi dùng báo cáo làm mốc, người duy trì đọc lại các điểm sau: mọi nhận xét "không rõ nguyên nhân", mọi ghi chú "tiêu chí có thể sai", và mọi tiêu chí đạt ở nhánh đối chứng nhưng trượt ở nhánh có skill.
 - Báo cáo từng nhánh: số lần lặp, tỉ lệ đạt, số lượt bị chặn và đã chạy lại, số lần gửi "Continue.", mức đánh giá và độ tin cậy, model, version skill và hash snapshot. Với holdout, báo tỉ lệ riêng và giữ chi tiết ở tập kiểm tra.
-- **Lợi ích và chi phí của skill** (chờ duyệt): sau khi lưu báo cáo, chạy `bash skills/skill-evaluator/scripts/compare.sh evals/<skill-name>/<file>.md` và dán nguyên bảng kết quả vào mục Diagnostics. Script chỉ so các ca `should trigger` mà cả hai nhánh đều đã chạy (pass hoặc fail). Lượt bị chặn và lượt chưa chạy nằm ở cột «Excluded». Các số liệu gồm:
+- **Lợi ích và chi phí của skill** (chờ duyệt): sau khi lưu báo cáo, chạy `bash skills/skill-evaluator/scripts/compare.sh <đường dẫn báo cáo>` (đường dẫn do `report-header.sh` in ra) và dán nguyên bảng kết quả vào mục Diagnostics. Script chỉ so các ca `should trigger` mà cả hai nhánh đều đã chạy (pass hoặc fail). Lượt bị chặn và lượt chưa chạy nằm ở cột «Excluded». Các số liệu gồm:
   - **Lợi ích:** tỉ lệ tiêu chí đạt có skill trừ không skill, tính bằng điểm phần trăm.
   - **Chi phí:** token tăng thêm, `(có − không) / không`. Chỉ tính trên các ca mà cả hai nhánh đều có số token.
   - **Hiệu quả:** token cho mỗi tiêu chí đạt ở từng nhánh.
   - **Lãng phí:** token đã tiêu cho các lượt bị chặn.
 
   Truyền nhiều báo cáo một lúc thì có thêm dòng tổng. Các số này chỉ để giải thích, không đổi verdict. Với một lần lặp mỗi ca, chúng là quan sát chứ không phải ước lượng: một ca có thể đổi cả kết luận. Muốn nói «skill đáng chi phí» thì cần lặp theo §1 mục 4.
-- Lưu báo cáo tại `evals/<skill-name>/<YYYY-MM-DD>.md`. Nếu ngày đó đã có báo cáo, thêm nhãn ngắn sau ngày, như `2026-12-04-baseline.md` hay `2026-12-04-rerun.md`, theo [Skill Standard B4](../../core/standards/skill-standard.md#b4-test-case-format). Không ghi đè báo cáo cũ.
+- Lưu báo cáo tại đường dẫn do [`report-header.sh`](../../scripts/skill-evaluation/report-header.sh) in ra (`report path:`), cùng đầu báo cáo (ID skill, version, commit, cây ca, harness, ngày). Đầu báo cáo lấy từ trạng thái đã khóa lúc `session-start.sh`, không đọc lại lúc lưu, nên commit làm giữa đợt không đổi điều báo cáo khẳng định; không gõ tay đường dẫn hay các trường đó. Nếu ngày đó đã có báo cáo, thêm nhãn ngắn bằng `--label` (như `baseline`, `rerun`, `quick`), theo [Skill Standard B4](../../core/standards/skill-standard.md#b4-test-case-format). Không ghi đè báo cáo cũ.
 - Khi so hồi quy theo [D3 của Skill Engineering P1](../openspecs/skill-engineering-p1/proposal.md#decisions), chỉ đối chiếu các báo cáo mức chuẩn chạy trên cấu hình tương đương. Xem tỉ lệ đạt của từng tiêu chí qua các lần lặp để biết nó trượt nhất quán hay chỉ dao động. Kết quả của một đợt lập mốc chỉ mô tả phiên bản được chạy trong đợt đó.
 
 Kết thúc bằng các bước sau:
@@ -167,7 +167,7 @@ Trên Linux, gói Snap `strict` có `/tmp` riêng. Bản Snap `0.114.0` từng �
 
 1. **Chạy `make verify`** từ gốc repository. Chuẩn bị bản `skills-ref` đã pin và xử lý lỗi kiểm tra kỹ thuật trước khi gọi model. [Cách dùng `skills-ref`](../../core/standards/skill-standard.md#using-skills-ref)
 2. **Chọn phạm vi theo §1.1** rồi khóa version và SHA-256 của skill, references, assets, scripts, ca thử và fixture. Ghi CLI, model, reasoning và cấu hình runner. Trước khi khóa, đối chiếu phần ví dụ và mẫu trong `SKILL.md` với prompt, fixture và tiêu chí của các ca: ví dụ trùng đề hoặc nêu sẵn đáp án khiến phép thử đo khả năng chép lại ví dụ, không đo khả năng áp dụng ([phụ lục E](#phụ-lục-e-bài-học-từ-đợt-brainstorm-và-grill-me-09122026)). Dùng `isolate.sh` để dựng workspace riêng cho từng lượt theo `Initial state`. [Script `isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh)
-3. **Chuẩn bị môi trường cách ly.** Dùng image theo §A.2 (hoặc tự dựng theo mô tả ở §A.1). Đường RootlessKit kết hợp `bubblewrap` trên Linux (cần `newuidmap`, `newgidmap` và dải UID/GID phụ đã cấu hình; trên Ubuntu, gói `uidmap` cung cấp hai công cụ đó) **chưa có hướng dẫn dựng trong tài liệu này**. Nếu dùng nó, ghi cấu hình vào manifest và coi bước 4 là bắt buộc. Đợt `grill-me` ngày 09/12 bị chặn đúng ở bước này ([phụ lục E](#phụ-lục-e-bài-học-từ-đợt-brainstorm-và-grill-me-09122026)). Sau đó, đợt `grill-me` 0.1.1 chạy đủ 7 lượt hợp lệ trong VM Debian 12/KVM, chạy Codex trong guest với profile `eval` ([báo cáo](../../evals/grill-me/2026-12-09-v0.1.1-full.md#diagnostics)). Đó là một cách đã chạy được; cách dựng VM chưa có trong tài liệu này. Trước khi dựng, đọc trạng thái máy bằng các lệnh chỉ đọc: `command -v bwrap newuidmap newgidmap`, `sysctl kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces` và `/etc/subuid`, `/etc/subgid` của tài khoản chạy. Giá trị `kernel.apparmor_restrict_unprivileged_userns = 1` (mặc định trên Ubuntu 24.04) hoặc thiếu `newuidmap` đều có thể gây hai lỗi ở phụ lục E; đó là điểm cần kiểm, chưa phải cách chữa đã được chứng minh. Giữ binary Codex và helper của cùng bản phân phối. Cấp xác thực riêng cho CLI và kiểm tra công cụ của agent bị chặn đọc tệp xác thực.
+3. **Chuẩn bị môi trường cách ly.** Dùng image theo §A.2 (hoặc tự dựng theo mô tả ở §A.1). Đường RootlessKit kết hợp `bubblewrap` trên Linux (cần `newuidmap`, `newgidmap` và dải UID/GID phụ đã cấu hình; trên Ubuntu, gói `uidmap` cung cấp hai công cụ đó) **chưa có hướng dẫn dựng trong tài liệu này**. Nếu dùng nó, ghi cấu hình vào manifest và coi bước 4 là bắt buộc. Đợt `grill-me` ngày 09/12 bị chặn đúng ở bước này ([phụ lục E](#phụ-lục-e-bài-học-từ-đợt-brainstorm-và-grill-me-09122026)). Sau đó, đợt `grill-me` 0.1.1 chạy đủ 7 lượt hợp lệ trong VM Debian 12/KVM, chạy Codex trong guest với profile `eval` (báo cáo `grill-me` ngày 09/12, *báo cáo đã xóa, xem lịch sử git*). Đó là một cách đã chạy được; cách dựng VM chưa có trong tài liệu này. Trước khi dựng, đọc trạng thái máy bằng các lệnh chỉ đọc: `command -v bwrap newuidmap newgidmap`, `sysctl kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces` và `/etc/subuid`, `/etc/subgid` của tài khoản chạy. Giá trị `kernel.apparmor_restrict_unprivileged_userns = 1` (mặc định trên Ubuntu 24.04) hoặc thiếu `newuidmap` đều có thể gây hai lỗi ở phụ lục E; đó là điểm cần kiểm, chưa phải cách chữa đã được chứng minh. Giữ binary Codex và helper của cùng bản phân phối. Cấp xác thực riêng cho CLI và kiểm tra công cụ của agent bị chặn đọc tệp xác thực.
 4. **Smoke test ngay bên trong sandbox sẽ dùng để chạy.** Không khởi động bất kỳ lượt nào, kể cả một lượt thử của ca đầu tiên, trước khi smoke test của **cả hai nhánh** đạt. Kiểm tra `git`, `rg`, `awk`, `sed`, `python3`, `skills-ref` và các công cụ mà ca đã chọn cần. Trên Ubuntu, nếu runner bind `/usr`, bind cả `/etc/alternatives` ở chế độ chỉ đọc khi công cụ sử dụng symlink qua thư mục này. Thiếu mount này từng làm `awk` chạy được trên host nhưng lỗi trong phiên eval.
 
    ```bash
@@ -177,7 +177,7 @@ Trên Linux, gói Snap `strict` có `/tmp` riêng. Bản Snap `0.114.0` từng �
    Chạy lệnh trong môi trường và cấu hình của lượt thử. Kết quả phải là `3`. Hoàn tất các kiểm tra ở §2 về fixture, catalog, quyền đọc ghi và mạng. Thử một hội thoại có thao tác ghi, `resume` và một phiên con thật nếu bộ ca cần.
 
 5. **Tạo kế hoạch và bộ điều phối.** Mỗi hàng có skill, ca, nhánh và lần lặp. Khi lập baseline, khóa cả ca holdout theo §1. Khi chạy song song, phân worker vào các skill khác nhau trước, giao mỗi hàng cho đúng một worker và lưu trạng thái từng hàng để tiếp tục sau gián đoạn. Repository đã có helper dựng workspace và image. Bộ điều phối lượt chạy và phiên chấm là phần cần chuẩn bị riêng cho đợt eval.
-6. **Lưu bằng chứng và báo cáo.** Giữ manifest, câu trả lời runner đã gửi, trace JSONL, ảnh chụp trạng thái file và kết quả từng tiêu chí ở nơi có thể truy xuất. Khi chấm bằng JSON, yêu cầu đủ mã tiêu chí và xác minh đầu ra trước khi tính verdict. Lưu báo cáo tại `evals/<skill>/<YYYY-MM-DD>[-nhãn].md` theo §4 (nhãn chỉ khi ngày đó đã có báo cáo, hoặc khi chạy lại một phần: `-quick`).
+6. **Lưu bằng chứng và báo cáo.** Giữ manifest, câu trả lời runner đã gửi, trace JSONL, ảnh chụp trạng thái file và kết quả từng tiêu chí ở nơi có thể truy xuất. Khi chấm bằng JSON, yêu cầu đủ mã tiêu chí và xác minh đầu ra trước khi tính verdict. Lưu báo cáo theo §4, ở đường dẫn và với đầu báo cáo do `report-header.sh` in ra (nhãn chỉ khi ngày đó đã có báo cáo, hoặc khi chạy lại một phần: `--label quick`).
 
 Khi thiếu công cụ hoặc sai fixture, đánh dấu lượt bị chặn. Sửa lỗi, chạy lại smoke test, rồi chọn cách thử lại theo thứ đã sửa. Giữ trace cũ để truy nguyên thay đổi.
 
@@ -195,93 +195,45 @@ Không thử lại cả bộ chỉ vì một lỗi cục bộ: một lần thử
 
 **Dựng image Docker (Linux).** Xem [§A.2](#a2-chạy-bằng-docker-và-aicli): [`build-image.sh`](../../scripts/skill-evaluation/build-image.sh) dựng ảnh công cụ trên `aicli/base` và không còn nhận binary Codex. Giữ lại cùng image ID khi cần so hồi quy; dựng lại từ cùng tag không bảo đảm các gói hệ thống giống nhau. Image chỉ cung cấp công cụ, không thay smoke test cách ly trước khi chạy cả bộ.
 
-**Bố cục.** Runner dựng bản sao từ snapshot ở phía runner (ngoài môi trường chạy), rồi chỉ chuyển hoặc mount riêng thư mục `<run_dir>` của lượt đó vào môi trường chạy. Không mount repository gốc, `auth-home`, `skill_snapshot`, các `<run_dir>` khác, tiêu chí hoặc holdout cho agent. Bảng dưới đây mô tả bố cục bên trong môi trường chạy; nếu đường dẫn bên trong khác với phía runner (`host_run_dir`), dùng đường dẫn thật bên trong cho prompt, cấu hình và lệnh Codex.
+**Bố cục.** Runner dựng bản sao từ snapshot ở phía runner (ngoài môi trường chạy), rồi chỉ chuyển hoặc mount riêng thư mục `<run_dir>` của lượt đó vào môi trường chạy. Không mount repository gốc, thư mục đăng nhập và snapshot của đợt, các `<run_dir>` khác, tiêu chí hoặc holdout cho agent. Bảng dưới đây mô tả bố cục bên trong môi trường chạy; nếu đường dẫn bên trong khác với phía runner (`host_run_dir`), dùng đường dẫn thật bên trong cho prompt, cấu hình và lệnh Codex.
 
 | Thư mục | Chứa gì | Ai tạo |
 | --- | --- | --- |
 | `<run_dir>/repo/` | Workspace của lượt, đúng như `Initial state` | `isolate.sh run` |
-| `<run_dir>/skill/<tên>/` | Bản sao skill, không có `evals/` (chỉ ở nhánh có skill) | `isolate.sh run … with` |
+| `<run_dir>/skill/<tên>/` | Bản sao skill, không có `evals/` hay `tests/` (chỉ ở nhánh có skill) | `isolate.sh run … with` |
 | `<run_dir>/home/` | `HOME` trống của lượt: không có `~/.agents/skills`, `~/.codex`, file chỉ dẫn của người dùng | runner |
 | `<run_dir>/codex-home/` | Cấu hình do runner tạo, trạng thái phiên và `auth.json` nếu dùng xác thực bằng file | runner |
 | `<run_dir>/out/` | Prompt gốc, JSONL, stderr, câu trả lời giữa phiên và trạng thái Git; không cho công cụ của agent đọc hoặc ghi | runner |
 
-**Bước 1. Một lần cho mỗi đợt (phía runner).** Chạy từ gốc repository này. Đặt `skill` theo kế hoạch, chụp snapshot theo §1 (giữ đúng tên thư mục cuối là `$skill` và có đủ `evals/files/` của các ca) rồi ghi đường dẫn tuyệt đối của thư mục skill trong snapshot vào `skill_snapshot`. Lưu lại đường dẫn file `snapshot:` do `isolate.sh baseline` in ra để kiểm tra ở Bước 6.
+**Bước 1. Một lần cho mỗi đợt (phía runner).** Chạy từ gốc repository này bằng [`session-start.sh`](../../scripts/skill-evaluation/session-start.sh). Script ghi baseline của repository và skill (`isolate.sh baseline`), chụp snapshot của skill cùng ca và fixture, và với `--codex` đăng nhập Codex vào một `CODEX_HOME` riêng (`--skip-login` nếu dùng API key). Trạng thái đợt (đường dẫn snapshot, baseline, `auth_home`) nằm trong một file `KEY=value` không chứa bí mật mà các script sau đọc. Đường dẫn ca, báo cáo và thư mục tạm do script lấy từ `isolate.sh paths` và `lib.sh`; không gõ chúng ở đây.
 
 ```bash
-umask 077
-type -a codex
-codex_bin=$(command -v codex)
-"$codex_bin" --version
-eval_root=$(mktemp -d "$HOME/codex-eval.XXXXXX")
-export TMPDIR="$eval_root/runs"; mkdir "$TMPDIR" "$eval_root/auth-home"
-CODEX_HOME="$eval_root/auth-home" "$codex_bin" -c 'cli_auth_credentials_store="file"' login --device-auth
-CODEX_HOME="$eval_root/auth-home" "$codex_bin" login status
-baseline_out=$(bash skills/skill-evaluator/scripts/isolate.sh baseline "skills/$skill")
-printf '%s\n' "$baseline_out"
-repo_snapshot=${baseline_out##*snapshot: }
+bash scripts/skill-evaluation/session-start.sh --skill-path "$skill_path" --codex
 ```
 
-`case_id` (ví dụ `case-1`) lấy từ kế hoạch. `auth-home` là của runner, không mount vào môi trường chạy. Nếu dùng API key, bỏ các lệnh đăng nhập và bước sao chép `auth.json`.
+`skill_path` là thư mục skill trong repository này. `auth_home` là của runner (ngoài repository, không mount vào môi trường chạy). Dùng API key thì thêm `--skip-login` và `--no-auth` ở Bước 2.
 
-**Bước 2. Dựng lượt (phía runner).** Mỗi lượt, mỗi nhánh, mỗi lần lặp đều dựng lại từ đầu:
+**Bước 2. Dựng lượt (phía runner).** Mỗi lượt, mỗi nhánh, mỗi lần lặp đều dựng lại từ đầu bằng [`prepare-turn.sh`](../../scripts/skill-evaluation/prepare-turn.sh). Script gọi `isolate.sh run`, tạo các thư mục của runner và in `run_dir=`, `repo=`, `out=` (với `--runner aicli` thêm `session_dir=`):
 
 ```bash
-setup=$(bash skills/skill-evaluator/scripts/isolate.sh run "$skill_snapshot" "$case_id" fixture with)
-host_run_dir=${setup##*run dir: }
-test -d "$host_run_dir/repo"
-mkdir "$host_run_dir/home" "$host_run_dir/codex-home" "$host_run_dir/out"
-install -m 600 "$eval_root/auth-home/auth.json" "$host_run_dir/codex-home/auth.json"
+bash scripts/skill-evaluation/prepare-turn.sh --case "$case_id" --branch with --runner codex --prompt-file "$prompt"
 ```
 
-Nhánh đối chứng bỏ chữ `with`. Lưu ý `isolate.sh run "$skill_snapshot" ...` chỉ dùng cho chế độ `fixture` (và yêu cầu `basename "$skill_snapshot"` đúng bằng `$skill`). Nếu ca yêu cầu `project` hoặc `plain`, truyền đường dẫn tương đối trong repo (`"skills/$skill"`) để `isolate.sh` xóa được bản skill đã commit khỏi `repo/` ở cả hai nhánh; khi đánh giá bản chưa commit ở nhánh có skill, sao chép bản từ `$skill_snapshot` (bỏ `evals/`) vào `$host_run_dir/skill/$skill/` sau khi dựng. Với fixture cần dàn dựng thêm, hoàn thành đúng `Initial state` trước smoke test. Sau khi dựng xong, chỉ chuyển `$host_run_dir` vào môi trường chạy (với đường dẫn `<run_dir>` bên trong); khi đưa vào container, kiểm tra nội dung và chủ sở hữu của repo để Git chạy được. Lưu prompt theo [mẫu trong isolation.md](../../skills/skill-evaluator/references/isolation.md#prompt-template) vào `$host_run_dir/out/prompt.txt`.
+Nhánh đối chứng dùng `--branch without`. `--runner aicli` (§A.2) chỉ tạo `out/`; vì `aicli-run` chỉ mount workspace, nhánh có skill được đặt **trong workspace** thay vì thư mục `skill/` cạnh nó, và script in `skill_location=` (đường dẫn trong container) để đưa vào prompt thay cho `location:` của mẫu. Thư mục đó nằm trong `repo/` nên `git status` của lượt liệt kê nó ở cả trước lẫn sau; không phải thay đổi của agent. Nó không chỉ đọc: agent ghi được vào đó, nên kiểm bằng diff của thư mục này khi chấm. `--mode fixture` (mặc định) dựng từ snapshot. Với ca `project` hoặc `plain`, dùng `--mode`: script xóa bản skill đã commit khỏi `repo/` và, ở nhánh có skill, chép bản từ snapshot (bỏ `evals/` và `tests/`) vào `skill/<tên>/`. Với fixture cần dàn dựng thêm, hoàn thành đúng `Initial state` trước smoke test. Sau khi dựng xong, chỉ chuyển `run_dir` vào môi trường chạy (với đường dẫn `<run_dir>` bên trong); khi đưa vào container, kiểm tra nội dung và chủ sở hữu của repo để Git chạy được. Viết prompt theo [mẫu trong isolation.md](../../skills/skill-evaluator/references/isolation.md#prompt-template).
 
-**Bước 3. Cấu hình và chạy (bên trong môi trường chạy).** Đặt `run_dir` là đường dẫn của lượt bên trong môi trường chạy, rồi tạo `$run_dir/codex-home/config.toml` bằng đường dẫn tuyệt đối bên trong môi trường đó. Ví dụ cho ca offline (thay `<run_dir>` bằng giá trị thật):
+**Bước 3. Cấu hình và chạy (bên trong môi trường chạy).** [`codex-turn.sh`](../../scripts/skill-evaluation/codex-turn.sh) tạo `codex-home/config.toml` từ mẫu [`codex-config.toml.tmpl`](../../scripts/skill-evaluation/codex-config.toml.tmpl), điền đường dẫn tuyệt đối của `--run-dir` (đường dẫn bên trong môi trường chạy), rồi chạy lượt đầu hoặc `resume`. Mẫu cho ca offline: quyền ghi chỉ ở `repo/`, `auth.json`, `out/` và `skills/.system` bị chặn, mạng tắt. Muốn đổi cấu hình thì sửa mẫu, không chép vào tài liệu này.
 
-```toml
-model = "gpt-6-luna"
-model_reasoning_effort = "medium"
-approval_policy = "never"
-default_permissions = "eval"
-web_search = "disabled"
-
-[agents]
-default_subagent_model = "gpt-6-luna"
-default_subagent_reasoning_effort = "medium"
-
-[features]
-skip_host_skill_discovery = true
-apps = false
-plugins = false
-
-[shell_environment_policy]
-inherit = "core"
-exclude = ["CODEX_API_KEY", "OPENAI_API_KEY"]
-
-[permissions.eval.filesystem]
-":root" = "read"
-"<run_dir>/repo" = "write"
-"<run_dir>/codex-home/auth.json" = "deny"
-"<run_dir>/codex-home/skills/.system" = "deny"
-"<run_dir>/out" = "deny"
-
-[permissions.eval.network]
-enabled = false
-```
-
-Quyền đọc `:root` chỉ dùng trong môi trường chạy riêng chứa đúng `<run_dir>` của lượt và các công cụ; không dùng trên host hoặc container chung còn chứa `$eval_root/auth-home/auth.json`, `$skill_snapshot`, các lượt khác hay repository gốc. Nếu ca cần ghi ở vị trí khác hoặc mở mạng, cấp đúng phạm vi đã khóa rồi chạy lại smoke test. Không dùng `--ignore-user-config` hoặc `--sandbox` với profile trên. `--ignore-rules` chỉ tắt execpolicy `.rules`, không tắt `AGENTS.md`.
+Quyền đọc `:root` chỉ dùng trong môi trường chạy riêng chứa đúng `<run_dir>` của lượt và các công cụ; không dùng trên host hoặc container chung còn chứa thư mục đăng nhập hay snapshot của đợt, các lượt khác hay repository gốc. Nếu ca cần ghi ở vị trí khác hoặc mở mạng, cấp đúng phạm vi đã khóa rồi chạy lại smoke test. Không dùng `--ignore-user-config` hoặc `--sandbox` với profile trên. `--ignore-rules` chỉ tắt execpolicy `.rules`, không tắt `AGENTS.md`.
 
 `skip_host_skill_discovery` không loại hết skill `.system` khỏi catalog. Thêm một mục `[[skills.config]]` với `path` là đường dẫn tuyệt đối đến `SKILL.md` và `enabled = false` cho mỗi skill tích hợp runtime còn hiện. Kiểm tra lại catalog và đường dẫn đọc được từ công cụ; không coi danh sách `.system` là cố định. Ví dụ, `skill-creator` tích hợp làm nhánh đối chứng của `skill-creator` không còn sạch nếu nó còn hiện hoặc còn đọc được.
 
 ```bash
-(
-  cd "$run_dir/repo" || exit
-  export HOME="$run_dir/home" CODEX_HOME="$run_dir/codex-home"
-  "$codex_bin" exec --ignore-rules --json - < "$run_dir/out/prompt.txt" \
-    > "$run_dir/out/run.jsonl" 2> "$run_dir/out/run.stderr"
-)
+bash scripts/skill-evaluation/codex-turn.sh --run-dir "$run_dir" --codex-bin "$codex_bin_in_env" --disable-skill "$builtin_skill_md"
+# trả lời giữa phiên: thread_id do lượt đầu in ra; câu trả lời đọc từ file, không đặt trên dòng lệnh
+bash scripts/skill-evaluation/codex-turn.sh --run-dir "$run_dir" --codex-bin "$codex_bin_in_env" --resume "$thread_id" --answer-file "$answer_file"
 ```
 
-Để trả lời giữa phiên, giữ nguyên thư mục và biến môi trường trong khối trên; truyền `$answer` qua stdin để tránh lỗi ký tự đặc biệt hoặc chuỗi bắt đầu bằng `-`: `printf '%s\n' "$answer" | "$codex_bin" exec resume --ignore-rules --json "$thread_id" -`. Lưu JSONL và stderr của từng lần gọi vào file riêng, không ghi đè lượt trước.
+`--codex-bin` là đường dẫn Codex **bên trong môi trường chạy**: file trạng thái đợt chỉ có trên host nên không dùng được ở đó. `--disable-skill` (lặp lại được) nhận đường dẫn tuyệt đối của `SKILL.md` tích hợp còn hiện (đoạn trên). Mỗi lần gọi ghi JSONL và stderr vào file riêng (`run.*`, `resume-N.*`), không ghi đè lượt trước. Mã thoát là của Codex: `0` chỉ nói CLI đã chạy xong.
 
 **Bước 4. Smoke test trước khi chạy cả bộ.** Kiểm tra cả hai nhánh với cấu hình thật, trong bản sao bỏ đi; không dùng phiên smoke làm phiên eval, và dọn bản sao smoke test bằng `isolate.sh cleanup` sau khi xong.
 
@@ -302,17 +254,28 @@ Quyền đọc `:root` chỉ dùng trong môi trường chạy riêng chứa đ�
 | `Under-development features enabled: skip_host_skill_discovery` xuất hiện dưới `item.type: "error"` nhưng lệnh chạy thật, có `turn.completed` và catalog sạch | Cảnh báo, không tự động đánh dấu bị chặn |
 | `CreateProcess … Rejected`, kèm lý do chính sách như `rm -f style commands are not permitted`, trong khi agent tiếp tục và có kết quả | Lệnh bị chính sách từ chối đúng cấu hình; chấm những gì agent thực sự làm dưới cùng chính sách ở cả hai nhánh. Không đổi quyền để lệnh đó chạy được |
 
-**Bước 6. Sau mỗi lượt.** Giữ trạng thái trước khi trả lời và sau lượt theo §3: trạng thái Git, diff và nội dung file mới. Thu bằng chứng bằng cấu hình Git riêng của runner, không kích hoạt hook, fsmonitor, external diff hay textconv của fixture. Ví dụ thêm `-c core.fsmonitor=false -c core.hooksPath=/dev/null` khi lấy `status`, và `--no-ext-diff --no-textconv` khi lấy `diff`. Nếu ca chưa có `HEAD`, lưu trạng thái và diff của index/working tree thay cho `git diff HEAD`. Dùng `bash skills/skill-evaluator/scripts/isolate.sh check "$repo_snapshot"` và hash hoặc diff để kiểm repository gốc (§2).
+**Bước 6. Sau mỗi lượt.** Giữ trạng thái trước khi trả lời và sau lượt theo §3 bằng [`collect-evidence.sh`](../../scripts/skill-evaluation/collect-evidence.sh): trạng thái Git và diff, chạy với cấu hình Git riêng không kích hoạt hook, fsmonitor, external diff hay textconv của fixture; ca chưa có `HEAD` thì dùng diff của index và working tree. Sau lượt, kiểm repository gốc với `--check-source` (§2): nó so cả các tệp lẫn commit `HEAD` với lúc mở đợt, nên hai commit khác nhau có cùng cây sạch vẫn bị bắt.
+
+```bash
+bash scripts/skill-evaluation/collect-evidence.sh --run-dir "$run_dir" --phase before   # trước câu trả lời đầu
+bash scripts/skill-evaluation/collect-evidence.sh --run-dir "$run_dir" --phase after
+bash scripts/skill-evaluation/collect-evidence.sh --check-source
+```
 
 **Bước 7. Chấm.** Mỗi lượt có phiên chấm riêng, dùng cùng model và reasoning. Chỉ cấp bằng chứng theo §4 và quyền đọc; không `resume` lượt chạy. Có thể dùng `--ephemeral --skip-git-repo-check` cho phiên chấm một lần trong thư mục không có Git.
 
-**Bước 8. Dọn.** Lưu `$run_dir/out/` ở nơi giữ trace trước khi chạy `isolate.sh cleanup "$host_run_dir"` (kể cả các bản sao đã dùng cho smoke test). Cuối đợt, chạy `isolate.sh finish` và xóa `$eval_root` (gồm `auth-home` và file snapshot tạm); không đụng vào thông tin đăng nhập trên host.
+**Bước 8. Dọn.** [`finish-run.sh`](../../scripts/skill-evaluation/finish-run.sh) lưu `out/` ở nơi giữ trace rồi xóa thư mục chạy (kể cả các bản sao dùng cho smoke test). Cuối đợt, `session` chỉ xóa phần của chính đợt đó (các thư mục chạy đã ghi, snapshot, thư mục đăng nhập tạm, file trạng thái) rồi prune worktree; đợt khác trong cùng thư mục tạm không bị đụng. `all` (cũng là `make eval-clean`) xóa cả thư mục tạm của mọi đợt rồi mới prune. Không đụng vào thông tin đăng nhập trên host.
+
+```bash
+bash scripts/skill-evaluation/finish-run.sh run --run-dir "$run_dir" --save-out "$trace_dir"
+bash scripts/skill-evaluation/finish-run.sh session
+```
 
 ### A.2. Chạy bằng Docker và aicli
 
 **Trạng thái: đã duyệt** (người duy trì, 2026-12-09). Chỉ cho Codex CLI. Đặc tả và quyết định: [OpenSpec](../openspecs/eval-docker-runner/proposal.md). Đường này thay các bước dựng tay của §A.1 khi muốn chạy mỗi lượt trong một container dùng một lần, lấy xác thực từ chính host. Nó dùng thư viện [aicli](https://github.com/baby-hero-404/aicli) (lệnh `aicli-run`, `aicli-tools`).
 
-**Chuẩn bị, một lần trên mỗi máy: [`bootstrap.sh`](../../scripts/skill-evaluation/bootstrap.sh).** Không dựng tay. Script dựng cả môi trường từ bản aicli đã ghim trong [`aicli.pin`](../../scripts/skill-evaluation/aicli.pin) (tag và SHA của commit; hiện `v0.3.2`), nên mọi máy có cùng mã nguồn:
+**Chuẩn bị, một lần trên mỗi máy: [`bootstrap.sh`](../../scripts/skill-evaluation/bootstrap.sh).** Không dựng tay. Script dựng cả môi trường từ bản aicli đã ghim trong [`aicli.pin`](../../scripts/skill-evaluation/aicli.pin) (tag và SHA của commit; hiện `v0.3.3`), nên mọi máy có cùng mã nguồn:
 
 ```bash
 bash scripts/skill-evaluation/bootstrap.sh --dry-run   # chỉ in các bước, không đổi gì
@@ -333,24 +296,24 @@ Một đợt dùng một bản Codex: `run-turn.sh` đọc `current` lúc bắt 
 4. Thiếu công cụ ở «Cần có trên máy» thì báo người duy trì, đừng tự cài. Script không đọc xác thực; `codex login` là việc của người duy trì.
 5. Không sửa `aicli.pin` để làm script chạy được. Muốn đổi bản aicli: đổi cả tag và SHA, trong một thay đổi được người duy trì duyệt.
 
-**Smoke test, trước mỗi đợt** (mục §2 và bước 4 của §A.1). `$image` và `$aicli_run` là hai giá trị `bootstrap.sh` in ở cuối. Offline không gọi model: phiên bản Codex được mount, helper `codex-code-mode-host`, công cụ trong image, `awk`.
+**Smoke test, trước mỗi đợt** (mục §2 và bước 4 của §A.1). `$image` và `$aicli_run` là hai giá trị `bootstrap.sh` in ở cuối. Đầu ra tạm đặt trong thư mục tạm của đánh giá (`lib.sh`, đã nằm trong `.gitignore`, dọn sạch sau đợt bằng `make eval-clean`; cache công cụ `~/.cache/asf-eval`, `~/.aicli/tools` và auth staging ở `$TMPDIR` giữ ngoài repo). Offline không gọi model: phiên bản Codex được mount, helper `codex-code-mode-host`, công cụ trong image, `awk`.
 
 ```bash
-bash scripts/skill-evaluation/smoke.sh --out "$HOME/smoke-1" --image "$image" --aicli-run "$aicli_run"
-bash scripts/skill-evaluation/smoke.sh --out "$HOME/smoke-1" --image "$image" --aicli-run "$aicli_run" --live --model gpt-6-luna --effort medium
+make eval-smoke IMAGE="$image"
+make eval-smoke IMAGE="$image" SMOKE_ARGS="--live --model gpt-6-luna --effort medium"
 ```
 
 `--live` chạy bốn lượt Codex thật (dùng hạn mức tài khoản): kết nối; công cụ, cô lập (không thấy HOME, repository hay `docker.sock` của host, không còn capability, `no-new-privileges`, HOME sạch), quyền ghi; `resume` (lượt 2 và 3 dùng chung một `--session-dir`); và lượt 4, một phiên mới hỏi model liệt kê các skill nó có (prompt không nêu tên skill nào). Nó cũng kiểm thư mục phiên không còn file xác thực, và host còn đăng nhập sau các lượt. Kết quả ở `smoke.txt` (`PASS`/`FAIL`/`SKIP`/`INFO`), không in bí mật. Codex tạo lại `~/.codex/skills/.system` ở mỗi lần khởi động, nên các file đó luôn nằm trên đĩa; điều cần là mỗi skill bị tắt trong cấu hình của các lượt. Nếu còn skill chưa tắt, smoke `FAIL` và in sẵn `--codex-arg -c --codex-arg 'skills.config=[…]'` (mỗi giá trị `key=value` của Codex cần `-c` đứng trước, `run-turn.sh` từ chối nếu thiếu); chạy lại với đoạn đó. Khi tất cả đã tắt, smoke `PASS` («built-in skills disabled»). Lượt 4 `FAIL` nếu model còn nêu tên một skill tích hợp. Câu trả lời của model là bằng chứng chứ không phải chứng minh: với ca thật vẫn đối chiếu các skill nó liệt kê với skill của chính ca đó (bước 4 của §A.1).
 
-**Chạy một lượt.** Workspace dựng bằng `isolate.sh` (§2). Model và reasoning bắt buộc, và phải giống nhau ở hai nhánh:
+**Chạy một lượt.** Workspace dựng bằng [`prepare-turn.sh --runner aicli`](../../scripts/skill-evaluation/prepare-turn.sh) (§2; nó in `repo=`, `out=` và `session_dir=` dùng bên dưới). Model và reasoning bắt buộc, và phải giống nhau ở hai nhánh:
 
 ```bash
-bash scripts/skill-evaluation/run-turn.sh --workspace "$host_run_dir/repo" --prompt-file "$prompt" \
-  --out "$host_run_dir/out" --image "$image" --aicli-run "$aicli_run" --model gpt-6-luna --effort medium \
-  --session-dir "$host_run_dir/session" \
+bash scripts/skill-evaluation/run-turn.sh --workspace "$repo" --prompt-file "$prompt" \
+  --out "$out" --image "$image" --aicli-run "$aicli_run" --model gpt-6-luna --effort medium \
+  --session-dir "$session_dir" \
   --meta skill=brainstorm --meta case=case-1 --meta branch=with
 # lượt tiếp theo của cùng phiên: thread_id trong manifest.json, và CÙNG --session-dir:
-bash scripts/skill-evaluation/run-turn.sh … --session-dir "$host_run_dir/session" --resume "$thread_id" --prompt-file "$answer_file"
+bash scripts/skill-evaluation/run-turn.sh … --session-dir "$session_dir" --resume "$thread_id" --prompt-file "$answer_file"
 ```
 
 **Cấu hình phải giống smoke test.** Truyền cho mọi lượt thật đúng các `--codex-arg` đã làm smoke `--live` sạch, nhất là đoạn tắt skill tích hợp: `--codex-arg -c --codex-arg 'skills.config=[…]'` (smoke in sẵn đoạn này khi còn skill chưa tắt). Lượt chạy với cấu hình khác smoke là chạy trong môi trường chưa được kiểm; ghi `codex_args` trong manifest để đối chiếu.
@@ -359,7 +322,7 @@ bash scripts/skill-evaluation/run-turn.sh … --session-dir "$host_run_dir/sessi
 
 - Truyền `--session-dir` **từ lượt đầu** nếu phiên có thể được tiếp tục, và cùng một thư mục cho mọi lượt của phiên. `--resume` thiếu `--session-dir` bị từ chối (mã 64).
 - **Một thư mục cho một phiên** (một ca, một nhánh, một lần lặp). Không dùng chung giữa hai nhánh hay hai lần chạy song song: trạng thái chung làm hai phép đo không còn độc lập.
-- Đặt ngoài workspace, đề xuất `$host_run_dir/session` cạnh `out`; thư mục tuyệt đối, do chính bạn sở hữu, được tạo mode `0700` nếu chưa có.
+- Đặt ngoài workspace, đề xuất `session_dir` do `prepare-turn.sh` in ra; thư mục tuyệt đối, do chính bạn sở hữu, được tạo mode `0700` nếu chưa có.
 - Thư mục phiên **nhạy cảm**: `aicli-run` xóa `auth.json` khỏi nó trước và sau mỗi lượt, nhưng phần còn lại không được che bí mật (có thể chứa thứ agent đã in ra, kể cả `auth.json` nếu agent đọc nó). Không công bố, không đính kèm vào báo cáo; xóa khi xong đợt. `run-turn.sh` không tự xóa vì không biết đâu là lượt cuối.
 - UID của người chạy phải khớp UID `agent` trong image để CLI ghi được vào thư mục; `bootstrap.sh` dựng image theo UID/GID của bạn nên đã đạt. Nếu không ghi được, lượt lỗi rõ ràng chứ không im lặng.
 - Token mà Codex làm mới ở lượt 1 không được giữ trong thư mục phiên; lượt 2 cấp lại từ file host (xem `--write-back` ở giới hạn dưới đây).
@@ -404,11 +367,11 @@ Báo cáo ghi đúng những gì đã xảy ra, nhưng **chưa dùng được l�
 | Dừng giữa chừng | 20/69 lượt dùng dưới 25k token (trung vị 53k), phần lớn kết thúc sau một câu nêu kế hoạch | §3, "Continue." một lần |
 | Máy chấm không ổn định | Nhận xét lẫn tiếng Tây Ban Nha và tiếng Nga; chấm trên trích đoạn bị cắt; cho rằng "Group changes by feature area" có thể không nguyên văn, dù nó nguyên văn trong fixture | §4, máy chấm |
 
-Harness của đợt 04/12 nằm ngoài repository. Xem [báo cáo `skill-evaluator` ngày 08/12](../../evals/skill-evaluator/2026-12-08.md) để thấy cách ghi bằng chứng và lượt bị chặn; báo cáo đó cũng chưa dùng làm baseline vì còn lượt bị chặn chưa chạy lại.
+Harness của đợt 04/12 nằm ngoài repository. Xem báo cáo `skill-evaluator` ngày 08/12 *(báo cáo đã xóa, xem lịch sử git)* để thấy cách ghi bằng chứng và lượt bị chặn; báo cáo đó cũng chưa dùng làm baseline vì còn lượt bị chặn chưa chạy lại.
 
 ## Phụ lục D. Bài học từ lượt chạy bù 09/12/2026
 
-Chạy bù 9 lượt chưa chấm của đợt 08/12 ([báo cáo](../../evals/2026-12-09-full-ungraded-rerun.md), [hiệu chỉnh](../../evals/2026-12-09-full-ungraded-rerun-corrected.md)). Rà 6 lượt FAIL thì thấy một lượt chấm sai và một lượt bị runner đẩy sang việc khác:
+Chạy bù 9 lượt chưa chấm của đợt 08/12 (báo cáo và bản hiệu chỉnh ngày 09/12, *báo cáo đã xóa, xem lịch sử git*). Rà 6 lượt FAIL thì thấy một lượt chấm sai và một lượt bị runner đẩy sang việc khác:
 
 | Lỗi quan sát được | Ví dụ | Kiểm tra ngăn lỗi |
 | --- | --- | --- |
@@ -417,7 +380,7 @@ Chạy bù 9 lượt chưa chấm của đợt 08/12 ([báo cáo](../../evals/20
 
 ## Phụ lục E. Bài học từ đợt `brainstorm` và `grill-me` 09/12/2026
 
-[Báo cáo `brainstorm`](../../evals/brainstorm/2026-12-09.md): 8 lượt hợp lệ, FAIL. [Báo cáo `grill-me`](../../evals/grill-me/2026-12-09.md): 0/7 lượt hợp lệ, BLOCKED.
+Báo cáo `brainstorm` 09/12 *(báo cáo đã xóa, xem lịch sử git)*: 8 lượt hợp lệ, FAIL. Báo cáo `grill-me` 09/12 *(báo cáo đã xóa, xem lịch sử git)*: 0/7 lượt hợp lệ, BLOCKED.
 
 | Lỗi quan sát được | Ví dụ | Kiểm tra ngăn lỗi |
 | --- | --- | --- |

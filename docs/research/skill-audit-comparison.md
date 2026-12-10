@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- | --- |
 | A | `scripts/trigger_test.py` của `prompt_base` | `e00a031` (bản clone trên máy) | Của người duy trì | Dòng 8–50: tách từ khóa sau "Triggers on:", báo từ khóa dùng chung giữa các skill | Phần precision/recall đã đọc ở P0 |
 | B | [`vercel-labs/skills`](https://github.com/vercel-labs/skills): `skills check`, `--rename`, lock file | `48b26c6` | MIT | `docs/commands.md` dòng 118–147, 196–210; `README.md` mục Lock File Content Hash | `src/commands/update/*.ts` |
-| C | [Ghi chú skill_engineering.md](notes/skill_engineering.md), mục 3.4 | | Tài liệu tham khảo | Toàn bộ mục 3.4 | Các nguồn mà ghi chú dẫn: **chưa kiểm tra** |
+| C | Ghi chú `skill_engineering.md` *(đã xóa vì trùng `project_intelligence.md`; bản gốc không còn trong lịch sử git)*, mục 3.4 | | Tài liệu tham khảo | Toàn bộ mục 3.4 | Các nguồn mà ghi chú dẫn: **chưa kiểm tra** |
 
 ## Lấy gì, bỏ gì
 
@@ -44,13 +44,13 @@ Giới hạn: cách này không biết thư mục skill có thực sự thay đ�
 
 > **Cập nhật 2026-12-08:** Step 4 của [SKILL.md](../../skills/skill-audit/SKILL.md) khác bảng trên ở các điểm sau:
 >
-> - **Đánh giá cũ:** so **phiên bản** mà báo cáo đã đánh giá với `metadata.version` hiện tại. Khác phiên bản là cũ, kể cả khi cùng ngày. Chỉ dùng ngày khi báo cáo không ghi phiên bản. Hai dòng "ngày sửa" và "ngày báo cáo" ở trên không còn là cách chính. So theo ngày bỏ sót trường hợp skill được sửa ngay trong ngày đã đánh giá (ca 4 trong [cases.md](../../skills/skill-audit/evals/cases.md)).
+> - **Đánh giá cũ:** so **phiên bản** mà báo cáo đã đánh giá với `metadata.version` hiện tại. Khác phiên bản là cũ, kể cả khi cùng ngày. Chỉ dùng ngày khi báo cáo không ghi phiên bản. Hai dòng "ngày sửa" và "ngày báo cáo" ở trên không còn là cách chính. So theo ngày bỏ sót trường hợp skill được sửa ngay trong ngày đã đánh giá (ca 4 trong [cases.md](../../evals/cases/meta/skill-audit/cases.md)).
 > - **Kích thước:** thêm dấu hiệu "description hoặc body vượt ngân sách" (skill-standard A3), kiểm bằng `size.sh` (xem ghi chú về script bên dưới).
 > - **Ca kiểm tra:** thêm dấu hiệu "không có ca kiểm tra", kiểm bằng việc `evals/cases.md` có tồn tại không.
 
 **Script:** không cần ở v0.1. Số skill trong một thư viện thường đủ nhỏ để agent tự làm. Xem lại khi thư viện lên tới hàng trăm skill.
 
-> **Cập nhật 2026-12-08:** skill hiện có [`scripts/size.sh`](../../skills/skill-audit/scripts/size.sh), kèm test [`evals/size.test.sh`](../../skills/skill-audit/evals/size.test.sh). Script đo kích thước của từng skill theo ngân sách progressive disclosure (skill-standard A3). [SKILL.md](../../skills/skill-audit/SKILL.md) dùng nó ở bước kiểm kích thước, và [docs/guides/skill-evaluation.md](../guides/skill-evaluation.md) dùng nó khi chỉ đổi `description`. Script được thêm ở commit `55e59b0`. Chưa thấy ghi nhận duyệt trong OpenSpec: **chờ duyệt**.
+> **Cập nhật 2026-12-08:** skill hiện có [`scripts/size.sh`](../../skills/skill-audit/scripts/size.sh), kèm test [`evals/size.test.sh`](../../tests/skills/skill-audit/size.test.sh). Script đo kích thước của từng skill theo ngân sách progressive disclosure (skill-standard A3). [SKILL.md](../../skills/skill-audit/SKILL.md) dùng nó ở bước kiểm kích thước, và [docs/guides/skill-evaluation.md](../guides/skill-evaluation.md) dùng nó khi chỉ đổi `description`. Script được thêm ở commit `55e59b0`. Chưa thấy ghi nhận duyệt trong OpenSpec: **chờ duyệt**.
 
 **Báo cáo:** chỉ hiển thị cho người dùng. Chỉ lưu thành file khi người dùng yêu cầu, để audit vẫn là việc chỉ đọc.
 

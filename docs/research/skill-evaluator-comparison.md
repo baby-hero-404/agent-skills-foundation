@@ -16,7 +16,7 @@
 | Đã đọc | `SKILL.md` dòng 141–404; `agents/grader.md` (toàn bộ); `agents/analyzer.md` dòng 187–275; `references/schemas.md` dòng 7–36; `scripts/run_eval.py` dòng 1–60 | Dòng 1–80, 307–345, 430–484, 679–880, 1050–1110; `evals/golden/explore-codebase/task1.yaml`; `evals/golden/judge_template.txt` | Toàn bộ (120 dòng) | Mục 3.6 và 5.2 |
 | Chưa kiểm tra | `agents/comparator.md`, `aggregate_benchmark.py`, `run_loop.py`, `improve_description.py`, `eval-viewer/`: chỉ biết qua mô tả trong `SKILL.md` | Phần telemetry, giá tiền và định dạng báo cáo | | |
 
-**Nguồn E, thêm ngày 2026-12-04:** [skill_engineering.md](notes/skill_engineering.md), mục 3.3–3.5. Ghi chú này không có link hay commit. Các công trình nó dẫn (Voyager, LATM, AgentKernel, Kong MCP Registry) **chưa kiểm tra**, và các con số nó đưa ra không được dùng làm bằng chứng. Ý nào lấy từ E là được đánh giá dựa trên chính nó, không dựa trên nguồn mà E dẫn.
+**Nguồn E, thêm ngày 2026-12-04:** ghi chú `skill_engineering.md` *(đã xóa vì trùng `project_intelligence.md`; bản gốc không còn trong lịch sử git)*, mục 3.3–3.5. Ghi chú này không có link hay commit. Các công trình nó dẫn (Voyager, LATM, AgentKernel, Kong MCP Registry) **chưa kiểm tra**, và các con số nó đưa ra không được dùng làm bằng chứng. Ý nào lấy từ E là được đánh giá dựa trên chính nó, không dựa trên nguồn mà E dẫn.
 
 ## Lấy gì, bỏ gì
 
@@ -140,8 +140,8 @@ Xem lại khi một lần đánh giá có nhiều lượt tới mức agent hay 
 
 > **Cập nhật 2026-12-08:** câu "Không cần ở v0.1" ở trên không còn đúng. Skill hiện có hai script:
 >
-> - [`scripts/isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh), test [`evals/isolate.test.sh`](../../skills/skill-evaluator/evals/isolate.test.sh). Làm theo tiêu chuẩn B7; người duy trì đã duyệt ngày 2026-12-08 ([project-intelligence/tasks.md](../openspecs/project-intelligence/tasks.md), mục B7).
-> - [`scripts/compare.sh`](../../skills/skill-evaluator/scripts/compare.sh), test [`evals/compare.test.sh`](../../skills/skill-evaluator/evals/compare.test.sh). Script này so lợi ích (tiêu chí đạt) và chi phí (token) giữa lượt có skill và lượt không có skill trong báo cáo đã lưu. **Chờ duyệt**, theo [docs/guides/skill-evaluation.md](../guides/skill-evaluation.md). Tuy vậy, `SKILL.md` của skill đã dùng nó.
+> - [`scripts/isolate.sh`](../../skills/skill-evaluator/scripts/isolate.sh), test [`evals/isolate.test.sh`](../../tests/skills/skill-evaluator/isolate.test.sh). Làm theo tiêu chuẩn B7; người duy trì đã duyệt ngày 2026-12-08 ([project-intelligence/tasks.md](../openspecs/project-intelligence/tasks.md), mục B7).
+> - [`scripts/compare.sh`](../../skills/skill-evaluator/scripts/compare.sh), test [`evals/compare.test.sh`](../../tests/skills/skill-evaluator/compare.test.sh). Script này so lợi ích (tiêu chí đạt) và chi phí (token) giữa lượt có skill và lượt không có skill trong báo cáo đã lưu. **Chờ duyệt**, theo [docs/guides/skill-evaluation.md](../guides/skill-evaluation.md). Tuy vậy, `SKILL.md` của skill đã dùng nó.
 
 ## Tệp hiện có (2026-12-08)
 

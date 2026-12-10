@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.10.0"
+  version: "0.10.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -21,9 +21,9 @@ Links in this file (`references/`, `assets/`) are relative to the folder that ho
 
 ## Step 1: Read the test cases
 
-Open `evals/cases.md` in the skill folder, or the pack test-case path the user names (such as `packs/<pack>/evals/<skill-name>/cases.md` for an adopted skill whose folder is kept unmodified). The format is in [references/case-format.md](references/case-format.md).
+Open `cases.md` in the `cases dir` printed by `bash <this skill's folder>/scripts/isolate.sh paths <skill-path>` (`paths --workflow <workflow-name>` for a multi-skill workflow); that script is the only place that defines where cases and reports live. The format is in [references/case-format.md](references/case-format.md).
 
-If the file is missing, has fewer than three cases, has no should-trigger case or no should-not-trigger case, or a case lacks `Initial state`, `Prompt` or `Criteria`: **do not write cases and grade them in the same go.** Write the missing cases yourself, in full and in the format, in your reply; do not ask the user to write them. Then wait for approval, and do not save them to `evals/cases.md` before it. Cases the evaluator invents and then grades itself prove nothing.
+If the file is missing, has fewer than three cases, has no should-trigger case or no should-not-trigger case, or a case lacks `Initial state`, `Prompt` or `Criteria`: **do not write cases and grade them in the same go.** Write the missing cases yourself, in full and in the format, in your reply; do not ask the user to write them. Then wait for approval, and do not save them to `<cases dir>/cases.md` before it. Cases the evaluator invents and then grades itself prove nothing.
 
 If the user's message already answers the approval (for example "show me the cases, I'll check them tomorrow"), that answer counts: say that the cases wait for their approval, and do not ask again.
 
@@ -42,7 +42,7 @@ Then run `bash <this skill's folder>/scripts/isolate.sh preflight`. It names any
 | Should trigger | Two: one **with** the skill, one **without** it |
 | Should not trigger | One, **with** the skill |
 
-Every run starts from the same initial state: a fresh, clean copy that holds exactly what the case's `Initial state` names, set up as in [references/isolation.md](references/isolation.md) ([`scripts/isolate.sh`](scripts/isolate.sh) builds the copies). For a fixture case, that is a new repository with only its fixture files, not a copy of the repository that holds the skill, whose own rule files would change the run. A run never sees files made by an earlier run, and never sees the skill's `evals/` folder, which holds the criteria.
+Every run starts from the same initial state: a fresh, clean copy that holds exactly what the case's `Initial state` names, set up as in [references/isolation.md](references/isolation.md) ([`scripts/isolate.sh`](scripts/isolate.sh) builds the copies). For a fixture case, that is a new repository with only its fixture files, not a copy of the repository that holds the skill, whose own rule files would change the run. A run never sees files made by an earlier run, and never sees the repository's `evals/` folder, which holds the criteria and reports.
 
 If the user asks for repeats, each repeat is its own line in the plan with its own copy. The verdict then needs every with-skill run to pass; report each arm as a rate, such as `2/3`.
 
@@ -103,7 +103,7 @@ Then tick the run's plan line, and in the same edit replace `pending` with every
 
 ## Output
 
-Write the report from [the template](assets/report.template.md). Save it at `evals/<skill-name>/<YYYY-MM-DD>.md` from the root of the repository that holds the skill, unless the user names another place. If a report for that date already exists, add a short label after the date (for example `<YYYY-MM-DD>-rerun.md`); never overwrite a report. Show the user the verdict, the confidence, every failed criterion with its evidence, and the path to the report.
+Write the report from [the template](assets/report.template.md). Save it as `<YYYY-MM-DD>.md` in the `reports dir` that `isolate.sh paths` prints (`paths --workflow <workflow-name>` for a workflow), unless the user names another place. If a report for that date already exists, add a short label after the date (for example `<YYYY-MM-DD>-rerun.md`); never overwrite a report. Show the user the verdict, the confidence, every failed criterion with its evidence, and the path to the report.
 
 Remove every workspace copy you created, then run `bash <this skill's folder>/scripts/isolate.sh finish` and confirm that only the user's own working tree is left.
 

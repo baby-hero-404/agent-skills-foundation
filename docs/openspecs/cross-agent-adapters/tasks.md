@@ -89,7 +89,7 @@ Phạm vi của lát cắt: **một agent** (Claude Code), **một skill** đã 
 
 **Changes:**
 - [x] Viết adapter theo design. ([adapters/adapter.sh](../../../adapters/adapter.sh), [adapters/lib/manifest.py](../../../adapters/lib/manifest.py), [adapters/agents/claude-code.env](../../../adapters/agents/claude-code.env), [adapters/README.md](../../../adapters/README.md); chờ duyệt)
-- [x] Nếu có script: test thành công và thất bại trong thư mục tạm, chạy được bằng một lệnh (B7). ([adapters/tests/adapter.test.sh](../../../adapters/tests/adapter.test.sh): `PASSED: 54, FAILED: 0`, 2026-12-08)
+- [x] Nếu có script: test thành công và thất bại trong thư mục tạm, chạy được bằng một lệnh (B7). ([adapters/tests/adapter.test.sh](../../../tests/adapters/adapter.test.sh): `PASSED: 54, FAILED: 0`, 2026-12-08)
 - [x] Cài vào một repository fixture tạm. Chạy `skills-ref validate` trên dạng đã cài của skill trong lát cắt (D8). (`Valid skill: .../.claude/skills/memory-management`, exit `0`)
 - [ ] Chạy smoke test khởi động lạnh và lượt đối chứng chưa cài adapter (D13). Ghi kết quả vào bảng tương thích. (người duy trì từng chọn bỏ qua ngày 2026-12-08, rồi cho phép copy file credential vào `CLAUDE_CONFIG_DIR` cô lập để chạy. **Đã chạy phạm vi project** với `Claude Code 2.1.332`: đối chứng harness đạt (đọc file, `echo ok`); lượt đối chứng chưa cài adapter không nạp skill; lượt có adapter tự tìm và nạp `memory-management`, đọc `references/`, chạy `scripts/store.sh` từ thư mục đã cài, tạo store và khối chỉ đường sau hai câu trả lời "Yes.". **Đã chạy phạm vi personal** (`HOME` cô lập): tự tìm và nạp skill từ `~/.claude/skills/`, đọc `references/`, chạy `scripts/store.sh` từ thư mục đã cài, đạt; host `~/.claude/skills` không bị ghi; không nối quy tắc theo D10. Bằng chứng ở thư mục tạm của phiên, chưa lưu vào repo)
   - **Cập nhật 2026-12-08 (người duy trì):** bỏ qua mọi test thực tế trên Claude Code ở chặng C (xem [ROADMAP](../../ROADMAP.md)). Ô này giữ chưa tích vì điều kiện gốc chưa đạt; bảng tương thích vẫn ghi trạng thái đã đo.
@@ -120,7 +120,7 @@ Chỉ bắt đầu sau khi cổng mở 4b đạt. Lặp lại quy trình của 4
 
 **Files:**
 - [adapters/agents/codex.env](../../../adapters/agents/codex.env), [adapters/agents/antigravity.env](../../../adapters/agents/antigravity.env) (`gemini-cli.env` đã xóa theo yêu cầu người duy trì ngày 2026-12-08)
-- [adapters/tests/adapter.test.sh](../../../adapters/tests/adapter.test.sh) (`2026-12-08` — chờ duyệt)
+- [adapters/tests/adapter.test.sh](../../../tests/adapters/adapter.test.sh) (`2026-12-08` — chờ duyệt)
 
 **Verify (mỗi agent):**
 - [ ] Agent có trạng thái theo D14: *supported*, *unsupported* (kèm bằng chứng và kiểm tra đối chứng đạt), hoặc *blocked/unverified*. Agent *blocked/unverified* thì phần này chưa xong. (**người duy trì chọn đi tiếp ngày 2026-12-08**, chưa chạy smoke test LLM cho 3 agent)
@@ -151,7 +151,7 @@ Chỉ bắt đầu sau khi cổng mở 4b đạt. Lặp lại quy trình của 4
 - `evals/<skill-name>/<YYYY-MM-DD>-<agent>.md` cho 2 skill đại diện.
 
 **Changes:**
-- [x] Chạy ca đã chọn của 2 skill đại diện trên mỗi agent, mức nhanh, theo [guide](../../guides/skill-evaluation.md). Ghi agent, phiên bản, model. (đã chạy PASS trên `Codex 0.173.0` và `Antigravity 1.5.25`: [sc-codex](../../../evals/skill-creator/2026-12-08-codex.md), [sc-agy](../../../evals/skill-creator/2026-12-08-antigravity.md), [mm-codex](../../../evals/memory-management/2026-12-08-codex.md), [mm-agy](../../../evals/memory-management/2026-12-08-antigravity.md); `Claude Code` hiện `blocked/unverified` do thiếu xác thực trong môi trường cô lập; `Gemini CLI` đã bỏ khỏi phạm vi hỗ trợ ngày 2026-12-08)
+- [x] Chạy ca đã chọn của 2 skill đại diện trên mỗi agent, mức nhanh, theo [guide](../../guides/skill-evaluation.md). Ghi agent, phiên bản, model. (đã chạy PASS trên `Codex 0.173.0` và `Antigravity 1.5.25`: [sc-codex](../../../evals/reports/meta/skill-creator/2026-12-08-codex.md), [sc-agy](../../../evals/reports/meta/skill-creator/2026-12-08-antigravity.md), [mm-codex](../../../evals/reports/meta/memory-management/2026-12-08-codex.md), [mm-agy](../../../evals/reports/meta/memory-management/2026-12-08-antigravity.md); `Claude Code` hiện `blocked/unverified` do thiếu xác thực trong môi trường cô lập; `Gemini CLI` đã bỏ khỏi phạm vi hỗ trợ ngày 2026-12-08)
 - [x] Cập nhật bảng tương thích bằng kết quả. (xem [cross-agent-compatibility.md](../../architecture/cross-agent-compatibility.md#2-bảng-tương-thích-d9-d14))
 
 **Verify (theo kết quả, không theo số báo cáo; D14):**

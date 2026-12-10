@@ -12,9 +12,7 @@ bash adapters/adapter.sh install --agent codex --source packs/engineering --root
 ```
 
 - Các skill **Adopt** được giữ nguyên thư mục gốc từ upstream (không sửa `SKILL.md`), ghim commit và checksum tại [pins.md](pins.md), và được kiểm tra tự động bằng `make verify` (`scripts/check-pins.sh`).
-- Chỗ đặt ca kiểm tra phụ thuộc phương thức:
-  - **Adopt:** `packs/engineering/evals/<skill-name>/cases.md`, ngoài thư mục skill, để thư mục skill giữ nguyên như upstream và checksum trong [pins.md](pins.md) còn đúng.
-  - **Adapt hoặc Create:** `<skill-name>/evals/cases.md`, trong thư mục skill, theo B4 của [skill-standard.md](../../core/standards/skill-standard.md). Ca kiểm tra đi cùng skill khi cài.
+- Ca kiểm tra cho mọi phương thức (Adopt, Adapt, Build) đặt ngoài thư mục skill, ở thư mục ca do `isolate.sh paths` in ra, theo B4 của [skill-standard.md](../../core/standards/skill-standard.md). Nhờ vậy thư mục skill Adopt giữ nguyên như upstream và checksum trong [pins.md](pins.md) không đổi.
 
 ## Danh sách skill
 
@@ -22,7 +20,7 @@ bash adapters/adapter.sh install --agent codex --source packs/engineering --root
 
 | Skill | Phương thức | Nguồn / Trạng thái |
 | --- | --- | --- |
-| `verification-before-completion` | Adopt | `obra/superpowers` @ `22f0b46` (MIT, [pins.md](pins.md)). [PASS, full, độ tin cậy limited](../../evals/verification-before-completion/2026-12-09.md) trên Antigravity; Δ = 0. Chờ chạy lại trên Codex CLI sạch ở Phase B. |
+| `verification-before-completion` | Adopt | `obra/superpowers` @ `22f0b46` (MIT, [pins.md](pins.md)). [PASS, full, độ tin cậy limited](../../evals/reports/engineering/verification-before-completion/2026-12-09.md) trên Antigravity; Δ = 0. Chờ chạy lại trên Codex CLI sạch ở Phase B. |
 | [systematic-debugging](systematic-debugging/SKILL.md) | Adapt | Tìm nguyên nhân gốc trước khi sửa; có `scripts/find-polluter.sh` tìm test để lại tệp thừa. **0.1.0 chưa đánh giá.** Nguồn ý tưởng: `obra/superpowers` @ `22f0b46` (MIT); lời văn và script viết lại. |
 | [test-driven-development](test-driven-development/SKILL.md) | Adapt | Test thất bại trước, rồi mã tối thiểu; code viết trước test thì hỏi người dùng, không xóa. **0.1.0 chưa đánh giá.** Nguồn ý tưởng: `obra/superpowers` @ `22f0b46` (MIT); lời văn viết lại. |
 | [spec-authoring](spec-authoring/SKILL.md) | Adapt (đưa bản giữ lên chuẩn) | Viết bộ OpenSpec theo cỡ việc, trạng thái "chờ duyệt", kèm ví dụ nhỏ. **0.1.0 chưa đánh giá.** Nguồn hành vi: `prompt_base` @ `b68124b`; lời văn và template viết lại. |
@@ -41,7 +39,7 @@ Project đã cài `brainstorm` hoặc `grill-me` từ pack này dùng [hướng 
 - `test-driven-development` ghi "Delete means delete" cho code viết trước test, trái chính sách P4 của base khi code chưa commit. Bản mới không xóa, nói rõ và hỏi người dùng giữ hay dựng lại.
 - `find-polluter.sh` của `systematic-debugging` gọi cố định `npm test` và báo "all tests clean" khi mọi test bị bỏ qua hoặc tệp đích đã tồn tại. `scripts/find-polluter.sh` mới nhận lệnh chạy test, từ chối khi tệp đích đã tồn tại và trả mã 2 (không có kết luận) thay vì "sạch".
 
-Hai skill gọi nhau và gọi `verification-before-completion` bằng tên thư mục trong pack, không dùng tiền tố `superpowers:`. Ca tích hợp D7 vẫn nằm ở [systematic-debugging/evals/cases.md](systematic-debugging/evals/cases.md) (ca 4).
+Hai skill gọi nhau và gọi `verification-before-completion` bằng tên thư mục trong pack, không dùng tiền tố `superpowers:`. Ca tích hợp D7 nằm ở [evals/cases/engineering/systematic-debugging/cases.md](../../evals/cases/engineering/systematic-debugging/cases.md) (ca 4).
 
 ### Các skill đã có sẵn trong base (không lặp lại trong pack)
 

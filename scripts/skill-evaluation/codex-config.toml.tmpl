@@ -1,0 +1,29 @@
+model = "@MODEL@"
+model_reasoning_effort = "@EFFORT@"
+approval_policy = "never"
+default_permissions = "eval"
+web_search = "disabled"
+
+[agents]
+default_subagent_model = "@MODEL@"
+default_subagent_reasoning_effort = "@EFFORT@"
+
+[features]
+skip_host_skill_discovery = true
+apps = false
+plugins = false
+
+[shell_environment_policy]
+inherit = "core"
+exclude = ["CODEX_API_KEY", "OPENAI_API_KEY"]
+
+[permissions.eval.filesystem]
+":root" = "read"
+"@RUN_DIR@/repo" = "write"
+"@RUN_DIR@/codex-home/auth.json" = "deny"
+"@RUN_DIR@/codex-home/skills/.system" = "deny"
+"@RUN_DIR@/out" = "deny"
+
+[permissions.eval.network]
+enabled = false
+@SKILLS_CONFIG@

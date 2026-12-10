@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Improve an existing agent skill based on evidence. Takes a failed evaluation or a concrete case where the skill did the wrong thing, traces each failure to the part of the skill that caused it, proposes a minimal fix tied to each failed criterion, applies it after approval, re-runs the test cases, and restores the previous version if anything that passed before now fails. Use when a skill failed its evaluation, keeps getting something wrong, triggers when it should not, or the user asks to fix, tune or improve a skill or its description based on a failure. Not for creating a skill or restructuring one to the standard (skill-creator).
 metadata:
-  version: "0.2.2"
+  version: "0.2.3"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -23,7 +23,7 @@ This skill asks the user at several points (commit first, apply the change, rest
 
 Accept one of these:
 
-- **A failed evaluation report**, usually in `evals/<skill-name>/`. Use its failed criteria.
+- **A failed evaluation report**, usually in the `reports dir` of the skill (`scripts/isolate.sh paths <skill-path>` of `skill-evaluator` prints it; if it is not available, ask the user). Use its failed criteria.
 - **A concrete case** where the skill did the wrong thing. If no test case catches it yet, write one in the skill's test case format, show it to the user, and wait for approval. Then run it on the current version: it must fail. If it passes, there is nothing to fix in the skill.
 
 If there is neither (for example "make this skill better"), do not edit by feel. Suggest running an evaluation first, or ask for a concrete example of the wrong behavior. Stop there.

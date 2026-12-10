@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- | --- |
 | A | Đặc tả Agent Skills ([`agentskills/agentskills`](https://github.com/agentskills/agentskills), `docs/`) | `83021e2` | Apache-2.0 | `specification.mdx` dòng 188–198; `skill-creation/best-practices.mdx` dòng 76–84 ("Design coherent units"); tìm "depend", "compose", "other skill" trong toàn bộ `docs/` | Phần còn lại của `best-practices.mdx` |
 | B | [`obra/superpowers`](https://github.com/obra/superpowers): `executing-plans`, `subagent-driven-development` | `22f0b46` | MIT | `executing-plans/SKILL.md` dòng 106–128 và mọi dòng có `superpowers:`; các dòng có `superpowers:` trong `subagent-driven-development/SKILL.md` | Phần còn lại của hai skill; script `sdd-workspace` |
-| C | [Ghi chú skill_engineering.md](notes/skill_engineering.md), mục 3.6 | | Tài liệu tham khảo | Toàn bộ mục 3.6 | Các nguồn mà ghi chú dẫn: **chưa kiểm tra** |
+| C | Ghi chú `skill_engineering.md` *(đã xóa vì trùng `project_intelligence.md`; bản gốc không còn trong lịch sử git)*, mục 3.6 | | Tài liệu tham khảo | Toàn bộ mục 3.6 | Các nguồn mà ghi chú dẫn: **chưa kiểm tra** |
 | D | Ba skill P0 và hai skill P1 của repo này | | | Cách chúng gọi nhau: `skill-creator` gọi `skill-discovery`; `skill-improvement` gọi `skill-evaluator` | |
 
 **Phát hiện chính:** đặc tả (A) **không có cơ chế khai báo phụ thuộc giữa các skill**. Dòng "Be self-contained or clearly document dependencies" chỉ nói về script. Vì vậy, mọi cách ghép skill hiện nay đều viết bằng câu chữ trong `SKILL.md`.

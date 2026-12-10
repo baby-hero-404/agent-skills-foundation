@@ -2,7 +2,7 @@
 name: skill-composition
 description: Combine existing agent skills into one workflow skill. Checks that each part exists and that the parts do not overlap or contradict, defines what each step hands to the next, decides what happens when a part is missing or a step fails, and writes a workflow SKILL.md that calls the other skills by name instead of copying them. Use when the user keeps running the same sequence of skills and wants it as one workflow, or asks to chain, combine, orchestrate or pipeline several skills.
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 
@@ -36,7 +36,7 @@ For each step, record:
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `<name>` | <what it does here> | <what it needs> | <path or section it produces> | <fallback, or stop> | <stop and report, or repeat once> |
 
-Fill every cell. The first step's input is the user's request: say what it must contain (for example "the workflow to capture, and where the skill should live"). An output is a concrete path or a named section, taken from the part's own `SKILL.md` where it says where it saves its result (for example `evals/<skill-name>/<YYYY-MM-DD>.md`), not a description such as "the report".
+Fill every cell. The first step's input is the user's request: say what it must contain (for example "the workflow to capture, and where the skill should live"). An output is a concrete path or a named section, taken from the part's own `SKILL.md` where it says where it saves its result (for example `<reports dir>/<YYYY-MM-DD>.md`), not a description such as "the report".
 
 Read each part's `SKILL.md` before listing it. A part may already call another part: for example a creation skill that runs a discovery skill in its own first step. Do not add a second step that repeats what a part already does.
 
@@ -68,7 +68,7 @@ Ask where it belongs: base, pack, or extension. A workflow that encodes one team
 - The `description` says what the whole workflow achieves and when to use it. It also says which single-step requests belong to the parts instead, so the workflow does not steal them.
 - Start `metadata.version` at `"0.1.0"`.
 
-Add `evals/cases.md` in the skill test case format, with at least:
+Add `<cases dir>/cases.md` (the `cases dir:` that `scripts/isolate.sh paths <skill-path>` of `skill-evaluator` prints for the new skill; if it is not available, ask the user where cases are kept) in the skill test case format, with at least:
 
 1. **End to end (should trigger):** the full sequence, with criteria for each hand-off.
 2. **One step only (should not trigger):** a request for just one part. The part, not the workflow, should handle it.
@@ -85,7 +85,7 @@ Run `skills-ref validate <workflow-path>` if it is available, and show its real 
 
 <the parts table from Step 2, every cell filled>
 
-**Files:** <path>/SKILL.md, <path>/evals/cases.md
+**Files:** <path>/SKILL.md, <cases dir>/cases.md
 **Validation:** <skills-ref output | not yet validated: `skills-ref` is not available>
 ```
 

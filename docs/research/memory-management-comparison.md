@@ -79,7 +79,7 @@ Các kết quả skills.sh khác chỉ xem tên, **chưa mở**: phần lớn l�
 
 > **Cập nhật 2026-12-08:** câu "Không thêm `scripts/`" ở trên không còn đúng. Theo tiêu chuẩn B7, các hàm shell trong `references/` đã được chuyển thành script. Người duy trì đã duyệt ngày 2026-12-08 ([memory-knowledge/tasks.md](../openspecs/memory-knowledge/tasks.md), mục "Giảm token: `scripts/store.sh`" và mục B7):
 >
-> - [`scripts/store.sh`](../../skills/memory-management/scripts/store.sh): bản gốc ở `memory-management`, chép giống hệt sang 7 skill Memory & Knowledge. Test ở [`evals/store.test.sh`](../../skills/memory-management/evals/store.test.sh).
+> - [`scripts/store.sh`](../../skills/memory-management/scripts/store.sh): bản gốc ở `memory-management`, chép giống hệt sang 7 skill Memory & Knowledge. Test ở [`evals/store.test.sh`](../../tests/skills/memory-management/store.test.sh).
 > - `scripts/git-read.sh`: bản sao của [bản gốc ở `project-analysis`](../../skills/project-analysis/scripts/git-read.sh).
 >
 > `store-core.md`, `store-write.md`, `store-evidence.md` và `git-reading.md` giờ mô tả lệnh nào cần chạy và mã thoát của nó, thay cho hàm để agent gõ lại.

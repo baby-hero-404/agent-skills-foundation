@@ -134,7 +134,7 @@ Làm ở bước chuẩn bị của giai đoạn A, trước skill mới đầu 
    - Viết ca nghiệm thu thành test tự động (thêm vào `adapters/tests/adapter.test.sh` hoặc một `*.test.sh` riêng mà `make verify` quét), dựng project tạm cho ba trường hợp: symlink, copy có sửa cục bộ, thêm một skill từ nguồn khác.
    - Điểm bắt đầu của ca là trạng thái **sau khi** Foundation đã cập nhật (symlink đã gãy), vì người dùng thường cập nhật trước khi đọc hướng dẫn. Quy trình chỉ chạy được trước khi cập nhật (ví dụ gỡ khi symlink còn hợp lệ) không đạt.
    - Tiêu chí đạt theo specs.md §2: bản sửa cục bộ còn nguyên từng byte (trong bản copy, hoặc ở bản sao lưu có in đường dẫn), không bị ghi đè dù có cảnh báo; `check` không có `FAIL`, `CONF`, `SYNC`; `EDIT` chỉ được có cho đúng tệp đã sửa. Test kiểm nội dung đầu ra của `check`, vì `EDIT` làm `check` trả mã 1.
-   - Quy trình dùng [công cụ chuyển dữ liệu một lần](../../../scripts/migrate-general-pack.py) từ checkout Foundation đã dùng để cài. Nó dùng khóa của manifest, nối lại symlink và giữ bản copy cũ tại đường dẫn sao lưu được in ra. [Ca D10](../../../scripts/migrate-general-pack.test.sh) kiểm ba trường hợp trên qua adapter và kiểm lại sau lần chạy thứ hai.
+   - Quy trình dùng [công cụ chuyển dữ liệu một lần](../../../scripts/migrate-general-pack.py) từ checkout Foundation đã dùng để cài. Nó dùng khóa của manifest, nối lại symlink và giữ bản copy cũ tại đường dẫn sao lưu được in ra. [Ca D10](../../../tests/scripts/migrate-general-pack.test.sh) kiểm ba trường hợp trên qua adapter và kiểm lại sau lần chạy thứ hai.
 7. Chạy `make verify` để kiểm cả ca D10.
 
 ## 7. Đánh giá (giai đoạn B)

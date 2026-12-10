@@ -1,2 +1,4 @@
 # Local tools installed for development (see core/standards/skill-standard.md, B6)
 .tools/
+# Temporary skill evaluation runs, traces, and smoke outputs (clean with: make eval-clean)
+.evals/

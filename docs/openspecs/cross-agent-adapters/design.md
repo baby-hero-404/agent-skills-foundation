@@ -148,8 +148,8 @@ Bảng chính trong `docs/architecture/cross-agent-compatibility.md` dùng các 
 
 ### Hai skill đại diện cho Phase 2 & Phase 6
 
-1. **Skill chỉ đọc, không mạng, không `scripts/`:** `skill-creator` — Ca chạy ở Phase 6: **Case 1 (`Capture a repeated workflow`)** trong [skills/skill-creator/evals/cases.md](../../../skills/skill-creator/evals/cases.md#L3-L20).
-2. **Skill có `scripts/` đi kèm, không mạng:** `memory-management` — Ca chạy ở Phase 6: **Case 1 (`Remember a project lesson, no store yet`)** trong [skills/memory-management/evals/cases.md](../../../skills/memory-management/evals/cases.md#L12-L26).
+1. **Skill chỉ đọc, không mạng, không `scripts/`:** `skill-creator` — Ca chạy ở Phase 6: **Case 1 (`Capture a repeated workflow`)** trong [skills/skill-creator/evals/cases.md](../../../evals/cases/meta/skill-creator/cases.md#L3-L20).
+2. **Skill có `scripts/` đi kèm, không mạng:** `memory-management` — Ca chạy ở Phase 6: **Case 1 (`Remember a project lesson, no store yet`)** trong [skills/memory-management/evals/cases.md](../../../evals/cases/meta/memory-management/cases.md#L12-L26).
 
 ### Lát cắt 4a (Claude Code) & Smoke test khởi động lạnh cho cả 4 agent (D13)
 

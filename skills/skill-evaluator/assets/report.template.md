@@ -1,7 +1,9 @@
 # Evaluation: <skill-name>
 
-- **Date:** <YYYY-MM-DD>
-- **Skill:** version <metadata.version>, commit <short hash>, uncommitted changes: <yes | no>
+- **Date:** <YYYY-MM-DDTHH:MM:SSZ>
+- **Skill:** `<namespace>/<skill-name>`, version `<metadata.version>`, commit `<short hash>`, uncommitted changes: <yes | no>
+- **Cases:** commit `<cases commit>`, tree `<cases tree id or "uncommitted">`
+- **Harness:** commit `<short hash of scripts/skill-evaluation/>`
 - **Agent:** <agent and model, or "not available">
 - **Mode:** <full | quick: failures only | quick: with skill only>. For a quick report: the previous report's path and commit, and the cases not run.
 - **Verdict:** <PASS | FAIL | INCOMPLETE; with ` (quick)` after it in quick mode>

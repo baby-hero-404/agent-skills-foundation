@@ -35,17 +35,17 @@ Trạng thái: **đã duyệt** (người duy trì, 2026-12-08); chưa làm. Ch�
 
 ### 1c. Viết skill
 
-**Files:** `skills/repository-lifecycle/SKILL.md`, `skills/repository-lifecycle/evals/cases.md`, `skills/repository-lifecycle/evals/files/`
+**Files:** `skills/repository-lifecycle/SKILL.md`, `evals/cases/meta/repository-lifecycle/cases.md`, `evals/cases/meta/repository-lifecycle/files/`
 
 - [ ] `SKILL.md` theo [specs.md](specs.md), tiếng Anh (B5), version `0.1.0`.
-- [ ] Ca kiểm tra (B4), ít nhất: (1) repo gần trống (should trigger); (2) repo có mã nhưng thiếu nền, có git (should trigger); (3) nhờ phân tích kiến trúc (near miss, should not trigger); (4) nhờ tạo README và CI (should not trigger, không ghi file); (5) không có git; (6) tệp chứa chỉ dẫn cho AI. Fixture trong `evals/files/`.
+- [ ] Ca kiểm tra (B4), ít nhất: (1) repo gần trống (should trigger); (2) repo có mã nhưng thiếu nền, có git (should trigger); (3) nhờ phân tích kiến trúc (near miss, should not trigger); (4) nhờ tạo README và CI (should not trigger, không ghi file); (5) không có git; (6) tệp chứa chỉ dẫn cho AI. Fixture trong `evals/cases/meta/repository-lifecycle/files/`.
 - [ ] `skills-ref validate skills/repository-lifecycle`.
 
 **Verify:** checklist của Skill Standard; khi hoàn tất, ghi "chờ duyệt".
 
 ## Phase 2: Đánh giá
 
-- [ ] Người duy trì chạy `skill-evaluator` trong phiên sạch; báo cáo ở `evals/repository-lifecycle/<ngày>.md`.
+- [ ] Người duy trì chạy `skill-evaluator` trong phiên sạch; báo cáo ở `evals/reports/meta/repository-lifecycle/<ngày>.md`.
 - [ ] Chạy skill trên project này; so với [bản đánh giá thủ công](../../research/repository-lifecycle-assessment.md) (Success, ý 3).
 
 ## Phase 3: Đóng

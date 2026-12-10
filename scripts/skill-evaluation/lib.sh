@@ -1,0 +1,64 @@
+# Shared by the scripts in this folder. Source it; it defines values and helpers and runs nothing.
+# Spec: AGENTS.md rule 9. Every path or command the evaluation guide used to spell out lives here or in a script
+# next to this file, so a layout change is a change to scripts (and their tests), never to the guide or to new reports.
+# The skill's own paths (skill id, cases directory, reports directory) come from `isolate.sh paths`, not from here.
+
+ASF_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ISOLATE="${ASF_ISOLATE:-$ASF_ROOT/skills/skill-evaluator/scripts/isolate.sh}"
+CODEX_CONFIG_TEMPLATE="$ASF_ROOT/scripts/skill-evaluation/codex-config.toml.tmpl"
+# Temporary evaluation artifacts, relative to the repository being evaluated (the current folder). Also read by the
+# Makefile (eval-clean, eval-smoke) and listed in .gitignore: keep this line as plain NAME=value for the Makefile's sed.
+EVAL_TMP_DIR=.evals
+EVAL_RUNS_DIR="$EVAL_TMP_DIR/runs"
+EVAL_SESSION_FILE="$EVAL_TMP_DIR/session.env"
+# aicli-run mounts only the workspace, at this path in the container. The with-skill arm of an aicli run therefore gets its
+# skill inside the workspace, in this folder (see prepare-turn.sh).
+AICLI_WORKSPACE_MOUNT=/workspace
+EVAL_SKILL_DIR=.eval-skill
+
+die() { echo "$*" >&2; exit 2; }
+
+# A new session file must be a *.env directly in the evaluation temp folder: that is the only place `finish-run.sh all`
+# looks, and a session elsewhere would keep its login folder (outside the repository) after "all evaluation artifacts removed".
+require_session_file_location() {
+  local rel="${1#"$PWD"/}"
+  rel="${rel#./}"
+  case "$rel" in
+    "$EVAL_TMP_DIR"/*.env) [[ "${rel#"$EVAL_TMP_DIR"/}" != */* ]] && return 0 ;;
+  esac
+  die "the session file must be a *.env file directly in $EVAL_TMP_DIR/ (got: $1)"
+}
+
+# Read KEY from a KEY=value file (last one wins); empty if missing. Values never contain a newline.
+kv_get() { sed -n "s/^$1=//p" "$2" 2>/dev/null | tail -n 1; }
+
+# Set KEY=value in a KEY=value file: replace the line if present, else append. Needs the file's folder to exist.
+kv_set() {
+  local key="$1" value="$2" file="$3" tmp
+  tmp="$(mktemp)" || return 1
+  { grep -v "^$key=" "$file" 2>/dev/null; printf '%s=%s\n' "$key" "$value"; } > "$tmp"
+  cat "$tmp" > "$file"; rm -f "$tmp"
+}
+
+# A `run` folder made by isolate.sh holds its marker; refuse any other folder before touching it.
+require_run_dir() { [ -f "$1/.isolate-run-dir" ] && [ -d "$1/repo" ] || die "not a run folder made by prepare-turn.sh: $1"; }
+
+# Make mktemp (and so isolate.sh run) create run folders under the evaluation temp folder.
+use_runs_tmpdir() { mkdir -p "$EVAL_RUNS_DIR" && TMPDIR="$(cd "$EVAL_RUNS_DIR" && pwd)" && export TMPDIR; }
+
+# Print harness_commit, harness_dirty (yes|no|unknown), and harness_sha256 over scripts/skill-evaluation/.
+harness_state() {
+  local dir="$ASF_ROOT/scripts/skill-evaluation" commit="" dirty="unknown" sha="unknown"
+  if git -C "$ASF_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+    commit="$(git -C "$ASF_ROOT" log -1 --format=%H -- scripts/skill-evaluation 2>/dev/null || true)"
+    if [ -n "$(git -C "$ASF_ROOT" status --porcelain --untracked-files=all -- scripts/skill-evaluation 2>/dev/null)" ]; then
+      dirty="yes"
+    else
+      dirty="no"
+    fi
+  fi
+  if [ -d "$dir" ]; then
+    sha="$( (cd "$dir" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum | cut -d' ' -f1 )"
+  fi
+  printf 'harness_commit=%s\nharness_dirty=%s\nharness_sha256=%s\n' "${commit:-unknown}" "$dirty" "${sha:-unknown}"
+}

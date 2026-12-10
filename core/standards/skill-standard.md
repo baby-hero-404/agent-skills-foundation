@@ -4,7 +4,7 @@
 | --- | --- |
 | Purpose | Supports [VISION](../../docs/VISION.md) section 2 (Layer 1, “standards for writing skills”), section 3 (`core/standards/skill-standard.md`), and section 5 (the success criterion “evolve with new Agent Skills standards”). |
 | Source | [Agent Skills Specification](https://agentskills.io/specification), accessed 2026-12-03 |
-| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09; the B3 exception for unchanged Adopt skills approved 2026-12-10) |
+| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09; the B3 exception for unchanged Adopt skills approved 2026-12-10; B4, B7, and B8 updates for evals relocation approved 2026-12-10) |
 
 The standard has two parts.
 
@@ -69,14 +69,15 @@ Move lengthy material into `references/`.
 | B1 | **Keep base skills free of personalization.** Personal preferences, preferred technology lists, individual conventions, and domain-specific knowledge belong in extensions. | “The base contains no personalization.” |
 | B2 | **Give each skill one job.** Its description must be clear enough for an agent to distinguish it from other skills in the same system. | Section 4 calls for detecting duplication through `skill-audit`. |
 | B3 | **Record the version in `metadata`.** Every skill must have a `metadata.version` field. For a skill adopted or adapted from a published skill, also record the source URL and commit in `metadata.origin` and retain the original `license`. **Exception (approved by the maintainer, 2026-12-10):** an Adopt skill kept byte-for-byte as published does not get these fields in `SKILL.md`, because editing the folder would break its checksum. Its row in the pack's `pins.md` (repository, commit, license, sha256) is the single source of truth for version, origin and license, and the pinned commit is its version. Any edit to the folder makes it an Adapt skill, which follows the rule above. | Section 5 calls for published skills to be replaceable and updatable. |
-| B4 | **Provide at least three test cases per skill**, in `evals/cases.md` inside the skill folder, in the [test case format](#b4-test-case-format). At least one case should trigger the skill and at least one should not. Every case has an initial state, a prompt and criteria for the expected output. | Layer 1 includes validation and evaluation. The core aim is to develop “high-quality skills.” |
+| B4 | **Provide at least three test cases per skill**, in `evals/cases/<namespace>/<skill-name>/cases.md` from the repository root, outside the skill folder, in the [test case format](#b4-test-case-format). At least one case should trigger the skill and at least one should not. Every case has an initial state, a prompt and criteria for the expected output. | Layer 1 includes validation and evaluation. The core aim is to develop “high-quality skills.” |
 | B5 | **Write skills in English.** This includes the frontmatter, the body of `SKILL.md`, and bundled resources. Foundation development documentation in `docs/` is written in Vietnamese. | Section 5 calls for reuse across users and agents. |
 | B6 | **Every skill must pass `skills-ref validate`**, the specification’s official validation tool. Before installing the tool, review its version, license, and source as you would for any dependency. Install it in an isolated environment. [skills-ref](https://github.com/agentskills/agentskills/tree/main/skills-ref) | Part A adopts the specification as the standard. The tool automates the conformance check. |
 | B7 | **Put deterministic steps in `scripts/`.** A step whose result must be exact (checksums, locks, parsing, pattern matching, writing several files in order) is a script in `scripts/`, run with one command. `SKILL.md` and `references/` say which command to run and what each exit status means; they hold no code for the agent to type again, and a code sample in Markdown is at most two lines. See [B7. Scripts](#b7-scripts). | Layer 1 aims at “high-quality skills”: an agent that retypes code from Markdown needs many more shell calls and tokens, skips steps, and can carry a hidden bug (2026-12-08 evaluation of the Memory & Knowledge skills). |
+| B8 | **Keep skill names unique within a repository, and keep the skill folder self-contained.** Two skills in one repository must not have the same `name`. A skill folder holds only `SKILL.md`, `references/`, `scripts/`, `assets/` and licence files, and no file in it refers to a path outside the folder. `make validate` checks both. | Layer 1 requires self-contained, reusable skills; adapters install skills flat by name into an agent's directory and refuse duplicate names. |
 
 ### B4. Test case format
 
-Fixture files for a case, if any, live in `evals/files/case-<N>/` inside the skill folder. `skill-evaluator` ships a copy of this format in `references/case-format.md`; if the two differ, this section wins.
+The cases and their fixture files live outside the skill folder, in `evals/cases/<namespace>/<skill-name>/` from the repository root. The namespace comes from the folder: `skills/<name>` is `meta`, `packs/<pack>/<name>` is `<pack>`, and a skill in an extension or example is named after that extension or example (for example the skill `handoff` in pack `general` has `evals/cases/general/handoff/`). Fixture files for a case, if any, live in `files/case-<N>/` next to `cases.md`. `skill-evaluator` ships a copy of this format in `references/case-format.md`; if the two differ, this section wins.
 
 ```markdown
 # Test Cases: <skill-name>
@@ -84,7 +85,7 @@ Fixture files for a case, if any, live in `evals/files/case-<N>/` inside the ski
 ## Case 1: <short name>
 
 - **Type:** should trigger | should not trigger
-- **Initial state:** <what exists before the run>. Optional fixture files in `evals/files/case-1/`.
+- **Initial state:** <what exists before the run>. Optional fixture files in `files/case-1/`.
 - **Prompt:**
   > <the user's message, verbatim>
 - **Answers:** <fixed replies to the questions the skill is expected to ask>. Any other question about the task: "Your choice."
@@ -102,9 +103,9 @@ Rules:
 - Should-not-trigger cases have criteria too, stating what must not happen. Example: “Does not create a `SKILL.md`.”
 - Every criterion can be checked by reading the output, the files, or the execution trace. A criterion about running something is checked against the command and its real output.
 
-**`evals/` is a Foundation extension of A1, not part of the specification.** The specification lists `scripts/`, `references/` and `assets/`; the test cases and fixtures live in `evals/` inside the skill folder because the cases must travel with the skill that they test. Two consequences: the adapter installs the whole skill folder, so `evals/` is installed with it, and an evaluation must keep it away from the run (`skill-evaluator` leaves `evals/` out of each run's copy, because it holds the criteria). If the specification later defines a place for evaluation files, move to it and update this section.
+**Test cases are a Foundation extension of A1, not part of the specification.** The specification lists `scripts/`, `references/` and `assets/`. The cases and fixtures are kept out of the skill folder, in `evals/cases/<namespace>/<skill-name>/`, so that the folder holds only what a user installs and reviews, and so that an installed copy never contains the criteria. A copy install and a symlink install of the same skill therefore show the same content. Cases that cover several skills together live in `evals/workflows/<name>/`. Saved reports live in `evals/reports/`, apart from the cases. A skill never depends at runtime on the cases, the tests or the development tooling of its repository; the evaluation and test infrastructure may depend on skills, not the reverse. The same layout applies to a skill in any repository, counted from that repository's root. If the specification later defines a place for evaluation files, move to it and update this section.
 
-Evaluation reports are not part of the skill. They are saved at `evals/<skill-name>/<YYYY-MM-DD>.md` from the repository root. If a report for that date already exists, add a short label after the date, such as `<YYYY-MM-DD>-rerun.md`. A report is never overwritten.
+Evaluation reports are not part of the skill. They are saved at `evals/reports/<namespace>/<skill-name>/<YYYY-MM-DD>.md` from the repository root. If a report for that date already exists, add a short label after the date, such as `<YYYY-MM-DD>-rerun.md`. A report is never overwritten. Moving saved reports to a new location when the layout changes is allowed; the content of a report is not edited.
 
 See the [skill evaluation guide](../../docs/guides/skill-evaluation.md) for preparing a baseline, running isolated comparisons, and recording evidence.
 
@@ -112,7 +113,7 @@ See the [skill evaluation guide](../../docs/guides/skill-evaluation.md) for prep
 
 - A script reads and writes only the paths it is given, never uses the network, and needs nothing beyond the tools it names at its top (for example bash, coreutils and git). Adding any other dependency follows the review in B6.
 - A script shared by several skills has one source copy; every other copy is identical, checked with `sha256sum`. The source skill says where the copies are.
-- Every script has tests of its success and failure paths, in `evals/` of the skill that holds the source copy, runnable with one command. They run in a temporary folder.
+- Every script has tests of its success and failure paths, in `tests/<path of the skill folder>/<script-name>.test.sh` (for example `tests/skills/skill-evaluator/isolate.test.sh`) of the skill that holds the source copy, runnable with one command. They run in a temporary folder and find the script from the repository root.
 - Templates of file formats (frontmatter, a table to fill in, a journal form) are not code and may be longer.
 - The skill says what to do when the script is missing or fails to run (report it and stop), and never asks the agent to redo the script's steps by hand.
 
@@ -127,7 +128,7 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 - [ ] All referenced files exist, and all references use relative paths and are only one level deep.
 - [ ] Base skills are free of personalization (B1).
 - [ ] The skill has `metadata.version`. Skills from external sources also have `metadata.origin` and `license` (B3). An Adopt skill kept unchanged instead has a row in `pins.md` (B3 exception).
-- [ ] `evals/cases.md` has at least three cases in the B4 format, including a should-trigger case and a near-miss should-not-trigger case.
+- [ ] `evals/cases/<namespace>/<skill-name>/cases.md` has at least three cases in the B4 format, including a should-trigger case and a near-miss should-not-trigger case.
 - [ ] The skill is written in English (B5).
 - [ ] `skills-ref validate <skill-directory>` runs without errors (B6).
 - [ ] Deterministic steps are scripts in `scripts/`, with tests; no code block in `SKILL.md` or `references/` longer than two lines for the agent to retype; shared copies are identical (B7).

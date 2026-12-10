@@ -14,6 +14,7 @@ Tài liệu gốc: [docs/VISION.md](docs/VISION.md). Đọc nó trước khi là
 6. **Chỉ tạo khi cần.** Chỉ tạo thư mục khi có nội dung thực sự cần quản lý (VISION mục 3).
 7. **Một agent tại một thời điểm.** Không chạy song song nhiều agent trên repository này. Không xóa lịch sử git, không `reset --hard`, không `push --force`.
 8. **Không tự ý commit.** Agent chỉ chạy `git commit` khi người duy trì yêu cầu rõ trong lượt đó, và chỉ commit đúng phần được yêu cầu. Lần duyệt một bước không phải là yêu cầu commit. Không `git push` khi chưa được yêu cầu.
+9. **Một nguồn cho mỗi đường dẫn và lệnh.** Đường dẫn có thể đổi (thư mục ca, báo cáo, thư mục chạy, thư mục tạm) và chuỗi lệnh lặp lại chỉ được khai báo trong script (`skills/skill-evaluator/scripts/isolate.sh paths`, `scripts/skill-evaluation/lib.sh` và các script cạnh nó). Tài liệu hướng dẫn và báo cáo **mới** chỉ gọi script hoặc dùng giá trị script in ra (`report-header.sh` in đường dẫn và đầu báo cáo); không chép đường dẫn hay chuỗi lệnh nhiều dòng vào Markdown. Khi đường dẫn đổi, sửa script và test của nó là đủ, không phải sửa tài liệu. Script mới có test thành công và thất bại; `tests/scripts/skill-evaluation/guide-paths.test.sh` canh quy tắc này cho guide đánh giá. Báo cáo đã lưu giữ nguyên nội dung.
 
 Tài liệu viết bằng tiếng Việt. Thuật ngữ kỹ thuật giữ tiếng Anh. Các tệp trong `docs/research/notes/` chỉ là tài liệu tham khảo, không phải quyết định.
 

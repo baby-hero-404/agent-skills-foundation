@@ -28,13 +28,24 @@ def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
 
 
-def tree_hashes(root_dir: Path) -> dict[str, str]:
+def is_non_skill_path(rel: str) -> bool:
+    """The one rule for what a copy leaves out of a source skill folder (B8). `rel` is relative to the skill folder.
+
+    evals/ and tests/ are excluded only at the root of the skill: a folder named tests/ deeper down (assets/tests/) is skill content.
+    Python bytecode is excluded at every level.
+    """
+    parts = rel.split("/")
+    return parts[0] in {"evals", "tests"} or "__pycache__" in parts or rel.endswith(".pyc")
+
+
+def tree_hashes(root_dir: Path, *, exclude_non_skill: bool = False) -> dict[str, str]:
     out: dict[str, str] = {}
     for p in sorted(root_dir.rglob("*")):
         if p.is_symlink() or not p.is_file():
             continue
         rel = p.relative_to(root_dir).as_posix()
-        if rel == "evals" or rel.startswith("evals/"):
+        # Only when reading a source skill folder: a copy already left these out (copy_skill_tree uses the same rule).
+        if exclude_non_skill and is_non_skill_path(rel):
             continue
         out[rel] = sha256_file(p)
     return out
@@ -252,7 +263,13 @@ def copy_skill_tree(src: Path, dest: Path) -> dict[str, str]:
     if dest.exists():
         shutil.rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("evals", "__pycache__", "*.pyc"))
+    # Skill folders in Foundation exclude evals/ and tests/ (B8); keep ignoring them for external/legacy sources.
+    def ignore(directory: str, names: list[str]) -> list[str]:
+        rel_dir = Path(directory).relative_to(src).as_posix()
+        prefix = "" if rel_dir == "." else f"{rel_dir}/"
+        return [n for n in names if is_non_skill_path(prefix + n)]
+
+    shutil.copytree(src, dest, ignore=ignore)
     return tree_hashes(dest)
 
 
@@ -309,7 +326,7 @@ def plan_install(args: argparse.Namespace) -> tuple[list[dict], list[str], list[
                     "rel": rel_dest, "op": "adopt_user", "kind": "symlink",
                     "target": real_skill, "source_dir": real_skill, "owner": "user",
                 })
-            elif args.mode == "copy" and dest.is_dir() and not dest.is_symlink() and tree_hashes(dest) == tree_hashes(Path(real_skill)):
+            elif args.mode == "copy" and dest.is_dir() and not dest.is_symlink() and tree_hashes(dest) == tree_hashes(Path(real_skill), exclude_non_skill=True):
                 actions.append({
                     "rel": rel_dest, "op": "adopt_user", "kind": "dir_copy",
                     "target": None, "source_dir": real_skill, "owner": "user",
@@ -436,7 +453,7 @@ def cmd_install(args: argparse.Namespace) -> int:
 
 
 def three_way_diff(src_dir: Path, copy_dir: Path, snap: dict[str, str]) -> dict[str, list[str]]:
-    src_map = tree_hashes(src_dir)
+    src_map = tree_hashes(src_dir, exclude_non_skill=True)
     copy_map = tree_hashes(copy_dir)
     all_files = sorted(set(src_map) | set(copy_map) | set(snap))
     result: dict[str, list[str]] = {"sync": [], "keep_local": [], "conflict": []}

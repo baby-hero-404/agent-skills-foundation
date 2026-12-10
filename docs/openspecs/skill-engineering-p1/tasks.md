@@ -21,7 +21,7 @@ Ngày 2026-12-04, người duy trì cho phép viết skill trước, khi các b�
 **Changes:**
 - [x] Đọc `improve_description.py` và `run_loop.py` trong `skill-creator` của `anthropics/skills`. Ở P0 hai file này còn ghi "chưa kiểm tra". Đã đọc ở commit `6e83444`.
 - [x] Đọc `writing-skills` của `obra/superpowers` (áp dụng TDD cho việc viết skill).
-- [x] Đối chiếu phần 3.5 của [ghi chú skill_engineering.md](../../research/notes/skill_engineering.md) và phần "Measure Before You Manage" của [ghi chú 2026](../../research/notes/context-skill-lifecycle-2026.md).
+- [x] Đối chiếu phần 3.5 của ghi chú `skill_engineering.md` *(đã xóa vì trùng `project_intelligence.md`; bản gốc không còn trong lịch sử git)* và phần "Measure Before You Manage" của [ghi chú 2026](../../research/notes/context-skill-lifecycle-2026.md).
 - [x] Ghi bảng lấy gì, bỏ gì. Trả lời D7: có đưa vòng tối ưu description thống kê vào v0.1 hay không. Kết quả: không (người duy trì duyệt ngày 2026-12-04).
 
 **Verify:**

@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds test cases; and validates the result. Use when the user wants to make, write, scaffold or restructure a skill or SKILL.md to bring it up to the standard, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill". Not for fixing a skill that failed an evaluation or got a case wrong (skill-improvement).
 metadata:
-  version: "0.3.7"
+  version: "0.0.2"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -74,11 +74,11 @@ Either way, follow [the writing guide](references/writing-guide.md). The essenti
 
 ## Step 4: Add test cases
 
-Make sure `evals/cases.md` inside the skill folder has at least three cases. For a new skill, create the file. For an existing skill, add to or update the existing file, and do not remove existing cases without asking. Follow the format of [this skill's own cases](evals/cases.md):
+Make sure `<cases dir>/cases.md` (`<cases dir>` and `<reports dir>` are the `cases dir:` and `reports dir:` lines printed by `scripts/isolate.sh paths <skill-path>` of `skill-evaluator`; that script is the only place that defines them. If it is not available, ask the user where cases and reports are kept) has at least three cases. For a new skill, create the file. For an existing skill, add to or update the existing file, and do not remove existing cases without asking. Follow the format of this skill's own cases (the `cases.md` of `skill-creator` itself):
 
 - **Types:** at least one **should trigger** case, a realistic request written the way a user would actually phrase it, and at least one **should not trigger** case. The latter is a *near miss*: a request that shares words or topics with the skill but needs something else. An obviously unrelated request tests nothing.
 - **Every case has:**
-  - **Initial state:** everything that exists before the run. Put fixture files in `evals/files/case-<N>/`. A run starts from these files only, so if the case needs a project file, such as its `AGENTS.md`, name it.
+  - **Initial state:** everything that exists before the run. Put fixture files in `files/case-<N>/` next to `cases.md`. A run starts from these files only, so if the case needs a project file, such as its `AGENTS.md`, name it.
   - **Prompt:** the user's message, verbatim.
   - **Criteria:** a checklist of what a good result contains. Every item must pass, and another person must be able to check it from the output, the files, or the commands that were run. Should-not-trigger cases state what must not happen.
 - **Answers:** add these when the skill asks the user something. Give a fixed reply to each expected question, so that every run gets the same replies.
@@ -102,9 +102,9 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 - [ ] `metadata.version` is set. In Extend mode, it is higher than before your edit: compare with `git diff` or the version you read in Step 1.
 - [ ] `metadata.origin` and `license` are set if the skill is derived.
 - [ ] `SKILL.md` is under 500 lines, and every linked file exists.
-- [ ] Every script follows standard B7: no network, reads and writes only the paths it is given, tests for success and failure in `evals/`, and the instructions say to stop if it cannot run.
+- [ ] Every script follows standard B7: no network, reads and writes only the paths it is given, tests for success and failure in `tests/<path of the skill folder>/`, and the instructions say to stop if it cannot run.
 - [ ] No personal preferences or domain knowledge in a base skill.
-- [ ] `evals/cases.md` has at least three cases in the Step 4 format, including a near miss.
+- [ ] `<cases dir>/cases.md` has at least three cases in the Step 4 format, including a near miss.
 - [ ] Everything is in English.
 
 ## Step 6: Review with the user

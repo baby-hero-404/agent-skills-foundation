@@ -2,7 +2,7 @@
 name: skill-audit
 description: Audit a library of agent skills for overlap, contradictions and staleness. Finds skills that would compete for the same requests, instructions that contradict each other, duplicate names, broken links, missing or outdated evaluations, and skills whose published source has moved on, each with evidence and a recommendation. Read-only, so it never edits, merges or deletes a skill. Use when the user wants to review, clean up or check their skills, asks which skills overlap, conflict or are out of date, or has many skills and wants to know which to keep.
 metadata:
-  version: "0.1.8"
+  version: "0.1.9"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -22,16 +22,16 @@ Keep a skill library small and trustworthy: every skill does one job, no two ski
 
 List the skills in scope: the folder the user names, or every skill folder in the repository. For each skill, record:
 
-- `name`, `description`, `metadata.version`, `metadata.origin`, and its path;
-- whether `evals/cases.md` exists;
+- `name`, `description`, `metadata.version`, `metadata.origin`, and its path (deriving `<namespace>` from its folder: `meta` for `skills/<name>`, `<pack>` for `packs/<pack>/<name>`, or the extension/example folder name);
+- whether `<cases dir>/cases.md` exists (`<cases dir>` and `<reports dir>` are the `cases dir:` and `reports dir:` lines printed by `scripts/isolate.sh paths <skill-path>` of `skill-evaluator`; that script is the only place that defines them. If it is not available, ask the user where cases and reports are kept);
 - the date of its last change (`git log -1 --format=%cs -- <skill-path>`, or "not committed");
-- the date of its latest evaluation report (`evals/<skill-name>/<YYYY-MM-DD>.md`, sometimes with a label after the date, such as `<YYYY-MM-DD>-rerun.md`), or "none";
+- the date of its latest evaluation report (`<reports dir>/<YYYY-MM-DD>.md`, sometimes with a label after the date, such as `<YYYY-MM-DD>-rerun.md`), or "none";
 - the `metadata.version` that report evaluated, if it records one.
 
 ## Step 2: Find overlap
 
 - **Same name:** two folders with the same `name`. An agent can load only one of them, and installing one can overwrite the other.
-- **Competing descriptions:** for each should-trigger prompt in a skill's `evals/cases.md`, read every other skill's `description` and ask whether it also claims that prompt. If it does, the two skills overlap, and that prompt is the evidence. Quote the prompt verbatim in the report: the user checks the finding by reading the exact request both skills would claim.
+- **Competing descriptions:** for each should-trigger prompt in a skill's `<cases dir>/cases.md`, read every other skill's `description` and ask whether it also claims that prompt. If it does, the two skills overlap, and that prompt is the evidence. Quote the prompt verbatim in the report: the user checks the finding by reading the exact request both skills would claim.
 - **Skills without test cases:** compare their descriptions directly. Report the missing test cases as a finding, and write in that finding that the overlap check for this skill is limited, because there were no prompts to check against.
 
 Shared keywords alone are only a hint. Agents choose a skill by what its description means, so report an overlap only with a prompt both skills would claim. When both descriptions name the same kind of request (both say "review a pull request", for example), the overlap is certain, not possible: write the row as in the Output, with `Both claim: "<prompt>"`.
@@ -53,7 +53,7 @@ Report only signals you can check:
 | --- | --- |
 | Frontmatter is invalid | Run `skills-ref validate <skill-path>` if it is available; otherwise check by hand and say so |
 | A relative link points to a missing file | Open every relative link in the skill's files |
-| No test cases | `evals/cases.md` is missing |
+| No test cases | `<cases dir>/cases.md` is missing |
 | No evaluation, or the evaluation is older than the last change | Compare the version the report evaluated with the current `metadata.version`: a different version means outdated, even when both fall on the same date. Fall back to dates only when the report records no version; if the evaluated snapshot cannot be determined, say "not verified", never "still valid" |
 | Description or body over the size budget (skill-standard A3) | Run `bash scripts/size.sh <skills folder>` (path inside this skill). Exit 0: all within budget. Exit 1: report each row whose status starts with `over` or `unreadable`, with its numbers. The total line is what every session keeps in context. If the script is missing or exits 64, report that and skip this signal; do not count by hand |
 | The published source has newer commits | See below |
@@ -94,7 +94,7 @@ Do not edit, move, merge or delete anything. Show the report; save it to a file 
 | --- | --- | --- | --- | --- |
 | 1 | <a>, <b> | Overlap | Both claim: "<prompt from a's cases, verbatim>" | Sharpen descriptions |
 | 2 | <a>, <b> | Contradiction | `<a path>:<line>`: "<line, verbatim>" vs `<b path>:<line>`: "<line, verbatim>" | Decide with the user |
-| 3 | <c> | No test cases; overlap check limited | `<c path>/evals/cases.md` missing | Add cases |
+| 3 | <c> | No test cases; overlap check limited | `<cases dir>/cases.md` of `<c>` missing | Add cases |
 
 **No findings for:** <skills with nothing to report>
 ```

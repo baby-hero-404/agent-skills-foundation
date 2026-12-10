@@ -19,7 +19,7 @@
 | F | `build-skill` của `prompt_base` (`global_workflows/build-skill.md`) | `e00a031` (bản clone trên máy; bản clone này không có commit `6e2c070` mà bước 6a dùng) | Của người duy trì | Phase 2, dòng 30–44: xếp nguồn theo tầng | |
 | G | Chuẩn well-known discovery của agentskills.io (`/.well-known/agent-skills/index.json`, schema 0.2.0) | | | Chỉ biết qua các dòng tham chiếu trong `wellknown.ts` (A) | **Chưa kiểm tra**: host `schemas.agentskills.io` không phân giải được ngày 2026-12-04 |
 
-Ghi chú [skill_engineering.md](notes/skill_engineering.md) đề xuất vector search và MCP Registry. Đề xuất này đã được đưa vào Non-goals của proposal, nên không xét lại ở đây.
+Ghi chú `skill_engineering.md` *(đã xóa vì trùng `project_intelligence.md`; bản gốc không còn trong lịch sử git)* đề xuất vector search và MCP Registry. Đề xuất này đã được đưa vào Non-goals của proposal, nên không xét lại ở đây.
 
 ## Có published skill nào làm được việc này không?
 
@@ -95,7 +95,7 @@ Ngày 2026-12-04, người duy trì đồng ý cả bốn đề xuất. Các m�
 
 **Không cần script.** Mỗi lần tìm chỉ gồm vài lệnh `git` và `curl` chuẩn, agent tự làm chính xác được. Xem lại khi danh sách nguồn đã duyệt lớn tới mức việc clone từng repo trở nên chậm. Khi đó có thể cân nhắc chuẩn well-known discovery (G), sau khi đã kiểm tra được nó.
 
-> **Cập nhật 2026-12-08:** câu "Không cần script" ở trên không còn đúng. Theo tiêu chuẩn B7, phần đọc bản clone đã được chuyển sang [`scripts/repo-skills.sh`](../../skills/skill-discovery/scripts/repo-skills.sh). Script này in commit và danh sách `SKILL.md`, bỏ qua `evals/files/`, và có test [`evals/repo-skills.test.sh`](../../skills/skill-discovery/evals/repo-skills.test.sh). Người duy trì đã duyệt ngày 2026-12-08 ([project-intelligence/tasks.md](../openspecs/project-intelligence/tasks.md), mục B7). `git clone` và `curl` vẫn nằm trong Markdown, vì B7 cấm script dùng mạng.
+> **Cập nhật 2026-12-08:** câu "Không cần script" ở trên không còn đúng. Theo tiêu chuẩn B7, phần đọc bản clone đã được chuyển sang [`scripts/repo-skills.sh`](../../skills/skill-discovery/scripts/repo-skills.sh). Script này in commit và danh sách `SKILL.md`, bỏ qua `evals/files/`, và có test [`evals/repo-skills.test.sh`](../../tests/skills/skill-discovery/repo-skills.test.sh). Người duy trì đã duyệt ngày 2026-12-08 ([project-intelligence/tasks.md](../openspecs/project-intelligence/tasks.md), mục B7). `git clone` và `curl` vẫn nằm trong Markdown, vì B7 cấm script dùng mạng.
 
 ## Tệp hiện có (2026-12-08)
 

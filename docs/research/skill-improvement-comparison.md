@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- | --- |
 | A | `skill-creator` của [`anthropics/skills`](https://github.com/anthropics/skills) | `6e83444` | Apache-2.0 | `SKILL.md` dòng 292–406 (Improving the skill, Blind comparison, Description Optimization); `scripts/run_loop.py` dòng 1–60 và logic chia train/test; `scripts/improve_description.py` dòng 1–132 (cách dựng prompt) | `agents/comparator.md`, `agents/analyzer.md`; phần còn lại của `run_loop.py` |
 | B | `writing-skills` của [`obra/superpowers`](https://github.com/obra/superpowers) | `22f0b46` | MIT | `SKILL.md` dòng 30–46 (TDD Mapping), 163–312 (Iron Law, kiểm thử theo loại skill, Match the Form to the Failure, RED-GREEN-REFACTOR, micro-test) | `references/bulletproofing.md`, `references/testing-skills-with-subagents.md` |
-| C | [Ghi chú skill_engineering.md](notes/skill_engineering.md), mục 3.5 | | Tài liệu tham khảo | Toàn bộ mục 3.5 | Các nguồn mà ghi chú dẫn: **chưa kiểm tra** |
+| C | Ghi chú `skill_engineering.md` *(đã xóa vì trùng `project_intelligence.md`; bản gốc không còn trong lịch sử git)*, mục 3.5 | | Tài liệu tham khảo | Toàn bộ mục 3.5 | Các nguồn mà ghi chú dẫn: **chưa kiểm tra** |
 
 ## Lấy gì, bỏ gì
 

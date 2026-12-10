@@ -35,7 +35,7 @@ my-extension/
 ├── knowledge/         # a knowledge store (knowledge-standard)
 ├── preferences/       # options for the Configure method
 ├── memory/            # a memory store (memory-standard)
-└── evals/             # evaluation reports
+└── evals/             # cases/<ns>/<skill>/, workflows/, reports/
 ```
 
 `README.md` and one folder with content are all that is required; do not create empty folders. Each part follows a standard from [`core/standards/`](../core/standards/). There is no separate standard for extensions.
@@ -43,7 +43,7 @@ my-extension/
 ## 3. Create one
 
 1. Make a folder outside this repository and add a `README.md` with its purpose and version.
-2. Write each skill in `skills/<name>/SKILL.md`, with `evals/cases.md` next to it (use `skill-creator`).
+2. Write each skill in `skills/<name>/SKILL.md`, with test cases outside the skill folder (use `skill-creator`; the cases folder is the one `isolate.sh paths` prints).
 3. Check it: `skills-ref validate <skill folder>`. Setup is in [Using skills-ref](../core/standards/skill-standard.md#using-skills-ref).
 
 ## 4. Install the skills

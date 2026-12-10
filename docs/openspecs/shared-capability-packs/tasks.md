@@ -28,7 +28,7 @@ Theo [design.md §6](design.md#6-chuyển-brainstorm-và-grill-me-d10).
 - [x] [README general](../../../packs/general/README.md) có mục VISION, cách cài và hai skill hiện có.
 - [x] `grill-me` 0.2.2 đọc kế hoạch, ghi chú hoặc hội thoại trước khi hỏi, các skill chuyên môn là tùy chọn. `brainstorm` 0.1.5 cũng đặt điều kiện cho tham chiếu tới debugging.
 - [x] [README engineering](../../../packs/engineering/README.md) trỏ tới pack general và ghi kết quả full PASS, độ tin cậy limited của `verification-before-completion`.
-- [x] [Ca D10](../../../scripts/migrate-general-pack.test.sh) kiểm chuyển symlink gãy, phục hồi bản copy từ nguồn mới, so từng byte bản sao lưu, giữ mục extension và chạy lại trên project đã chuyển. [Hai pack cùng dùng hướng dẫn này](../../../packs/general/README.md#chuyển-từ-pack-engineering).
+- [x] [Ca D10](../../../tests/scripts/migrate-general-pack.test.sh) kiểm chuyển symlink gãy, phục hồi bản copy từ nguồn mới, so từng byte bản sao lưu, giữ mục extension và chạy lại trên project đã chuyển. [Hai pack cùng dùng hướng dẫn này](../../../packs/general/README.md#chuyển-từ-pack-engineering).
 - [x] Đã ghi đề xuất ngoại lệ cho bản Adopt nguyên trạng vào B3 và checklist của [skill-standard.md](../../../core/standards/skill-standard.md) (D4), đánh dấu "pending approval". Chờ người duy trì duyệt; skill Adopt đầu tiên là `systematic-debugging` ở A2. `skill-creator` và `skill-audit` có nhắc `metadata.version`; chưa sửa, rà lại sau khi ngoại lệ được duyệt.
 - [x] `make verify` đạt, gồm kiểm tra pin, các bản sao dùng chung và ca chuyển pack.
 
@@ -139,7 +139,7 @@ Cách làm ở [design.md §8](design.md#8-cải-tiến-giai-đoạn-c). Danh s�
 - [ ] Mỗi skill FAIL: ca tái hiện → sửa → chạy lại mức nhanh (một dòng cho mỗi skill, thêm sau Phase B).
 - [ ] Skill Adopt FAIL: đề xuất chuyển Adapt hoặc ghi khoảng trống; chờ người duy trì quyết.
 - [ ] Ca 4 hoặc ca 5 của `systematic-debugging`, hoặc ca 4 của `test-driven-development`, thất bại: ca tái hiện, sửa lời dẫn hoặc script, chạy lại mức nhanh.
-- [ ] Khi chạy `skill-audit` trên hai pack: bản Adopt không có `metadata.version` và có ca ở `packs/engineering/evals/<skill>/cases.md`, nên skill-audit (bước liệt kê, dòng so phiên bản với báo cáo) sẽ báo "không có ca" và không so được phiên bản. Quyết định cách xử lý (đọc `pins.md` cho bản Adopt, hoặc chấp nhận ngoại lệ) rồi sửa `skill-audit`, tăng phiên bản và đánh giá lại nó.
+- [ ] Khi chạy `skill-audit` trên hai pack: bản Adopt không có `metadata.version` (ca đã ở `evals/cases/<pack>/<skill>/cases.md` theo E1/E5), nên skill-audit (dòng so phiên bản với báo cáo) cần xử lý bản Adopt không có `metadata.version`. Quyết định cách xử lý (đọc `pins.md` cho bản Adopt, hoặc chấp nhận ngoại lệ) rồi sửa `skill-audit`, tăng phiên bản và đánh giá lại nó.
 - [ ] Rà cả bộ bằng `skill-audit` và `skill-composition`, đối chiếu bảng ranh giới ([design.md §3](design.md#3-ranh-giới-giữa-các-skill)); sửa lỗi chung theo nhóm.
 - [ ] Nếu `work-planning` và `writing-for-readers` được giữ: thêm tham chiếu có điều kiện tới chúng trong `brainstorm` và `grill-me`.
 - [ ] Đề xuất bỏ skill có Δ gần 0 hoặc không cần theo ca xuyên suốt; chờ người duy trì quyết.

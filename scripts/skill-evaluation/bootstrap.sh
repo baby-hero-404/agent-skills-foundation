@@ -102,8 +102,11 @@ else run env "AICLI_TOOLS_ROOT=$tools_root" "$bin/aicli-tools" --image "$base_im
 if [ "$force" = 0 ] && docker image inspect "$eval_image" >/dev/null 2>&1; then say "evaluation image exists: $eval_image"
 else run bash "$HERE/build-image.sh" "$validator" "$eval_image" "$base_image"; fi
 
+eval_tmp="$(sed -n 's/^EVAL_TMP_DIR=//p' "$HERE/lib.sh")"   # the temp folder is named once, in lib.sh
 say "ready. Offline smoke test, then --live (see the guide, appendix A.2):"
 cat <<EOT
-  bash scripts/skill-evaluation/smoke.sh --out "\$HOME/smoke-1" --image $eval_image --aicli-run $bin/aicli-run
+  make eval-smoke IMAGE=$eval_image
+  bash scripts/skill-evaluation/smoke.sh --out $eval_tmp/smoke --image $eval_image --aicli-run $bin/aicli-run --live --model <model> --effort <effort>
   bash scripts/skill-evaluation/run-turn.sh --image $eval_image --aicli-run $bin/aicli-run --tools-root $tools_root ...
+  make eval-clean   # clean $eval_tmp/ and prune leftover worktrees when finished
 EOT

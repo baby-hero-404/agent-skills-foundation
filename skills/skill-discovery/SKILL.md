@@ -25,7 +25,7 @@ Search terms sent to an outside index leave the machine. Use generic terms. If t
 
 ## Step 2: Search this machine
 
-List the skill folders in the repository with a command, for example `find . -name SKILL.md -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/evals/files/*'`; folders under `evals/files/` are test fixtures, not published skills. Then add the skills the agent has already loaded. These are two different lists: the skills you know from your own setup are not the repository's skills, and a skill that exists only in the repository is the one most likely to be missed. Read only the frontmatter (`name`, `description`) of each, and shortlist the ones that might fit.
+List the skill folders in the repository with a command, for example `find . -name SKILL.md -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path './evals/*' -not -path '*/evals/files/*'`; folders under `evals/` (including legacy `*/evals/files/` in third-party clones) are test fixtures, not published skills. Then add the skills the agent has already loaded. These are two different lists: the skills you know from your own setup are not the repository's skills, and a skill that exists only in the repository is the one most likely to be missed. Read only the frontmatter (`name`, `description`) of each, and shortlist the ones that might fit.
 
 ## Step 3: Search the approved sources
 

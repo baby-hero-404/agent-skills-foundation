@@ -18,11 +18,13 @@ Check the tools first: `bash <this skill's folder>/scripts/isolate.sh preflight`
 
 Run these from the root of the repository that holds the skill. `<this skill's folder>` is where this skill is installed (the folder that holds its `SKILL.md`), not a path inside the run copy. `<skill-path>` is the skill folder relative to that root, for example `skills/my-skill`.
 
+To get a skill's id, cases directory and reports directory without a baseline, run `bash <this skill's folder>/scripts/isolate.sh paths <skill-path>`. These paths are defined only there; do not type them into a report or a guide. Then:
+
 ```bash
 bash <this skill's folder>/scripts/isolate.sh baseline <skill-path>
 ```
 
-It prints the commit (record it in the report), `uncommitted changes: yes|no` for the skill, and the snapshot file path.
+It prints the commit, `uncommitted changes: yes|no` for the skill, the `skill id`, the `cases dir`, `cases commit`, `cases tree` (git tree ID or `uncommitted`), and the snapshot file path. Record the commit, skill ID, cases commit, and cases tree ID in the report.
 
 Note the snapshot path: shell variables may not survive between commands in some agents.
 
@@ -32,9 +34,9 @@ If the script is missing or fails to run, report it and stop; do not redo its st
 
 ## For each run
 
-Build the run's copy from the case's `Initial state`. The copy holds exactly what the initial state names, and nothing else. For an adopted pack skill without its own `evals/` folder (such as `packs/engineering/<skill-name>`), `isolate.sh` resolves fixtures from `packs/<pack>/evals/<skill-name>/files/case-<N>/`. A pack skill is told apart from its upstream folder by `cases.md`: an upstream `evals/` folder without `cases.md` does not count. In `project` and `plain` runs the script also removes `packs/<pack>/evals/<skill-name>/` from the copy, because it holds the criteria.
+Build the run's copy from the case's `Initial state`. The copy holds exactly what the initial state names, and nothing else. `isolate.sh` resolves the skill's cases directory itself (`isolate.sh paths <skill-path>` prints it). In `project` and `plain` runs, the script removes the skill folder and the host repository's `evals/` folder from the copy before adding any fixture files, so the run cannot read criteria or reports while any fixtures the case itself provides remain intact.
 
-**The initial state is a set of fixture files** (for example "a git repository with the fixture files from `evals/files/case-2/`"), or names no project: make a new repository that holds only those files.
+**The initial state is a set of fixture files** (for example "a git repository with the fixture files from `files/case-2/`"), or names no project: make a new repository that holds only those files.
 
 ```bash
 bash <this skill's folder>/scripts/isolate.sh run <skill-path> case-<N> fixture [with]
@@ -52,9 +54,9 @@ bash <this skill's folder>/scripts/isolate.sh run <skill-path> case-<N> project 
 
 The script makes a detached worktree (no branch, so git history is untouched), removes the committed copy of the skill, and adds the fixture files.
 
-**With-skill runs only:** copy the working-tree version of the skill next to the repository copy, so that the run can read it but cannot change the user's original. Leave out its `evals/` folder: it holds the criteria and the fixtures of every case.
+**With-skill runs only:** copy the working-tree version of the skill next to the repository copy, so that the run can read it but cannot change the user's original. Leave out any `evals/` or `tests/` folder if present.
 
-The `with` argument of `run` does this: it copies the skill to `$run_dir/skill/<skill-name>/` without its `evals/` folder.
+The `with` argument of `run` does this: it copies the skill to `$run_dir/skill/<skill-name>/`.
 
 A fresh session still loads the agent's own global instructions, such as a user-level `AGENTS.md` or `CLAUDE.md`. They apply to both arms but can change the result: record any you know of in the report.
 
