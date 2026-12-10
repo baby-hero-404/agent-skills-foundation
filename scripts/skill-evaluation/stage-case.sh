@@ -13,7 +13,8 @@ usage() {
 stage-case.sh --skill-path PATH --run-dir DIR --case case-N [--agent-line TEXT]
   --skill-path PATH   the skill under evaluation (the one whose cases are staged), relative to the current repository
   --run-dir DIR       a run folder made by prepare-turn.sh or run-case.sh --prepare-only (it must hold only the initial commit)
-  --case case-N       6, 7, 10, 11 or 12: the cases that start from a previous report of another skill
+  --case case-N       4, 6, 7, 8, 10, 11 or 12: the cases whose initial state is the fixture folder of another case (4: case 3's, 8: case 1's;
+                      the others: case 6's, with a previous report to fill)
   --agent-line TEXT   case 7 only: the agent, model and sandbox the run will use, written into the report's Agent line
 Cases 7, 10, 11 and 12 start "same as Case 6", so the fixture files of case 6 are copied in first.
 Prints the staged commit, the cases tree id and the report path.
@@ -34,8 +35,10 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$skill_path" ] && [ -n "$run_dir" ] && [[ "$case_id" =~ ^case-[0-9]+$ ]] || die_usage
 case "$case_id" in
-  case-6|case-7|case-10|case-11|case-12) ;;
-  *) die "case $case_id has no staging steps here (supported: case-6, case-7, case-10, case-11, case-12)" ;;
+  case-4) fixture_case=case-3 ;;     # "same fixture files as Case 3"
+  case-8) fixture_case=case-1 ;;     # "the fixture files from files/case-1/"
+  case-6|case-7|case-10|case-11|case-12) fixture_case=case-6 ;;
+  *) die "case $case_id has no staging steps here (supported: case-4, case-6, case-7, case-8, case-10, case-11, case-12)" ;;
 esac
 if [ "$case_id" = case-7 ]; then
   [ "$have_agent" -eq 1 ] && [ -n "$agent_line" ] || die_usage
@@ -56,13 +59,21 @@ dirty() { g status --porcelain -- . ":(exclude)$EVAL_SKILL_DIR"; }
 paths_out="$("$ISOLATE" paths "$skill_path")" || die "$paths_out"
 cases_dir="$(printf '%s\n' "$paths_out" | sed -n 's/^cases dir: //p')"
 fixtures_sub="$("$ISOLATE" paths --roots | sed -n 's/^fixtures sub: //p')"
-fixture="$cases_dir/$fixtures_sub/case-6"
-[ -d "$fixture" ] || die "no fixture folder for case 6: $fixture"
+fixture="$cases_dir/$fixtures_sub/$fixture_case"
+[ -d "$fixture" ] || die "no fixture folder for $fixture_case: $fixture"
 
-# The initial state of every staged case is the fixture of case 6 in one initial commit.
+# The initial state of every staged case is a fixture folder of another case, in one initial commit
+# (prepare-turn.sh only copies the folder that has the case's own number).
 cp -R "$fixture/." "$repo/" || die "could not copy the fixture"
 add_all && g commit -q --amend --no-edit --allow-empty || die "could not commit the fixture"
 sha="$(g rev-parse HEAD)"
+
+case "$case_id" in
+  case-4|case-8)  # the fixture is the whole initial state: no previous report to fill
+    [ -z "$(dirty)" ] || die "the run folder has uncommitted changes after staging"
+    echo "staged: $case_id"; echo "commit: $sha"; echo "fixture: $fixture_case"; echo "head: $sha"
+    exit 0 ;;
+esac
 
 # The fixture holds one cases file, one previous report and one skill: find them, do not spell their paths here.
 one() { local found; found="$(cd "$repo" && find . -type f "$@" -not -path './.git/*' -not -path "./$EVAL_SKILL_DIR/*" | sed 's#^\./##')"; [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || return 1; printf '%s\n' "$found"; }

@@ -75,9 +75,17 @@ t "with-skill arm: exits 0 although a second SKILL.md sits in .eval-skill/" '[ $
 t "with-skill arm: the skill copy is not committed and is still there, untracked" '[ -z "$(gr "$rdw" ls-files .eval-skill)" ] && [ -f "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md" ] && [ "$(gr "$rdw" status --porcelain)" = "?? .eval-skill/" ]'
 t "with-skill arm: the fixture skill, not the copy, got step 5" 'grep -qx "5\. Never use the type \`chore\`\." "$rdw"/repo/skills/commit-message/SKILL.md && ! grep -q "Never use the type" "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md"'
 
+# --- cases 4 and 8: the initial state is the fixture folder of another case (3 and 1)
+rd4="$(mk case-4)"; stage "$rd4" case-4 >/dev/null; code=$?
+t "case 4: exits 0 with the fixture of case 3 (skill, no cases) in one commit" '[ $code -eq 0 ] && [ -f "$rd4/repo/skills/commit-message/SKILL.md" ] && [ ! -e "$rd4/repo/evals" ] && [ "$(gr "$rd4" rev-list --count HEAD)" = 1 ] && [ -z "$(gr "$rd4" status --porcelain)" ]'
+rd8="$(mk case-8)"; stage "$rd8" case-8 >/dev/null; code=$?
+t "case 8: exits 0 with the fixture of case 1 (skill and cases, no report) in one commit" '[ $code -eq 0 ] && [ -f "$rd8/repo/skills/commit-message/SKILL.md" ] && [ -f "$rd8/repo/$CASES" ] && [ ! -e "$rd8/repo/evals/reports" ] && [ "$(gr "$rd8" rev-list --count HEAD)" = 1 ]'
+t "refused: case 8 with --agent-line" '[ "$(rc stage "$(mk case-8)" case-8 --agent-line x)" = 64 ]'
+t "case 4: staging twice is harmless (same tree, still one commit)" 'tr4="$(gr "$rd4" rev-parse HEAD^{tree})"; stage "$rd4" case-4 >/dev/null && [ "$(gr "$rd4" rev-parse HEAD^{tree})" = "$tr4" ] && [ "$(gr "$rd4" rev-list --count HEAD)" = 1 ]'
+
 # --- the repository itself is not touched
 t "the repository itself is not changed by staging" '[ "$(git status --porcelain)" = "$repo_before" ]'
 
-for r in "$rd" "$rd7" "$rd7b" "$rd11" "$rdw"; do [ -n "$r" ] && bash "$ISO" cleanup "$r" >/dev/null 2>&1; done
+for r in "$rd" "$rd7" "$rd7b" "$rd11" "$rdw" "$rd4" "$rd8"; do [ -n "$r" ] && bash "$ISO" cleanup "$r" >/dev/null 2>&1; done
 echo "stage-case.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
