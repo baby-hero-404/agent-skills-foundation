@@ -23,8 +23,8 @@ Ký hiệu **[người duy trì]**: việc chỉ người duy trì làm. `(từ 
 
 ## Phase 2: `skill-evaluator` trước
 
-- [ ] Liệt kê lượt cần chạy cho `skill-evaluator` (phiên bản hiện tại, full). **[người duy trì]** chạy.
-- [ ] Viết báo cáo; sửa nếu FAIL qua `skill-improvement` (Phase 5); xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau.
+- [x] Liệt kê lượt cần chạy cho `skill-evaluator` (phiên bản hiện tại, full). **[người duy trì]** chạy. (42 lượt hợp lệ, 3 lần lặp cho nhánh with-skill; đã chạy xong 2026-12-10.)
+- [ ] Báo cáo đã viết, chờ duyệt: [2026-12-10](../../../evals/reports/meta/skill-evaluator/2026-12-10.md), 0.10.1, verdict FAIL, confidence limited (22/32 lượt with-skill đạt; 10 lượt lỗi). Còn lại: sửa qua `skill-improvement` (Phase 5), chạy lại; xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau. Viết báo cáo; sửa nếu FAIL qua `skill-improvement` (Phase 5); xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau.
 
 ## Phase 3: 19 skill base còn lại
 
