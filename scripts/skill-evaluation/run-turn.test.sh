@@ -76,6 +76,10 @@ t "unknown image is refused" 'FAKE_MODE=ok bash "$S" "${base[@]}" --image nope -
 t "pinned version that is not installed is refused" 'FAKE_MODE=ok bash "$S" "${base[@]}" --codex-version 9.9.9 --out "$T/o" 2>/dev/null; [ $? -eq 2 ]'
 t "still no aicli-run call" '[ ! -e "$T/fake.count" ]'
 
+# a case that needs the web overrides the default setting with a later one
+FAKE_MODE=ok bash "$S" "${base[@]}" --out "$T/out-web" --codex-arg -c --codex-arg 'web_search="live"' 2>/dev/null; rcweb=$?
+t "an extra web_search setting comes after the default one, so a case that needs the web can override it" '[ $rcweb -eq 0 ] && l1=$(grep -nx "web_search=\"disabled\"" "$T/fake.args" | cut -d: -f1) && l2=$(grep -nx "web_search=\"live\"" "$T/fake.args" | cut -d: -f1) && [ -n "$l1" ] && [ -n "$l2" ] && [ "$l2" -gt "$l1" ] && [ "$(sed -n "$((l2-1))p" "$T/fake.args")" = "-c" ]'
+
 # success path
 run ok --meta skill=brainstorm --meta case=case-1 --codex-arg -c --codex-arg 'skills.config=[]'; rc=$?
 t "success exits 0" '[ $rc -eq 0 ]'

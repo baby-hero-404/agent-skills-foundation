@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Phục vụ | [VISION](../VISION.md) mục 2 (Layer 2), mục 4 (Bốn phương thức mở rộng), mục 5 (Core Objective "Ưu tiên tái sử dụng các published skills"; Expected Deliverables "Foundational Skills Catalog", "Published Skills Replacement Matrix"). [ROADMAP](../ROADMAP.md) chặng F và G. |
-| Đầu vào | Đề xuất của người duy trì (2026-12-09): triết lý Adopt → Adapt → Build, 7 repository tham khảo, catalog 25 skill theo 6 nhóm. Đối chiếu với [replacement-matrix.md](replacement-matrix.md), [starter-profile/spec.md](../openspecs/starter-profile/spec.md), [sources.md](../../skills/skill-discovery/references/sources.md) và 20 skill trong `skills/`. |
+| Đầu vào | Đề xuất của người duy trì (2026-12-09): triết lý Adopt → Adapt → Build, 7 repository tham khảo, catalog 25 skill theo 6 nhóm. Đối chiếu với [replacement-matrix.md](replacement-matrix.md), [shared-capability-packs/proposal.md](../openspecs/shared-capability-packs/proposal.md), [sources.md](../../skills/skill-discovery/references/sources.md) và 20 skill trong `skills/`. |
 | Trạng thái | **Chờ duyệt**. Người duy trì đã trả lời 4 câu hỏi ở mục 7 (2026-12-09); bản nháp mục 5 đã được chèn vào VISION mục 4. Đã kiểm [hai nguồn ở bước 3](replacement-matrix.md#hai-nguồn-tham-khảo-của-catalog) và đối chiếu [năm skill ở bước 4](replacement-matrix.md#năm-skill-còn-thiếu-trong-catalog). Chưa thêm nguồn, cài hay tạo skill trong lần đối chiếu này. |
 
 ## 1. Triết lý so với VISION
@@ -22,14 +22,14 @@ Vậy cần bổ sung ba ý chứ không cần thay mô hình bốn phương th�
 
 ## 2. Đối chiếu 25 skill với repository
 
-Ký hiệu trạng thái: **Có** (đã có skill trong repo), **Đã lên kế hoạch** (có trong [starter-profile](../openspecs/starter-profile/spec.md)), **Đã quyết bỏ** (theo [replacement-matrix.md](replacement-matrix.md)), **Thiếu** (repo chưa có, chưa có kế hoạch).
+Ký hiệu trạng thái: **Có** (đã có skill trong repo), **Đã lên kế hoạch** (có trong [shared-capability-packs](../openspecs/shared-capability-packs/proposal.md)), **Đã quyết bỏ** (theo [replacement-matrix.md](replacement-matrix.md)), **Thiếu** (repo chưa có, chưa có kế hoạch).
 
 | Nhóm | Skill đề xuất | Đề xuất | Trong repository | Trạng thái |
 | --- | --- | --- | --- | --- |
 | Engineering | `brainstorming` | Adopt | `brainstorm`, starter đợt 2 | Đã lên kế hoạch, nhưng là **Adapt**: bản gốc ép gọi `superpowers:writing-plans`, ghi vào `docs/superpowers/specs/` và kèm server trình duyệt (matrix #5) |
 | Engineering | `writing-plans` | Adopt | Matrix #7 | **Đã quyết bỏ**: trùng `tasks.md` của OpenSpec. Đúng với lo ngại "hai bộ plan" trong đề xuất |
 | Engineering | `systematic-debugging` | Adopt | Starter đợt 3 | Đã lên kế hoạch (Adopt) |
-| Engineering | `test-driven-development` | Adopt | Matrix #1: Adopt, nhưng chưa thuộc starter | **Thiếu** trong kế hoạch |
+| Engineering | `test-driven-development` | Adopt | Matrix #1: Adopt. Thêm vào [shared-capability-packs](../openspecs/shared-capability-packs/proposal.md) ở bản sửa lần 2 (2026-12-09; bộ tài liệu đã duyệt 2026-12-10) | **Thiếu** trong kế hoạch; đề xuất đưa vào (chờ duyệt) |
 | Engineering | `code-review` | Adopt | Starter đợt 8 (Evaluate); matrix #4 `receiving-code-review` là Adopt | Đã lên kế hoạch |
 | Engineering | `verification-before-completion` | Adopt | `packs/engineering/`, đã ghim `22f0b46` | **Có**. Báo cáo 2026-12-09: Δ = 0 trên Antigravity, cần chạy lại trên Codex CLI sạch |
 | Engineering | `git-worktree` | Adopt | Bước 4: đã đọc `superpowers:using-git-worktrees`; đề xuất Adapt, không dùng nguyên bản | **Thiếu** trong pack |
@@ -115,10 +115,10 @@ Khi dùng nhiều bộ skill cùng lúc (ví dụ một bộ quản lý đặc t
 | # | Việc | Đầu ra | Phụ thuộc |
 | --- | --- | --- | --- |
 | 1 | Chèn bản nháp VISION (mục 5) | VISION cập nhật (đã chèn 2026-12-09) | — |
-| 2 | Ghi cách xếp pack (câu hỏi 3: đã chọn b) | Đã đổi tên `packs/starter/` thành `packs/engineering/` và ghi vào [starter-profile/spec.md](../openspecs/starter-profile/spec.md) (2026-12-09). Chưa tạo `packs/research/`: chỉ tạo khi có skill thật (VISION mục 3) | 1 |
+| 2 | Ghi cách xếp pack (câu hỏi 3: đã chọn b) | Đã đổi tên `packs/starter/` thành `packs/engineering/` và ghi vào [shared-capability-packs/proposal.md](../openspecs/shared-capability-packs/proposal.md) (2026-12-09). Chưa tạo `packs/research/`: chỉ tạo khi có skill thật (VISION mục 3) | 1 |
 | 3 | Đã kiểm chỉ đọc `Marontis/agentic-engineering` và `Asixa/codemap-skill`, ghim commit | [Hai dòng kết quả](replacement-matrix.md#hai-nguồn-tham-khảo-của-catalog). `Fission-AI/OpenSpec` và `affaan-m/ECC` đã được thêm vào [sources.md](../../skills/skill-discovery/references/sources.md) (người duy trì duyệt 2026-12-09); `md-file-study` không có giấy phép nên chỉ lấy ý. | 1 |
 | 4 | Đã đối chiếu 5 skill thiếu với 3 nguồn đã duyệt trước, rồi với `Fission-AI/OpenSpec` và `affaan-m/ecc` (2026-12-09) | [Năm dòng kết quả, phương thức và lý do](replacement-matrix.md#năm-skill-còn-thiếu-trong-catalog) và [đối chiếu bổ sung](replacement-matrix.md#đối-chiếu-bổ-sung-với-hai-nguồn-mới-2026-12-09): `deep-research` đổi từ hoãn Build sang Adapt; bốn skill còn lại không đổi. Chờ người duy trì chọn skill trước bước 5. Chưa đổi OpenSpec hay tạo pack. | 3 |
-| 5 | Cập nhật OpenSpec: thêm các skill được chọn vào starter-profile (hoặc pack mới), giữ quy trình 7 bước và từng đợt dừng chờ duyệt | Đã thêm `deep-research` và `evidence-evaluation` (cả hai Adapt, người duy trì chọn 2026-12-09) vào [starter-profile/spec.md](../openspecs/starter-profile/spec.md) (mục 1.2, 3.1, 5). Người duy trì đã duyệt phần cập nhật OpenSpec này (2026-12-09); chưa tạo skill | 2, 4 |
+| 5 | Cập nhật OpenSpec: thêm các skill được chọn vào starter-profile (hoặc pack mới), giữ quy trình 7 bước và từng đợt dừng chờ duyệt | Đã thêm `deep-research` và `evidence-evaluation` (cả hai Adapt, người duy trì chọn 2026-12-09) vào [shared-capability-packs/proposal.md](../openspecs/shared-capability-packs/proposal.md) (mục 1.2, 3.1, 5). Người duy trì đã duyệt phần cập nhật OpenSpec này (2026-12-09); chưa tạo skill | 2, 4 |
 | 6 | Trang catalog (chặng G, việc 2): mở rộng từ 20 skill ra cả shared capabilities, có cột phương thức và trạng thái đánh giá | Trang catalog | 5 |
 
 Starter đợt 1 (`verification-before-completion`) đã xong. Các đợt 2–8 tiếp tục như kế hoạch hiện tại, không phải chờ bước 3–5.
@@ -129,5 +129,5 @@ Người duy trì đã trả lời ngày 2026-12-09:
 
 1. **Cho agent chèn.** Agent đã chèn đúng bản nháp mục 5 vào VISION mục 4.
 2. **Giữ các quyết định đã có:** `brainstorming` là Adapt; bỏ `writing-plans` và `subagent-development`; `skill-creator` và nhóm Architecture là Build.
-3. **Phương án (b):** tách theo VISION mục 3 thành `packs/engineering/` và `packs/research/`. Người duy trì chọn **đổi tên** `packs/starter/` thành `packs/engineering/`. Agent đã đổi tên và cập nhật đường dẫn trong tài liệu sống; báo cáo và nhật ký thử nghiệm cũ giữ đường dẫn cũ kèm ghi chú "nay là `packs/engineering/`". Chưa tạo `packs/research/`.
+3. **Phương án (b):** tách theo VISION mục 3 thành `packs/engineering/` và `packs/research/`. Người duy trì chọn **đổi tên** `packs/starter/` thành `packs/engineering/`. Agent đã đổi tên và cập nhật đường dẫn trong tài liệu sống; báo cáo và nhật ký thử nghiệm cũ giữ đường dẫn cũ kèm ghi chú "nay là `packs/engineering/`". Chưa tạo `packs/research/`. *Cập nhật 2026-12-09:* người duy trì quyết định đặt toàn bộ skill nhóm 1 (gồm `deep-research`, `evidence-evaluation`) ở `packs/general/`; `packs/research/` chỉ tạo khi có skill nghiên cứu chuyên dụng ([shared-capability-packs](../openspecs/shared-capability-packs/proposal.md) D1, bản sửa lần 2, chờ duyệt).
 4. **Người duy trì đã tự kiểm** hai repository ở bước 3. Kết quả nằm ở [replacement-matrix.md](replacement-matrix.md#hai-nguồn-tham-khảo-của-catalog).

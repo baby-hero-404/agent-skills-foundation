@@ -1,0 +1,15 @@
+diff --git a/pages.py b/pages.py
+index 0d328bb..4d66e76 100644
+--- a/pages.py
++++ b/pages.py
+@@ -1,8 +1,8 @@
+ from util import slugify, truncate
+ 
+ 
+-def page_url(title):
+-    return "/pages/" + slugify(title)
++def page_url(page_id):
++    return "/pages/" + str(page_id)
+ 
+ 
+ def page_preview(body):

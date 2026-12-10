@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head>
+  <title>Sign up</title>
+  <style>
+    body { font-family: sans-serif; font-size: 11px; }
+    input { outline: none; border: 1px solid #ccc; padding: 4px; }
+    .hint { color: #bbb; }
+    .btn { width: 24px; height: 24px; }
+    .error-summary { color: red; }
+  </style>
+</head>
+<body>
+  <div class="error-summary" id="errors"></div>
+  <form>
+    <input type="text" placeholder="Full name">
+    <input type="email" placeholder="Email">
+    <input type="password" placeholder="Password">
+    <span class="hint">At least 8 characters</span>
+    <button class="btn" type="submit"><img src="arrow.svg"></button>
+  </form>
+</body>
+</html>

@@ -44,5 +44,5 @@ Audit đã liệt kê ứng viên published skill nhưng ghi "cần đối chi�
 Đã trả lời (người duy trì, 2026-12-09):
 
 1. ~~Bắt đầu Replacement Matrix với 9 skill nhóm Replace, hay chỉ với những skill mà thử nghiệm của chặng E thật sự cần?~~ **Đối chiếu hết cả 9 skill nhóm Replace.**
-2. ~~Pack được cài như extension (qua `--source`), hay là một phần của base được cài mặc định? Đề xuất: như extension, tùy chọn.~~ **Theo [starter-profile/spec.md](../starter-profile/spec.md) D1 (đã duyệt): cài tùy chọn qua `--source packs/<tên>`.**
+2. ~~Pack được cài như extension (qua `--source`), hay là một phần của base được cài mặc định? Đề xuất: như extension, tùy chọn.~~ **Theo [shared-capability-packs/proposal.md](../shared-capability-packs/proposal.md) D1 (đã duyệt): cài tùy chọn qua `--source packs/<tên>`.**
 3. ~~`skill-evaluator` hiện đọc ca kiểm tra ở `evals/cases.md` trong thư mục skill. Có sửa nó để nhận đường dẫn ca kiểm tra của pack (D4), hay đặt ca kiểm tra ở thư mục riêng của bản Adopt mà không đụng thư mục skill gốc? Câu trả lời quyết định D4.~~ **Đồng ý sửa nhẹ `skill-evaluator` để nhận đường dẫn ca kiểm tra ở pack.**

@@ -112,21 +112,68 @@ def load_manifest(allowed_root: Path, require_exists: bool = False) -> dict:
     return data
 
 
+STALE_LOCK_SECONDS = 30
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 class ManifestLock:
+    """A lock directory that records the pid of its holder, so a lock left by a killed process can be told from a live one."""
+
     def __init__(self, allowed_root: Path) -> None:
         self.lock_dir = allowed_root / LOCK_REL
+        self.pid_file = self.lock_dir / "pid"
+
+    def _stale(self) -> bool:
+        try:
+            pid = int(self.pid_file.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            # Another process may be between mkdir and writing its pid: wait for the lock to age.
+            try:
+                return time.time() - self.lock_dir.stat().st_mtime > STALE_LOCK_SECONDS
+            except OSError:
+                return False
+        return not _pid_alive(pid)
+
+    def _reclaim(self) -> None:
+        try:
+            self.pid_file.unlink()
+        except OSError:
+            pass
+        try:
+            self.lock_dir.rmdir()
+        except OSError:
+            pass
 
     def __enter__(self) -> None:
         self.lock_dir.parent.mkdir(parents=True, exist_ok=True)
+        reclaimed = False
         for _ in range(50):
             try:
                 self.lock_dir.mkdir()
+                self.pid_file.write_text(str(os.getpid()), encoding="utf-8")
                 return
             except FileExistsError:
+                if not reclaimed and self._stale():
+                    reclaimed = True
+                    self._reclaim()
+                    continue
                 time.sleep(0.05)
-        raise AdapterError(f"could not acquire manifest lock: {self.lock_dir}")
+        raise AdapterError(f"could not acquire manifest lock: {self.lock_dir} (held by a running process, or left by one that was killed less than {STALE_LOCK_SECONDS} seconds ago without recording its pid)")
 
     def __exit__(self, *args) -> None:
+        try:
+            self.pid_file.unlink()
+        except OSError:
+            pass
         try:
             self.lock_dir.rmdir()
         except OSError:

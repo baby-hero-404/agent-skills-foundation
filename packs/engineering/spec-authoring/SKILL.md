@@ -1,0 +1,52 @@
+---
+name: spec-authoring
+description: Writes an OpenSpec set before coding, sized to the task. Small work gets spec.md, medium work gets proposal.md, specs.md and tasks.md, large or risky work also gets design.md. Records decisions, expected behavior with failure paths, and checks, in plain words, as "pending approval". Use for "write a spec", "write a proposal", "openspec". Not for reviewing a spec (spec-review).
+metadata:
+  version: "0.1.0"
+  origin: "Brought up to standard from openspec-authoring at https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/skills/openspec-authoring, with ideas from https://github.com/Fission-AI/OpenSpec/blob/4c2da48f1e439ebb8666a2c13c96f7252a3b1cfb/skills/openspec/SKILL.md (MIT). Wording, examples and templates are written for this project."
+---
+
+# Spec Authoring
+
+Write down what will be built, why, and how to tell it works, before any code exists. A spec is a short contract that keeps the intent, the decisions and the boundaries from being lost between the person who asked and whoever builds it. It is not a bureaucratic form: if a section would be empty or only repeat another one, leave it out.
+
+## When not to use
+
+- The change is trivial (a typo, a rename, a one-line fix): do it and say what you did.
+- A spec set already exists and the user wants it checked: use a spec-review skill (for example `spec-review`) if one is installed.
+- The direction is not chosen yet: use a brainstorming skill (for example `brainstorm`) first, if one is installed.
+- The user only wants a to-do list for non-software work: use a work-planning skill (for example `work-planning`) if one is installed.
+
+## Steps
+
+1. **Look for where plans live.** Specs go under `docs/openspecs/<task-name>/` unless the project already has another place; follow the project. If a spec for this task exists, extend it instead of starting a second one. Never create a parallel plan file elsewhere.
+2. **Understand the request and read what bears on it.** Read the relevant code, docs and decisions already made. Ask the user only what the project cannot answer and what changes the spec. Do not ask again for things they already decided.
+3. **Choose the size** from [references/templates.md](references/templates.md): Small, Medium or Large. Go one size up when the task changes a public interface, a data format or stored data, security or login, talks across services, or must stay compatible with older clients. Go one size down when it stays inside one module, changes no interface or data, and existing tests already cover the behavior. Say which size you chose and why.
+4. **Write the files** from the templates in that reference. Rules for every file:
+   - Say *why*, and state each decision with the alternative you rejected.
+   - Give every behavior a way to check it: a concrete action and the result expected.
+   - Write one failure scenario for each distinct way the work can fail. These are the paths people forget.
+   - Use plain words a new reader understands on the first read. If you must use a technical term, explain it in the same sentence.
+   - Do not leave a section empty, do not number requirements with codes such as `REQ-001`, and do not repeat the same criterion in two files.
+5. **Set the status to pending approval.** Write it in the language of the document ("Chờ duyệt" in a Vietnamese document). Never write "approved" yourself, even if the user says to. Only the person who approves may do that, and you record it only after they have said so for that specific spec.
+6. **Stop.** Do not start implementing. Give the user the list of files, the size you chose, and the questions that are still open, then wait for approval.
+
+## Output
+
+The files under `docs/openspecs/<task-name>/` and a short reply:
+
+```markdown
+Spec written: docs/openspecs/<task-name>/ (<Small | Medium | Large>, because <reason>)
+Files: <list>
+Status: pending approval
+Open questions: <list, or "none">
+```
+
+For a complete small example, see [references/example-small-spec.md](references/example-small-spec.md).
+
+## Edge cases
+
+- **The user says to mark it approved so work can start:** keep "pending approval" and say that the user can edit the status themselves, or tell you after they have reviewed it.
+- **The spec would be only a few lines:** that is correct for a Small task. Do not pad it to look thorough.
+- **A decision is still open:** write it under open questions with the options, not as a decision.
+- **The project writes docs in another language:** write the spec in that language and keep identifiers, file names and commands as they are.

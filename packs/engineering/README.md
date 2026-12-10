@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Phục vụ | [VISION](../../docs/VISION.md) mục 2 (Layer 2: Shared Capabilities), mục 3 (`packs/engineering/`), mục 4 (Adopt → Adapt → Build), mục 5 (Success Criteria 3). [starter-profile/spec.md](../../docs/openspecs/starter-profile/spec.md), [published-skills/proposal.md](../../docs/openspecs/published-skills/proposal.md). |
-| Trạng thái | Đang xây từng đợt theo [starter-profile/spec.md](../../docs/openspecs/starter-profile/spec.md#L99-L112) (Đợt 1: `verification-before-completion`; Đợt 2: `brainstorm` và `grill-me` đã đánh giá 09/12, đều FAIL chờ duyệt; xem báo cáo ở từng dòng bên dưới). |
+| Phục vụ | [VISION](../../docs/VISION.md) mục 2 (Layer 2: Shared Capabilities), mục 3 (`packs/engineering/`), mục 4 (Adopt → Adapt → Build), mục 5 (Success Criteria 3). [shared-capability-packs/proposal.md](../../docs/openspecs/shared-capability-packs/proposal.md), [published-skills/proposal.md](../../docs/openspecs/published-skills/proposal.md). |
+| Trạng thái | Đang triển khai theo [Shared capability packs](../../docs/openspecs/shared-capability-packs/tasks.md). `brainstorm` và `grill-me` đã chuyển sang [pack general](../general/README.md). |
 
 Pack tùy chọn gồm các skill engineering chưa có trong bộ 20 skill lõi của base. Trước 2026-12-09 pack này tên là `starter`; người duy trì đổi tên theo phương án (b) ở [foundational-catalog-assessment.md](../../docs/research/foundational-catalog-assessment.md#7-câu-hỏi-cho-người-duy-trì). Cài qua adapter bằng cờ `--source`:
 
@@ -22,10 +22,27 @@ bash adapters/adapter.sh install --agent codex --source packs/engineering --root
 
 | Skill | Phương thức | Nguồn / Trạng thái |
 | --- | --- | --- |
-| `verification-before-completion` | Adopt | `obra/superpowers` @ `22f0b46` (MIT, [pins.md](pins.md)) |
-| `brainstorm` | Adapt | Viết lại từ ý của `obra/superpowers` `brainstorming` @ `22f0b46` (MIT) và bản `prompt_base` @ `b70da65`; bỏ gate `writing-plans`, đường dẫn `docs/superpowers/` và server trình duyệt. Đánh giá 09/12: [0.1.0 full](../../evals/brainstorm/2026-12-09.md) FAIL; [0.1.1 quick](../../evals/brainstorm/2026-12-09-luna-quick.md) FAIL (ca 1 C4: nhãn `unknown` cho thứ README nói không có); [0.1.2 quick, ca 1](../../evals/brainstorm/2026-12-09-v0.1.2-case-1-quick.md) FAIL 6/7 (cùng lỗi C4); [0.1.4 quick, ca 1, 4, 6](../../evals/brainstorm/2026-12-09-v0.1.4-cases-1-4-6-quick.md) FAIL (ca 4 và 6 đạt; ca 1 C4 trượt lần ba, nghi lỗi fixture); [0.1.4 quick, ca 1 fixture mới](../../evals/brainstorm/2026-12-09-v0.1.4-case-1-fixture-rerun-quick.md) PASS 7/7. Chờ duyệt |
-| `grill-me` | Adapt | Viết lại từ `grill-me` và `grilling` của `prompt_base` @ `b68124b` (gộp hai skill thành một; bỏ tham chiếu quy tắc R5/R6 và `docs/ai/`; mỗi lượt một câu hỏi). Đánh giá 09/12: [0.1.1 full](../../evals/grill-me/2026-12-09-v0.1.1-full.md) FAIL (ca 2 thiếu `Your calls`); [0.1.2 quick](../../evals/grill-me/2026-12-09-v0.1.2-case-2-quick.md) FAIL (ca 2: nhãn `Decided` sai, thiếu `Assumptions`); [0.1.3 quick](../../evals/grill-me/2026-12-09-v0.1.3-case-2-quick.md) FAIL 5/6 (ca 2: ba quyết định giao agent vẫn nằm ở `Decided`); [0.1.5 quick, ca 2 và 5](../../evals/grill-me/2026-12-09-v0.1.5-cases-2-5-quick.md) FAIL (ca 2: 5/6, ca 5: 4/5; lỗi nhãn đã hết, còn câu hỏi gộp hai quyết định); [0.1.7 quick, ca 2 và 5](../../evals/grill-me/2026-12-09-v0.1.7-cases-2-5-quick.md) FAIL (ca 2: 4/6, ca 5: 4/5, C1 ca 5 đang xem lại); [0.1.8 quick, ca 2 và 5](../../evals/grill-me/2026-12-09-v0.1.8-cases-2-5-quick.md) FAIL (ca 2: 5/7, ca 5: 3/5; nhãn đúng, còn gộp quyết định; lặp ca 2 chưa xong do hết credits); [0.1.9 quick, ca 1, 2, 3, 5](../../evals/grill-me/2026-12-09-v0.1.9-cases-1-2-3-5-quick.md) FAIL (ca 2 trượt C1/C4/C5 cả ba lượt); [0.2.0 quick, cùng phạm vi ca, chỉ nhánh có skill](../../evals/grill-me/2026-12-09-v0.2.0-cases-1-2-3-5-quick.md) FAIL (ca 2: C1 đạt 0/3, C4 đạt 2/3, C5 đạt 1/3). Bản 0.2.1 đề xuất một giá trị cụ thể cho mỗi câu hỏi; chưa có báo cáo eval. Chờ duyệt |
+| `verification-before-completion` | Adopt | `obra/superpowers` @ `22f0b46` (MIT, [pins.md](pins.md)). [PASS, full, độ tin cậy limited](../../evals/verification-before-completion/2026-12-09.md) trên Antigravity; Δ = 0. Chờ chạy lại trên Codex CLI sạch ở Phase B. |
+| [systematic-debugging](systematic-debugging/SKILL.md) | Adapt | Tìm nguyên nhân gốc trước khi sửa; có `scripts/find-polluter.sh` tìm test để lại tệp thừa. **0.1.0 chưa đánh giá.** Nguồn ý tưởng: `obra/superpowers` @ `22f0b46` (MIT); lời văn và script viết lại. |
+| [test-driven-development](test-driven-development/SKILL.md) | Adapt | Test thất bại trước, rồi mã tối thiểu; code viết trước test thì hỏi người dùng, không xóa. **0.1.0 chưa đánh giá.** Nguồn ý tưởng: `obra/superpowers` @ `22f0b46` (MIT); lời văn viết lại. |
+| [spec-authoring](spec-authoring/SKILL.md) | Adapt (đưa bản giữ lên chuẩn) | Viết bộ OpenSpec theo cỡ việc, trạng thái "chờ duyệt", kèm ví dụ nhỏ. **0.1.0 chưa đánh giá.** Nguồn hành vi: `prompt_base` @ `b68124b`; lời văn và template viết lại. |
+| [spec-review](spec-review/SKILL.md) | Adapt | Rà bộ spec đã viết, báo vấn đề kèm tệp và dòng, không sửa. **0.1.0 chưa đánh giá.** Ý tưởng từ Spec Kit `analyze` @ `559316d`. |
+| [code-review](code-review/SKILL.md) | Adapt (Evaluate → Adapt, D6) | Rà diff thật: lỗi hành vi, thiếu test, phần dư, phần mồ côi, kèm dòng và bằng chứng. **0.1.0 chưa đánh giá.** Tiêu chí reviewer của Superpowers @ `22f0b46`. |
+| [python-best-practices](python-best-practices/SKILL.md) | Adapt (đưa bản giữ lên chuẩn) | Viết, sửa, review Python theo cấu hình của project. **0.1.0 chưa đánh giá.** Nguồn hành vi: `prompt_base` @ `b68124b`; bỏ công nghệ ưa dùng mặc định. |
+| [golang-best-practices](golang-best-practices/SKILL.md) | Adapt (đưa bản giữ lên chuẩn) | Viết, sửa, review Go theo `go.mod` của project. **0.1.0 chưa đánh giá.** Nguồn hành vi: `prompt_base` @ `b68124b`; bỏ mốc phiên bản cố định. |
+| [ux-ui-pro-max](ux-ui-pro-max/SKILL.md) | Adapt (D3) | Thiết kế và rà giao diện web, mobile; hỏi người dùng và nền tảng trước. **0.1.0 chưa đánh giá.** Ý tưởng từ `nextlevelbuilder/ui-ux-pro-max-skill` @ `9ea32ac`; bỏ palette theo ngành và công cụ tìm kiếm. |
+
+Project đã cài `brainstorm` hoặc `grill-me` từ pack này dùng [hướng dẫn chuyển sang pack general](../general/README.md#chuyển-từ-pack-engineering) sau khi cập nhật Foundation.
+
+### Hai skill chuyển từ Adopt sang Adapt
+
+`test-driven-development` và `systematic-debugging` ban đầu là skill Adopt giữ nguyên chữ của `obra/superpowers` @ `22f0b46`. Theo yêu cầu của người duy trì (2026-12-10), cả hai được viết lại thành skill Adapt (lời văn của dự án, ghi `license` và `metadata.origin`) vì hai lỗi của bản gốc, không sửa được khi giữ nguyên chữ:
+
+- `test-driven-development` ghi "Delete means delete" cho code viết trước test, trái chính sách P4 của base khi code chưa commit. Bản mới không xóa, nói rõ và hỏi người dùng giữ hay dựng lại.
+- `find-polluter.sh` của `systematic-debugging` gọi cố định `npm test` và báo "all tests clean" khi mọi test bị bỏ qua hoặc tệp đích đã tồn tại. `scripts/find-polluter.sh` mới nhận lệnh chạy test, từ chối khi tệp đích đã tồn tại và trả mã 2 (không có kết luận) thay vì "sạch".
+
+Hai skill gọi nhau và gọi `verification-before-completion` bằng tên thư mục trong pack, không dùng tiền tố `superpowers:`. Ca tích hợp D7 vẫn nằm ở [systematic-debugging/evals/cases.md](systematic-debugging/evals/cases.md) (ca 4).
 
 ### Các skill đã có sẵn trong base (không lặp lại trong pack)
 
-Theo [starter-profile/spec.md](../../docs/openspecs/starter-profile/spec.md#L14-L26): `skill-discovery` (`find-skills`), `skill-creator` (`build-skill`), `project-bootstrap` (`init-context`), `rule-discovery`, `memory-management` (`project-memory`), `knowledge-management` (`domain-modeling`), `session-reflection` (`retro`).
+Theo [shared-capability-packs/proposal.md](../../docs/openspecs/shared-capability-packs/proposal.md#đã-có-không-tạo): `skill-discovery` (`find-skills`), `skill-creator` (`build-skill`), `project-bootstrap` (`init-context`), `rule-discovery`, `memory-management` (`project-memory`), `knowledge-management` (`domain-modeling`), `session-reflection` (`retro`).

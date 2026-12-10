@@ -4,7 +4,7 @@
 | --- | --- |
 | Purpose | Supports [VISION](../../docs/VISION.md) section 2 (Layer 1, “standards for writing skills”), section 3 (`core/standards/skill-standard.md`), and section 5 (the success criterion “evolve with new Agent Skills standards”). |
 | Source | [Agent Skills Specification](https://agentskills.io/specification), accessed 2026-12-03 |
-| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09) |
+| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09; the B3 exception for unchanged Adopt skills approved 2026-12-10) |
 
 The standard has two parts.
 
@@ -68,7 +68,7 @@ Move lengthy material into `references/`.
 | --- | --- | --- |
 | B1 | **Keep base skills free of personalization.** Personal preferences, preferred technology lists, individual conventions, and domain-specific knowledge belong in extensions. | “The base contains no personalization.” |
 | B2 | **Give each skill one job.** Its description must be clear enough for an agent to distinguish it from other skills in the same system. | Section 4 calls for detecting duplication through `skill-audit`. |
-| B3 | **Record the version in `metadata`.** Every skill must have a `metadata.version` field. For a skill adopted or adapted from a published skill, also record the source URL and commit in `metadata.origin` and retain the original `license`. | Section 5 calls for published skills to be replaceable and updatable. |
+| B3 | **Record the version in `metadata`.** Every skill must have a `metadata.version` field. For a skill adopted or adapted from a published skill, also record the source URL and commit in `metadata.origin` and retain the original `license`. **Exception (approved by the maintainer, 2026-12-10):** an Adopt skill kept byte-for-byte as published does not get these fields in `SKILL.md`, because editing the folder would break its checksum. Its row in the pack's `pins.md` (repository, commit, license, sha256) is the single source of truth for version, origin and license, and the pinned commit is its version. Any edit to the folder makes it an Adapt skill, which follows the rule above. | Section 5 calls for published skills to be replaceable and updatable. |
 | B4 | **Provide at least three test cases per skill**, in `evals/cases.md` inside the skill folder, in the [test case format](#b4-test-case-format). At least one case should trigger the skill and at least one should not. Every case has an initial state, a prompt and criteria for the expected output. | Layer 1 includes validation and evaluation. The core aim is to develop “high-quality skills.” |
 | B5 | **Write skills in English.** This includes the frontmatter, the body of `SKILL.md`, and bundled resources. Foundation development documentation in `docs/` is written in Vietnamese. | Section 5 calls for reuse across users and agents. |
 | B6 | **Every skill must pass `skills-ref validate`**, the specification’s official validation tool. Before installing the tool, review its version, license, and source as you would for any dependency. Install it in an isolated environment. [skills-ref](https://github.com/agentskills/agentskills/tree/main/skills-ref) | Part A adopts the specification as the standard. The tool automates the conformance check. |
@@ -126,7 +126,7 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 - [ ] The body of `SKILL.md` is under 500 lines. Lengthy material is in `references/`.
 - [ ] All referenced files exist, and all references use relative paths and are only one level deep.
 - [ ] Base skills are free of personalization (B1).
-- [ ] The skill has `metadata.version`. Skills from external sources also have `metadata.origin` and `license` (B3).
+- [ ] The skill has `metadata.version`. Skills from external sources also have `metadata.origin` and `license` (B3). An Adopt skill kept unchanged instead has a row in `pins.md` (B3 exception).
 - [ ] `evals/cases.md` has at least three cases in the B4 format, including a should-trigger case and a near-miss should-not-trigger case.
 - [ ] The skill is written in English (B5).
 - [ ] `skills-ref validate <skill-directory>` runs without errors (B6).

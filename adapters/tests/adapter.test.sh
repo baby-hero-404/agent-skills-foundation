@@ -209,6 +209,27 @@ assert_ok "codex personal uninstall" bash "$ADAPTER_SH" uninstall --agent codex 
 assert_ok "antigravity personal uninstall" bash "$ADAPTER_SH" uninstall --agent antigravity --scope personal --root "$HOME14" --yes
 assert_eq "home14 clean" "0" "$([ -e "$HOME14/.agents" ] || [ -e "$HOME14/.gemini" ] && echo 1 || echo 0)"
 
+# 15. A lock left by a killed process is reclaimed; a lock held by a live process is not
+make_skill "$SRC_DIR" "beta"; make_skill "$SRC_DIR" "gamma"; make_skill "$SRC_DIR" "delta"
+P15="$TMP_ROOT/p15"
+mkdir -p "$P15"
+LOCK15="$P15/.agents/.foundation-adapter-manifest.lock"
+assert_ok "install before lock tests" bash "$ADAPTER_SH" install --agent codex --source "$SRC_DIR" --root "$P15" --skill alpha --yes
+assert_eq "normal run leaves no lock" "0" "$([ -e "$LOCK15" ] && echo 1 || echo 0)"
+sleep 0 & dead_pid=$!
+wait "$dead_pid"
+mkdir "$LOCK15"; printf '%s' "$dead_pid" > "$LOCK15/pid"
+assert_ok "lock of a dead process is reclaimed" bash "$ADAPTER_SH" install --agent codex --source "$SRC_DIR" --root "$P15" --skill beta --yes
+assert_eq "reclaimed lock is released" "0" "$([ -e "$LOCK15" ] && echo 1 || echo 0)"
+mkdir "$LOCK15"; printf '%s' "$$" > "$LOCK15/pid"
+assert_fail "lock of a live process is respected" bash "$ADAPTER_SH" install --agent codex --source "$SRC_DIR" --root "$P15" --skill gamma --yes
+assert_eq "live lock is left in place" "1" "$([ -d "$LOCK15" ] && echo 1 || echo 0)"
+rm -rf "$LOCK15"; mkdir "$LOCK15"
+assert_fail "fresh lock without a pid is respected" bash "$ADAPTER_SH" install --agent codex --source "$SRC_DIR" --root "$P15" --skill gamma --yes
+touch -d '5 minutes ago' "$LOCK15"
+assert_ok "old lock without a pid is reclaimed" bash "$ADAPTER_SH" install --agent codex --source "$SRC_DIR" --root "$P15" --skill delta --yes
+assert_eq "old lock is released" "0" "$([ -e "$LOCK15" ] && echo 1 || echo 0)"
+
 echo "PASSED: $pass, FAILED: $fail"
 [ "$fail" -eq 0 ]
 

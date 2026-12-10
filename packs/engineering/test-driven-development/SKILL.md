@@ -1,0 +1,91 @@
+---
+name: test-driven-development
+description: Use when implementing a feature, fixing a bug or changing behavior in a project that can run tests. Write one failing test first, watch it fail for the right reason, then write the least code that passes. Not for throwaway prototypes, generated code, configuration files or documentation.
+license: MIT
+metadata:
+  version: "0.1.0"
+  origin: "Rewritten from the ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/test-driven-development (MIT). Wording, examples and the rule for code that already exists are written for this project."
+---
+
+# Test-Driven Development
+
+Write the test before the code, and watch it fail. A test you have never seen fail may not test anything.
+
+## When to use
+
+Use it for new behavior, bug fixes, refactors that could change behavior, and changes to existing behavior.
+
+Skip it, after telling the user, for throwaway prototypes, generated code, configuration files and prose. If the user did not choose to skip it, do not decide that for them.
+
+## When not to use
+
+- You do not yet know why something fails. Find the cause first (a debugging skill if one is installed), then come back here to pin the fix with a test.
+- The task is a single-line text change with no behavior, such as a typo in a README.
+
+## The rule
+
+No production code without a failing test that asks for it.
+
+**Code that already exists.** If production code was written before its test:
+
+1. Do not delete it, overwrite it or discard it with `git checkout` or `git stash drop`. If it is not committed, it may be the only copy, and deleting it is hard to undo.
+2. Say plainly that the code was written first, so a test added now cannot show the code was driven by a test.
+3. Ask the user which they prefer: keep it and add tests after it (stated honestly as tests added afterwards), or set it aside and rebuild from tests. Setting aside means a copy, a commit on a side branch or a stash, with the path or name given to the user.
+4. Never keep the code open as a "reference" while you rebuild it. If you rebuild, write from the tests.
+
+## Steps
+
+1. **Red: write one test.** It checks one behavior, has a name that states that behavior, and uses real code. Use a mock only when the real dependency is slow or outside your control. Before writing it, name the change to production code that would make it fail.
+2. **Watch it fail.** Run it. Confirm it fails (not errors), that the message is the one you expected, and that it fails because the behavior is missing, not because of a typo. If it passes, it describes behavior that already exists: fix the test, or report that the behavior was already there. If it errors, fix the error and run again.
+3. **Green: write the least code that passes.** No options, no extra features, no cleanup of other code.
+4. **Watch it pass.** Run the test, then the project's whole test command. A scope in the task bounds what you deliver, not what you check. Any failure in that run goes in your report by name, including one you did not cause. Output should have no errors or warnings.
+5. **Refactor, only while green.** Remove duplication, improve names, extract helpers. Add no behavior. Run the tests again.
+6. **Repeat** with the next failing test.
+
+For a bug, the first test reproduces it. Watch it fail, fix, watch it pass. The test stays as the regression check.
+
+When you write or change a test, read [references/writing-good-tests.md](references/writing-good-tests.md).
+
+## Excuses that mean you are skipping the rule
+
+| Excuse | What is true |
+| --- | --- |
+| "Too simple to test" | Simple code breaks too, and the test takes a minute. |
+| "I'll add the test after" | A test written after the code passes at once, so it proves nothing about whether it can catch a bug. |
+| "I tested it by hand" | A hand test leaves no record and cannot be repeated. |
+| "I need to explore first" | Explore, then throw the exploration away and start with a test. If the exploration is committed work, ask before discarding it. |
+| "It is hard to test" | Hard to test usually means hard to use. Simplify the interface. |
+| "It would be wasteful to throw this away" | The time is spent either way. Ask the user rather than deciding for them. |
+
+## When stuck
+
+| Problem | What to do |
+| --- | --- |
+| You do not know how to test it | Write the call you wish existed, then the assertion, then ask the user. |
+| The test is long | The design is probably too big. Simplify the interface. |
+| You must mock everything | The code is too tightly coupled. Pass dependencies in. |
+| The setup is huge | Extract helpers. If it is still large, simplify the design. |
+
+## Before you say it is done
+
+- [ ] Every new function or behavior has a test.
+- [ ] You saw each new test fail, for the reason you expected.
+- [ ] You wrote only enough code to pass.
+- [ ] The project's whole test command passes, and you report its output.
+- [ ] Edge cases and error paths have tests.
+- [ ] If any code came before its test, you said so.
+
+## Examples
+
+**Input:** "Add `parse_duration("1h30m")` returning minutes, with TDD." No such function exists.
+**Output:** A test for `"1h30m"` equal to 90 is written and run, and fails because the function does not exist. The smallest function is written, the test passes, and the next test (a bad input is rejected) starts a second cycle. The final message shows the last run of the whole suite.
+
+**Input:** "I wrote `slugify` already but it has no test. Add tests with TDD." The file is not committed.
+**Output:** It does not delete the file. It says the code came first, asks whether to keep it and add tests afterwards or to set it aside and rebuild, and meanwhile writes a test and runs it, stating if it passed at once.
+
+## Edge cases
+
+- **A new test passes at once:** do not present it as evidence of test-first work. Either report that the behavior already existed, or show the test failing against a deliberately broken version that you then restore.
+- **The project has no test runner:** say so and ask the user how to run checks before writing code.
+- **The failure is in a test you did not write:** report it by name; do not edit or skip it to get green.
+- **Unrelated tests were failing before you started:** record which, and report them separately from your change.
