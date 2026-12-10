@@ -1,5 +1,7 @@
 # Implementation Map: Skill Engineering P0
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này (đánh giá, báo cáo và duyệt) được theo dõi ở [m1-1-evals](../m1-1-evals/tasks.md). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 **Goal:** `skill-evaluator` và `skill-discovery` 0.1.0 theo Skill Standard; `skill-creator` lên 0.2.0 với định dạng ca kiểm tra chính thức, rồi lên 0.3.0 khi nối với `skill-discovery`.
 **Tech Stack:** Markdown (Agent Skills), `skills-ref` 0.1.0 tại `.tools/`.
 

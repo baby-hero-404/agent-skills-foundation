@@ -1,5 +1,7 @@
 # Implementation Map: Môi trường chạy eval cô lập bằng aicli (Codex)
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này (đánh giá, báo cáo và duyệt) được theo dõi ở [m1-1-evals](../m1-1-evals/tasks.md). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 Trạng thái: **đã duyệt** (người duy trì, 2026-12-09; phạm vi chỉ Codex, `aicli-run` được chấp nhận). **Phase 0–5 đã làm và đã được người duy trì duyệt (Phase 3: 2026-12-09).** Mỗi phase xong đều dừng chờ người duy trì duyệt. Agent không chạy eval, không chạy smoke test có gọi model, không commit hay push; việc đó đánh dấu **[người duy trì]**. Sửa aicli ở `/home/ubuntu/my_projects/aicli` (người duy trì cho phép sửa trực tiếp, 2026-12-09), chỉ sau khi OpenSpec này được duyệt.
 
 ## Phase 0: Xác minh trước khi viết

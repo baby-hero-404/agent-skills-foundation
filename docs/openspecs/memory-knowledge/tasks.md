@@ -1,5 +1,7 @@
 # Implementation Map: Memory & Knowledge
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này (đánh giá, báo cáo và duyệt) được theo dõi ở [m1-1-evals](../m1-1-evals/tasks.md). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 **Goal:** 7 skill Memory & Knowledge 0.1.0 theo Skill Standard, dùng chung một contract lưu trữ Markdown, mỗi skill có báo cáo đánh giá kết luận đạt.
 **Tech Stack:** Markdown kèm frontmatter (Agent Skills), `git`, `sha256sum`, `skills-ref` 0.1.0 tại `.tools/`. Script chỉ được thêm khi phần b của một skill chỉ ra rằng cần. Engine không tự viết; khi cần thì chọn theo thứ tự của D11.
 

@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Tests of run-case.sh with fake aicli-run and fake docker: success and failure paths, no model call.
+# Run: bash tests/scripts/skill-evaluation/run-case.test.sh
+
+D="$(cd "$(dirname "$0")/../../.." && pwd)/scripts/skill-evaluation"
+T="$(mktemp -d)"; trap 'chmod -R u+rwX "$T" 2>/dev/null; rm -rf "$T"' EXIT
+pass=0; fail=0
+t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
+rc() { "$@" >/dev/null 2>&1; echo $?; }
+
+mkdir -p "$T/bin" "$T/tools/codex/0.175.0" "$T/home/.codex"
+echo 0.175.0 > "$T/tools/codex/current"
+printf '{"refresh_token":"never-read"}\n' > "$T/home/.codex/auth.json"
+
+PIN_TAG="$(sed -n 's/^tag=//p' "$D/aicli.pin" | head -n1)"
+EXPECTED_IMAGE="asf-eval:aicli-${PIN_TAG}-uid$(id -u)"
+
+# Fake docker: accepts the image derived from aicli.pin and asf-eval:test.
+cat > "$T/bin/docker" <<EOF2
+#!/usr/bin/env bash
+if [ "\$1 \$2" = "image inspect" ]; then
+  last="\${@: -1}"
+  if [ "\$last" = "$EXPECTED_IMAGE" ] || [ "\$last" = "asf-eval:test" ]; then
+    echo "sha256:fakeimageid"
+    exit 0
+  fi
+fi
+exit 1
+EOF2
+
+# Fake aicli-run: logs calls/args/prompt, checks --session-dir on resume, and writes fake events/run.json.
+cat > "$T/bin/aicli-run" <<'EOF2'
+#!/usr/bin/env bash
+echo "called" >> "$FAKE_LOG.count"
+n=$(wc -l < "$FAKE_LOG.count" | tr -d ' ')
+printf '%s\n' "$@" > "$FAKE_LOG.$n.args"
+out=""; ws=""; sdir=""; prev=""
+for a in "$@"; do
+  [ "$prev" = --out ] && out="$a"
+  [ "$prev" = --workspace ] && ws="$a"
+  [ "$prev" = --session-dir ] && sdir="$a"
+  prev="$a"
+done
+cp "$ws/.aicli/prompt.md" "$FAKE_LOG.$n.prompt" 2>/dev/null || cp "$(printf '%s\n' "$@" | awk '/^--prompt-file$/{getline; print; exit}')" "$FAKE_LOG.$n.prompt"
+if [ -n "$sdir" ]; then
+  case " $* " in
+    *" resume "*) [ -f "$sdir/state" ] || { echo "Error: no rollout" > "$out/trace.log"; printf '{"profile":"openai_codex","exit_code":1,"success":false}\n' > "$out/run.json"; exit 1; } ;;
+    *) mkdir -p "$sdir"; echo "turn1" > "$sdir/state" ;;
+  esac
+fi
+if [ "${FAKE_FAIL:-0}" = 1 ]; then
+  printf '{"type":"thread.started","thread_id":"thread-fail"}\n' > "$out/trace.log"
+  printf '{"profile":"openai_codex","exit_code":1,"success":false}\n' > "$out/run.json"
+  exit 1
+fi
+if [ "${FAKE_MODIFY_SOURCE:-0}" = 1 ] && [ -n "$SOURCE_FILE_TO_TOUCH" ]; then
+  echo "# touched" >> "$SOURCE_FILE_TO_TOUCH"
+fi
+echo "agent-output" > "$ws/agent-made.txt"
+printf '{"type":"thread.started","thread_id":"thread-run-%s"}\n{"type":"turn.completed"}\n' "$n" > "$out/trace.log"
+printf '{"profile":"openai_codex","exit_code":0,"success":true}\n' > "$out/run.json"
+exit 0
+EOF2
+chmod +x "$T/bin/docker" "$T/bin/aicli-run"
+
+# Temporary repository with one skill (new layout) and two cases (multiline + should-not-trigger).
+R="$T/repo"; mkdir -p "$R/skills/demo" "$R/evals/cases/meta/demo/files/case-1"
+cd "$R" && git init -q
+cat > skills/demo/SKILL.md <<'EOF2'
+---
+name: demo
+description: Demo skill for testing run-case.
+metadata:
+  version: "0.1.0"
+---
+# Demo
+Body.
+EOF2
+cat > evals/cases/meta/demo/cases.md <<'EOF2'
+# Test Cases: demo
+
+## Case 1: Main case
+
+- **Type:** should trigger
+- **Initial state:** fixture `files/case-1/`.
+- **Prompt:**
+
+  > First line of prompt.
+  >
+  > Second line of prompt.
+- **Answers:** none.
+- **Criteria:**
+  - [ ] Works.
+
+## Case 2: Near miss
+
+- **Type:** should not trigger
+- **Initial state:** empty.
+- **Prompt:**
+
+  > Do something unrelated.
+- **Answers:** none.
+- **Criteria:**
+  - [ ] Does not trigger.
+EOF2
+echo "fixture-data" > evals/cases/meta/demo/files/case-1/data.txt
+echo '.evals/' > .gitignore
+git add -A && git -c user.name=t -c user.email=t@t commit -qm init
+
+export PATH="$T/bin:$PATH" HOME="$T/home" XDG_CACHE_HOME="$T/empty-cache" XDG_RUNTIME_DIR="" ASF_EVAL_TMP_ROOT="$T/tmproot" AICLI_TOOLS_ROOT="$T/tools" FAKE_LOG="$T/fake"
+bash "$D/session-start.sh" --skill-path skills/demo >/dev/null 2>&1
+
+# --- Usage and refusal paths
+t "usage: missing args exits 64" '[ "$(rc bash "$D/run-case.sh")" = 64 ]'
+t "usage: missing model/effort without --prepare-only exits 64" '[ "$(rc bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch with)" = 64 ]'
+t "usage: --prepare-only with --branch both exits 64" '[ "$(rc bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch both --prepare-only)" = 64 ]'
+t "usage: --prompt-file with --branch both exits 64" 'printf hi > "$T/p.txt"; [ "$(rc bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch both --prompt-file "$T/p.txt" --model m --effort medium)" = 64 ]'
+t "usage: --codex-arg key=value without -c exits 64" '[ "$(rc bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch with --model m --effort medium --codex-arg foo=bar)" = 64 ]'
+t "usage: --resume without --run-dir exits 64" '[ "$(rc bash "$D/run-case.sh" --resume --reply ok --model m --effort medium)" = 64 ]'
+t "usage: --resume with empty --reply exits 64" '[ "$(rc bash "$D/run-case.sh" --run-dir "$R" --resume --reply "" --model m --effort medium)" = 64 ]'
+t "refuse: missing case-99 exits 2" '[ "$(rc bash "$D/run-case.sh" --skill-path skills/demo --case case-99 --branch with --prepare-only)" = 2 ]'
+t "refuse: missing session file exits 2" '[ "$(rc bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch with --prepare-only --session-file "$R/.evals/nope.env")" = 2 ]'
+
+# --- Prepare-only (with and without)
+rm -f "$FAKE_LOG.count"
+prep_with="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch with --prepare-only)"
+rd_with="$(sed -n 's/^run_dir=//p' <<<"$prep_with")"
+p_with="$(sed -n 's/^prompt_file=//p' <<<"$prep_with")"
+t "prepare-only with: does not call aicli-run" '[ ! -e "$FAKE_LOG.count" ]'
+t "prepare-only with: prompt exposes skill and multiline prompt" 'grep -q "^Your working directory is /workspace\." "$p_with" && grep -q "name: demo" "$p_with" && grep -q "location: /workspace/\.eval-skill/demo/SKILL\.md" "$p_with" && grep -q "First line of prompt\." "$p_with" && grep -q "Second line of prompt\." "$p_with"'
+
+prep_wo="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch without --prepare-only)"
+rd_wo="$(sed -n 's/^run_dir=//p' <<<"$prep_wo")"
+p_wo="$(sed -n 's/^prompt_file=//p' <<<"$prep_wo")"
+t "prepare-only without: prompt hides skill and keeps multiline prompt" '! grep -q "SKILL\.md" "$p_wo" && ! grep -q "Demo skill for testing" "$p_wo" && grep -q "First line of prompt\." "$p_wo"'
+
+# --- Custom commit in prepared repo + --run-dir + --resume
+echo "custom" > "$rd_with/repo/custom.txt"
+git -C "$rd_with/repo" add custom.txt && git -C "$rd_with/repo" -c user.name=t -c user.email=t@t commit -qm custom
+run_out1="$(bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium --web-search 2>&1)"
+t "run-dir: runs turn 1, uses default image from aicli.pin, disables .system skills, enables web_search" '[ $? -eq 0 ] && grep -q "^$EXPECTED_IMAGE$" "$FAKE_LOG.1.args" && grep -q "create-statusline/SKILL.md" "$FAKE_LOG.1.args" && grep -q "^web_search=\"live\"$" "$FAKE_LOG.1.args" && [ -f "$rd_with/out/manifest.json" ] && [ -f "$rd_with/out/git-status-after.txt" ] && grep -q "agent-made.txt" "$rd_with/out/git-status-after.txt"'
+
+# Resume turn 2 (--reply) and turn 3 (--reply-file)
+res_out2="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Continue please" --model gpt-test --effort medium 2>&1)"
+t "resume turn 2: passes --resume thread-run-1, saves to out/turn-2, preserves turn-1 evidence" '[ $? -eq 0 ] && grep -q "^thread-run-1$" "$FAKE_LOG.2.args" && [ -f "$rd_with/out/turn-2/manifest.json" ] && [ -f "$rd_with/out/turn-1/git-status-after.txt" ] && grep -q "Continue please" "$FAKE_LOG.2.prompt"'
+
+printf 'Third turn reply\n' > "$T/reply3.txt"
+res_out3="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply-file "$T/reply3.txt" --model gpt-test --effort medium 2>&1)"
+t "resume turn 3: chains thread-run-2 and saves to out/turn-3" '[ $? -eq 0 ] && grep -q "^thread-run-2$" "$FAKE_LOG.3.args" && [ -f "$rd_with/out/turn-3/manifest.json" ] && grep -q "Third turn reply" "$FAKE_LOG.3.prompt"'
+
+# Resume without prior manifest fails (exit 2)
+t "resume before turn 1 is refused" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_wo" --resume --reply hi --model gpt-test --effort medium)" = 2 ]'
+
+# --- --mode project prepares clean copy without committed skill in repo
+proj_prep="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch with --mode project --prepare-only)"
+rd_proj="$(sed -n 's/^run_dir=//p' <<<"$proj_prep")"
+t "mode project: removes committed skill from repo and keeps skill in .eval-skill" '[ -d "$rd_proj/repo" ] && [ ! -e "$rd_proj/repo/skills/demo" ] && [ -f "$rd_proj/repo/.eval-skill/demo/SKILL.md" ]'
+
+# --- --branch both + --no-default-disable-skills
+rm -f "$FAKE_LOG.count" "$FAKE_LOG".*.args "$FAKE_LOG".*.prompt
+both_out="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch both --model gpt-test --effort medium --no-default-disable-skills 2>&1)"
+t "branch both: runs with then without, keeps both run_dirs, omits default disables when requested" '[ "$(wc -l < "$FAKE_LOG.count" | tr -d " ")" = 2 ] && grep -q "SKILL.md" "$FAKE_LOG.1.prompt" && ! grep -q "SKILL.md" "$FAKE_LOG.2.prompt" && ! grep -q "create-statusline" "$FAKE_LOG.1.args"'
+
+# --- Failure paths: failed turn and modified source repository
+t "failed turn returns non-zero and still collects after-evidence" 'FAKE_FAIL=1 bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium >"$T/fail.out" 2>&1; [ $? -ne 0 ] && rd_f="$(sed -n "s/.*run_dir=\\([^ ]*\\).*/\\1/p" "$T/fail.out" | tail -n1)" && [ -f "$rd_f/out/git-status-after.txt" ]'
+
+t "modified source repo fails --check-source with exit 1" 'FAKE_MODIFY_SOURCE=1 SOURCE_FILE_TO_TOUCH="$R/skills/demo/SKILL.md" bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium >/dev/null 2>&1; [ $? -eq 1 ]'
+
+# Clean up temporary session cleanly
+git -C "$R" checkout -- skills/demo/SKILL.md
+bash "$D/finish-run.sh" session >/dev/null 2>&1
+
+echo "run-case.sh tests: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

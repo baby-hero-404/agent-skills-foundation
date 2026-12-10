@@ -1,5 +1,7 @@
 # Implementation Map: Project Intelligence
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này (đánh giá, báo cáo và duyệt) được theo dõi ở [m1-1-evals](../m1-1-evals/tasks.md). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 **Goal:** 7 skill Project Intelligence 0.1.0 theo Skill Standard, dùng chung một contract project context, mỗi skill có báo cáo đánh giá kết luận đạt.
 **Tech Stack:** Markdown (Agent Skills), `git`, `skills-ref` 0.1.0 tại `.tools/`. Script chỉ được thêm khi phần b của một skill chỉ ra rằng cần (D2). Engine không tự viết; khi cần thì chọn theo thứ tự của D14.
 

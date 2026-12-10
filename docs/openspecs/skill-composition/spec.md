@@ -1,5 +1,7 @@
 # Spec: `skill-composition`
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này (đánh giá, báo cáo và duyệt) được theo dõi ở [m1-1-evals](../m1-1-evals/tasks.md). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 | | |
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 4.1: `skill-composition` (P2). |

@@ -1,8 +1,8 @@
 ---
 name: context-audit
-description: Audit a repository's project context and agent rule files (docs/project-context.md, AGENTS.md) without changing them. Finds a stale anchor, missing paths or commands, unsupported claims, repetition, oversized sections. Use when asked whether project context or agent instructions are stale, too long, duplicated or accurate. Updating it is project-sync; rules contradicting each other is rule-audit.
+description: Audit a repository's project context and agent rule files (docs/project-context.md, AGENTS.md) without changing them. Finds a stale anchor, missing paths or commands, unsupported claims, repetition, oversized sections. Use when asked whether project context or agent instructions are stale, too long, repeating the same text across files, or accurate. Updating it is project-sync; rules contradicting each other, or two rules that mean the same for the same files, is rule-audit.
 metadata:
-  version: "0.3.2"
+  version: "0.3.3"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 
@@ -15,7 +15,8 @@ It audits the files, not what an agent loads at run time: which parts of a conte
 ## When not to use
 
 - Updating the context after new commits: use `project-sync`.
-- Checking the rules for contradictions, duplicates, orphaned globs or deleted symbols: use a rule audit skill (for example `rule-audit`). This holds even when the rules sit in `AGENTS.md` or another file this skill reads: a question about what the rules say is a rule audit; a question about whether the files are current, short and not repeated is this skill.
+- Checking the rules for contradictions, orphaned globs, deleted symbols, or two rules that mean the same for the same files: use a rule audit skill (for example `rule-audit`). This holds even when the rules sit in `AGENTS.md` or another file this skill reads: a question about what the rules say is a rule audit; a question about whether the files are current, short and not repeated is this skill.
+- A line repeated across context files is this skill's finding (Step 5); whether two rules are duplicates in meaning and scope, and which to merge, is the rule audit's. If both audits run, in either order, the later report points to the earlier one for a finding they share instead of repeating it.
 - Creating a context: use `project-bootstrap`.
 
 ## Step 1: Find the context
@@ -58,7 +59,7 @@ These are the checks of the working tree against the commit only where the conte
 
    `scripts/context.sh repeats "$sha" --worktree <context file> <every other context file>` does this, reading the context file in the working tree and the others at `$sha`, and prints each repeated line with every `file:line`.
 
-2. **Same meaning, other words (possible).** Read passages on the same subject in different files. Report one only when you can quote both lines, and mark it "possible".
+2. **Same meaning, other words (possible).** Read passages on the same subject in different files, other than rules: whether two rules mean the same is the rule audit's call. Report one only when you can quote both lines, and mark it "possible".
 3. **Not a repeat:** a rule record whose Evidence or Origin cites the other line (that is where the record comes from), and the pointer block.
 
 ## Step 6: Recommend
@@ -69,7 +70,8 @@ These are the checks of the working tree against the commit only where the conte
 | Anchor lost | **Regenerate** with `project-bootstrap` (it keeps the text people wrote) |
 | Markers broken | **Fix the marker line** named in the finding by hand, then sync with `project-sync` |
 | Section or file over its limit | **Shorten**: summarize the section (for example top-level folders only), or move detail into a nested `AGENTS.md` |
-| Repeat across files | **Keep one** (name which), and **delete** or point to it from the others |
+| Repeat across files that cover the same scope (same folder level, or a root file and a nested file) | **Keep one** (name which; the root file when a nested file repeats it), and **delete** or point to it from the others |
+| Repeat across files of sibling folders (for example `frontend/AGENTS.md` and `backend/AGENTS.md`) | **Report the wording** with every `file:line`, and recommend no deletion: each copy may be the only one its folder has. Whether to merge is for a rule audit skill (for example `rule-audit`), after it checks scope |
 | `inferred` record, `enforced` record missing fields | **Fix** by syncing, or regenerating, so the rule discovery rebuilds the record |
 | Generated block inside `AGENTS.md` | **Move** it to the context file |
 | Rules that contradict each other | **Audit the rules** with a rule audit skill (for example `rule-audit`) |

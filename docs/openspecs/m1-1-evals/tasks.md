@@ -1,0 +1,110 @@
+# Tasks: M1.1 — Evals cho toàn bộ skill
+
+Trạng thái: **Đã duyệt** (người duy trì, 2026-12-10; [proposal.md](proposal.md), [specs.md](specs.md)). Phase 0 đã xong; mỗi phase sau khi xong đều dừng chờ người duy trì duyệt. Người duy trì chạy mọi eval; agent liệt kê lượt cần chạy và chờ (specs.md, D3).
+
+Ký hiệu **[người duy trì]**: việc chỉ người duy trì làm. `(từ …)`: việc chuyển từ spec cũ; chi tiết riêng của từng skill giữ nguyên ở spec cũ được trỏ tới.
+
+## Phase 0: Duyệt
+
+- [x] Người duy trì duyệt proposal, specs, tasks và trả lời hai câu hỏi cuối proposal. **Đã duyệt** (người duy trì, 2026-12-10).
+- [x] Cập nhật [ROADMAP](../../ROADMAP.md) và bảng Lộ trình của [AGENTS.md](../../../AGENTS.md) cho khớp chuỗi M1.1–M1.4 (**đã duyệt**, 2026-12-10).
+
+## Phase 1: Hạ tầng chạy eval
+
+- [x] **[người duy trì]** Duyệt Phase 4 của evals-relocation để đóng spec đó. **Đã duyệt và đóng** (người duy trì, 2026-12-10; từ [evals-relocation](../evals-relocation/tasks.md)).
+- [x] **[người duy trì]** Xác nhận `bootstrap.sh` đã chạy trên đúng máy sẽ chạy batch: có công cụ aicli, image eval và Codex đúng bản ghim; smoke offline xanh (`5 PASS` trong `.evals/smoke/smoke.txt`, `codex 0.175.0`, `asf-eval:aicli-v0.3.3-uid1000`, 2026-12-10). (từ [eval-docker-runner](../eval-docker-runner/tasks.md))
+- [x] **[người duy trì]** `smoke.sh --live` ở cấu hình dương (đã tắt 6 skill tích hợp của Codex) với prompt resume mới (`gpt-6-luna`/`medium`, `.evals/smoke-pos/`): 18/19 mục `PASS`; mục `resume` đã nối đúng `thread_id` (`cached_input_tokens: 19456`) và ghi thêm `MARK2`, chỉ `remembered_MARK1=no` do model từ chối trích nguyên văn file từ trí nhớ; người duy trì chấp nhận (2026-12-10). (từ eval-docker-runner)
+- [x] Phase 6 của eval-docker-runner: đo catalog mà model thấy — `PASS` (`NONE` trong `.evals/smoke-pos/smoke.txt`, 2026-12-10). (từ eval-docker-runner)
+- [x] Kiểm runner chạy được ca xuyên suốt nhiều lượt (`--session-dir` và `--resume`): người duy trì đã chạy kiểm 3 lượt liên tiếp qua `run-turn.sh` và xác nhận đạt (2026-12-10). (từ [shared-capability-packs](../shared-capability-packs/tasks.md), Phase B)
+- [x] Kiểm cách bật web search cho riêng ca của `deep-research`: đã thử ca 1 với `--codex-arg -c --codex-arg 'web_search="live"'`, container ra mạng được, chạy 5 lượt `web_search` và viết báo cáo 7 nguồn (`status: completed`, 2026-12-10). Không cần sửa runner. (từ shared-capability-packs, Phase B)
+- [x] Đóng Phase A của shared-capability-packs: `make verify` xanh (40 skills valid, 1115 doc links ok, 22 bộ test 0 failed, 2026-12-10); **[người duy trì]** duyệt bộ ca của 17 skill pack (2026-12-10). (từ shared-capability-packs, A3)
+
+*(Phase 1 hoàn tất, 2026-12-10.)*
+
+## Phase 2: `skill-evaluator` trước
+
+- [ ] Liệt kê lượt cần chạy cho `skill-evaluator` (phiên bản hiện tại, full). **[người duy trì]** chạy.
+- [ ] Viết báo cáo; sửa nếu FAIL qua `skill-improvement` (Phase 5); xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau.
+
+## Phase 3: 19 skill base còn lại
+
+Mỗi dòng xong khi skill có báo cáo PASS cho phiên bản cuối. Ghi chú: 3 skill đã có báo cáo cũ (`skill-creator`, `memory-management`, `knowledge-extraction`), cần xác minh phiên bản và verdict; báo cáo cũ không làm baseline quick (D7).
+
+- [ ] `skill-creator`
+- [ ] `skill-discovery`
+- [ ] `skill-improvement`
+- [ ] `skill-audit`
+- [ ] `skill-composition`
+- [ ] `project-bootstrap`
+- [ ] `project-analysis`
+- [ ] `rule-discovery`
+- [ ] `rule-audit`
+- [ ] `architecture-review`
+- [ ] `context-audit`
+- [ ] `project-sync`
+- [ ] `memory-management`
+- [ ] `knowledge-extraction`
+- [ ] `knowledge-management`
+- [ ] `knowledge-validation`
+- [ ] `session-reflection`
+- [ ] `memory-consolidation`
+- [ ] `knowledge-maintenance`
+
+## Phase 4: 17 skill của hai pack
+
+Điều kiện riêng từng skill (phiên bản, ca, fixture, tên báo cáo) giữ nguyên ở B1 và B2 của [shared-capability-packs](../shared-capability-packs/tasks.md).
+
+**`packs/general/`**
+
+- [ ] `handoff`
+- [ ] `deep-research` (cần web search, Phase 1)
+- [ ] `evidence-evaluation`
+- [ ] `brainstorm` (đã có báo cáo quick một ca; cần đủ bộ ca)
+- [ ] `grill-me`
+- [ ] `work-planning`
+- [ ] `writing-for-readers`
+- [ ] `writing-for-agents`
+- [ ] Ca xuyên suốt của pack general: nhánh có pack và nhánh không skill.
+
+**`packs/engineering/`**
+
+- [ ] `verification-before-completion` (chạy lại trên Codex CLI sạch)
+- [ ] `systematic-debugging`
+- [ ] `test-driven-development`
+- [ ] Ca tích hợp D7 của pack engineering (thứ tự mở skill và tham chiếu).
+- [ ] `spec-authoring`
+- [ ] `spec-review`
+- [ ] `code-review`
+- [ ] `python-best-practices`
+- [ ] `golang-best-practices`
+- [ ] `ux-ui-pro-max`
+
+## Phase 5: Sửa lỗi và chạy lại đúng phiên bản cuối
+
+- [ ] Mỗi skill FAIL: ca tái hiện → sửa qua `skill-improvement` → chạy lại mức nhanh (một dòng cho mỗi skill, thêm sau Phase 3–4).
+- [ ] Skill Adopt FAIL: đề xuất chuyển Adapt hoặc ghi khoảng trống; **[người duy trì]** quyết. (từ shared-capability-packs, Phase C)
+- [ ] Mỗi verdict INCOMPLETE: ghi lượt bị chặn và điều kiện còn thiếu; bổ sung rồi chạy lại, hoặc ghi "chưa kiểm chứng" ở README kèm điều kiện (D4).
+- [ ] Rà cả bộ bằng `skill-audit` và `skill-composition`; sửa lỗi chung theo nhóm. (từ shared-capability-packs, Phase C)
+- [ ] Đề xuất bỏ skill có Δ gần 0 hoặc không cần theo ca xuyên suốt; **[người duy trì]** quyết.
+- [ ] Liệt kê mọi skill bị đổi kể từ báo cáo gần nhất của nó; chạy lại từng skill đúng phiên bản cuối (D5).
+
+## Phase 6: Published skills
+
+- [ ] Chốt Replacement Matrix của published skills. (từ [published-skills](../published-skills/tasks.md))
+- [ ] **[người duy trì]** Một lần thay thật: ghim → cập nhật → rollback; ghi bằng chứng. (từ published-skills, Phase 2)
+- [ ] **[người duy trì]** Duyệt Phase 2–4 của published-skills để đóng spec. (từ published-skills)
+
+## Phase 7: Đóng
+
+- [ ] Bảng tổng hợp 37 skill: phiên bản, báo cáo, verdict, mức đánh giá, skill chưa có baseline chuẩn.
+- [ ] Cập nhật trạng thái đánh giá trong README của hai pack và profile; mỗi dòng trỏ tới báo cáo của phiên bản cuối. (từ shared-capability-packs, Phase C)
+- [ ] Đóng 5 OpenSpec của chặng B (skill-engineering-p0, skill-engineering-p1, skill-composition, project-intelligence, memory-knowledge) hoặc ghi phần không làm.
+- [ ] `make verify` xanh. Báo cáo; dừng chờ duyệt để sang [M1.2](../m1-2-example-trial/spec.md).
+
+## Mở lại (lỗi muộn từ M1.2–M1.4, D6)
+
+Mỗi dòng: skill, bước phát hiện, ca tái hiện, trạng thái. Chỉ skill đó chạy lại vòng sửa và eval.
+
+| Skill | Phát hiện ở | Ca tái hiện | Trạng thái |
+| --- | --- | --- | --- |
+| | | | |

@@ -1,5 +1,7 @@
 # Implementation Map: Examples và thử nghiệm thật
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này được chia ra: Phase 2–3 (chạy ví dụ và profile trên agent thật) sang [m1-2-example-trial](../m1-2-example-trial/spec.md); Phase 1, 4, 5 (thử trên project thật) sang [m1-3-real-project-trial](../m1-3-real-project-trial/spec.md). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 Trạng thái: **đã duyệt** (người duy trì, 2026-12-08). **Chặng E đã bắt đầu:** Phase 1 đang làm (đã chọn agent và cài; chờ người duy trì chạy giai đoạn 1–2 bằng Antigravity). Mỗi phase xong đều dừng chờ người duy trì duyệt.
 
 **Depends on:** chặng A và C xong (Phase 1); chặng D xong (Phase 3).

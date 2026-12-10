@@ -16,7 +16,7 @@ bash adapters/adapter.sh install --agent codex --source packs/general --root /pa
 | Skill | Phương thức | Công việc và đánh giá |
 | --- | --- | --- |
 | [brainstorm](brainstorm/SKILL.md) | Adapt | So sánh các hướng và đánh đổi trước khi chọn. **0.0.1 chưa đánh giá lại** *(đặt lại version từ 0.1.5 theo E18)*. Bản 0.1.0 FAIL, full *(báo cáo đã xóa, xem lịch sử git)*. Bản 0.1.4 [PASS, quick, riêng ca 1](../../evals/reports/general/brainstorm/2026-12-09-v0.1.4-case-1-fixture-rerun-quick.md). |
-| [grill-me](grill-me/SKILL.md) | Adapt | Rà một kế hoạch đã có, hỏi từng quyết định và ghi lại phần còn mở. **0.2.2 chưa đánh giá**. Bản 0.2.0 FAIL, quick *(báo cáo đã xóa, xem lịch sử git)*. |
+| [grill-me](grill-me/SKILL.md) | Adapt | Rà một kế hoạch đã có, hỏi từng quyết định và ghi lại phần còn mở. **0.2.3 chưa đánh giá**. Bản 0.2.0 FAIL, quick *(báo cáo đã xóa, xem lịch sử git)*. |
 | [handoff](handoff/SKILL.md) | Adapt | Viết ghi chú bàn giao cho người hoặc phiên agent khác, tách điều đã kiểm khỏi điều chưa kiểm. **0.1.0 chưa đánh giá.** |
 | [deep-research](deep-research/SKILL.md) | Adapt | Trả lời câu hỏi mở bằng nhiều nguồn, có trích dẫn, mức tin cậy và khoảng trống. **0.1.0 chưa đánh giá.** Cần công cụ web của agent. |
 | [evidence-evaluation](evidence-evaluation/SKILL.md) | Adapt | Kiểm các nhận định với ghi chú nguồn đã có: nguồn độc lập, thiếu bằng chứng, bằng chứng mâu thuẫn hay bị bác bỏ. **0.1.0 chưa đánh giá.** |

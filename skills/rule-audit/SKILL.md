@@ -1,8 +1,8 @@
 ---
 name: rule-audit
-description: Audit the rules of a project (agent rule files such as AGENTS.md, CLAUDE.md or .cursor/rules, contributing guides, and the Rules section of the project context) for contradictions, duplicates, globs that match no file, and rules that name paths or symbols that no longer exist. Each finding has its evidence (two quoted lines, the glob and its empty match, or the search that found nothing) and one recommendation, keep, merge, fix or remove. Read-only, so it never edits a rule. Use when the user asks to audit, review, clean up or check the project's rules or agent instructions for conflicts or staleness. Not for finding the rules a project has, and not for auditing a library of skills.
+description: Audit the rules of a project (agent rule files such as AGENTS.md, CLAUDE.md or .cursor/rules, contributing guides, and the Rules section of the project context) for contradictions, duplicate rules (equivalent in meaning, with overlapping scopes), globs that match no file, and rules that name paths or symbols that no longer exist. Each finding has its evidence (two quoted lines, the glob and its empty match, or the search that found nothing) and one recommendation, keep, merge, fix or remove. Read-only, so it never edits a rule. Use when the user asks to audit, review, clean up or check the project's rules or agent instructions for conflicts or staleness. Not for finding the rules a project has, and not for auditing a library of skills.
 metadata:
-  version: "0.3.2"
+  version: "0.3.3"
   origin: "Method of skills/skill-audit 0.1.3 in this repository (evidence-based comparison, one recommendation per finding); orphaned and stale rule checks from docs/research/notes/project_intelligence.md; rewritten"
 ---
 
@@ -36,6 +36,7 @@ Compare only pairs whose scopes overlap: one of them is the whole project, or at
 
 - **Contradiction:** the two rules cannot both be followed for one file in the overlap, such as "indent with tabs" and "indent with two spaces". Quote both lines verbatim, each with its path and line number. Different wording of the same advice is not a contradiction. A pair the context already marks with Conflicts with is still reported: the user has not decided it yet.
 - **Duplicate:** the two rules say the same thing for overlapping scopes. Name both. Recommend merging into the one with the stronger level (`enforced` before `written`), or the older one at the same level.
+- **Repeated line across context files:** a line that appears word for word in several context files is also a finding of `context-audit` (Step 5). If both audits run, in either order, the later report points to the earlier one for a finding they share instead of repeating it. The call on whether two rules are duplicates in meaning and scope is made here, and only here.
 - **Report every pair on its own row.** One line can be in several findings: it can repeat one rule and contradict another. Do not fold a duplicate into a contradiction that shares a line, or the other way round.
 
 ## Step 4: Globs that match no file

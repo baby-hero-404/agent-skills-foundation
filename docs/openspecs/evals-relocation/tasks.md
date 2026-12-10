@@ -1,5 +1,7 @@
 # Tasks: tách ca đánh giá, kiểm thử và báo cáo ra khỏi thư mục skill
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này (đánh giá, báo cáo và duyệt) được theo dõi ở [m1-1-evals](../m1-1-evals/tasks.md). **Phase 4 đã duyệt và `evals-relocation` đã đóng** (người duy trì, 2026-12-10). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 Mỗi bước chờ người duy trì duyệt rồi mới làm bước sau. Chỉ người duy trì ghi "đã duyệt".
 
 Thứ tự khác spec feedback (chuẩn, di chuyển tệp, công cụ, nghiệm thu): ở đây công cụ được sửa **trước** khi di chuyển tệp, để `make verify` không bị gãy giữa chừng. Công cụ ở Phase 2 phải chạy đúng với cả hai bố cục cho tới khi Phase 3 chạy thật; gồm cả việc `isolate.sh` vẫn xóa `packs/<pack>/evals/<tên>/` của skill Adopt (bố cục cũ) trước khi thêm fixture.
@@ -51,4 +53,4 @@ Agent không chạy đánh giá dùng LLM (xem ghi chú trong memory). Các bư�
 - [x] Đã rà đường dẫn cũ còn sót và kiểm 0 liên kết Markdown gãy trong tài liệu, công cụ và 7 báo cáo giữ lại.
 - [x] `make eval-smoke` offline (`IMAGE=asf-eval:aicli-v0.3.3-uid1000`, `AICLI_RUN=/home/ubuntu/.cache/asf-eval/aicli-v0.3.3/bin/aicli-run`): **5 PASS, 0 FAIL, 1 SKIP (`--live`)** — `codex installed` (0.175.0), `codex helper present`, `image exists`, `tools in image`, `mounted CLI version` (`codex-cli 0.175.0`).
 - [x] Gỡ script chuyển một lần `scripts/relocate-evals.sh` và `tests/scripts/relocate-evals.test.sh` (giữ `inventory-before.txt` và lịch sử git để đối chiếu).
-- [ ] Báo cáo; dừng chờ duyệt để đóng `evals-relocation` và chuyển sang Phase B của shared-capability-packs. *(chờ duyệt)*
+- [x] Báo cáo; dừng chờ duyệt để đóng `evals-relocation` và chuyển sang Phase B của shared-capability-packs. **Đã duyệt Phase 4 và đóng `evals-relocation`** (người duy trì, 2026-12-10; phần tiếp theo gộp vào [m1-1-evals](../m1-1-evals/tasks.md)).

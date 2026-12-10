@@ -1,5 +1,7 @@
 # Implementation Map: Shared capability packs
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này (đánh giá, báo cáo và duyệt) được theo dõi ở [m1-1-evals](../m1-1-evals/tasks.md). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 Trạng thái: **đã duyệt** (người duy trì, 2026-12-10). Duyệt bộ tài liệu này nghĩa là bắt đầu Phase A cho toàn bộ danh sách (D2). Trong một phase không dừng giữa các skill; dừng chờ duyệt ở cuối mỗi phase. Quyết định trong [proposal.md](proposal.md), hành vi trong [specs.md](specs.md), cách làm trong [design.md](design.md).
 
 Đánh dấu `[x]` ngay sau mỗi việc, kèm ghi chú ngắn (phương thức đã chọn, đường dẫn báo cáo, lý do tạm dừng hay bỏ), để có thể chạy tiếp nếu bị ngắt.

@@ -1,5 +1,7 @@
 # Spec: Tài liệu giới thiệu và deliverable còn lại (chặng G)
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** việc của chặng G được theo dõi ở [m1-4-newcomer-guide](../m1-4-newcomer-guide/spec.md), thêm bước thử từ môi trường sạch. Các quyết định D1–D6 bên dưới vẫn là nguồn; nội dung giữ nguyên.
+
 | | |
 | --- | --- |
 | Phục vụ | [ROADMAP](../../ROADMAP.md) chặng G. [VISION](../../VISION.md) mục 3 (`README.md`), mục 5 (Expected Deliverables: Research & Evidence Report, Foundational Skills Catalog, Skill Development & Maintenance Lifecycle, Target Repository Structure; Success Criteria 1). |

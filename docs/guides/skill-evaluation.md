@@ -316,6 +316,13 @@ bash scripts/skill-evaluation/run-turn.sh --workspace "$repo" --prompt-file "$pr
 bash scripts/skill-evaluation/run-turn.sh … --session-dir "$session_dir" --resume "$thread_id" --prompt-file "$answer_file"
 ```
 
+**Chạy gọn một ca bằng [`run-case.sh`](../../scripts/skill-evaluation/run-case.sh).** Thay vì ghép tay từng bước `prepare-turn.sh` → mẫu prompt → `run-turn.sh` → `collect-evidence.sh`, script này bọc cả chuỗi cho một nhánh hoặc cả hai nhánh (`--branch with|without|both`), tự lấy image và `aicli-run` mặc định từ [`aicli.pin`](../../scripts/skill-evaluation/aicli.pin), và mặc định tắt các skill `.system` đã biết (`--no-default-disable-skills` nếu cần đối chứng âm; `--web-search` để thêm `web_search="live"`). Với ca cần dàn dựng thêm trước khi chạy hoặc ca nhiều lượt, dùng `--prepare-only` rồi `--run-dir` (và `--resume` kèm `--reply` / `--reply-file`; các lượt sau ghi vào thư mục con `turn-N` mà không ghi đè lượt đầu). Thư mục chạy được giữ lại tới khi chấm xong rồi dọn bằng `finish-run.sh`.
+
+```bash
+bash scripts/skill-evaluation/run-case.sh --skill-path <skill-path> --case case-1 --branch both --model gpt-6-luna --effort medium
+bash scripts/skill-evaluation/run-case.sh --run-dir "$run_dir" --resume --reply "Continue." --model gpt-6-luna --effort medium
+```
+
 **Cấu hình phải giống smoke test.** Truyền cho mọi lượt thật đúng các `--codex-arg` đã làm smoke `--live` sạch, nhất là đoạn tắt skill tích hợp: `--codex-arg -c --codex-arg 'skills.config=[…]'` (smoke in sẵn đoạn này khi còn skill chưa tắt). Lượt chạy với cấu hình khác smoke là chạy trong môi trường chưa được kiểm; ghi `codex_args` trong manifest để đối chiếu.
 
 **Phiên nhiều lượt (`brainstorm`, `grill-me`: agent hỏi, người hoặc orchestrator trả lời).** Mỗi lượt là một container mới với HOME sạch, nên trạng thái hội thoại của Codex (`~/.codex/sessions`) mất cùng container; không có `--session-dir`, `exec resume` báo `no rollout found for thread id`. `--session-dir` giữ thư mục `~/.codex` của phiên ở host giữa các lượt. Quy ước:

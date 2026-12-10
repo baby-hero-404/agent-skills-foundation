@@ -1,8 +1,8 @@
 ---
 name: grill-me
-description: Stress-tests a plan, design or decision by interviewing the user, one decision at a time, until no open branch is left, then summarizes what was decided. Use when the user says "grill me", "stress-test this plan", "poke holes in this", "what am I missing before I build this", or shares a plan and wants its gaps found. Asks questions and edits nothing.
+description: Stress-tests a plan, design or decision by interviewing the user, one decision at a time, until no open branch is left, then summarizes what was decided. Use when the user says "grill me", "stress-test this plan", "poke holes in this", "what am I missing before I build this", or shares a plan and wants its gaps found. Asks questions and edits nothing. Not for reviewing a written spec set and reporting its problems (spec-review); this skill interviews the user to settle decisions.
 metadata:
-  version: "0.2.2"
+  version: "0.2.3"
   origin: "Rewritten from https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/skills (grill-me and grilling merged into one skill)"
 ---
 
@@ -15,6 +15,7 @@ Find the gaps in a plan before anyone builds it. Act as a demanding but fair int
 - The user does not yet know what they want, or the direction is still open: use a brainstorming skill (for example `brainstorm`) if one is installed.
 - The user wants the plan written up as a spec: use a spec-authoring skill if one is installed.
 - The user wants a diff or code reviewed: use a code-review skill if one is installed.
+- The user wants a written spec set reviewed before approving it, and expects a list of what is wrong: use a spec-review skill if one is installed. Choose by the output wanted: a list of problems is a review; a conversation that ends with decisions made is this skill.
 - The plan is fully specified and the user asks you to carry it out or summarize it: do that.
 
 ## Steps

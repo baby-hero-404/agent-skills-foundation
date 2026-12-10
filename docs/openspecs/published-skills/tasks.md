@@ -1,5 +1,7 @@
 # Implementation Map: Published Skills và Packs
 
+> **Chuyển giao (2026-12-10, theo yêu cầu của người duy trì):** phần chưa xong của tài liệu này (đánh giá, báo cáo và duyệt) được theo dõi ở [m1-1-evals](../m1-1-evals/tasks.md). Nội dung bên dưới giữ nguyên làm nguồn và bằng chứng.
+
 Trạng thái: **đã duyệt** (người duy trì, 2026-12-08); Phase 1 đã duyệt (2026-12-09); **Phase 2–4 đã hoàn thành phần cài cơ chế và lát cắt `packs/engineering/verification-before-completion`, chờ duyệt**. Các đợt tiếp theo (Đợt 2–8) của `starter-profile` theo dõi tại [shared-capability-packs/proposal.md](../shared-capability-packs/tasks.md).
 
 **Depends on:** chặng D xong (thứ tự D trước F đã được duyệt).
