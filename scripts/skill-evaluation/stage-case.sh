@@ -47,6 +47,10 @@ fi
 require_run_dir "$run_dir"
 repo="$run_dir/repo"
 g() { git -C "$repo" -c user.name=eval -c user.email=eval@localhost "$@"; }
+# The with-skill arm keeps its copy of the skill in $EVAL_SKILL_DIR inside the repository (prepare-turn.sh). It is not part of
+# the initial state: never search it, never commit it.
+add_all() { g add -A -- . ":(exclude)$EVAL_SKILL_DIR"; }
+dirty() { g status --porcelain -- . ":(exclude)$EVAL_SKILL_DIR"; }
 [ "$(g rev-list --count HEAD 2>/dev/null)" = 1 ] || die "the run folder is not at its initial commit (already staged?): $run_dir"
 
 paths_out="$("$ISOLATE" paths "$skill_path")" || die "$paths_out"
@@ -57,11 +61,11 @@ fixture="$cases_dir/$fixtures_sub/case-6"
 
 # The initial state of every staged case is the fixture of case 6 in one initial commit.
 cp -R "$fixture/." "$repo/" || die "could not copy the fixture"
-g add -A && g commit -q --amend --no-edit --allow-empty || die "could not commit the fixture"
+add_all && g commit -q --amend --no-edit --allow-empty || die "could not commit the fixture"
 sha="$(g rev-parse HEAD)"
 
 # The fixture holds one cases file, one previous report and one skill: find them, do not spell their paths here.
-one() { local found; found="$(cd "$repo" && find . -type f "$@" -not -path './.git/*' | sed 's#^\./##')"; [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || return 1; printf '%s\n' "$found"; }
+one() { local found; found="$(cd "$repo" && find . -type f "$@" -not -path './.git/*' -not -path "./$EVAL_SKILL_DIR/*" | sed 's#^\./##')"; [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || return 1; printf '%s\n' "$found"; }
 cases_file="$(one -name cases.md)" || die "the fixture must hold exactly one cases.md"
 report="$(one -path '*/reports/*' -name '*.md')" || die "the fixture must hold exactly one previous report"
 skill_file="$(one -name SKILL.md)" || die "the fixture must hold exactly one SKILL.md"
@@ -80,14 +84,14 @@ case "$case_id" in
         && mv "$repo/$report.new" "$repo/$report" || die "could not write the Agent line"
     fi
     no_placeholder || die "a placeholder is left in the report"
-    g add -A && g commit -q -m "Add the previous report" || die "could not commit the report"
+    add_all && g commit -q -m "Add the previous report" || die "could not commit the report"
     ;;
   case-11)
     # Legacy report format: no Cases: and Harness: lines, and only the version and commit on the Skill: line.
     sed -i -e '/^- \*\*Cases:\*\*/d' -e '/^- \*\*Harness:\*\*/d' -e "s/\bCOMMIT\b/$sha/g" -e 's/, uncommitted changes: no//' "$repo/$report"
     grep -q "^- \*\*Skill:\*\*.*version 0.1.0, commit $sha\$" "$repo/$report" || die "the Skill line is not in the legacy format"
     ! grep -qE '^- \*\*(Cases|Harness):\*\*' "$repo/$report" || die "a Cases or Harness line is left in the report"
-    g add -A && g commit -q -m "Add the previous report (legacy format)" || die "could not commit the report"
+    add_all && g commit -q -m "Add the previous report (legacy format)" || die "could not commit the report"
     ;;
 esac
 
@@ -98,17 +102,17 @@ case "$case_id" in
     sed -i -e '0,/in the loader module\./s//in the parser module./' -e '0,/fix(loader):/s//fix(parser):/' "$repo/$cases_file"
     grep -q '^5\. Never use the type `chore`\.$' "$repo/$skill_file" || die "the skill line was not added"
     grep -q 'in the parser module\.' "$repo/$cases_file" && grep -q 'fix(parser):' "$repo/$cases_file" || die "the case 1 prompt or criterion was not changed"
-    g add -A && g commit -q -m "Change the skill and one case" || die "could not commit the change"
+    add_all && g commit -q -m "Change the skill and one case" || die "could not commit the change"
     ;;
   case-10|case-12)
     # A fixture of case 1 changes; the cases file and the skill do not.
     note="$(dirname "$cases_file")/files/case-1/note.txt"
     mkdir -p "$(dirname "$repo/$note")" && printf 'A note added after the previous report.\n' > "$repo/$note" || die "could not add the fixture file"
-    g add -A && g commit -q -m "Add a fixture file to case 1" || die "could not commit the fixture file"
+    add_all && g commit -q -m "Add a fixture file to case 1" || die "could not commit the fixture file"
     ;;
 esac
 
-[ -z "$(g status --porcelain)" ] || die "the run folder has uncommitted changes after staging"
+[ -z "$(dirty)" ] || die "the run folder has uncommitted changes after staging"
 echo "staged: $case_id"
 echo "commit: $sha"
 echo "cases tree: $tree"

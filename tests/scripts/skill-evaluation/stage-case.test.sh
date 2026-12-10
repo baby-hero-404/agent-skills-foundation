@@ -68,9 +68,16 @@ sha11="$(gr "$rd11" rev-list --max-parents=0 HEAD)"
 t "case 11: exits 0, no Cases: or Harness: line, only version and commit on the Skill: line" '[ $code -eq 0 ] && ! grep -qE "^- \*\*(Cases|Harness):\*\*" "$rd11/repo/$REPORT" && grep -qE "^- \*\*Skill:\*\* .*version 0.1.0, commit $sha11\$" "$rd11/repo/$REPORT"'
 t "case 11: the working tree is clean" '[ -z "$(gr "$rd11" status --porcelain)" ]'
 
+# --- with-skill arm: the skill copy sits in the repository (untracked) and must be neither searched nor committed
+rdw="$(mk case-7)"; mkdir -p "$rdw/repo/.eval-skill/skill-evaluator"; cp "$ROOT/$SKILL/SKILL.md" "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md"
+stage "$rdw" case-7 --agent-line "agent" >/dev/null; code=$?
+t "with-skill arm: exits 0 although a second SKILL.md sits in .eval-skill/" '[ $code -eq 0 ]'
+t "with-skill arm: the skill copy is not committed and is still there, untracked" '[ -z "$(gr "$rdw" ls-files .eval-skill)" ] && [ -f "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md" ] && [ "$(gr "$rdw" status --porcelain)" = "?? .eval-skill/" ]'
+t "with-skill arm: the fixture skill, not the copy, got step 5" 'grep -qx "5\. Never use the type \`chore\`\." "$rdw"/repo/skills/commit-message/SKILL.md && ! grep -q "Never use the type" "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md"'
+
 # --- the repository itself is not touched
 t "the repository itself is not changed by staging" '[ "$(git status --porcelain)" = "$repo_before" ]'
 
-for r in "$rd" "$rd7" "$rd7b" "$rd11"; do [ -n "$r" ] && bash "$ISO" cleanup "$r" >/dev/null 2>&1; done
+for r in "$rd" "$rd7" "$rd7b" "$rd11" "$rdw"; do [ -n "$r" ] && bash "$ISO" cleanup "$r" >/dev/null 2>&1; done
 echo "stage-case.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
