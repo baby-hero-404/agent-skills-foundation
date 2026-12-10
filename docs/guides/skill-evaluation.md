@@ -318,6 +318,8 @@ bash scripts/skill-evaluation/run-turn.sh … --session-dir "$session_dir" --res
 
 **Chạy gọn một ca bằng [`run-case.sh`](../../scripts/skill-evaluation/run-case.sh).** Thay vì ghép tay từng bước `prepare-turn.sh` → mẫu prompt → `run-turn.sh` → `collect-evidence.sh`, script này bọc cả chuỗi cho một nhánh hoặc cả hai nhánh (`--branch with|without|both`), tự lấy image và `aicli-run` mặc định từ [`aicli.pin`](../../scripts/skill-evaluation/aicli.pin), và mặc định tắt các skill `.system` đã biết (`--no-default-disable-skills` nếu cần đối chứng âm; `--web-search` để thêm `web_search="live"`). Với ca cần dàn dựng thêm trước khi chạy hoặc ca nhiều lượt, dùng `--prepare-only` rồi `--run-dir` (và `--resume` kèm `--reply` / `--reply-file`; các lượt sau ghi vào thư mục con `turn-N` mà không ghi đè lượt đầu). Thư mục chạy được giữ lại tới khi chấm xong rồi dọn bằng `finish-run.sh`.
 
+**Dàn dựng ca quick của `skill-evaluator` bằng [`stage-case.sh`](../../scripts/skill-evaluation/stage-case.sh).** Các ca 6, 7, 10, 11, 12 bắt đầu từ một báo cáo cũ của skill khác. Sau `--prepare-only`, script này làm các bước của "Initial state" trong thư mục chạy (ghi `<SHA>`, `<TREE>`, điền báo cáo, các commit sau); ca 7 cần thêm `--agent-line` là dòng Agent của lượt chạy. Rồi chạy `run-case.sh --run-dir`.
+
 ```bash
 bash scripts/skill-evaluation/run-case.sh --skill-path <skill-path> --case case-1 --branch both --model gpt-6-luna --effort medium
 bash scripts/skill-evaluation/run-case.sh --run-dir "$run_dir" --resume --reply "Continue." --model gpt-6-luna --effort medium
