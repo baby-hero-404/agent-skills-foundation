@@ -22,7 +22,7 @@ chmod +x "$ISO"
 
 # 2. Build a temporary repo using the relocated tree and an untouched copy of docs/guides/skill-evaluation.md.
 R="$T/repo"
-mkdir -p "$R/skills/alpha" "$R/qa/scenarios/meta/alpha/files/case-1" \
+mkdir -p "$R/docs/openspecs/m1-1-evals" "$R/skills/alpha" "$R/qa/scenarios/meta/alpha/files/case-1" \
   "$R/qa/flows/onboard/files" "$R/qa/results/meta/alpha" "$R/docs/guides" \
   "$R/core/standards" "$R/docs/architecture" "$R/docs/openspecs/eval-docker-runner" "$R/docs/openspecs/skill-engineering-p1" \
   "$R/scripts/skill-evaluation" "$R/skills/skill-evaluator/references" "$R/skills/skill-evaluator/scripts"
@@ -38,7 +38,7 @@ printf '# Old Report\n' > "$R/qa/results/meta/alpha/2026-01-01.md"
 # Copy the real evaluation guide untouched and stub its non-eval link targets.
 cp "$ROOT/docs/guides/skill-evaluation.md" "$R/docs/guides/skill-evaluation.md"
 touch "$R/docs/VISION.md" "$R/docs/architecture/cross-agent-compatibility.md" \
-  "$R/docs/openspecs/eval-docker-runner/proposal.md" "$R/docs/openspecs/skill-engineering-p1/proposal.md" \
+  "$R/docs/openspecs/eval-docker-runner/proposal.md" "$R/docs/openspecs/m1-1-evals/tasks.md" "$R/docs/openspecs/skill-engineering-p1/proposal.md" \
   "$R/core/standards/skill-standard.md" \
   "$R/skills/skill-evaluator/references/isolation.md" "$R/skills/skill-evaluator/references/quick-mode.md" \
   "$R/skills/skill-evaluator/scripts/isolate.sh" \
@@ -46,7 +46,7 @@ touch "$R/docs/VISION.md" "$R/docs/architecture/cross-agent-compatibility.md" \
   "$R/scripts/skill-evaluation/build-image.sh" "$R/scripts/skill-evaluation/codex-config.toml.tmpl" \
   "$R/scripts/skill-evaluation/codex-turn.sh" "$R/scripts/skill-evaluation/collect-evidence.sh" \
   "$R/scripts/skill-evaluation/finish-run.sh" "$R/scripts/skill-evaluation/prepare-turn.sh" \
-  "$R/scripts/skill-evaluation/report-header.sh" "$R/scripts/skill-evaluation/run-case.sh" "$R/scripts/skill-evaluation/stage-case.sh" "$R/scripts/skill-evaluation/batch.sh" \
+  "$R/scripts/skill-evaluation/report-header.sh" "$R/scripts/skill-evaluation/run-case.sh" "$R/scripts/skill-evaluation/stage-case.sh" "$R/scripts/skill-evaluation/batch.sh" "$R/scripts/skill-evaluation/stage-lib.sh" \
   "$R/scripts/skill-evaluation/session-start.sh"
 printf '.evals/\n' > "$R/.gitignore"
 

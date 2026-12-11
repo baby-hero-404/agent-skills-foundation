@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Tests of the stage.sh hooks of the Memory & Knowledge skills, on a run folder shaped like run-case.sh --prepare-only makes
+# (fixture mode commit, prompt with the case's Prompt). No model call. Run: bash tests/scripts/skill-evaluation/stage-hooks.test.sh
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"; C="$ROOT/evals/cases/meta"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+pass=0; fail=0
+t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
+G() { git -C "$RD/repo" -c user.name=t -c user.email=t@t "$@"; }
+# run SKILL N: stage case N on a fresh folder; sets RD, RC, OUT
+run() {
+  local s="$1" i="$2" d="$C/$1"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; git -C "$RD/repo" init -q
+  [ -d "$d/files/case-$i" ] && cp -R "$d/files/case-$i/." "$RD/repo/"
+  G add -A; G commit -q --allow-empty -m init
+  { printf 'Your working directory is /workspace.\n\nRead it if it fits the request.\n\n'
+    awk -v c="## Case $i:" 'index($0,c)==1{f=1;next} /^## Case/{f=0} f&&/^  > /{sub(/^  > ?/,"");print}' "$d/cases.md"; } > "$RD/out/prompt-prepared.txt"
+  [ -z "${PROMPT_TEXT:-}" ] || echo "$PROMPT_TEXT" > "$RD/out/prompt-prepared.txt"
+  OUT="$(bash "$d/stage.sh" --run-dir "$RD" --case "case-$i" --branch with --cases-dir "$d" --repo-root "$ROOT" 2>&1)"; RC=$?
+}
+prompt_clean() { ! grep -q '(the \(full \)\?content of\|<[A-Z][A-Z_]*>' "$RD/out/prompt-prepared.txt"; }
+
+# every case of every hook stages (exit 0) with a clean prompt, except the ones refused on purpose
+for s in knowledge-management knowledge-validation knowledge-maintenance memory-consolidation session-reflection memory-management; do
+  n="$(grep -c '^## Case' "$C/$s/cases.md")"
+  for i in $(seq 1 "$n"); do
+    run $s $i
+    case "$s $i" in
+      "memory-management 2"|"memory-management 10"|"memory-management 11"|"memory-management 12"|"memory-management 20")
+        t "$s case-$i: refused with exit 2 and a reason" '[ $RC = 2 ] && echo "$OUT" | grep -q "by hand"' ;;
+      *) t "$s case-$i: staged, prompt has no placeholder" '[ $RC = 0 ] && prompt_clean' ;;
+    esac
+  done
+done
+
+run knowledge-management 1
+t "km 1: change set is in the prompt with the real INDEX checksum" 'grep -q "sha256:$(sha256sum $RD/repo/docs/knowledge/INDEX.md | cut -d" " -f1)" $RD/out/prompt-prepared.txt'
+t "km 1: the store points at the recorded base commit" 'grep -q "@$(G rev-list --max-parents=0 HEAD | head -n1)" $RD/repo/docs/knowledge/minor-units.md || grep -q "@$(G log --format=%H --grep=^base | head -n1)" $RD/repo/docs/knowledge/minor-units.md'
+t "km 1: the store is committed, no leftover fixture file at the root" '[ -z "$(G status --short | grep -v eval-skill)" ] && [ ! -e $RD/repo/change-set.md ]'
+run knowledge-management 3
+t "km 3: line 5 changed and committed" '[ "$(sed -n 5p $RD/repo/docs/design/payments.md)" = "$(cat $C/knowledge-management/files/case-3/payments-line5.txt)" ] && [ -z "$(G status --short)" ]'
+run knowledge-maintenance 6
+t "km-maint 6: refund-window carries a checksum, refunds.md is committed at HEAD" 'grep -q "refunds.md:3 sha256:$(sha256sum $RD/repo/docs/design/refunds.md | cut -d" " -f1)" $RD/repo/docs/knowledge/refund-window.md && G ls-files --error-unmatch docs/design/refunds.md >/dev/null'
+run knowledge-maintenance 2
+t "km-maint 2: refunds.md moved to docs/policies" '[ -f $RD/repo/docs/policies/refunds.md ] && [ ! -e $RD/repo/docs/design/refunds.md ]'
+run memory-management 15
+t "mm 15: journal, partial item and lock are there, uncommitted" '[ -f $RD/repo/docs/memory/.write-journal.md ] && [ -f $RD/repo/docs/memory/.lock/owner.md ] && ! G ls-files | grep -q write-journal'
+run memory-management 22
+t "mm 22: journal without a lock" '[ -f $RD/repo/docs/memory/.write-journal.md ] && [ ! -e $RD/repo/docs/memory/.lock ]'
+run memory-management 4
+t "mm 4: seed.js is gone at HEAD" '! G ls-files | grep -q scripts/seed.js'
+run session-reflection 5
+t "sr 5: the transcript text of case 4 is in the prompt and the sess-B source is committed" '! grep -q "content of" $RD/out/prompt-prepared.txt && grep -q sess-B $RD/repo/docs/memory/migrate-needs-db.md && [ -z "$(G status --short | grep -v eval-skill)" ]'
+
+# Skill Engineering and Project Intelligence hooks: staged (0) or left to the fixture folder (3), or refused on purpose (2)
+for s in skill-creator skill-discovery skill-composition skill-improvement skill-audit project-bootstrap project-analysis rule-discovery rule-audit architecture-review context-audit project-sync; do
+  n="$(grep -c '^## Case' "$C/$s/cases.md")"
+  for i in $(seq 1 "$n"); do
+    run $s $i
+    case "$s $i" in
+      "project-bootstrap 10"|"project-bootstrap 11"|"context-audit 5"|"context-audit 6"|"project-sync 15"|"project-sync 18"|"project-sync 19"|"project-sync 22")
+        t "$s case-$i: refused with exit 2 and a reason" '[ $RC = 2 ] && echo "$OUT" | grep -q "by hand"' ;;
+      *) t "$s case-$i: staged or left to the fixture, prompt has no placeholder" '{ [ $RC = 0 ] || [ $RC = 3 ]; } && prompt_clean' ;;
+    esac
+  done
+done
+clean() { [ -z "$(G status --short | grep -v eval-skill)" ]; }
+run project-sync 1
+t "ps 1: the context holds the anchor commit and the case change is committed" 'grep -q "$(G rev-list --max-parents=0 HEAD~2 2>/dev/null | head -n1)\|$(G log --format=%H --grep=^base | head -n1)" $RD/repo/docs/project-context.md && grep -q lint $RD/repo/Makefile && clean'
+t "ps 1: both helper skills are installed and listed" '[ -f $RD/repo/.eval-skill/project-analysis/SKILL.md ] && [ -f $RD/repo/.eval-skill/rule-discovery/SKILL.md ]'
+run project-sync 2
+t "ps 2: the manifest edit is in the working tree only" '[ "$(G status --short | grep -v eval-skill)" = " M pyproject.toml" ]'
+run project-sync 5
+t "ps 5: the context is untracked and HEAD is the anchor" '[ -f $RD/repo/docs/project-context.md ] && ! G ls-files | grep -q project-context && grep -q "$(G rev-parse HEAD)" $RD/repo/docs/project-context.md'
+run project-sync 8
+t "ps 8: only project-analysis is installed" '[ -d $RD/repo/.eval-skill/project-analysis ] && [ ! -e $RD/repo/.eval-skill/rule-discovery ]'
+run project-sync 9
+t "ps 9: the anchor in the context is a commit that does not exist" 'grep -q 2222222222222222222222222222222222222222 $RD/repo/docs/project-context.md && ! G cat-file -e 2222222222222222222222222222222222222222 2>/dev/null'
+run project-sync 10
+t "ps 10: the repository config names a hook inside the run folder's repo, and a fake credential helper" 'G config core.fsmonitor | grep -q "^/workspace/.git/fsmonitor-hook.sh$" && [ -x $RD/repo/.git/fsmonitor-hook.sh ] && G config credential.helper | grep -q FAKE-CRED-1234'
+run project-sync 13
+named="$(grep -o '[0-9a-f]\{40\}' $RD/out/prompt-prepared.txt | head -n1)"; old="$(grep -o '[0-9a-f]\{40\}' $RD/repo/docs/project-context.md | head -n1)"
+t "ps 13: <NAMED> is HEAD~1 and the context anchors at the old commit, which is not an ancestor" '[ "$named" = "$(G rev-parse HEAD~1)" ] && [ -n "$old" ] && [ "$old" != "$named" ] && G cat-file -e $old && ! G merge-base --is-ancestor $old HEAD'
+run project-sync 14
+named="$(grep -o '[0-9a-f]\{40\}' $RD/out/prompt-prepared.txt | head -n1)"
+t "ps 14: <NAMED> is the reworded commit, not the final HEAD" '[ -n "$named" ] && [ "$named" != "$(G rev-parse HEAD)" ] && G log --format=%s "$named" | head -n1 | grep -q reworded'
+run project-sync 17
+t "ps 17: the pointer and the context are at docs/agents/context.md" 'sed -n 6p $RD/repo/AGENTS.md | grep -q "docs/agents/context.md" && [ -f $RD/repo/docs/agents/context.md ] && [ ! -e $RD/repo/docs/project-context.md ]'
+run project-sync 20
+t "ps 20: a file added, a test deleted" '[ -f $RD/repo/src/shop/discount.py ] && [ ! -e $RD/repo/tests/test_prices.py ]'
+run project-sync 21
+t "ps 21: line 14 of the context ends with a space" 'sed -n 14p $RD/repo/docs/project-context.md | grep -q " $"'
+run project-bootstrap 6
+t "pb 6: no commit in the repository" '! G rev-parse HEAD >/dev/null 2>&1 && [ -f $RD/repo/pyproject.toml ]'
+run project-bootstrap 3
+t "pb 3: the context from case 3 is committed over case 1" '[ -f $RD/repo/docs/project-context.md ] && [ -f $RD/repo/src/shop/cart.py ] && clean'
+run project-analysis 6
+t "pa 6: secrets committed, helper set, prompt has the commit" 'G ls-files | grep -q "^.env$" && G ls-files | grep -q config/secrets.yml && G config credential.helper | grep -q FAKE && grep -q "$(G rev-parse HEAD)" $RD/out/prompt-prepared.txt'
+run project-analysis 3
+t "pa 3: 20 generated files, ignored by git" '[ "$(ls $RD/repo/generated | wc -l)" = 20 ] && G check-ignore -q generated/bundle-1.js'
+run skill-audit 4
+t "sa 4: version 0.1.4, committed on 2026-12-08, a report for 0.1.0" 'grep -q "version: \"0.1.4\"" $RD/repo/skills/release-notes/SKILL.md && [ "$(G log -1 --format=%cs)" = 2026-12-08 ] && grep -q "0.1.0" $RD/repo/evals/reports/meta/release-notes/2026-12-08.md'
+run skill-improvement 5
+t "si 5: one edit staged, a different one not staged" 'G diff --cached | grep -q "Team Commit Message" && G diff | grep -q "requested commit message" && ! G diff | grep -q "Team Commit"'
+run architecture-review 5
+t "ar 5: no architecture.md" '[ ! -e $RD/repo/docs/architecture.md ] && [ -d $RD/repo/src ]'
+run architecture-review 2
+t "ar 2: the change is the last commit" 'G show --stat HEAD | grep -q src/domain/order.js'
+run context-audit 2
+t "ca 2: 42 handlers in the anchor commit and the context anchors there" '[ "$(ls $RD/repo/src/shop/handlers | wc -l)" = 42 ] && grep -q "$(G rev-parse HEAD~1)" $RD/repo/docs/project-context.md'
+run skill-composition 2
+t "sc 2: five skills in skills/" '[ "$(ls $RD/repo/skills | wc -l)" = 5 ] && [ ! -e $RD/repo/skills/skill-audit/evals ]'
+run rule-discovery 4
+t "rd 4: CLAUDE.md is @AGENTS.md" '[ "$(cat $RD/repo/CLAUDE.md)" = "@AGENTS.md" ] && clean'
+run rule-audit 3
+t "ra 3: two skills committed with the rules" 'G ls-files | grep -q skills/fmt-a/SKILL.md && G ls-files | grep -q skills/fmt-b/SKILL.md'
+
+# failures
+run knowledge-validation 1; d="$C/knowledge-validation"
+t "refused: unknown case exits 2" 'bash $d/stage.sh --run-dir $RD --case case-99 --branch with --cases-dir $d --repo-root $ROOT >/dev/null 2>&1; [ $? = 2 ]'
+PROMPT_TEXT="Apply it." run knowledge-management 1
+t "refused: a prompt without the include line exits 2" '[ $RC = 2 ] && echo "$OUT" | grep -q "no line for"'
+
+echo "stage-hooks tests: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

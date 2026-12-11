@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Tests of stage-lib.sh through the knowledge-extraction hook (evals/cases/meta/knowledge-extraction/stage.sh), on a run folder
+# shaped like the one run-case.sh --prepare-only makes. No model call. Run: bash tests/scripts/skill-evaluation/stage-lib.test.sh
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+HOOK="$ROOT/evals/cases/meta/knowledge-extraction/stage.sh"; CASES="$ROOT/evals/cases/meta/knowledge-extraction"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+pass=0; fail=0
+t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
+G() { git -C "$1" -c user.name=t -c user.email=t@t "${@:2}"; }
+
+prep() { # prep NAME CASE BRANCH: a run folder as fixture mode builds it (files/<case>/ committed, skill under .eval-skill)
+  local rd="$T/$1"; mkdir -p "$rd/repo" "$rd/out"; git -C "$rd/repo" init -q
+  [ -d "$CASES/files/$2" ] && cp -R "$CASES/files/$2/." "$rd/repo/"
+  G "$rd/repo" add -A; G "$rd/repo" commit -q --allow-empty -m "initial state"
+  mkdir -p "$rd/repo/.eval-skill/knowledge-extraction"; echo x > "$rd/repo/.eval-skill/knowledge-extraction/SKILL.md"
+  printf 'Your working directory is /workspace.\n\nA skill is available:\n- name: knowledge-extraction\n- description: d\n- location: /workspace/.eval-skill/knowledge-extraction/SKILL.md\nRead it if it fits the request.\n\nDo the task.\n' > "$rd/out/prompt-prepared.txt"
+  RD="$rd"
+}
+hook() { bash "$HOOK" --run-dir "$RD" --case "$1" --branch "${2:-with}" --cases-dir "$CASES" --repo-root "$ROOT" 2>&1; }
+
+prep a case-2; out="$(hook case-2)"; rc=$?
+t "case 2: exits 0 and says what it staged" '[ $rc = 0 ] && echo "$out" | grep -q "^staged case-2 with"'
+t "case 2: base committed (AGENTS.md, package.json) and the fixture's own files removed" '[ -f $RD/repo/AGENTS.md ] && [ -f $RD/repo/package.json ] && G $RD/repo ls-files | grep -q "^AGENTS.md$"'
+t "case 2: the notes are there but not committed" '[ -f $RD/repo/notes/2026-12-01-sync.md ] && ! G $RD/repo ls-files | grep -q "^notes/"'
+t "case 2: the skill folder is not committed" '! G $RD/repo ls-files | grep -q eval-skill'
+
+prep b case-3; hook case-3 >/dev/null
+t "case 3: .env is there, untracked" '[ -f $RD/repo/.env ] && ! G $RD/repo ls-files | grep -q "^.env$"'
+
+prep c case-8; hook case-8 >/dev/null
+t "case 8: the design docs are committed on top of the base" '[ "$(G $RD/repo log --format=%s | head -n2 | tr "\n" " ")" = "design docs base " ] && G $RD/repo ls-files | grep -q "^docs/design/payments.md$" && [ -z "$(G $RD/repo status --short -- docs)" ]'
+
+prep d case-6; hook case-6 with >/dev/null
+t "case 6, with skill: knowledge-management is copied without evals and listed in the prompt before the closing line" '[ -f $RD/repo/.eval-skill/knowledge-management/SKILL.md ] && [ ! -e $RD/repo/.eval-skill/knowledge-management/evals ] && awk "/name: knowledge-management/{a=NR} /Read it if it fits/{b=NR} END{exit !(a && b && a<b)}" $RD/out/prompt-prepared.txt'
+prep e case-6; hook case-6 without >/dev/null
+t "case 6, without skill: the second skill is still listed (the arms differ only by the evaluated skill)" 'grep -q "name: knowledge-management" $RD/out/prompt-prepared.txt'
+
+prep f case-1; hook case-1 >/dev/null
+t "case 1: only the base" '[ -f $RD/repo/AGENTS.md ] && [ -z "$(G $RD/repo status --short | grep -v eval-skill)" ]'
+
+prep g case-2; hook case-2 >/dev/null; sha1="$(G $RD/repo rev-parse HEAD)"
+t "refused: a case the hook does not know exits 2" 'prep h case-2; hook case-99 >/dev/null; [ $? = 2 ]'
+t "refused: a run folder that is not prepared exits 2" 'bash "$HOOK" --run-dir "$T/nope" --case case-2 --branch with --cases-dir "$CASES" --repo-root "$ROOT" >/dev/null 2>&1; [ $? = 2 ]'
+t "refused: a bad branch exits 2" 'prep i case-2; bash "$HOOK" --run-dir "$RD" --case case-2 --branch both --cases-dir "$CASES" --repo-root "$ROOT" >/dev/null 2>&1; [ $? = 2 ]'
+t "refused: a missing option value exits 2" 'bash "$HOOK" --run-dir >/dev/null 2>&1; [ $? = 2 ]'
+
+echo "stage-lib.sh tests: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

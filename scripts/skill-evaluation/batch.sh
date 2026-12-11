@@ -18,6 +18,7 @@ batch.sh init --skill-path PATH --model M --effort L [options]   plan a batch: f
   --agent-line TEXT    the Agent line of the evaluator under test; needed when --stage includes case-7
   --timeout D          per turn (default 90m)    --idle-timeout D   (default 20m)    --parallel N   (default 3)
   --name LABEL         added to the folder name
+  A skill with evals/cases/<group>/<skill>/stage.sh needs no --stage: batch.sh runs that hook for every case (see stage-lib.sh)
 batch.sh run BATCH_DIR [JOBS_FILE]     run every job of jobs.txt (or JOBS_FILE inside the batch), PARALLEL at a time
 batch.sh reply BATCH_DIR JOB FILE      send the text in FILE to a run that asked a question (next turn of the same session)
 batch.sh status BATCH_DIR              count turns by status; list jobs with no turn done or not completed
@@ -87,8 +88,8 @@ cmd_init() {
   done <<<"$list"
   {
     echo "# Settings of this batch. Written by batch.sh init; edit here only."
-    printf 'REPO=%q\nSKILL=%q\nMODEL=%q\nEFFORT=%q\nTIMEOUT=%q\nIDLE_TIMEOUT=%q\nPARALLEL=%q\nSTAGE=%q\nAGENT_LINE=%q\n' \
-      "$PWD" "$skill_path" "$model" "$effort" "$timeout" "$idle" "$parallel" "$stage" "$agent_line"
+    printf 'REPO=%q\nSKILL=%q\nMODEL=%q\nEFFORT=%q\nTIMEOUT=%q\nIDLE_TIMEOUT=%q\nPARALLEL=%q\nSTAGE=%q\nAGENT_LINE=%q\nCASES_DIR=%q\n' \
+      "$PWD" "$skill_path" "$model" "$effort" "$timeout" "$idle" "$parallel" "$stage" "$agent_line" "$PWD/$cases_dir"
   } > "$B/batch.env"
   echo "batch: $B"; echo "jobs: $n ($(wc -l < "$B/jobs.txt" | tr -d ' ') lines in $B/jobs.txt)"; echo "skill: $skill_path"
 }
@@ -103,6 +104,11 @@ cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
   rd="$(printf '%s\n' "$prep" | sed -n 's/^run_dir=//p' | head -n1)"
   [ -n "$rd" ] || { echo "PREPARE FAILED: no run_dir"; exit 2; }
   printf '%s\t%s\n' "$job" "$rd" >> "$B/rundirs.tsv"
+  if [ -f "${CASES_DIR:-}/stage.sh" ]; then   # the skill's own hook, for every case
+    bash "$CASES_DIR/stage.sh" --run-dir "$rd" --case "$case_id" --branch "$branch" --cases-dir "$CASES_DIR" --repo-root "$REPO"
+    local hrc=$?
+    case $hrc in 0|3) ;; *) echo "STAGE FAILED (stage.sh exit $hrc)"; exit 2 ;; esac
+  fi
   case " $STAGE " in
     *" $case_id "*)
       [ "$case_id" = case-7 ] && extra=(--agent-line "$AGENT_LINE")

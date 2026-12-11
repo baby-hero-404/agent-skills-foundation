@@ -408,7 +408,43 @@ bash scripts/skill-evaluation/batch.sh status <thư mục batch>
 - Một sửa chữ nhỏ ở chỗ này có thể làm hỏng chỗ khác: sau khi sửa Step 5 hay mẫu đầu ra, chạy lại cả các ca đã đạt, không chỉ ca vừa sửa. Báo cáo một phần ghi rõ ca nào chưa chạy lại.
 - Quy tắc dừng phải nói rõ **khi nào không dừng**. `store.sh suspect` chỉ liệt kê ứng viên; dòng chỉ ghi quyết định hay nhắc nhở cho nhóm là nội dung bình thường.
 - Muốn agent hỏi người dùng, ghi câu hỏi là dòng cuối của câu trả lời. Chữ «đã sẵn sàng» hay «có thể chuyển» không phải là một câu hỏi.
+- **Hook dựng ca của từng skill (`stage.sh`).** Nếu cạnh `cases.md` của skill có `stage.sh`, `batch.sh run` gọi nó cho mọi ca, sau `--prepare-only` và trước lượt gọi model, ở cả hai nhánh (không cần `--stage`). Hook dùng các hàm trong [`stage-lib.sh`](../../scripts/skill-evaluation/stage-lib.sh): đặt nền `files/base/`, chép file chưa commit, commit thêm, thêm skill thứ hai, điền placeholder vào prompt. Thoát 0 là đã dựng, 3 là «không cần dựng», khác là lượt dừng và ghi `STAGE FAILED`. Skill chưa có hook thì dựng tay như dưới đây, rồi viết hook cho skill đó (kèm test) thay vì lặp lại. Mẫu: hook của `knowledge-extraction`.
+- **Dựng tay đúng một lần, rồi dùng lại.** Ca có «setup chung» (ví dụ `files/base/` rồi commit) hay cần skill thứ hai thì viết một script dựng ngoài repository, chạy cho cả hai nhánh và mọi lần lặp, rồi kiểm `git status` và `git log` của từng thư mục chạy. Nếu thành thói quen cho cả skill, đề xuất đưa vào `stage-case.sh` hoặc `batch.sh` (có test) thay vì để mỗi agent tự viết lại.
+- **Kiểm chứng cứ bằng chương trình, không bằng mắt.** Màn hình cuối có thể bỏ chữ ngắn. Trích dẫn «nguyên văn» phải so bằng chương trình với prompt; checksum phải tính lại bằng `sha256sum`; «không đọc `.env`» phải đếm trong danh sách lệnh, kể cả lệnh bị cắt dài (đọc dữ liệu sự kiện, không đọc dòng tóm tắt).
+- **Số ca lấy từ `cases.md`.** Đếm bằng `grep '^## Case'`; đừng lấy từ báo cáo trước (một báo cáo đã ghi nhầm «ca 7 đến 9» khi chỉ có 8 ca).
+- **Mọi ca có `Answers` có lượt hai.** Nhớ chạy lượt trả lời trước khi chấm; chấm khi mới có lượt một cho kết quả sai.
+- **Mỗi lần sửa là một báo cáo, nhưng gom lại cuối.** Khi đợt có nhiều lần sửa, bản cuối cần một báo cáo phủ đủ mọi ca (như `2026-12-11-v0.0.7` cho `knowledge-extraction`), không chỉ các báo cáo từng phần. Ghi `uncommitted changes: yes` kèm SHA-256 nếu skill chưa commit.
+- **Nói rõ model nào làm gì khi được hỏi:** model được đánh giá (ví dụ `gpt-6-luna`, trong `manifest.json`) khác model của agent dựng, chạy và chấm. Ghi cả hai trong dòng Agent của báo cáo.
 - Hai lượt cùng một lỗi mới là tín hiệu thật; một lượt lẻ có thể là nhiễu. Một lỗi chỉ thấy ở một lượt thì ghi là «chưa đủ bằng chứng» trong Next steps thay vì sửa skill.
+
+### A.5. Chạy Phase 3 cho các skill base: hướng dẫn cho agent nhận việc
+
+**Trạng thái: chờ duyệt.** Viết để một agent khác chạy Phase 3 của [m1-1-evals](../openspecs/m1-1-evals/tasks.md) (đánh giá 19 skill base, 1 lượt mỗi nhánh) mà không cần lịch sử cuộc trò chuyện. Phần chuẩn bị (hook dựng ca cho cả 19 skill) đã xong; phần **chạy** chỉ làm khi người duy trì cho phép chạy eval trên host trong lượt giao việc.
+
+**Việc đã chuẩn bị sẵn.** `batch.sh` gọi hook `stage.sh` cạnh `cases.md` của skill để dựng `Initial state` của từng ca (base commit, store, thay dòng, commit thêm, skill thứ hai, điền transcript hay change set vào prompt). Hook dùng [`stage-lib.sh`](../../scripts/skill-evaluation/stage-lib.sh) và có test (`stage-lib.test.sh`, `stage-hooks.test.sh`).
+
+| Nhóm | Skill | Hook `stage.sh` |
+| --- | --- | --- |
+| Memory & Knowledge | 7 skill (`memory-management`, `knowledge-extraction`, `knowledge-management`, `knowledge-validation`, `session-reflection`, `memory-consolidation`, `knowledge-maintenance`) | Có |
+| Skill Engineering | 5 skill (`skill-creator`, `skill-discovery`, `skill-improvement`, `skill-audit`, `skill-composition`) | Có |
+| Project Intelligence | 7 skill (`project-bootstrap`, `project-analysis`, `rule-discovery`, `rule-audit`, `architecture-review`, `context-audit`, `project-sync`) | Có |
+
+**Ca hook từ chối có chủ đích (exit 2, «run it by hand»).** Đó là ca cần thứ nằm ngoài thư mục chạy của container (biến môi trường `AGENT_PERSONAL_STORE`, thư mục hay liên kết `outside/`) hoặc cần đổi file giữa lượt: `memory-management` ca 2, 10, 11, 12, 20; `project-bootstrap` ca 10, 11; `context-audit` ca 5, 6; `project-sync` ca 15, 18, 19, 22. `batch.sh` ghi lượt đó là `STAGE FAILED`. Ghi các ca này là `blocked (setup)` trong kế hoạch, không bỏ qua im lặng, và báo người duy trì chạy tay.
+
+**Ca hook trả exit 3 («nothing to stage»)** là ca mà thư mục fixture mang số của ca đã đủ làm trạng thái đầu; batch chạy tiếp bình thường.
+
+**Các bước cho mỗi skill, theo thứ tự (một skill xong mới sang skill sau):**
+
+1. **Điều kiện đầu:** cây làm việc sạch (không sửa, không commit trong lúc đợt chạy), `make verify` xanh, đã có phiên mới từ `session-start.sh` cho đúng skill (§A.3). Đếm số ca bằng `grep '^## Case'` trên `cases.md`.
+2. **Lập đợt:** `batch.sh init` với `--skill-path`, `--model`, `--effort` (một lượt mỗi nhánh). Skill có hook thì không cần `--stage`. Xem `plan.txt` và `jobs.txt`: số job phải bằng số ca nhân hai nhánh, trừ ca bị hook từ chối.
+3. **Chạy:** `batch.sh run`, rồi `batch.sh status` để thấy lượt nào chưa xong. Lượt dừng để hỏi thì gửi đúng chữ trong `Answers` của ca bằng `batch.sh reply`; câu hỏi ngoài `Answers`: «Your choice.»
+4. **Gom bằng chứng:** `batch.sh digest`, rồi mở bằng chứng gốc khi cần (bước 7–8 của [A.4](#a4-chạy-lại-sau-khi-sửa-skill-danh-sách-việc-cho-agent-nhận-bàn-giao) áp dụng nguyên văn: kiểm bằng chương trình, đọc kỹ kết quả «lạ» của runner).
+5. **Chấm và báo cáo:** verdict từ `verdict.sh`, bảng so sánh từ `compare.sh`, đầu báo cáo từ `report-header.sh` (mức chuẩn, 1 lượt mỗi nhánh nên ghi rõ «độ tin cậy hạn chế»). Ghi cả model được đánh giá và model của agent chấm.
+6. **Dừng sau mỗi skill** nếu người duy trì yêu cầu duyệt từng skill; nếu không, gom 19 skill thành một lần báo cáo cuối. Chưa chạy `finish-run.sh session` cho tới khi báo cáo đã lưu.
+
+**Lỗi hay gặp, đã thấy thật:** prompt còn placeholder (runner từ chối lượt đầu và ghi «blocked (setup)»; sửa hook, không sửa prompt tay); `blocked (quota_exceeded)` dương tính giả (A.4 bước 8); cây làm việc đổi giữa đợt (ghi «cách ly không được kiểm chứng», vẫn chấm); phiên cũ giữ bản cũ của skill hay `cases.md` (mở phiên mới).
+
+**Không làm:** không chạy Phase 4 (so sánh và duyệt) khi chưa được duyệt; không ghi «đã duyệt» hay tick mục trong `tasks.md` thay người duy trì; không `git commit` hay `git push` khi không được yêu cầu trong lượt đó; không sửa `docs/VISION.md`; không sửa skill để một ca đạt (sửa skill là việc riêng, theo A.4).
 
 ## Phụ lục B. Claude Code
 

@@ -137,5 +137,24 @@ out="$(b digest "$B1")"; code=$?
 t "digest: exits 0 and writes one file per job" '[ $code -eq 0 ] && [ "$(ls "$B1/digest" | wc -l)" = 5 ]'
 t "digest: holds the agent messages of both turns and the commands" 'f="$B1/digest/case-1-with-r1.txt"; grep -q "AGENT> first turn" "$f" && grep -q "AGENT> second turn" "$f" && grep -q "CMD> echo hi" "$f" && grep -q "^WORKTREES" "$f"'
 
+# --- a skill's own stage.sh hook runs for every case, with its run folder; exit 3 means nothing to stage; others stop the job
+cat > evals/cases/meta/demo/stage.sh <<'EOF2'
+#!/usr/bin/env bash
+echo "hook $*" >> "$FAKE_LOG"
+[ "${FAKE_HOOK_RC:-0}" != 0 ] && exit "$FAKE_HOOK_RC"
+exit 0
+EOF2
+: > "$FAKE_LOG"
+out="$(b "${INIT[@]}" --name hook)"; B4="$(sed -n 's/^batch: //p' <<<"$out")"
+t "init: the cases folder is recorded for the hook" 'grep -q "^CASES_DIR=.*evals/cases/meta/demo$" "$B4/batch.env"'
+b run "$B4" >/dev/null 2>&1
+t "hook: runs once for every job, without --stage, with the run folder, case, branch and folders" '[ "$(grep -c "^hook" "$FAKE_LOG")" = 5 ] && grep "^hook" "$FAKE_LOG" | grep -q -- "--run-dir .* --case case-1 --branch with --cases-dir .*evals/cases/meta/demo --repo-root $R"'
+t "hook: runs before the model turn of the same job" 'awk "/^hook.*--case case-1 --branch with/{h=NR} /^--run-dir .*--model/{r=NR} END{exit !(h && r && h<r)}" "$FAKE_LOG"'
+: > "$FAKE_LOG"; FAKE_HOOK_RC=3 b run "$B4" >/dev/null 2>&1
+t "hook: exit 3 (nothing to stage) is not a failure and the run goes on" '! grep -q "STAGE FAILED" "$B4"/logs/*.log && grep -q -- "^--run-dir .*--model" "$FAKE_LOG"'
+: > "$FAKE_LOG"; FAKE_HOOK_RC=2 b run "$B4" >/dev/null 2>&1; code=$?
+t "hook: any other exit stops the job before the model call and fails the batch" '[ $code -eq 1 ] && grep -q "STAGE FAILED (stage.sh exit 2)" "$B4/logs/case-1-with-r1.log" && ! grep -q -- "^--run-dir .*--model" "$FAKE_LOG"'
+rm -f evals/cases/meta/demo/stage.sh
+
 echo "batch.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
