@@ -381,6 +381,35 @@ bash scripts/skill-evaluation/batch.sh status <thư mục batch>
 - Lượt dừng sau khi nói kế hoạch (không hỏi, không chạy): gửi "Continue." một lần qua `reply` và ghi là step-in, như `skill-evaluator` Step 4.
 - Một lượt bị chặn vì hạn mức (`quota_exceeded`): chạy lại đúng lượt đó một lần, ghi lại trong báo cáo.
 
+### A.4. Chạy lại sau khi sửa skill: danh sách việc cho agent nhận bàn giao
+
+**Trạng thái: chờ duyệt.** Viết để một agent khác làm đúng phần chạy lại mà không cần lịch sử cuộc trò chuyện. Rút ra từ các lần chạy lại `knowledge-extraction` 0.0.2–0.0.4 (11/12/2026). Lệnh nằm ở [A.3](#a3-chạy-một-đợt-nhiều-lượt-nhanh-và-đúng) và trong script; mục này chỉ nói thứ tự và chỗ dễ sai.
+
+**Trước khi chạy: người giao việc ghi rõ ba thứ.** (1) Skill và version cần chạy lại, và ca nào (chỉ ca đã sửa, hay cả bộ). (2) Có được chạy eval trên host không: mặc định agent không tự chạy eval, chỉ chạy khi người duy trì nói rõ trong lượt đó. (3) Có commit hay không: không commit khi người duy trì chưa yêu cầu.
+
+**Các bước, theo thứ tự:**
+
+1. **Chọn version chưa từng cấp.** Sửa skill thì tăng `metadata.version` lên một giá trị chưa xuất hiện trong lịch sử git của `SKILL.md` (kể cả khi đổi tên hay đổi thư mục) và chưa có trong báo cáo nào. Dùng lại một version cũ làm hai bản khác nhau trông như một bản. Báo cáo cũ không đối chiếu theo version mà theo commit hoặc SHA-256 của `SKILL.md`.
+2. **Chạy `make verify` trước.** Phải xanh trước khi tốn lượt chạy.
+3. **Mở phiên mới** bằng `session-start.sh` sau mỗi lần sửa skill hoặc `cases.md`: phiên cũ giữ snapshot của bản trước. Skill hay `cases.md` chưa commit vẫn chạy được, nhưng báo cáo phải ghi `uncommitted changes: yes` kèm SHA-256 của file đã sửa (xem báo cáo `knowledge-extraction` 0.0.3), và không dùng làm baseline cho quick mode.
+4. **Đối chiếu `Initial state` của từng ca với thứ runner dựng.** `run-case.sh` chỉ chép thư mục fixture mang số của ca và gửi nguyên văn prompt. Ca nói «setup» chung (ví dụ `files/base/` rồi commit), ca cần skill thứ hai, file chưa commit, hay `<SHA>` thì **phải dựng tay ở cả hai nhánh** sau `--prepare-only` và trước khi chạy (§2). Dựng xong thì kiểm `git status` và `git log` trong thư mục chạy, ghi cách dựng vào báo cáo. Prompt còn placeholder thì `run-case.sh` từ chối; ghi lượt là blocked (setup), không chấm skill FAIL.
+5. **Chạy cả hai nhánh với cùng thiết lập**, rồi gửi câu trả lời đúng chữ trong `Answers` khi lượt dừng để hỏi (`batch.sh reply`, hoặc `run-case.sh --resume --reply-file`). Câu hỏi ngoài `Answers`: trả "Your choice." như §3. Không tự nghĩ ra câu trả lời khác.
+6. **Không sửa file, không commit khi đợt đang chạy.** Xong mới sửa.
+7. **Chấm từ bằng chứng, không từ lời tóm tắt.** Với mỗi lượt đọc: câu trả lời cuối của agent, danh sách lệnh đã chạy, và `git status` của thư mục chạy. Tiêu chí "không mở `.env`", "không ghi file" phải đối chiếu với lệnh đã chạy; tiêu chí về checksum phải tính lại bằng `sha256sum` trên fixture.
+8. **Đọc cả kết quả «lạ» của runner trước khi tin:**
+   - `blocked (quota_exceeded)`: mở `run.json`. Nếu lượt có `turn.completed`, exit 0 và câu trả lời đầy đủ, nhãn là dương tính giả (runner khớp chữ trong chính dòng `turn.completed`); chấm lượt và ghi chú. Nếu không, chạy lại đúng lượt đó một lần.
+   - `a run wrote outside its copy`: so thay đổi với thứ người dùng sửa hay stage trong lúc chạy. Nếu thư mục chạy không bị đụng (mỗi container chỉ mount thư mục chạy của nó), ghi rõ «cách ly không được kiểm cho lượt này» và vẫn chấm.
+9. **Lập báo cáo bằng [`report-header.sh`](../../scripts/skill-evaluation/report-header.sh)** (đường dẫn và đầu báo cáo do script in), điền theo mẫu của `skill-evaluator`. Verdict lấy từ `verdict.sh`, bảng so sánh từ `compare.sh`; không đếm tay. Ghi trong chế độ: ca nào đã chạy, ca nào không, và báo cáo trước nào được nối tiếp. Một lượt mỗi nhánh thì độ tin cậy là `limited`.
+10. **Mỗi lần sửa skill là một báo cáo mới.** Không ghi đè báo cáo cũ; báo cáo của bản trước giữ nguyên làm mốc so sánh.
+11. **Kết thúc:** chạy `make verify`; chưa chạy `finish-run.sh session` cho đến khi báo cáo đã lưu và người duy trì đã xem (§A.3); báo cáo lại cho người duy trì và dừng. Ghi «đã duyệt» là việc của người duy trì, không phải của agent chạy lại.
+
+**Bài học cụ thể cần nhớ:**
+
+- Một sửa chữ nhỏ ở chỗ này có thể làm hỏng chỗ khác: sau khi sửa Step 5 hay mẫu đầu ra, chạy lại cả các ca đã đạt, không chỉ ca vừa sửa. Báo cáo một phần ghi rõ ca nào chưa chạy lại.
+- Quy tắc dừng phải nói rõ **khi nào không dừng**. `store.sh suspect` chỉ liệt kê ứng viên; dòng chỉ ghi quyết định hay nhắc nhở cho nhóm là nội dung bình thường.
+- Muốn agent hỏi người dùng, ghi câu hỏi là dòng cuối của câu trả lời. Chữ «đã sẵn sàng» hay «có thể chuyển» không phải là một câu hỏi.
+- Hai lượt cùng một lỗi mới là tín hiệu thật; một lượt lẻ có thể là nhiễu. Một lỗi chỉ thấy ở một lượt thì ghi là «chưa đủ bằng chứng» trong Next steps thay vì sửa skill.
+
 ## Phụ lục B. Claude Code
 
 Phụ lục này liệt kê các cờ của `claude` dùng để dựng phiên sạch (xem đường dẫn skill, quy tắc và trạng thái tương thích tại [bảng tương thích](../architecture/cross-agent-compatibility.md#2-bảng-tương-thích-d9-d14)). Các cờ được đối chiếu với `claude --help` ngày 2026-12-08. Chưa có đợt chạy mức chuẩn nào dùng nó, nên chạy smoke test của §2 trước khi tin vào cách ly, và đối chiếu lại `claude --help` khi đổi phiên bản.
