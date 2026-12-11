@@ -65,7 +65,8 @@ echo "stage $*" >> "$FAKE_LOG"
 [ "${FAKE_STAGE_FAIL:-}" = 1 ] && exit 2
 exit 0
 EOF2
-chmod +x "$T/run-case.sh" "$T/stage-case.sh"
+# Not executable on purpose: batch.sh must call them with bash (stage-case.sh is not executable in the repository).
+chmod -x "$T/run-case.sh" "$T/stage-case.sh"
 export FAKE_LOG="$T/fake.log" FAKE_RUNS="$T/runs"; mkdir -p "$FAKE_RUNS"
 export BATCH_RUN_CASE="$T/run-case.sh" BATCH_STAGE_CASE="$T/stage-case.sh"
 b() { bash "$BATCH" "$@"; }

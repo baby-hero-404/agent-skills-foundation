@@ -99,16 +99,16 @@ cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
   exec >"$log" 2>&1
   echo "job=$job start=$(date -Is) model=$MODEL effort=$EFFORT"
   local limits=(--timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT")
-  prep="$("$RUN_CASE" --skill-path "$SKILL" --case "$case_id" --branch "$branch" --prepare-only)" || { echo "PREPARE FAILED"; exit 2; }
+  prep="$(bash "$RUN_CASE" --skill-path "$SKILL" --case "$case_id" --branch "$branch" --prepare-only)" || { echo "PREPARE FAILED"; exit 2; }
   rd="$(printf '%s\n' "$prep" | sed -n 's/^run_dir=//p' | head -n1)"
   [ -n "$rd" ] || { echo "PREPARE FAILED: no run_dir"; exit 2; }
   printf '%s\t%s\n' "$job" "$rd" >> "$B/rundirs.tsv"
   case " $STAGE " in
     *" $case_id "*)
       [ "$case_id" = case-7 ] && extra=(--agent-line "$AGENT_LINE")
-      "$STAGE_CASE" --skill-path "$SKILL" --run-dir "$rd" --case "$case_id" ${extra[@]+"${extra[@]}"} || { echo "STAGE FAILED"; exit 2; } ;;
+      bash "$STAGE_CASE" --skill-path "$SKILL" --run-dir "$rd" --case "$case_id" ${extra[@]+"${extra[@]}"} || { echo "STAGE FAILED"; exit 2; } ;;
   esac
-  "$RUN_CASE" --run-dir "$rd" --model "$MODEL" --effort "$EFFORT" "${limits[@]}"
+  bash "$RUN_CASE" --run-dir "$rd" --model "$MODEL" --effort "$EFFORT" "${limits[@]}"
 }
 
 cmd_run() {
@@ -132,7 +132,7 @@ cmd_reply() {
   [ -f "$rf" ] && rf="$(cd "$(dirname "$rf")" && pwd)/$(basename "$rf")" || rf="$B/$rf"
   rd="$(awk -F'\t' -v j="$job" '$1==j{print $2}' "$B/rundirs.tsv" | tail -n1)"
   [ -n "$rd" ] || die "no run folder recorded for $job"
-  "$RUN_CASE" --run-dir "$rd" --resume --reply-file "$rf" --model "$MODEL" --effort "$EFFORT" --timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT" 2>&1 | tee -a "$B/logs/$job.log"
+  bash "$RUN_CASE" --run-dir "$rd" --resume --reply-file "$rf" --model "$MODEL" --effort "$EFFORT" --timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT" 2>&1 | tee -a "$B/logs/$job.log"
 }
 
 cmd_status() {
