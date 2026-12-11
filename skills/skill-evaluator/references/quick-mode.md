@@ -58,7 +58,7 @@ The without-skill arm does not contain the skill, so a change to the skill canno
 
 ## Verdict and report
 
-- **Verdict:** the rule of SKILL.md Step 6 over the selected runs, labelled: `FAIL (quick)` if a selected with-skill run fails, otherwise `INCOMPLETE (quick)` if one is blocked, otherwise `PASS (quick)`. The label always says what ran; a quick PASS says nothing about cases that were not run.
+- **Verdict:** use the Step 6 helper in `quick` mode on the completed plan. It labels the verdict `(quick)` and ignores reused rows. A quick PASS says nothing about cases that were not run.
 - **State the gap:** list the cases that were not run and say that a quick PASS does not replace a full report, in the report and in the reply to the user.
 - **`Mode` line:** the report names the mode `quick: failures only` or `quick: with skill only`, the previous report's path and commit, and the cases not run. Build that list from the plan: a case with an arm that ran is not "not run", and write `none` only when every case has a line.
 - **Reused arms:** in the Summary table, a reused without-skill cell holds the previous result with ` (reused)` after it, for example `pass (4/4) (reused)`. [`compare.sh`](../scripts/compare.sh) reads the status and the criteria counts and ignores the rest; tokens of a reused arm are not in this report, so the token columns say "not available" for those cases. Say in Diagnostics that the gain is over reused results.

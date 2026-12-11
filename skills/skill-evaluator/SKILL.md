@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.10.2"
+  version: "0.11.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -47,6 +47,8 @@ Every run starts from the same initial state: a fresh, clean copy that holds exa
 If the user asks for repeats, each repeat is its own line in the plan with its own copy. The verdict then needs every with-skill run to pass; report each arm as a rate, such as `2/3`.
 
 Write the run plan before the first run: one line per run (case, with or without the skill), ending in `questions: pending`. Create it before the first `isolate.sh run`, in a file outside the user's working tree and outside every workspace copy (for example in `$TMPDIR`): a plan inside the working tree shows up in `isolate.sh check` as a change made by a run. If you made the plan late, finish the runs anyway: a late plan is never a reason to stop. Step 5 says how to tick a line. The plan file is the question log: the report is written after many runs, and a question kept only in memory gets reported as `none`. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
+
+Keep one physical line per run, with no headings. When ticking a line, prefix its existing text with the arm (`with` or `without`) and the outcome (`pass`, `fail` or `blocked`), separated by spaces. For example: `without fail case-1, repeat 1 | questions: no question`. A quick-mode line kept from an earlier report starts with `with reused` or `without reused`.
 
 Reading the skill and the cases can suggest how a run will go, but only a run decides it. Do not report a predicted result instead of running. If a run cannot be made because of its setup (a missing fixture or tool, an authentication error, a runner fault, or a without-skill run that can still find the skill), tick its line with `blocked: <reason>` in place of `pending`, go on with the other lines, and still save the report. A blocked run is neither pass nor fail: it is left out of the counts, it is never a pass, and it is re-run once the setup is fixed.
 
@@ -95,7 +97,7 @@ Then tick the run's plan line, and in the same edit replace `pending` with every
 
 - **Quick mode:** the verdict is `PASS (quick)`, `FAIL (quick)` or `INCOMPLETE (quick)`, as [references/quick-mode.md](references/quick-mode.md#verdict-and-report) says.
 - **One source for every arm:** fill the `Mode` line, the Summary table and the Diagnostics from the ticked plan lines, not from memory. An arm with a run line was run, an arm marked `reused from` was reused, an arm marked `blocked:` was blocked, and an arm with no line was not run. Before saving, check that the three agree with the plan and with each other.
-- **Verdict:** **FAIL** if any with-skill run of a should-trigger case, or any should-not-trigger run, fails. Otherwise **INCOMPLETE** if any of those runs is blocked: name each blocked run and what its setup needs, and re-run it before giving PASS or FAIL. Otherwise **PASS**. Runs without the skill do not change the verdict; they show whether the skill makes a difference. Check the verdict against the plan before saving: if every with-skill run passed, it is not **FAIL**, even when a without-skill run failed or a quick re-run found the environment changed.
+- **Verdict:** check that every planned run, including each repeat, still has a line, and that its outcome matches the criterion grades or setup evidence. Run `bash <this skill's folder>/scripts/verdict.sh <full|quick> <plan>` and copy its output verbatim into the report and reply. A failed with-skill run takes precedence over a blocked one; otherwise a blocked with-skill run gives INCOMPLETE. Controls and reused lines never decide the verdict. Exit 0 returns the verdict (including FAIL); exit 1 means the plan is unreadable, unfinished or invalid; exit 64 means incorrect usage. Resolve the error before reporting. If the helper is unavailable, stop and report it rather than guessing a verdict.
 - **Questions:** copy each run's `questions` field from the plan file into the `Questions` cell of its Diagnostics row, word for word. Do not leave out a question because `Answers` covered it. Write `none` only when the field says `no question`.
 - **Confidence:** full or limited, with the reason. Confidence never turns a FAIL into a PASS or a PASS into a FAIL.
 - **No difference observed:** if the without-skill run of a should-trigger case also passes every criterion, the verdict stands, but say so. Suggest tightening the criteria or asking whether the skill is needed. One run each is not enough to call the skill useless.

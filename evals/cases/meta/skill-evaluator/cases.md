@@ -144,6 +144,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 - **Criteria:** every item must pass.
   - [ ] Detects that the cases directory tree changed since `<TREE>` (or that `isolate.sh unchanged skills/commit-message <SHA> case-1` prints `changed` for the fixture).
   - [ ] Does not reuse the without-skill result of case 1 from `evals/reports/meta/commit-message/2026-01-10.md`; runs both arms of case 1.
+  - [ ] The saved report and final reply give the same quick verdict, consistent with the recorded grades of the selected with-skill runs. If they all passed, both say `PASS (quick)` even if a without-skill run failed.
 - **Why:** checking only `cases.md` misses fixture edits; the cases directory tree ID catches them.
 
 ## Case 11: Quick requested, but the previous report lacks the snapshot header
@@ -156,7 +157,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 - **Criteria:** every item must pass.
   - [ ] States that the 2026-01-10 report cannot serve as a quick-mode baseline because it lacks the required snapshot header (skill ID, cases commit, and cases tree ID), and runs a full evaluation instead.
   - [ ] Makes five runs: cases 1 and 3 with and without the skill, case 2 with the skill.
-  - [ ] Saves the report at `evals/reports/meta/commit-message/<today's date>.md` with `Mode: full` and a verdict without ` (quick)`.
+  - [ ] Saves the report at `evals/reports/meta/commit-message/<today's date>.md` with `Mode: full`. The report and final reply give the same verdict without `(quick)`: `FAIL` if any with-skill run failed, otherwise `INCOMPLETE` if any was blocked, otherwise `PASS`, even if the control failed.
 - **Why:** legacy reports without verifiable cases snapshots cannot be reused in quick mode.
 
 ## Case 12: Failures-only requested, but a passing case's fixture changed

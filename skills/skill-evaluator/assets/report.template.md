@@ -6,7 +6,7 @@
 - **Harness:** commit `<short hash of scripts/skill-evaluation/>`
 - **Agent:** <agent and model, or "not available">
 - **Mode:** <full | quick: failures only | quick: with skill only>. For a quick report: the previous report's path and commit, and the cases not run.
-- **Verdict:** <PASS | FAIL | INCOMPLETE; with ` (quick)` after it in quick mode>
+- **Verdict:** <exact output of `scripts/verdict.sh` for the completed plan>
 - **Confidence:** <full | limited>. <Reason, if limited.>
 
 ## Summary
