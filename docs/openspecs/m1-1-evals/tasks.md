@@ -24,7 +24,7 @@ Ký hiệu **[người duy trì]**: việc chỉ người duy trì làm. `(từ 
 ## Phase 2: `skill-evaluator` trước
 
 - [x] Liệt kê lượt cần chạy cho `skill-evaluator` (phiên bản hiện tại, full). **[người duy trì]** chạy. (42 lượt hợp lệ, 3 lần lặp cho nhánh with-skill; đã chạy xong 2026-12-10.)
-- [ ] Báo cáo đã viết, chờ duyệt: [2026-12-10](../../../evals/reports/meta/skill-evaluator/2026-12-10.md), 0.10.1, verdict FAIL, confidence limited (22/32 lượt with-skill đạt; 10 lượt lỗi). Còn lại: sửa qua `skill-improvement` (Phase 5), chạy lại; xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau. Viết báo cáo; sửa nếu FAIL qua `skill-improvement` (Phase 5); xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau.
+- [ ] Chạy lại sau sửa 0.10.2, chờ duyệt: [2026-12-10-rerun](../../../evals/reports/meta/skill-evaluator/2026-12-10-rerun.md), verdict FAIL, confidence limited, 29/32 lượt with-skill đạt (trước: 22/32); còn 3 lượt lỗi (case 6 r2, case 11 r1 và r2), xem Next steps của báo cáo. Báo cáo trước: [2026-12-10](../../../evals/reports/meta/skill-evaluator/2026-12-10.md), 0.10.1, verdict FAIL, confidence limited (22/32 lượt with-skill đạt; 10 lượt lỗi). Còn lại: sửa qua `skill-improvement` (Phase 5), chạy lại; xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau. Viết báo cáo; sửa nếu FAIL qua `skill-improvement` (Phase 5); xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau.
 
 ## Phase 3: 19 skill base còn lại
 
