@@ -349,6 +349,33 @@ Thư mục `--out` (mode `0700`, nằm ngoài workspace, không mount vào conta
 - Codex tự tạo `~/.codex/skills/.system` (có `skill-creator`) và cảnh báo `skip_host_skill_discovery` như ở §A.1. Smoke test phát hiện chúng trên đĩa, kiểm chúng đã bị tắt trong `skills.config`, và hỏi model xem nó còn thấy skill nào (lượt 4); câu trả lời của model chỉ là bằng chứng, nên catalog của ca thật vẫn phải kiểm như ở bước 4 của §A.1.
 - Chưa hỗ trợ Claude Code và Antigravity trong đường này. Xác thực của `agy` trên một số host nằm ở keyring, không phải file copy được.
 
+### A.3. Chạy một đợt nhiều lượt: nhanh và đúng
+
+**Trạng thái: chờ duyệt.** Rút ra từ ba lần chạy 42 lượt của `skill-evaluator` (10–11/12/2026, khoảng 35 phút mỗi lần với 3 lượt song song). Mọi đường dẫn và lệnh nằm trong [`batch.sh`](../../scripts/skill-evaluation/batch.sh); không chép lại vào tài liệu hay báo cáo.
+
+**Việc của người duy trì, một lần cho mỗi đợt.** Trên host (không phải trong sandbox), cây git phải sạch và skill đã commit: báo cáo của bản chưa commit không dùng làm baseline quick được, và `collect-evidence.sh --check-source` báo "changed" nếu cây đổi giữa chừng. Sau đó chạy [`session-start.sh`](../../scripts/skill-evaluation/session-start.sh) cho skill (runner aicli dùng đăng nhập Codex có sẵn trên host, không cần `--codex`). Đã đăng nhập ở host thì `codex login status` phải báo đã đăng nhập.
+
+```bash
+bash scripts/skill-evaluation/session-start.sh --skill-path <skill>
+bash scripts/skill-evaluation/batch.sh init --skill-path <skill> --model gpt-6-luna --effort medium
+bash scripts/skill-evaluation/batch.sh run <thư mục batch>
+bash scripts/skill-evaluation/batch.sh status <thư mục batch>
+```
+
+1. **`init`** đọc `cases.md`, lập `plan.txt` và `jobs.txt`: mỗi ca should-trigger chạy nhánh có skill (`--repeats` lần, mặc định 1) và một lượt không skill; ca should-not-trigger chỉ chạy nhánh có skill. Với `skill-evaluator` thêm `--stage "$(bash scripts/skill-evaluation/stage-case.sh --list)"` và `--agent-line "<agent, model, sandbox>"` để các ca quick được dàn dựng bằng [`stage-case.sh`](../../scripts/skill-evaluation/stage-case.sh). Skill khác không cần `--stage`.
+2. **`run`** chạy các lượt `--parallel` cái một lúc (mặc định 3; đã chạy ổn, có một lần gặp `quota_exceeded` ở một lượt). Mỗi lượt có log riêng; thoát 1 nếu có lượt hỏng. Chạy lại một lượt: ghi dòng `<ca> <nhánh> <lần>` vào một tệp jobs mới trong thư mục batch rồi `run` tệp đó; log và digest của lượt được ghi đè, dòng cuối của lượt đó trong `rundirs.tsv` là lượt đang dùng.
+3. **Câu hỏi của lượt:** ca có `Answers` thì lượt dừng chờ trả lời (ví dụ ca không có test case chờ duyệt). Trả lời bằng `batch.sh reply <thư mục batch> <lượt> <tệp trả lời>`, cùng các lượt cùng câu hỏi thì cùng một tệp. Không tự nghĩ ra câu trả lời ngoài `Answers`.
+4. **`digest`** viết `digest/<lượt>.txt` cho từng lượt: lời agent nói, lệnh đã chạy, tệp để lại và báo cáo mới. Chấm từ digest và nhớ đọc những chỗ ghi `AGENT>` cuối cùng của mỗi lượt: lượt ngừng giữa chừng không có báo cáo vẫn là kết quả cần chấm.
+5. **Chấm** theo [`skill-evaluator`](../../skills/skill-evaluator/SKILL.md) Step 5–6: mỗi lượt đạt khi mọi tiêu chí của ca đạt; ghi `Questions` nguyên văn; kiểm `git worktree list` của mỗi thư mục chạy còn đúng một dòng; đối chiếu verdict của báo cáo con với bảng của nó. Lập bảng trước/sau theo ca khi chạy lại sau khi sửa skill.
+6. **Dọn:** `finish-run.sh session` sau khi báo cáo lưu; giữ thư mục batch đến khi người duy trì duyệt.
+
+**Nên làm, theo kinh nghiệm của ba lần chạy:**
+
+- Chạy cả bộ mỗi lần (mọi ca, cả hai nhánh) sau mỗi thay đổi skill: một thay đổi ở quick mode làm hỏng ca không liên quan (`skill-evaluator` 0.10.3: ca 7 từ 3/3 xuống 0/3). Chạy một ca không đủ để quyết định giữ hay khôi phục.
+- Số lần lặp: 3 cho skill lập công cụ chấm; 1 cho các skill còn lại, lặp lại riêng ca lỗi để tách nhiễu khỏi lỗi thật. Một lượt lẻ lỗi trong 3 lần chưa là bằng chứng của bản sửa.
+- Không sửa file trong repository khi đợt đang chạy.
+- Một lượt bị chặn vì hạn mức (`quota_exceeded`): chạy lại đúng lượt đó một lần, ghi lại trong báo cáo.
+
 ## Phụ lục B. Claude Code
 
 Phụ lục này liệt kê các cờ của `claude` dùng để dựng phiên sạch (xem đường dẫn skill, quy tắc và trạng thái tương thích tại [bảng tương thích](../architecture/cross-agent-compatibility.md#2-bảng-tương-thích-d9-d14)). Các cờ được đối chiếu với `claude --help` ngày 2026-12-08. Chưa có đợt chạy mức chuẩn nào dùng nó, nên chạy smoke test của §2 trước khi tin vào cách ly, và đối chiếu lại `claude --help` khi đổi phiên bản.

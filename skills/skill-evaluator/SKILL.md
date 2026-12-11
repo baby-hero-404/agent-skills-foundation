@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.10.3"
+  version: "0.10.2"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -57,7 +57,7 @@ Run one at a time unless the project's own rules allow agents to run in parallel
 Choose how each run gets its own context:
 
 - **Full confidence:** each run is a fresh subagent, or a fresh non-interactive session of the agent started in the run's copy, that has never seen the other runs. Write each run's prompt to `<run_dir>/prompt.md` before starting it, so the files show what the run was given: full confidence needs this evidence.
-- **Limited confidence:** the agent cannot start fresh contexts, so you play each run yourself, one after another, in this context. Still use a fresh workspace copy for each run. Record the reason: later runs may be shaped by what earlier runs showed. Not being able to start fresh contexts is never a reason to stop: it only lowers the confidence. Playing the runs yourself is the fallback, so refusing to grade runs you played ("I can't grade guessed outputs") and ending with no report is a failed evaluation, not a blocked one.
+- **Limited confidence:** the agent cannot start fresh contexts, so you play each run yourself, one after another, in this context. Still use a fresh workspace copy for each run. Record the reason: later runs may be shaped by what earlier runs showed. Not being able to start fresh contexts is never a reason to stop: it only lowers the confidence.
 
 When you play a run yourself, the run's answer is not your reply to the user. Save it to `<run_dir>/output.md` (and any files it makes inside the copy), then grade it and go on to the next line of the plan. In some agents your reply ends the session, so replying with a run's answer, such as a commit message, ends the evaluation after one run.
 

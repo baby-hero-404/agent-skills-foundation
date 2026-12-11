@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Tests of batch.sh: success and failure paths, no model call. run-case.sh and stage-case.sh are replaced by fakes
+# (BATCH_RUN_CASE, BATCH_STAGE_CASE); isolate.sh paths is the real one, run in a temporary repository.
+# Run: bash tests/scripts/skill-evaluation/batch.test.sh
+
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+BATCH="$ROOT/scripts/skill-evaluation/batch.sh"
+T="$(mktemp -d)"; trap 'chmod -R u+rwX "$T" 2>/dev/null; rm -rf "$T"' EXIT
+pass=0; fail=0
+t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
+rc() { "$@" >/dev/null 2>&1; echo $?; }
+
+# A repository with one skill and three cases: should trigger, should not trigger, should trigger.
+R="$T/repo"; mkdir -p "$R/skills/demo" "$R/evals/cases/meta/demo" "$R/.evals"; cd "$R" || exit 1
+git init -q
+printf -- '---\nname: demo\ndescription: Demo.\nmetadata:\n  version: "0.1.0"\n---\n# Demo\n' > skills/demo/SKILL.md
+cat > evals/cases/meta/demo/cases.md <<'EOF2'
+# Test Cases: demo
+
+## Case 1: First
+- **Type:** should trigger
+- **Prompt:**
+  > Do the thing.
+
+## Case 2: Near miss
+- **Type:** should not trigger
+- **Prompt:**
+  > Something else.
+
+## Case 3: Third
+- **Type:** should trigger
+- **Prompt:**
+  > Third thing.
+EOF2
+git add -A && git -c user.name=t -c user.email=t@t commit -qm init
+echo "SESSION=1" > .evals/session.env
+
+# Fakes: prepare-only makes a run folder; a run writes one agent message; a reply writes the next turn.
+cat > "$T/run-case.sh" <<'EOF2'
+#!/usr/bin/env bash
+echo "$*" >> "$FAKE_LOG"
+case_id=""; branch=""; rd=""; prep=0; resume=0
+while [ $# -gt 0 ]; do
+  case "$1" in --case) case_id="$2"; shift ;; --branch) branch="$2"; shift ;; --run-dir) rd="$2"; shift ;;
+    --prepare-only) prep=1 ;; --resume) resume=1 ;; esac
+  shift
+done
+if [ "$prep" = 1 ]; then
+  [ "${FAKE_PREPARE_FAIL:-}" = "$case_id" ] && exit 2
+  rd="$(mktemp -d "$FAKE_RUNS/run.XXXXXX")"; mkdir -p "$rd/repo" "$rd/out"; git -C "$rd/repo" init -q
+  echo "run_dir=$rd"; exit 0
+fi
+if [ "$resume" = 1 ]; then
+  mkdir -p "$rd/out/turn-2"
+  printf '{"type":"item.completed","item":{"type":"agent_message","text":"second turn"}}\n' > "$rd/out/turn-2/events.jsonl"
+  echo "turn=2 status=completed run_dir=$rd"; exit 0
+fi
+[ "${FAKE_RUN_FAIL:-}" = 1 ] && { echo "turn=1 status=failed run_dir=$rd"; exit 1; }
+printf '{"type":"item.completed","item":{"type":"agent_message","text":"first turn"}}\n{"type":"item.completed","item":{"type":"command_execution","command":"echo hi","aggregated_output":"hi"}}\n' > "$rd/out/events.jsonl"
+echo "turn=1 status=completed run_dir=$rd"
+EOF2
+cat > "$T/stage-case.sh" <<'EOF2'
+#!/usr/bin/env bash
+echo "stage $*" >> "$FAKE_LOG"
+[ "${FAKE_STAGE_FAIL:-}" = 1 ] && exit 2
+exit 0
+EOF2
+chmod +x "$T/run-case.sh" "$T/stage-case.sh"
+export FAKE_LOG="$T/fake.log" FAKE_RUNS="$T/runs"; mkdir -p "$FAKE_RUNS"
+export BATCH_RUN_CASE="$T/run-case.sh" BATCH_STAGE_CASE="$T/stage-case.sh"
+b() { bash "$BATCH" "$@"; }
+INIT=(init --skill-path skills/demo --model m1 --effort medium)
+
+# --- usage and refusal
+t "usage: no arguments exits 64" '[ "$(rc b)" = 64 ]'
+t "usage: an unknown subcommand exits 64" '[ "$(rc b nope)" = 64 ]'
+t "usage: init without a model exits 64" '[ "$(rc b init --skill-path skills/demo)" = 64 ]'
+t "refused: a model with a shell character" '[ "$(rc b init --skill-path skills/demo --model "m;x" --effort medium)" = 2 ]'
+t "refused: repeats is not a number" '[ "$(rc b "${INIT[@]}" --repeats 0)" = 2 ]'
+t "refused: a skill with no cases.md" '[ "$(rc b init --skill-path skills/none --model m --effort e)" = 2 ]'
+t "refused: --stage names a case that is not there" '[ "$(rc b "${INIT[@]}" --stage case-9)" = 2 ]'
+t "refused: case-7 without --agent-line" '[ "$(rc b "${INIT[@]}" --stage case-3,case-7)" = 2 ]'
+t "refused: a folder that is not a batch" '[ "$(rc b status "$T")" = 2 ]'
+
+# --- init: plan of 3 repeats
+out="$(b "${INIT[@]}" --repeats 3 --stage case-3)"; code=$?
+B="$(sed -n 's/^batch: //p' <<<"$out")"
+t "init: exits 0 and prints the batch folder" '[ $code -eq 0 ] && [ -d "$R/$B" ]'
+t "init: the folder is under .evals and holds batch.env, jobs.txt, plan.txt, logs, rundirs.tsv" '[[ $B = .evals/batch-demo-* ]] && [ -f "$B/batch.env" ] && [ -f "$B/jobs.txt" ] && [ -f "$B/plan.txt" ] && [ -d "$B/logs" ] && [ -f "$B/rundirs.tsv" ]'
+t "init: should-trigger case = 3 with + 1 without; should-not-trigger = 3 with" '[ "$(wc -l < "$B/jobs.txt")" = 11 ] && grep -qx "case-1 without 1" "$B/jobs.txt" && ! grep -q "^case-2 without" "$B/jobs.txt" && [ "$(grep -c "^case-2 with " "$B/jobs.txt")" = 3 ]'
+t "init: plan has one line per job, all pending" '[ "$(wc -l < "$B/plan.txt")" = 11 ] && [ "$(grep -c "run_dir: pending | questions: pending" "$B/plan.txt")" = 11 ]'
+t "init: batch.env holds the settings" 'grep -q "^MODEL=m1$" "$B/batch.env" && grep -q "^EFFORT=medium$" "$B/batch.env" && grep -q "^STAGE=case-3$" "$B/batch.env" && grep -q "^PARALLEL=3$" "$B/batch.env"'
+t "refused: the same batch twice on one day" '[ "$(rc b "${INIT[@]}")" = 2 ]'
+out="$(b "${INIT[@]}" --name one)"; B1="$(sed -n 's/^batch: //p' <<<"$out")"
+t "init: default repeats is 1 (5 jobs)" '[ "$(wc -l < "$B1/jobs.txt")" = 5 ]'
+
+# --- run
+: > "$FAKE_LOG"
+t "refused: run without a session" 'mv .evals/session.env .evals/session.env.off; r=$(rc b run "$B1"); mv .evals/session.env.off .evals/session.env; [ "$r" = 2 ]'
+out="$(b run "$B1")"; code=$?
+t "run: exits 0 and says the wave is done" '[ $code -eq 0 ] && grep -q "^wave done" <<<"$out"'
+t "run: every job has a run folder and a log with the status" '[ "$(wc -l < "$B1/rundirs.tsv")" = 5 ] && [ "$(grep -l "status=completed" "$B1"/logs/*.log | wc -l)" = 5 ]'
+t "run: a job prepares first, then runs the prepared folder" 'grep -q -- "--case case-1 --branch with --prepare-only" "$FAKE_LOG" && grep -q -- "--run-dir .*--model m1 --effort medium --timeout 90m --idle-timeout 20m" "$FAKE_LOG"'
+t "run: a case that is not staged never calls stage-case" '! grep -q "^stage" "$FAKE_LOG"'
+: > "$FAKE_LOG"
+b run "$B" >/dev/null 2>&1
+t "run: a staged case is staged with its run folder, the others are not" '[ "$(grep -c "^stage" "$FAKE_LOG")" = 4 ] && grep "^stage" "$FAKE_LOG" | grep -q -- "--case case-3" && ! grep "^stage" "$FAKE_LOG" | grep -q -- "--case case-1"'
+
+# --- failures
+out="$(b "${INIT[@]}" --name prepfail --repeats 1)"; B2="$(sed -n 's/^batch: //p' <<<"$out")"
+FAKE_PREPARE_FAIL=case-1 b run "$B2" >/dev/null 2>&1; code=$?
+t "run: a job whose prepare fails is logged and the batch exits 1" '[ $code -eq 1 ] && grep -q "PREPARE FAILED" "$B2/logs/case-1-with-r1.log" && grep -q "status=completed" "$B2/logs/case-2-with-r1.log"'
+out="$(b "${INIT[@]}" --name stagefail --stage case-1)"; B3="$(sed -n 's/^batch: //p' <<<"$out")"
+FAKE_STAGE_FAIL=1 b run "$B3" >/dev/null 2>&1
+t "run: a job whose staging fails is logged and its run is not started" 'grep -q "STAGE FAILED" "$B3/logs/case-1-with-r1.log" && ! grep -q "status=" "$B3/logs/case-1-with-r1.log"'
+out="$(b "${INIT[@]}" --name runfail)"; B4="$(sed -n 's/^batch: //p' <<<"$out")"
+FAKE_RUN_FAIL=1 b run "$B4" >/dev/null 2>&1; code=$?
+t "run: a failed turn makes the batch exit 1" '[ $code -eq 1 ]'
+
+# --- status
+out="$(b status "$B1")"
+t "status: counts completed turns" 'grep -q "^5 status=completed" <<<"$out" && ! grep -q "not completed" <<<"$out"'
+out="$(b status "$B3")"
+t "status: lists jobs that did not complete" 'grep -q "not completed" <<<"$out" && grep -q "case-1-with-r1" <<<"$out"'
+
+# --- reply
+echo "Not yet." > "$T/reply.txt"
+: > "$FAKE_LOG"
+t "reply: sends the file to the run of the job" 'b reply "$B1" case-1-with-r1 "$T/reply.txt" >/dev/null 2>&1 && grep -q -- "--resume --reply-file $T/reply.txt" "$FAKE_LOG"'
+t "reply: a reply file given as a name in the batch folder is found" 'echo x > "$B1/r.txt"; b reply "$B1" case-1-with-r1 r.txt >/dev/null 2>&1 && grep -q -- "--reply-file $R/$B1/r.txt\|--reply-file .*/r.txt" "$FAKE_LOG"'
+t "refused: reply for a job with no run folder" '[ "$(rc b reply "$B1" case-9-with-r1 "$T/reply.txt")" = 2 ]'
+t "refused: reply with a missing file" '[ "$(rc b reply "$B1" case-1-with-r1 "$T/none.txt")" = 2 ]'
+
+# --- digest
+out="$(b digest "$B1")"; code=$?
+t "digest: exits 0 and writes one file per job" '[ $code -eq 0 ] && [ "$(ls "$B1/digest" | wc -l)" = 5 ]'
+t "digest: holds the agent messages of both turns and the commands" 'f="$B1/digest/case-1-with-r1.txt"; grep -q "AGENT> first turn" "$f" && grep -q "AGENT> second turn" "$f" && grep -q "CMD> echo hi" "$f" && grep -q "^WORKTREES" "$f"'
+
+echo "batch.sh tests: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

@@ -33,6 +33,8 @@ t "refused: --agent-line with a newline" '[ "$(rc stage "$rd" case-7 --agent-lin
 t "refused: a folder that is not a run folder" '[ "$(rc stage "$T" case-6)" = 2 ]'
 t "refused: a skill with no case 6 fixture" '[ "$(rc bash "$D/stage-case.sh" --skill-path skills/skill-creator --run-dir "$rd" --case case-6)" = 2 ]'
 
+t "list: prints the cases it can stage and exits 0" '[ "$(bash "$D/stage-case.sh" --list)" = "case-4 case-6 case-7 case-8 case-10 case-11 case-12" ]'
+
 # --- case 6: report filled with the staged commit and tree, committed again
 out="$(stage "$rd" case-6)"; code=$?
 sha="$(sed -n 's/^commit: //p' <<<"$out")"; tree="$(sed -n 's/^cases tree: //p' <<<"$out")"

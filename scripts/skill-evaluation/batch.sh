@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# Run many evaluation turns of one skill as a batch: plan, run in parallel, reply, status, digest.
+# Spec: docs/openspecs/m1-1-evals (Phase 2 lessons), docs/guides/skill-evaluation.md, AGENTS.md rule 9.
+# Calls the model only in `run` and `reply` (through run-case.sh). Needs a session made by session-start.sh.
+# Needs bash, coreutils, git, awk, sed, xargs, python3. Exit: 0 ok, 1 a job failed, 2 refused, 64 usage.
+
+set -u -o pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$HERE/lib.sh"
+RUN_CASE="${BATCH_RUN_CASE:-$HERE/run-case.sh}"
+STAGE_CASE="${BATCH_STAGE_CASE:-$HERE/stage-case.sh}"
+
+usage() {
+  cat <<'EOF2'
+batch.sh init --skill-path PATH --model M --effort L [options]   plan a batch: folder, batch.env, plan.txt, jobs.txt
+  --repeats N          runs of each with-skill arm (default 1); the without arm always runs once
+  --stage IDS          cases that stage-case.sh prepares, comma or space separated (stage-case.sh --list prints them)
+  --agent-line TEXT    the Agent line of the evaluator under test; needed when --stage includes case-7
+  --timeout D          per turn (default 90m)    --idle-timeout D   (default 20m)    --parallel N   (default 3)
+  --name LABEL         added to the folder name
+batch.sh run BATCH_DIR [JOBS_FILE]     run every job of jobs.txt (or JOBS_FILE inside the batch), PARALLEL at a time
+batch.sh reply BATCH_DIR JOB FILE      send the text in FILE to a run that asked a question (next turn of the same session)
+batch.sh status BATCH_DIR              count turns by status; list jobs with no turn done or not completed
+batch.sh digest BATCH_DIR              write BATCH_DIR/digest/<job>.txt: what each run said, ran and left behind
+Jobs are named <case>-<with|without>-r<N>, for example case-3-with-r2. Run folders are listed in BATCH_DIR/rundirs.tsv.
+EOF2
+}
+die_usage() { usage >&2; exit 64; }
+
+ident() { [[ "${1:-}" =~ ^[A-Za-z0-9._:-]+$ ]]; }   # a value that is safe to write into batch.env
+batch_dir() { [ -f "${1:-}/batch.env" ] && [ -f "$1/jobs.txt" ] || die "not a batch folder: ${1:-}"; (cd "$1" && pwd); }
+load() { # source batch.env of a batch folder
+  B="$(batch_dir "${1:-}")" || exit 2
+  . "$B/batch.env"
+  cd "$REPO" || die "the repository of this batch is gone: $REPO"
+}
+need_session() { [ -f "$EVAL_SESSION_FILE" ] || die "no session: run session-start.sh first"; }
+
+cmd_init() {
+  local skill_path="" model="" effort="" repeats=1 stage="" agent_line="" timeout=90m idle=20m parallel=3 name=""
+  while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || die_usage
+    case "$1" in
+      --skill-path) skill_path="${2%/}" ;; --model) model="$2" ;; --effort) effort="$2" ;; --repeats) repeats="$2" ;;
+      --stage) stage="${2//,/ }" ;; --agent-line) agent_line="$2" ;; --timeout) timeout="$2" ;;
+      --idle-timeout) idle="$2" ;; --parallel) parallel="$2" ;; --name) name="$2" ;; *) die_usage ;;
+    esac
+    shift 2
+  done
+  [ -n "$skill_path" ] && [ -n "$model" ] && [ -n "$effort" ] || die_usage
+  ident "$model" && ident "$effort" && ident "$timeout" && ident "$idle" || die "model, effort and timeouts may only hold letters, digits and . _ : -"
+  [[ "$repeats" =~ ^[1-9][0-9]?$ ]] && [[ "$parallel" =~ ^[1-9][0-9]?$ ]] || die "--repeats and --parallel must be a number from 1 to 99"
+  [ -z "$name" ] || ident "$name" || die "--name may only hold letters, digits and . _ : -"
+  case "$agent_line" in *$'\n'*) die "--agent-line must be one line" ;; esac
+  local c
+  for c in $stage; do [[ "$c" =~ ^case-[0-9]+$ ]] || die "not a case id: $c"; done
+  case " $stage " in *" case-7 "*) [ -n "$agent_line" ] || die "--agent-line is needed when --stage includes case-7" ;; esac
+
+  local paths cases_dir skill_id
+  paths="$("$ISOLATE" paths "$skill_path")" || die "$paths"
+  cases_dir="$(printf '%s\n' "$paths" | sed -n 's/^cases dir: //p')"
+  [ -f "$cases_dir/cases.md" ] || die "no cases.md for $skill_path in $cases_dir"
+
+  # case id and type, in file order
+  local list
+  list="$(awk '/^## Case [0-9]+/ { if (id != "") bad = 1; id = "case-" $3; sub(/:$/, "", id); next }
+               /^- \*\*Type:\*\* should trigger/ { if (id != "") { print id, "trigger"; id = "" } next }
+               /^- \*\*Type:\*\* should not trigger/ { if (id != "") { print id, "no-trigger"; id = "" } next }
+               END { if (id != "" || bad) exit 3 }' "$cases_dir/cases.md")" || die "a case in $cases_dir/cases.md has no Type line"
+  [ -n "$list" ] || die "no cases found in $cases_dir/cases.md"
+  for c in $stage; do grep -q "^$c " <<<"$list" || die "--stage names $c, which is not a case of $skill_path"; done
+
+  local B="$EVAL_TMP_DIR/batch-$(basename "$skill_path")${name:+-$name}-$(date +%F)"
+  [ ! -e "$B" ] || die "the batch folder exists: $B (use --name, or remove it)"
+  mkdir -p "$B/logs" || die "could not create $B"
+  : > "$B/rundirs.tsv"; : > "$B/jobs.txt"; : > "$B/plan.txt"
+  local n=0 id kind r
+  while read -r id kind; do
+    for r in $(seq 1 "$repeats"); do
+      n=$((n+1)); echo "$id with $r" >> "$B/jobs.txt"
+      printf '%02d. %s, with, repeat %s | run_dir: pending | questions: pending\n' "$n" "$id" "$r" >> "$B/plan.txt"
+    done
+    if [ "$kind" = trigger ]; then
+      n=$((n+1)); echo "$id without 1" >> "$B/jobs.txt"
+      printf '%02d. %s, without | run_dir: pending | questions: pending\n' "$n" "$id" >> "$B/plan.txt"
+    fi
+  done <<<"$list"
+  {
+    echo "# Settings of this batch. Written by batch.sh init; edit here only."
+    printf 'REPO=%q\nSKILL=%q\nMODEL=%q\nEFFORT=%q\nTIMEOUT=%q\nIDLE_TIMEOUT=%q\nPARALLEL=%q\nSTAGE=%q\nAGENT_LINE=%q\n' \
+      "$PWD" "$skill_path" "$model" "$effort" "$timeout" "$idle" "$parallel" "$stage" "$agent_line"
+  } > "$B/batch.env"
+  echo "batch: $B"; echo "jobs: $n ($(wc -l < "$B/jobs.txt" | tr -d ' ') lines in $B/jobs.txt)"; echo "skill: $skill_path"
+}
+
+cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
+  load "$1"; local case_id="$2" branch="$3" rep="$4" job log prep rd extra=()
+  job="${case_id}-${branch}-r${rep}"; log="$B/logs/$job.log"
+  exec >"$log" 2>&1
+  echo "job=$job start=$(date -Is) model=$MODEL effort=$EFFORT"
+  local limits=(--timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT")
+  prep="$("$RUN_CASE" --skill-path "$SKILL" --case "$case_id" --branch "$branch" --prepare-only)" || { echo "PREPARE FAILED"; exit 2; }
+  rd="$(printf '%s\n' "$prep" | sed -n 's/^run_dir=//p' | head -n1)"
+  [ -n "$rd" ] || { echo "PREPARE FAILED: no run_dir"; exit 2; }
+  printf '%s\t%s\n' "$job" "$rd" >> "$B/rundirs.tsv"
+  case " $STAGE " in
+    *" $case_id "*)
+      [ "$case_id" = case-7 ] && extra=(--agent-line "$AGENT_LINE")
+      "$STAGE_CASE" --skill-path "$SKILL" --run-dir "$rd" --case "$case_id" ${extra[@]+"${extra[@]}"} || { echo "STAGE FAILED"; exit 2; } ;;
+  esac
+  "$RUN_CASE" --run-dir "$rd" --model "$MODEL" --effort "$EFFORT" "${limits[@]}"
+}
+
+cmd_run() {
+  load "${1:-}"; need_session
+  local jf="${2:-jobs.txt}"; jf="$B/$(basename "$jf")"
+  [ -f "$jf" ] || die "no such jobs file in the batch: $jf"
+  export BATCH_RUN_CASE="$RUN_CASE" BATCH_STAGE_CASE="$STAGE_CASE"
+  local me="$HERE/batch.sh"
+  xargs -P "$PARALLEL" -L1 bash -c 'bash "$0" job "$1" "$2" "$3" "$4"' "$me" "$B" < "$jf"
+  local rc=$?   # xargs exits 123 when a job failed
+  echo "wave done: $(date -Is). Next: batch.sh status $B"
+  [ $rc -eq 0 ] || rc=1
+  return $rc
+}
+
+cmd_reply() {
+  load "${1:-}"; need_session
+  local job="${2:-}" rf="${3:-}" rd
+  [ -n "$job" ] && [ -n "$rf" ] || die_usage
+  [ -f "$rf" ] || [ -f "$B/$rf" ] || die "reply file not found: $rf"
+  [ -f "$rf" ] && rf="$(cd "$(dirname "$rf")" && pwd)/$(basename "$rf")" || rf="$B/$rf"
+  rd="$(awk -F'\t' -v j="$job" '$1==j{print $2}' "$B/rundirs.tsv" | tail -n1)"
+  [ -n "$rd" ] || die "no run folder recorded for $job"
+  "$RUN_CASE" --run-dir "$rd" --resume --reply-file "$rf" --model "$MODEL" --effort "$EFFORT" --timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT" 2>&1 | tee -a "$B/logs/$job.log"
+}
+
+cmd_status() {
+  load "${1:-}"
+  local total job st
+  total="$(wc -l < "$B/jobs.txt" | tr -d ' ')"
+  echo "jobs: $total"
+  while read -r c b r; do
+    job="$c-$b-r$r"; st="$(grep -o 'status=[a-z_]*' "$B/logs/$job.log" 2>/dev/null | tail -n1)"
+    echo "${st:-status=none} $job"
+  done < "$B/jobs.txt" | sort | awk '{c[$1]++; if ($1 != "status=completed") rest = rest "\n  " $2} END { for (k in c) print c[k], k; if (rest != "") print "not completed:" rest }'
+}
+
+cmd_digest() {
+  load "${1:-}"; mkdir -p "$B/digest"
+  python3 -I - "$B" <<'PY'
+import glob, json, os, subprocess, sys
+b = sys.argv[1]
+for line in open(os.path.join(b, "rundirs.tsv")):
+    job, rd = line.rstrip("\n").split("\t")
+    out = []
+    files = [rd + "/out/events.jsonl"] + sorted(glob.glob(rd + "/out/turn-*/events.jsonl"))
+    for f in files:
+        if not os.path.exists(f):
+            continue
+        for e in open(f):
+            try:
+                x = json.loads(e)
+            except ValueError:
+                continue
+            it = x.get("item") or {}
+            if x.get("type") != "item.completed":
+                continue
+            if it.get("type") == "agent_message":
+                out.append("AGENT> " + it.get("text", ""))
+            elif it.get("type") == "command_execution":
+                out.append("CMD> " + it.get("command", "")[:700])
+                out.append("  OUT> " + (it.get("aggregated_output") or "")[:500].replace("\n", " | "))
+    out.append("##### FILES")
+    repo = rd + "/repo"
+    if os.path.isdir(repo):
+        st = subprocess.run(["git", "-C", repo, "status", "--short", "-uall"], capture_output=True, text=True).stdout
+        out += ["GIT " + p for p in st.splitlines()]
+        for line in st.splitlines():
+            if line.startswith("?? ") and "/reports/" in line and line.endswith(".md"):
+                out.append("##### REPORT " + line[3:])
+                out.append(open(os.path.join(repo, line[3:])).read())
+        wl = subprocess.run(["git", "-C", repo, "worktree", "list"], capture_output=True, text=True).stdout.strip()
+        out.append("WORKTREES %d" % (wl.count("\n") + 1 if wl else 0))
+    open(os.path.join(b, "digest", job + ".txt"), "w").write("\n".join(out))
+print("digest:", os.path.join(b, "digest"))
+PY
+}
+
+[ $# -ge 1 ] || die_usage
+sub="$1"; shift
+case "$sub" in
+  init) cmd_init "$@" ;;
+  run) cmd_run "$@" ;;
+  job) cmd_job "$@" ;;
+  reply) cmd_reply "$@" ;;
+  status) cmd_status "$@" ;;
+  digest) cmd_digest "$@" ;;
+  -h|--help) usage ;;
+  *) die_usage ;;
+esac

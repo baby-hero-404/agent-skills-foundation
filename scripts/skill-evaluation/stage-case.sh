@@ -11,6 +11,7 @@ set -u -o pipefail
 usage() {
   cat <<'EOF2'
 stage-case.sh --skill-path PATH --run-dir DIR --case case-N [--agent-line TEXT]
+stage-case.sh --list                 print the case ids this script can stage, one line, then exit
   --skill-path PATH   the skill under evaluation (the one whose cases are staged), relative to the current repository
   --run-dir DIR       a run folder made by prepare-turn.sh or run-case.sh --prepare-only (it must hold only the initial commit)
   --case case-N       4, 6, 7, 8, 10, 11 or 12: the cases whose initial state is the fixture folder of another case (4: case 3's, 8: case 1's;
@@ -29,6 +30,7 @@ while [ $# -gt 0 ]; do
     --run-dir) [ $# -ge 2 ] || die_usage; run_dir="${2%/}"; shift 2 ;;
     --case) [ $# -ge 2 ] || die_usage; case_id="$2"; shift 2 ;;
     --agent-line) [ $# -ge 2 ] || die_usage; agent_line="$2"; have_agent=1; shift 2 ;;
+    --list) echo "case-4 case-6 case-7 case-8 case-10 case-11 case-12"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) die_usage ;;
   esac

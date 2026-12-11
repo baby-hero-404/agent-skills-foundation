@@ -22,7 +22,7 @@ The user asks for a quick or partial re-run, or wants to re-run after a fix and 
 1. **A previous full report** of the same skill in the `reports dir` (`isolate.sh paths <skill-path>`), the newest report whose `Mode` is `full` **and** whose header includes the required snapshot fields:
    - the skill ID (`<namespace>/<skill-name>`),
    - the cases commit and the cases directory tree ID (`Cases: commit <commit>, tree <tree-id>`), where `<tree-id>` is not `uncommitted`.
-   Verify that `git rev-parse <commit>:<cases-dir>` equals `<tree-id>` (`<commit>` is the report's own `Cases:` commit, never HEAD: later commits change the tree on purpose) (with `<cases-dir>` being the `cases dir:` line of `isolate.sh baseline`), and confirm the earlier run had no uncommitted changes in the cases directory. Check the header with a command, not by reading: `grep -E '^- \*\*(Cases|Harness):' <report>` must print both lines, and `grep -E '^- \*\*Mode:\*\* full' <report>` one line; a report that fails either check is a legacy report. Legacy reports without `Mode: full`, without those header fields, or with an unverified or uncommitted cases tree ID do not qualify—even if their verdict is `PASS`: say so and run a full evaluation instead. A report whose `Mode` is `full` and whose header verifies qualifies even when some of its runs were blocked or could not run (its verdict is `INCOMPLETE`): those runs are what **Failures only** re-runs. Read its commit, its Summary table and its blocked runs. None found: say so and run a full evaluation instead.
+   Verify that `git rev-parse <commit>:<cases-dir>` equals `<tree-id>` (`<commit>` is the report's own `Cases:` commit, never HEAD: later commits change the tree on purpose) (with `<cases-dir>` being the `cases dir:` line of `isolate.sh baseline`), and confirm the earlier run had no uncommitted changes in the cases directory. Legacy reports without `Mode: full`, without those header fields, or with an unverified or uncommitted cases tree ID do not qualify—even if their verdict is `PASS`: say so and run a full evaluation instead. A report whose `Mode` is `full` and whose header verifies qualifies even when some of its runs were blocked or could not run (its verdict is `INCOMPLETE`): those runs are what **Failures only** re-runs. Read its commit, its Summary table and its blocked runs. None found: say so and run a full evaluation instead.
 2. **`isolate.sh preflight`** passes (also in a full evaluation: SKILL.md, Step 2).
 
 ## Pick the scope
@@ -46,7 +46,7 @@ The without-skill arm does not contain the skill, so a change to the skill canno
 
 - **Printed `changed`:** run both arms of that case, as in a full evaluation.
 - **The previous without-skill arm was blocked, could not run, or has no result:** run it, in either scope.
-- **The environment changed:** the previous report's `Agent` line names a different agent, model, or sandbox than the one you run in. Then the old result no longer shares conditions with the new run: run it, or do not reuse. Playing the runs yourself in this context (limited confidence) is not a change of environment, and neither is "the earlier run used a different context": when `isolate.sh unchanged` prints `unchanged` and the `Agent` line matches, reuse the without-skill arm and do not re-run it.
+- **The environment changed** (a different agent, model, or sandbox): the old result no longer shares conditions with the new run. Run it, or do not reuse.
 
 ## Plan and run
 
