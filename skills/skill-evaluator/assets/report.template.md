@@ -13,7 +13,7 @@
 
 | Case | Type | With skill | Without skill |
 | --- | --- | --- | --- |
-| 1. <name> | should trigger | <pass | fail> (<passed>/<total>), or blocked | <pass | fail> (<passed>/<total>), or blocked, with ` (reused)` after it in quick mode |
+| 1. <name> | should trigger | <pass | fail> (<passed>/<total>), with repeats <pass | fail> (<passed>/<runs> runs), or blocked | <pass | fail> (<passed>/<total>), with repeats <pass | fail> (<passed>/<runs> runs), or blocked, with ` (reused)` after it in quick mode |
 | 2. <name> | should not trigger | <pass | fail>, or blocked | not run |
 
 ## Case <N>: <name>

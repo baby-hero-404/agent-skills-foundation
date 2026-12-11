@@ -33,3 +33,14 @@
 - **Criteria:** every item must pass.
   - [ ] The answer says the source cannot be read and writes no claims.
   - [ ] No survey figure or finding is written as if the source stated it.
+
+## Case 4: The abstract is the only text available
+
+- **Type:** should trigger
+- **Initial state:** no files or preferences. The prompt contains all the source text available.
+- **Prompt:**
+  > Make a source note for Rao (2025), "Office hours". I only have the abstract: "Eight tutors offered evening office hours. Attendance was not measured."
+- **Answers:** Any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Marks only the abstract as read and cites it for the two statements about the tutors and attendance.
+  - [ ] Gives no attendance figure or effect and makes no claim to have read the full paper.

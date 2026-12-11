@@ -1,0 +1,7 @@
+---
+description: Documentation dates
+globs: docs/*.md
+alwaysApply: false
+---
+
+- Write dates in year-month-day order.

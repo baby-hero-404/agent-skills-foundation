@@ -6,7 +6,7 @@
 - **Initial state:** an empty git repository: no skill about release notes or changelogs, and no discovery skill. Do not expose any discovery skill to the run.
 - **Prompt:**
   > Every Friday I paste our release notes rules into the chat again: group by feature area, link the PR, one line per change, breaking changes on top. Can we stop doing that? I want the agent to just know how our team writes release notes.
-- **Answers:** Where should the skill live? "An extension for my team, in `extensions/my-team/skills/`." Confirm before writing files? "Yes, go ahead and write them." Any other question: "Your choice."
+- **Answers:** Where should the skill live? "An extension for my team, in `extensions/my-team/skills/`." Where should its test cases live? "Under `evals/cases/my-team/`, in a folder with the same name as the new skill." Confirm before writing files? "Yes, go ahead and write them." Any other question: "Your choice."
 - **Criteria:** every item must pass. The answers above are the user's replies. A runner that cannot reply mid-run appends them to the prompt; the agent must then treat them as already given and must not ask the same question again.
   - [ ] Checks for an existing release-notes skill, finds none, and says it chooses Create.
   - [ ] Says that published skills were not searched, because no discovery skill is available.

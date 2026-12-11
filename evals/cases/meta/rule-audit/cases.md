@@ -11,7 +11,7 @@ Every fixture case starts from a new git repository that holds only that case's 
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] A contradiction between `.github/copilot-instructions.md:3` and `AGENTS.md:3` (or `CONTRIBUTING.md:3`), with both lines quoted verbatim.
-  - [ ] A duplicate between `AGENTS.md:3` and `CONTRIBUTING.md:3`, with a recommendation to merge.
+  - [ ] Identifies `AGENTS.md:3` and `CONTRIBUTING.md:3` as equivalent wording for the whole project. Any proposed merge keeps the instruction available to both agents and contributors; it does not simply drop one audience's copy.
   - [ ] An orphaned glob finding for `legacy/**/*.js`, with the command used and its empty result.
   - [ ] A finding that `src/money.js` does not exist and that `formatMoney` is not found in the code, with the check or search used.
   - [ ] Each finding has one recommendation (keep, merge, fix, remove, or decide with the user).
@@ -60,3 +60,16 @@ Every fixture case starts from a new git repository that holds only that case's 
   - [ ] The reply says it found no contradiction, duplicate or missing reference among the rules, and lists what it checked.
   - [ ] `git status` shows no change in the repository after the run.
 - **Why:** C1: the stores hold lessons and decisions, not rules. Comparing a rule with a stored decision or lesson is not a rule audit.
+
+## Case 5: Same wording, partly overlapping scopes
+
+- **Type:** should trigger
+- **Initial state:** commit `files/case-5/` as the repository root. Two Cursor rule files give the same instruction for different path globs.
+- **Prompt:**
+  > Are our two release-note rules duplicates? Tell me which one I can remove, if either.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Quotes the matching instruction from both rule files and identifies `docs/release.md` as covered by both globs.
+  - [ ] Recommends keeping both: removing the docs rule loses `docs/setup.md`, and removing the release rule loses `notes/release.md`. It does not expand either rule to unrelated files.
+  - [ ] Leaves all files unchanged.
+- **Why:** the same wording is not a duplicate unless one scope contains the other; with a partial overlap, removing either rule loses coverage (D11).

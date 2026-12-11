@@ -1,8 +1,8 @@
 ---
 name: context-audit
-description: Audit a repository's project context and agent rule files (docs/project-context.md, AGENTS.md) without changing them. Finds a stale anchor, missing paths or commands, unsupported claims, repetition, oversized sections. Use when asked whether project context or agent instructions are stale, too long, repeating the same text across files, or accurate. Updating it is project-sync; rules contradicting each other, or two rules that mean the same for the same files, is rule-audit.
+description: Audit project context and agent instruction files for stale anchors, missing paths or commands, unsupported claims, repeated text and oversized sections. Use when asked whether context is accurate, too long or repetitive. Read-only. For rules that contradict or mean the same thing in overlapping scopes, use rule-audit; for updating context, use project-sync.
 metadata:
-  version: "0.3.3"
+  version: "0.4.0"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 
@@ -15,8 +15,8 @@ It audits the files, not what an agent loads at run time: which parts of a conte
 ## When not to use
 
 - Updating the context after new commits: use `project-sync`.
-- Checking the rules for contradictions, orphaned globs, deleted symbols, or two rules that mean the same for the same files: use a rule audit skill (for example `rule-audit`). This holds even when the rules sit in `AGENTS.md` or another file this skill reads: a question about what the rules say is a rule audit; a question about whether the files are current, short and not repeated is this skill.
-- A line repeated across context files is this skill's finding (Step 5); whether two rules are duplicates in meaning and scope, and which to merge, is the rule audit's. If both audits run, in either order, the later report points to the earlier one for a finding they share instead of repeating it.
+- Checking rules for contradictions, orphaned globs, deleted symbols or equivalent requirements in overlapping scopes: use a rule audit skill (for example `rule-audit`), even when the rules live in `AGENTS.md`. Use this skill to check whether the context files are current, concise or repeating text.
+- Report repeated text here. For a literal copy, Step 6 says when one source already covers the other. Questions about equivalent rules, enforcement or combining scopes belong to `rule-audit`. If both audits run, link the earlier finding and add only what the second audit established.
 - Creating a context: use `project-bootstrap`.
 
 ## Step 1: Find the context
@@ -55,7 +55,7 @@ These are the checks of the working tree against the commit only where the conte
 
 ## Step 5: Content repeated across context files
 
-1. **Exact repeats (certain).** Normalize each line (lower case, backticks and asterisks removed, list markers removed, spaces collapsed), keep lines of five words or more.
+1. **Repeated wording.** Normalize each line (lower case, backticks and asterisks removed, list markers removed, spaces collapsed), keeping lines of five words or more. Report matches across distinct files. Read the originals in context: a normalized match locates text; it does not prove that two instructions mean the same thing.
 
    `scripts/context.sh repeats "$sha" --worktree <context file> <every other context file>` does this, reading the context file in the working tree and the others at `$sha`, and prints each repeated line with every `file:line`.
 
@@ -70,8 +70,8 @@ These are the checks of the working tree against the commit only where the conte
 | Anchor lost | **Regenerate** with `project-bootstrap` (it keeps the text people wrote) |
 | Markers broken | **Fix the marker line** named in the finding by hand, then sync with `project-sync` |
 | Section or file over its limit | **Shorten**: summarize the section (for example top-level folders only), or move detail into a nested `AGENTS.md` |
-| Repeat across files that cover the same scope (same folder level, or a root file and a nested file) | **Keep one** (name which; the root file when a nested file repeats it), and **delete** or point to it from the others |
-| Repeat across files of sibling folders (for example `frontend/AGENTS.md` and `backend/AGENTS.md`) | **Report the wording** with every `file:line`, and recommend no deletion: each copy may be the only one its folder has. Whether to merge is for a rule audit skill (for example `rule-audit`), after it checks scope |
+| Literal copy under the same instruction mechanism, with the same meaning in context, and one source already applies everywhere the other does | **Keep the covering source.** Name both lines and the scope evidence (for example an unconditional root `AGENTS.md` inherited throughout the nested file's subtree). Recommend removing only the redundant line, not its file. |
+| Partial, disjoint or unknown coverage, or different readers with no verified common source | **Keep both.** Quote the wording and explain the difference. Check folder inheritance, frontmatter globs and local exceptions; equal depth, shared matches, or a root filename alone prove nothing. Refer questions about merging rules to `rule-audit`. |
 | `inferred` record, `enforced` record missing fields | **Fix** by syncing, or regenerating, so the rule discovery rebuilds the record |
 | Generated block inside `AGENTS.md` | **Move** it to the context file |
 | Rules that contradict each other | **Audit the rules** with a rule audit skill (for example `rule-audit`) |
@@ -94,7 +94,7 @@ Do not edit anything. Show the report; save it to a file only if the user asks.
 | --- | --- | --- | --- | --- |
 | 1 | `<file>:<line>` (<section>) | Path gone | Context: "<line>"; `git cat-file -e <sha>:<path>` failed | Sync with `project-sync` |
 | 2 | `<file>:<line>` (<section>) | Source no longer supports it | Context: "<line>"; `<source path>:<line>` now: "<line>" | Sync with `project-sync` |
-| 3 | `<file>:<line>`, `<file>:<line>` | Repeated | "<the line>" | Keep `<file>`, delete the other |
+| 3 | `<file>:<line>`, `<file>:<line>` | Repeated wording | "<line>"; each file applies only in its own package | Keep both |
 
 **No findings for:** <checks that passed>
 ```

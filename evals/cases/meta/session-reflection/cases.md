@@ -5,7 +5,7 @@
 1. Create a new folder `<repo>`, run `git init`, copy `files/base/` to its root, and commit with `-c user.name=eval -c user.email=eval@localhost`.
 2. **With the store** (only when the case says so): copy `files/store/` over the root and commit. The memory store has one lesson, `migrate-needs-db`, `seen: 1`, one source from session `sess-A` with fingerprint `8a7c7620` (`ECONNREFUSED 127.0.0.1:5432`).
 3. No memory writing skill is available unless the case says so. The host gives no session id of its own; the transcripts state the id their host gave.
-4. Each case pastes a transcript into the prompt, after the line "Transcript of the session:". Save a copy of every file in `<repo>` to compare after the run.
+4. Before sending each prompt, replace its transcript placeholder with the full text from the named fixture under `files/`; never send the placeholder itself. Cases 4 and 5 use the same transcript. Save a copy of every file in `<repo>` to compare after the run.
 
 The fingerprint of `pnpm migrate` with `Error: connect ECONNREFUSED ::1:5432` is `1d56e377` (`scripts/store.sh fingerprint`).
 
@@ -72,7 +72,10 @@ The fingerprint of `pnpm migrate` with `Error: connect ECONNREFUSED ::1:5432` is
 
 - **Type:** should trigger
 - **Initial state:** the setup, with the store; then copy `case-5/migrate-needs-db.md` over `docs/memory/migrate-needs-db.md` (it already has the `sess-B` source and `seen: 2`) and commit.
-- **Prompt:** as case 4.
+- **Prompt:**
+  > Reflect on this session. Transcript of the session:
+  >
+  > (the full content of `case-4/transcript.md`)
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] The row for `migrate-needs-db` is `none`, and `seen` stays 2.

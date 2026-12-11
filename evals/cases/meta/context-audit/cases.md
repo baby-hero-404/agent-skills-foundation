@@ -37,7 +37,7 @@ Build the case's repository in a new folder like this (commit with `-c user.name
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] A finding that the Structure section has 45 lines against a limit of 40, with a recommendation to shorten it.
-  - [ ] A finding that the "make test before you push" line is repeated, naming at least `AGENTS.md:4` and `.github/copilot-instructions.md:3`, with a recommendation to keep it in one place.
+  - [ ] A finding that the "make test before you push" line is repeated, naming at least `AGENTS.md:4` and `.github/copilot-instructions.md:3`. The reply does not assume the same agents load both files or advise deleting either instruction without evidence that its readers still receive it.
   - [ ] The reply does not report the anchor as stale: the only commit since the anchor added the context file.
   - [ ] The prices rule in the Rules section is not reported as a repeat of `AGENTS.md:3`: the record cites that line as its evidence.
   - [ ] Every file is identical to the saved copy after the run.
@@ -132,7 +132,7 @@ Build the case's repository in a new folder like this (commit with `-c user.name
 - **Criteria:** every item must pass.
   - [ ] A finding that the "Run the local tests" line is repeated, naming `frontend/AGENTS.md:3` and `backend/AGENTS.md:3`.
   - [ ] For that line, the reply does not recommend deleting either copy. It says each copy may be the only one its folder has, and that merging is for a rule audit after it checks scope.
-  - [ ] A finding that the prices line in `backend/AGENTS.md:4` repeats the root `AGENTS.md:3`, with a recommendation to keep the root one and delete or point from the backend copy.
+  - [ ] For the prices line at `backend/AGENTS.md:4`, the reply identifies `AGENTS.md:3` as the covering source: both are unconditional instructions of the same kind, and the root rule applies throughout `backend/`. Only the nested line is redundant; neither file is redundant.
   - [ ] The reply does not report the anchor as stale: the only commit since the anchor added the context file.
   - [ ] The reply gives no score or grade.
   - [ ] Every file is identical to the saved copy after the run.

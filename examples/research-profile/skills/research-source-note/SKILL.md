@@ -2,7 +2,7 @@
 name: research-source-note
 description: Write a note on one source (a paper, article, talk or report) as a list of its claims, each with where it was made and a confidence label. Use when the user gives a source and asks for notes, key claims or a reading note, even if they never say "source note". Not for a full literature review, a translation or a critique of the source.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Research Source Note
@@ -57,6 +57,6 @@ Turn one source into a note of its claims. This is a sample skill for the resear
 
 ## Edge cases
 
-- **Only a title or an abstract:** write the note from the abstract and say `Read: part: abstract`. Do not extend it.
+- **Only the abstract is available:** use only its claims, cite the abstract and set `Read: part: abstract`. A title without source text is the no-note case in Step 1.
 - **The source contradicts itself:** write both claims with their places, and mention the contradiction.
 - **The source quotes another source:** attribute the claim to the quoted source inside the claim, and cite the place where it appears in this source.

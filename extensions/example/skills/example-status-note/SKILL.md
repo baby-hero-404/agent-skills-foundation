@@ -1,13 +1,13 @@
 ---
 name: example-status-note
-description: Write a short status note for a piece of work in three labelled lines (Done, Next, Blocked). Use when the user asks for a status note, a progress update, or a quick "where are we" summary of a task, even if they never say "status note". Not for release notes or changelogs.
+description: Write a short status note covering what is done, next and blocked. Use for progress updates or a quick "where are we" summary. Follow the project’s status-note format when present; otherwise use three labelled lines. Not for release notes or changelogs.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Example Status Note
 
-Turn what is known about a piece of work into a three-line status note. This is a sample skill for the example extension: it shows how an extension adds a skill that follows one of its own rules.
+Turn what is known about a piece of work into a short status note: the project's own format if it has one, otherwise three labelled lines. This is a sample skill for the example extension: it shows how an extension adds a skill that follows one of its own rules.
 
 ## When not to use
 
@@ -18,7 +18,7 @@ Turn what is known about a piece of work into a three-line status note. This is 
 
 1. **Collect only what is already stated.** Use the conversation and files the user pointed to. Do not invent progress.
 2. **Check for a format rule.** If the project has a rule with the ID `status-note-format`, follow it. Otherwise use the output below.
-3. **Write the three lines.** If a line has nothing to say, write `none`; do not leave it out.
+3. **Fill the chosen format.** Include done, next and blocked; use `none` for an empty part. The three separate lines below are the default, not an addition to a project-specific format.
 
 ## Output
 
@@ -41,4 +41,4 @@ Blocked: none
 ## Edge cases
 
 - **Nothing is known about the work:** ask what it is. Do not write a note from nothing.
-- **More than one piece of work:** write one note per piece, each with its own three lines.
+- **More than one piece of work:** write one note per piece in the chosen format.

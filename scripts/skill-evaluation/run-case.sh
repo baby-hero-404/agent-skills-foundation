@@ -45,6 +45,7 @@ EOF2
 }
 die_usage() { printf 'run-case.sh: %s\n' "$1" >&2; usage >&2; exit 64; }
 refuse() { printf 'run-case.sh: %s\n' "$1" >&2; exit 2; }
+PROMPT_PLACEHOLDER_RE='<[A-Z][A-Z0-9_]*>|\(the (full )?content of [^)]*\)'
 
 skill_path="" case_id="" branch="" mode="fixture" prepare_only=0 run_dir="" resume_mode=0 thread_id=""
 reply_text="" has_reply=0 reply_file="" prompt_file="" model="" effort="" image="" aicli_run=""
@@ -313,6 +314,11 @@ run_prepared_dir() {
       [ -n "$pfile" ] || [ ! -f "$rd/out/prompt-prepared.txt" ] || pfile="$rd/out/prompt-prepared.txt"
       [ -n "$pfile" ] && [ -f "$pfile" ] || refuse "no prompt file found for $rd (pass --prompt-file)"
     fi
+    # A case prompt may name inputs the grader must fill in (<SHA>, "(the full content of ...)"). Sending one unfilled
+    # tests the wrong input, so refuse: build the case's initial state, write the filled-in prompt, pass --prompt-file.
+    local placeholder
+    placeholder="$(grep -o -E "$PROMPT_PLACEHOLDER_RE" "$pfile" | head -n1 || true)"
+    [ -z "$placeholder" ] || refuse "prompt still holds a placeholder: $placeholder. Build the case's initial state, fill in the prompt, and pass it with --prompt-file; until then record the run as blocked (setup), not as a failure"
   fi
 
   local -a args=(

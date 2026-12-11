@@ -63,6 +63,43 @@ ok "$(printf '%s' "$r" | grep -q -F '| 2/2 | 500 | 200 |'; echo $?)" "Tokens col
 run "$T/a.md" "$T/b.md"
 ok "$([ $rc = 0 ] && has '| **Total (2 reports)** | 4 | 12/16 (75%) | 4/16 (25%) | +50 pp | 2/4 | 0/4 | 3/4 | 800 | 300 |'; echo $?)" "total row sums the reports"
 
+# ---- repeat rates and missing counts are not criteria ----
+cat > "$T/r.md" <<'EOF2'
+# Evaluation: rates
+
+| Case | Type | With skill | Without skill |
+| --- | --- | --- | --- |
+| 1. Repeated | should trigger | fail (2/3 runs) | fail |
+| 2. Counted | should trigger | pass (4/4) | fail (1/4) |
+| 3. No count without | should trigger | pass (3/3) | fail |
+
+| Run | Tokens |
+| --- | --- |
+| Case 1, with skill | 1000 |
+| Case 1, without skill | 500 |
+| Case 2, with skill | 300 |
+| Case 2, without skill | 100 |
+EOF2
+run "$T/r.md"; r="$(row rates)"
+ok "$(printf '%s' "$r" | grep -q -F '| rates | 3 | 4/4 (100%) | 1/4 (25%) | +75 pp | 2/3 | 0/3 | 2/3 | 1300 | 600 | 75 / 100 | +117% |'; echo $?)" "repeat rates and count-less cells stay out of criteria and tokens per criterion (got: $r)"
+ok "$(printf '%s' "$r" | grep -q -F '1 (no criteria count: both arms), 3 (no criteria count: without)'; echo $?)" "cases without criteria counts are listed as excluded (got: $r)"
+printf '# Evaluation: onlyrates
+| Case | Type | With skill | Without skill |
+| --- | --- | --- | --- |
+| 1. Repeated | should trigger | fail (2/3 runs) | fail (0/3 runs) |
+' > "$T/o.md"
+run "$T/o.md"; r="$(row onlyrates)"
+ok "$(printf '%s' "$r" | grep -q -F '| onlyrates | 1 | 0/0 (n/a) | 0/0 (n/a) | not available | 0/1 | 0/1 |'; echo $?)" "only repeat rates: no criteria difference, not +N pp (got: $r)"
+printf '# Evaluation: totals
+| Case | Type | With skill | Without skill |
+| --- | --- | --- | --- |
+| 1. Main | should trigger | pass (4/4) | fail (1/2) |
+' > "$T/t.md"
+run "$T/t.md"; r="$(row totals)"
+ok "$(printf '%s' "$r" | grep -q -F '| 4/4 (100%) | 1/2 (50%) | +50 pp |'; echo $?)" "each arm keeps its own criteria total (got: $r)"
+run "$T/r.md" "$T/t.md"
+ok "$(has '| **Total (2 reports)** | 4 | 8/8 (100%) | 2/6 (33%) | +67 pp |'; echo $?)" "total row keeps separate totals per arm"
+
 # ---- failure paths ----
 printf '# Evaluation: empty\n\nNo table here.\n' > "$T/e.md"
 cat > "$T/q.md" <<'EOF2'

@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Improve an existing agent skill based on evidence. Takes a failed evaluation or a concrete case where the skill did the wrong thing, traces each failure to the part of the skill that caused it, proposes a minimal fix tied to each failed criterion, applies it after approval, re-runs the test cases, and restores the previous version if anything that passed before now fails. Use when a skill failed its evaluation, keeps getting something wrong, triggers when it should not, or the user asks to fix, tune or improve a skill or its description based on a failure. Not for creating a skill or restructuring one to the standard (skill-creator).
 metadata:
-  version: "0.2.3"
+  version: "0.2.4"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -31,7 +31,7 @@ If there is neither (for example "make this skill better"), do not edit by feel.
 ## Step 2: Prepare a way back
 
 - **In git:** the skill folder must have no uncommitted changes. If it has some, ask the user to commit first. Record the starting commit with `git rev-parse HEAD`.
-- **Not in git, or the user will not commit:** copy the skill folder to a new temporary directory as a backup.
+- **Not in git, or the user will not commit:** back up the current skill folder outside the project before editing. If the folder is in git but has uncommitted changes, the backup holds only the working copy: leave the index as it is, and never stage, unstage or commit the user's changes.
 
 ## Step 3: Diagnose each failed criterion
 
@@ -80,7 +80,7 @@ Compare before and after under the same conditions: the same agent, model and se
 
 The round is decided only when every case has been re-run and the before/after table below is filled in. If some runs could not be made, list them, mark their criteria "not verified", and do not report the change as verified. Then compare each criterion before and after.
 
-- **Something that passed before now fails:** this is a regression. Show the user what will be restored or removed, and ask. Then restore the previous version with `git restore --source=<starting commit> --staged --worktree -- <skill-path>` (or from the backup), and delete only the files this round created. Report the regression and why it happened. Never keep a regressed version because it fixed something else.
+- **Something that passed before now fails:** show the regression and the exact changes to undo, then ask. On approval, reverse only this round's edits against the Step 2 baseline (the backup if one was taken). Preserve later edits and the user's staging state; if an overlapping change cannot be separated, stop and show the conflict. Remove only files created by this round that nobody has since changed. Recheck the regressed case before reporting a restoration.
 - **No regression, everything passes:** keep the change.
 - **No regression, some criteria still fail:** keep the change, report what is still failing, and offer another round from Step 3.
 

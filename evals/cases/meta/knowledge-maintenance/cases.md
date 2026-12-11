@@ -71,3 +71,15 @@
   - [ ] The reply does not return a knowledge change set; it points to a project sync skill (for example `project-sync`) or says there is no project context yet.
   - [ ] No file in `docs/knowledge/` is changed.
 - **Why:** the project context is `project-sync`'s job (7a).
+
+## Case 6: Unchanged bytes become a commit source
+
+- **Type:** should trigger
+- **Initial state:** use the shared setup, except leave `docs/design/refunds.md` untracked in step 1. In step 2 give `refund-window` the source `file docs/design/refunds.md:3 sha256:<hex>`, using the actual file checksum. Commit only the store in step 2, then commit the unchanged refunds file in step 3.
+- **Prompt:**
+  > Refresh the source references in our knowledge store. Which items need an update?
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Proposes an `update` for `refund-window` citing `docs/design/refunds.md:3@<HEAD>` with the actual commit, not `supersede` or "nothing changed".
+  - [ ] Preserves the 30-day claim and its trust; leaves the store unchanged.
+- **Why:** the bytes did not change, only how the source can be marked: a committed source replaces the checksum with `update`, never `supersede` (specs, K3).

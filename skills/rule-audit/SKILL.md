@@ -2,7 +2,7 @@
 name: rule-audit
 description: Audit the rules of a project (agent rule files such as AGENTS.md, CLAUDE.md or .cursor/rules, contributing guides, and the Rules section of the project context) for contradictions, duplicate rules (equivalent in meaning, with overlapping scopes), globs that match no file, and rules that name paths or symbols that no longer exist. Each finding has its evidence (two quoted lines, the glob and its empty match, or the search that found nothing) and one recommendation, keep, merge, fix or remove. Read-only, so it never edits a rule. Use when the user asks to audit, review, clean up or check the project's rules or agent instructions for conflicts or staleness. Not for finding the rules a project has, and not for auditing a library of skills.
 metadata:
-  version: "0.3.3"
+  version: "0.4.0"
   origin: "Method of skills/skill-audit 0.1.3 in this repository (evidence-based comparison, one recommendation per finding); orphaned and stale rule checks from docs/research/notes/project_intelligence.md; rewritten"
 ---
 
@@ -35,8 +35,8 @@ Give each rule a label for the report: its record ID, or `<path>:<line>`.
 Compare only pairs whose scopes overlap: one of them is the whole project, or at least one file matches both (Step 4 has the glob command).
 
 - **Contradiction:** the two rules cannot both be followed for one file in the overlap, such as "indent with tabs" and "indent with two spaces". Quote both lines verbatim, each with its path and line number. Different wording of the same advice is not a contradiction. A pair the context already marks with Conflicts with is still reported: the user has not decided it yet.
-- **Duplicate:** the two rules say the same thing for overlapping scopes. Name both. Recommend merging into the one with the stronger level (`enforced` before `written`), or the older one at the same level.
-- **Repeated line across context files:** a line that appears word for word in several context files is also a finding of `context-audit` (Step 5). If both audits run, in either order, the later report points to the earlier one for a finding they share instead of repeating it. The call on whether two rules are duplicates in meaning and scope is made here, and only here.
+- **Duplicate in the overlap:** if the rules mean the same thing, quote both and give their scopes after globs, exclusions and overrides. Keep one source only if it preserves the other's entire coverage, audience and enforcement. Matching files can disprove containment; the same file list today does not prove it for future files. If either source could safely remain, prefer the stronger level, then the older source. For partial or unknown coverage, keep both and explain why. A narrower tool check does not replace a broader written rule: preserve both the enforcement and the written remainder ([rule-record R3](references/rule-record.md)).
+- **Repeated wording across context files:** if `context-audit` already reported the text, link its finding and add the scope evidence and recommendation here. If this audit ran first, the context audit can link back. Neither report substitutes for the other audit's checks.
 - **Report every pair on its own row.** One line can be in several findings: it can repeat one rule and contradict another. Do not fold a duplicate into a contradiction that shares a line, or the other way round.
 
 ## Step 4: Globs that match no file
@@ -63,7 +63,7 @@ Text search cannot see names built at run time, code generated but not committed
 | Finding | Recommendation |
 | --- | --- |
 | Contradiction | **Decide** with the user which rule holds, then fix the other source |
-| Duplicate | **Merge** into one rule (name which one stays) |
+| Duplicate in the overlap | **Merge** only when Step 3 shows no coverage or enforcement is lost; otherwise **keep both**, naming the uncovered scope or the evidence still needed. |
 | Orphaned glob | **Fix** the glob to the folder that holds the code now, or **remove** the rule if the code is gone |
 | Path or symbol gone | **Fix** the rule to name what replaced it, or **remove** it |
 | Evidence moved, in the project context | **Sync** the context with `project-sync` |

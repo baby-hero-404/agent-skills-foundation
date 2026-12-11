@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.11.0"
+  version: "0.11.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -44,7 +44,7 @@ Then run `bash <this skill's folder>/scripts/isolate.sh preflight`. It names any
 
 Every run starts from the same initial state: a fresh, clean copy that holds exactly what the case's `Initial state` names, set up as in [references/isolation.md](references/isolation.md) ([`scripts/isolate.sh`](scripts/isolate.sh) builds the copies). For a fixture case, that is a new repository with only its fixture files, not a copy of the repository that holds the skill, whose own rule files would change the run. A run never sees files made by an earlier run, and never sees the repository's `evals/` folder, which holds the criteria and reports.
 
-If the user asks for repeats, each repeat is its own line in the plan with its own copy. The verdict then needs every with-skill run to pass; report each arm as a rate, such as `2/3`.
+If the user asks for repeats, each repeat is its own line in the plan with its own copy. The verdict then needs every with-skill run to pass; report each arm as a rate of runs, such as `fail (2/3 runs)`. Never write a bare `2/3` for runs: `compare.sh` reads it as criteria passed.
 
 Write the run plan before the first run: one line per run (case, with or without the skill), ending in `questions: pending`. Create it before the first `isolate.sh run`, in a file outside the user's working tree and outside every workspace copy (for example in `$TMPDIR`): a plan inside the working tree shows up in `isolate.sh check` as a change made by a run. If you made the plan late, finish the runs anyway: a late plan is never a reason to stop. Step 5 says how to tick a line. The plan file is the question log: the report is written after many runs, and a question kept only in memory gets reported as `none`. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
 
@@ -101,7 +101,7 @@ Then tick the run's plan line, and in the same edit replace `pending` with every
 - **Questions:** copy each run's `questions` field from the plan file into the `Questions` cell of its Diagnostics row, word for word. Do not leave out a question because `Answers` covered it. Write `none` only when the field says `no question`.
 - **Confidence:** full or limited, with the reason. Confidence never turns a FAIL into a PASS or a PASS into a FAIL.
 - **No difference observed:** if the without-skill run of a should-trigger case also passes every criterion, the verdict stands, but say so. Suggest tightening the criteria or asking whether the skill is needed. One run each is not enough to call the skill useless.
-- **Gain and cost:** after the report is saved, run `bash <this skill's folder>/scripts/compare.sh <report path>` and paste its table into the Diagnostics section, with one line each on gain (criteria passed with minus without), cost (token overhead) and whether the gain is worth the cost. Like tokens, these explain the result and never change the verdict. If the script is missing or fails, write "not available"; do not count by hand.
+- **Gain and cost:** after the report is saved, run `bash <this skill's folder>/scripts/compare.sh <report path>` and paste its table into the Diagnostics section, with one line each on gain (criteria passed with minus without), cost (token overhead) and whether the gain is worth the cost. A case the script lists as "no criteria count" has no gain figure; if no case has one, write "gain not measured" and do not estimate it. Like tokens, these explain the result and never change the verdict. If the script is missing or fails, write "not available"; do not count by hand.
 - **Review the criteria themselves:** list criteria that passed both with and without the skill (they may be too weak), and important outcomes no criterion checks.
 - **Next steps for a FAIL:** for each failed criterion, point at the cause. Quote the line in the evaluated skill that led to it, with its file and line number, or name the step that is missing. If the criterion itself looks wrong, say so instead. If the run's setup caused it (a missing fixture, an authentication error, a tool the case needs, a file the initial state does not name), the run is blocked, not failed (Step 3): the fix is to the setup and a re-run, not to the skill.
 

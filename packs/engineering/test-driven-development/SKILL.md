@@ -3,7 +3,7 @@ name: test-driven-development
 description: Use when implementing a feature, fixing a bug or changing behavior in a project that can run tests. Write one failing test first, watch it fail for the right reason, then write the least code that passes. Not for throwaway prototypes, generated code, configuration files or documentation.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   origin: "Rewritten from the ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/test-driven-development (MIT). Wording, examples and the rule for code that already exists are written for this project."
 ---
 
@@ -53,7 +53,7 @@ When you write or change a test, read [references/writing-good-tests.md](referen
 | "Too simple to test" | Simple code breaks too, and the test takes a minute. |
 | "I'll add the test after" | A test written after the code passes at once, so it proves nothing about whether it can catch a bug. |
 | "I tested it by hand" | A hand test leaves no record and cannot be repeated. |
-| "I need to explore first" | Explore, then throw the exploration away and start with a test. If the exploration is committed work, ask before discarding it. |
+| "I need to explore first" | Explore in a separate scratch copy. Discard only your own scratch work; for existing code, committed or not, use the preservation rule above. |
 | "It is hard to test" | Hard to test usually means hard to use. Simplify the interface. |
 | "It would be wasteful to throw this away" | The time is spent either way. Ask the user rather than deciding for them. |
 

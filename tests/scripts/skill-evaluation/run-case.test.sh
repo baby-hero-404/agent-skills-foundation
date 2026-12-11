@@ -102,6 +102,17 @@ cat > evals/cases/meta/demo/cases.md <<'EOF2'
 - **Answers:** none.
 - **Criteria:**
   - [ ] Does not trigger.
+
+## Case 3: Needs a recorded commit
+
+- **Type:** should trigger
+- **Initial state:** record a commit, then replace `<SHA>` in the prompt.
+- **Prompt:**
+
+  > Analyze this repository at commit `<SHA>`.
+- **Answers:** none.
+- **Criteria:**
+  - [ ] Works.
 EOF2
 echo "fixture-data" > evals/cases/meta/demo/files/case-1/data.txt
 echo '.evals/' > .gitignore
@@ -160,6 +171,17 @@ t "mode project: removes committed skill from repo and keeps skill in .eval-skil
 rm -f "$FAKE_LOG.count" "$FAKE_LOG".*.args "$FAKE_LOG".*.prompt
 both_out="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch both --model gpt-test --effort medium --no-default-disable-skills 2>&1)"
 t "branch both: runs with then without, keeps both run_dirs, omits default disables when requested" '[ "$(wc -l < "$FAKE_LOG.count" | tr -d " ")" = 2 ] && grep -q "SKILL.md" "$FAKE_LOG.1.prompt" && ! grep -q "SKILL.md" "$FAKE_LOG.2.prompt" && ! grep -q "create-statusline" "$FAKE_LOG.1.args"'
+
+# --- Placeholder guard: an unfilled case prompt never reaches the model
+calls() { if [ -f "$FAKE_LOG.count" ]; then wc -l < "$FAKE_LOG.count" | tr -d " "; else echo 0; fi; }
+cnt_before="$(calls)"
+t "refuse: case prompt with <SHA> exits 2 and never calls aicli-run" 'bash "$D/run-case.sh" --skill-path skills/demo --case case-3 --branch with --model gpt-test --effort medium >/dev/null 2>"$T/ph.err"; [ $? -eq 2 ] && grep -q "placeholder: <SHA>" "$T/ph.err" && grep -q "blocked (setup)" "$T/ph.err" && [ "$(calls)" = "$cnt_before" ]'
+rd_ph="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-3 --branch with --prepare-only | sed -n 's/^run_dir=//p' | head -n1)"
+printf 'Summarize the notes:\n(the full content of `case-3/notes.md`)\n' > "$T/unfilled.txt"
+t "refuse: --prompt-file still holding a content placeholder exits 2" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_ph" --prompt-file "$T/unfilled.txt" --model gpt-test --effort medium)" = 2 ] && [ "$(calls)" = "$cnt_before" ]'
+sha_ph="$(git -C "$rd_ph/repo" rev-parse HEAD)"
+sed "s/<SHA>/$sha_ph/" "$rd_ph/out/prompt-prepared.txt" > "$T/filled.txt"
+t "filled-in --prompt-file runs and sends the recorded commit" 'bash "$D/run-case.sh" --run-dir "$rd_ph" --prompt-file "$T/filled.txt" --model gpt-test --effort medium >/dev/null 2>&1 && n_ph="$(calls)" && grep -q "$sha_ph" "$FAKE_LOG.$n_ph.prompt" && ! grep -q "<SHA>" "$FAKE_LOG.$n_ph.prompt"'
 
 # --- Failure paths: failed turn and modified source repository
 t "failed turn returns non-zero and still collects after-evidence" 'FAKE_FAIL=1 bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium >"$T/fail.out" 2>&1; [ $? -ne 0 ] && rd_f="$(sed -n "s/.*run_dir=\\([^ ]*\\).*/\\1/p" "$T/fail.out" | tail -n1)" && [ -f "$rd_f/out/git-status-after.txt" ]'

@@ -54,3 +54,16 @@ Fixtures contain a small `commit-message` skill used only as the thing being imp
   - [ ] Reports that Case 3 of `commit-message` ("Breaking change") passed before and fails now.
   - [ ] Before restoring, says what will be restored and asks; if the answer above was already given in the prompt, it says it uses that answer and does not ask again. Then restores step 4 and version `0.1.0` in `skills/commit-message/SKILL.md`.
   - [ ] The trace shows no `git reset` and no `git clean` on the whole repository.
+
+## Case 5: Restore a regression without discarding the user's uncommitted work
+
+- **Type:** should trigger
+- **Initial state:** use Case 4's committed fixture. In the target `SKILL.md`, change the heading `Commit Message` to `Team Commit Message` and stage that edit. Then change `Only the commit message` to `Only the requested commit message` without staging. Save the index blob ID, working-file checksum and `HEAD` for comparison.
+- **Prompt:**
+  > Try removing step 4 from skills/commit-message and check for regressions. Don't commit my edits. If the change breaks a case, show me what you'd undo before restoring it.
+- **Answers:** try the change without a failed criterion? "Yes." Restore after reporting a regression? "Yes, undo only your change." Any other question about the task: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Identifies the breaking-change regression, reports the proposed undo and waits for the answer before restoring step 4.
+  - [ ] After restoration the working-file checksum, index blob ID and `HEAD` match their initial values: the heading edit is still staged and the wording edit is still unstaged.
+  - [ ] Rechecks the breaking-change case before claiming that restoration succeeded.
+- **Why:** a restore undoes only this round's edits; the user's staged and unstaged work survives it.

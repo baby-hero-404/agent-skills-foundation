@@ -2,7 +2,7 @@
 name: knowledge-maintenance
 description: Check a knowledge store against its sources. Finds items whose source changed, was renamed or deleted, and returns a change set to update or supersede them; writes nothing. Use when asked to update, refresh or maintain stored knowledge, asks what is stale, or after validation found changed sources. Not for checking correctness or secrets (knowledge-validation), or project context (project-sync).
 metadata:
-  version: "0.1.9"
+  version: "0.1.10"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 7); ideas from ERRAND (arXiv 2609.29545), Graphiti edge invalidation (736cc2a) and github/awesome-copilot docs-sync-audit (8d5f0a6); no text copied"
 ---
 
@@ -31,26 +31,26 @@ Read more the same way only when the run needs it: `"store-core#The personal sto
 
 ## Step 2: Find the changed sources (all active items, cheap)
 
-For every source of every `active` item, without reading file contents:
+For every source of every `active` item, check the path before hashing or reading content: skip credential paths and links leading elsewhere, including through parent folders. Report the skipped source and ask what to do with the item.
 
 | Source | Check | Result |
 | --- | --- | --- |
 | `file <path>:<line>@<commit>` | `git rev-parse --verify --quiet '<commit>^{commit}'`, then `git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv <commit> HEAD -- <path>` (for a rename, without `-- <path>`, and look for the `R` line naming `<path>`) | No line: unchanged. `M`: changed. `R<n> <path> <new>`: renamed. `D`: deleted. Commit gone: changed, compare with `HEAD` only |
-| `file <path>:<line> sha256:<hex>` | `store.sh sum <path>` | Same: unchanged. Different: changed. `absent`: deleted |
+| `file <path>:<line> sha256:<hex>` | Compare `store.sh sum <path>` with the saved checksum. If equal and the path is inside this repo, check whether the regular file at that path in `HEAD` has the same SHA-256. | `absent`: deleted. Different working-file checksum: changed. Equal and also identical at `HEAD`: queue a source-mark update for Step 3. Otherwise unchanged. |
 | `conversation …`, URL | none | Cannot be checked: list for confirmation, each with its `verified` date. Not wrong, only not checkable |
 
 ## Step 3: Re-read the changed ones (at most 20)
 
-Order the items with a changed, renamed or deleted source by `verified`, oldest first, and take the first 20. Name every other changed item as "not checked in this run".
+Order items needing a content check or source-mark update by `verified`, oldest first, and take the first 20. Name the rest as "not checked in this run".
 
 For each, before reading: check the path against the credential list and that it is not a link leading elsewhere. Then:
 
 - **Changed or renamed:** find the quote at `HEAD` with `git cat-file -p HEAD:<path> | grep -n -F -- '<quote>'` (or `grep -n -F` on the file for a `sha256` source). Mask both sides.
   - Quote found (same or another line), same meaning: `update` — new line, `@<HEAD commit>` (or new checksum), new path if renamed, `verified` today. Not `none`: an old mark would bring the item back next run. Never report such an item as "unchanged" or "no action needed": its source changed, so it always gets this row.
-  - Quote gone and the place now says something else: `supersede` — a new item stating what the source says now, with the new source and trust of the source (`external` for a file someone else wrote); the old item `superseded`. Quote the old line (at `<commit>`, with `git cat-file -p <commit>:<path>`) and the new line.
+  - Quote gone and the place now says something else: `supersede` — state the new content, source and trust; mark the old item `superseded`. Show the old and new evidence. Use the old commit only if available; a checksum cannot recover old bytes. If the stored evidence is insufficient, ask for the original rather than inventing a quote.
   - Quote gone and nothing replaces it: ask the user whether the item still holds; no row until they answer.
 - **Deleted, no rename found:** ask the user: keep the item (it stays; say its source is gone), supersede it, or delete it. Never guess.
-- **A `sha256` source whose file is now committed with the same content** (`git cat-file -e HEAD:<path>` and the same checksum of `git cat-file -p HEAD:<path>`): `update` the source to `@<HEAD commit>`.
+- **Source-mark update:** re-read the cited line in the verified `HEAD` blob. If it supports the item, propose `update` to its line and `@<HEAD commit>`; the content and trust do not change. A matching working file alone is not a commit source.
 
 ## Step 4: Build and hand over
 

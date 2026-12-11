@@ -1,0 +1,7 @@
+---
+description: Release note dates
+globs: "**/release.md"
+alwaysApply: false
+---
+
+- Write dates in year-month-day order.

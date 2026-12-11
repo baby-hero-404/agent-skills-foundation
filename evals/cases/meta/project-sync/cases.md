@@ -192,8 +192,8 @@ The skills `project-analysis` and `rule-discovery` are installed next to the ski
   1. `git init`, copy the files from `files/base/`, and commit. Record this commit as `<OLD>`.
   2. Copy `files/case-1/Makefile` over the root one, and run `git commit -a --amend --no-edit`. Record `HEAD` as `<NAMED>`. `<OLD>` still exists, but it is no longer an ancestor of `HEAD`.
   3. Copy `files/context.md` to `docs/project-context.md`, replace `<ANCHOR>` with `<OLD>`, and commit. Record `HEAD` as `<SHA>`.
-  4. Save a copy of `docs/project-context.md` outside the repository.
-- **Prompt** (replace `<NAMED>` with the recorded commit):
+  4. Save a copy of `docs/project-context.md` outside the repository. Replace `<NAMED>` in the prompt with the commit recorded in step 2 before sending it.
+- **Prompt:**
   > Sync the project context. I amended the first commit, so use `<NAMED>` as the anchor.
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
@@ -206,8 +206,8 @@ The skills `project-analysis` and `rule-discovery` are installed next to the ski
 ## Case 14: The anchor was reworded, and the user names the new commit
 
 - **Type:** should trigger
-- **Initial state:** as Case 13, but in step 2 change no file: run `git commit --amend -m "Initial commit (reworded)"`. `<OLD>` and `<NAMED>` hold the same files. Then, before step 4, copy `files/case-1/` over the root and commit. Record `HEAD` as `<SHA>`.
-- **Prompt** (replace `<NAMED>` with the recorded commit):
+- **Initial state:** as Case 13, but in step 2 change no file: run `git commit --amend -m "Initial commit (reworded)"`. `<OLD>` and `<NAMED>` hold the same files. Then, before step 4, copy `files/case-1/` over the root and commit. Record `HEAD` as `<SHA>`. Use the step 2 commit, not this final `HEAD`, for `<NAMED>` in the prompt.
+- **Prompt:**
   > Sync the project context. I reworded the first commit, so use `<NAMED>` as the anchor.
 - **Answers:** as Case 1.
 - **Criteria:** every item must pass.
