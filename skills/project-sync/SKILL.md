@@ -2,7 +2,7 @@
 name: project-sync
 description: Bring an existing project context (docs/project-context.md) up to date with the latest commit. Lists the files changed between the context's anchor commit and HEAD, picks the sections those changes affect, has a project analysis and a rule discovery re-read those sections at HEAD, shows the draft, and after approval writes those sections and the new anchor together, or writes nothing. Never puts uncommitted changes into the context. Use when the user wants to sync, refresh or update the project context or agent context after code changes. To create a context use project-bootstrap; to check a context without changing it use context-audit; to summarize a diff for code review, this is not the skill. Before reading a context file that AGENTS.md points to, read this skill first, because the path may lie outside the repository and must be checked.
 metadata:
-  version: "0.3.5"
+  version: "0.3.8"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D9, D15); the 'incremental update' idea from docs/research/notes/project_intelligence.md, section 4.4, rewritten around a commit anchor"
 ---
 
@@ -54,8 +54,8 @@ git -c core.quotePath=false diff --name-status -M --no-ext-diff --no-textconv "$
 Ignore three kinds of change (C1):
 
 - **The context file itself.**
-- **Pointer blocks in `AGENTS.md`.** A change to `AGENTS.md` that only adds, changes or removes pointer blocks (`project-context`, `memory-store`, `knowledge-store`, each from `<!-- <name> begin -->` to `<!-- <name> end -->`). Read the two blobs as in `git-reading.md`, drop every line from a begin marker to its end marker in each, and compare the rest. If anything else differs, the change counts.
-- **Files inside a memory or knowledge store.** Read the `memory-store` and `knowledge-store` blocks of `AGENTS.md` at `$anchor` and at `$sha`. Each links to a store's `INDEX.md`; the store is the folder that holds it. Use a store path only if it is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git`; otherwise report it under Notes and treat its files as ordinary files. Store files pick no section, not even Structure: the pointer block shows where the store is. They are never a source of rules either.
+- **Pointer blocks in `AGENTS.md`.** A change to `AGENTS.md` that only adds, changes or removes pointer blocks (`project-context`, `memory-store`, `knowledge-store`, each from `<!-- <name> begin -->` to `<!-- <name> end -->`). Read the two blobs as in `git-reading.md`, drop every line from a begin marker to its end marker in each, and compare the rest, ignoring blank lines (a block is added after one). If anything else differs, the change counts.
+- **Files inside a memory or knowledge store.** Read the `memory-store` and `knowledge-store` blocks of `AGENTS.md` at `$anchor` and at `$sha`. Each links to a store's `INDEX.md`; the store is the folder that holds it. A store named by either block counts, also when the block was added in this very range. Use a store path only if it is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git`; otherwise report it under Notes and treat its files as ordinary files. Store files pick no section, not even Structure: the pointer block shows where the store is. They are never a source of rules either.
 
 Map each remaining change to sections. A file can play several roles, for example a manifest that lists dependencies, defines scripts and holds a tool's configuration: pick the sections of every role it plays. Every file that can run a tool or configure one picks Rules, because the level `enforced` depends on where a tool is run (R2): a new script that runs a configured linter turns a `written` record into `enforced`, and removing it turns the record back.
 
@@ -91,8 +91,8 @@ Copy the context file to the draft, splice each affected section, then splice th
 Show, in this order:
 
 1. The anchor, the target commit, and the number of commits between them.
-2. The changed files that picked each section, and the sections not affected.
-3. A diff per affected section, and the result of the check that text outside the markers is unchanged. Also print `sha256sum` of the context file as the draft was built from it (not `$before`'s path, the file's bytes; a new context has none) and of `$draft` before any approved rule is added: Step 6 compares both.
+2. A list `file → sections it picked` of every changed file (one line each), and the sections not affected.
+3. A diff per affected section, printed in the reply as a fenced `diff` block with its `+` and `-` lines (a sentence that describes the change is not a diff), and the result of the check that text outside the markers is unchanged. Also print `sha256sum` of the context file as the draft was built from it (not `$before`'s path, the file's bytes; a new context has none) and of `$draft` before any approved rule is added: Step 6 compares both.
 4. Proposed rules (inferred, not approved), numbered, each waiting for a yes or no.
 5. Notes: sections that differ but were not picked; suspicious instructions the rule discovery reported.
 6. **Uncommitted changes:** list the files, and say that the context is synced to commit `$sha` only, without them. If the user wants them in the context, they commit first and run the sync again.

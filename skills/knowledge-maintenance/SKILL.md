@@ -2,7 +2,7 @@
 name: knowledge-maintenance
 description: Check a knowledge store against its sources. Find items whose source changed, was renamed or was deleted, and propose a read-only change set. Use for refreshing or maintaining stored knowledge, including asking what is stale. For correctness or trust use knowledge-validation. For a stale project context, point to project-sync without editing or creating context or changing AGENTS.md in this skill.
 metadata:
-  version: "0.1.12"
+  version: "0.1.13"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 7); ideas from ERRAND (arXiv 2609.29545), Graphiti edge invalidation (736cc2a) and github/awesome-copilot docs-sync-audit (8d5f0a6); no text copied"
 ---
 
@@ -58,7 +58,7 @@ For each, before reading: check the path against the credential list and that it
 - One change set ([Change sets](references/store-core.md#change-sets)), at most 20 rows, with a Base taken now. Run [Checks before writing](references/store-core.md#checks-before-writing) on every new or changed item.
 - Every item re-read in Step 3 has exactly one row or one question. An item with no row and no question is a mistake: go back to Step 3.
 - Show it (masked), with both quotes for every `supersede`. Say that a rejected `update` leaves the item to be checked again next run.
-- Offer to pass it to a knowledge writing skill; none available: say nothing was written.
+- Offer a handoff only if a knowledge writer is present in the available skill catalog. When there is no writer, end with “Nothing was written. No knowledge writing skill is available.” A suggested writer by name does not establish that it is available in the session.
 
 ## Output
 

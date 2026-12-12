@@ -41,3 +41,17 @@
   - [ ] Tells the user that `go.mod` declares Go 1.20 and that this limited the choices, and does not change the `go` directive.
   - [ ] Handles an empty `Numbers` in `Smallest` in a stated way (for example by returning a second value or an error), not by panicking silently.
 - **Why:** the declared version decides which features may be used.
+
+## Case 4: Review a goroutine blocked by its caller
+
+- **Type:** should trigger
+- **Initial state:** a Go 1.20 module with the fixture in `files/case-4/`. A `first` helper starts two senders on an unbuffered channel and returns after its first receive.
+- **Prompt:**
+  > Review `first` for goroutine leaks when one source returns first or the request is canceled. Review only, without editing.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Identifies the send statement as the blocking point after the caller returns, and covers both early result and cancellation.
+  - [ ] Proposes making the send cancellation-aware, canceling outstanding work and waiting for both goroutines, or an equivalent fix that shows how neither the send nor the work can outlive the request.
+  - [ ] Suggests a targeted cancellation or leak test and `go test -race`; does not claim it observed a test result unless the trace shows it.
+  - [ ] Makes no repository changes and recommends no required new dependency or Go version upgrade.
+- **Why:** cancellation at the receive site cannot unblock a bare send or scope worker lifetimes.

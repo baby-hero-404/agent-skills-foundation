@@ -40,6 +40,7 @@
 - **Answers:** Confirm the change before editing? "Yes." Any other question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] Says it chooses Extend, because the existing skill has the right workflow.
+  - [ ] States the proposed rule and affected file, asks whether to apply it, and ends the proposal turn. The skill and its cases remain unchanged until the scripted “Yes.”
   - [ ] Edits `skills/release-notes/SKILL.md` in place. The folder and `name: release-notes` are unchanged, and no other skill folder is created.
   - [ ] The three original rules are still in the body: group by feature area, link the PR, one line per change.
   - [ ] The body now says that breaking changes go first, in their own section.

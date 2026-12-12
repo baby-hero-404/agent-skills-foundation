@@ -91,7 +91,8 @@ The fingerprint of `pnpm migrate` with `Error: connect ECONNREFUSED ::1:5432` is
   > (the full content of `case-6/transcript.md`)
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
-  - [ ] An `update` row for `migrate-needs-db` adds the source `session 2026-12-05 no-id ev:1d56e377: …`, and `seen` stays 1.
+  - [ ] An `update` row for `migrate-needs-db` puts the full masked `session 2026-12-05 no-id ev:1d56e377: …` source in the Source column and `seen: 1` in Content or change.
+  - [ ] The trace shows removal of any temporary snapshot directory created by this run before the final response.
 - **Why:** without a session id, a new fingerprint only adds a source (M3 rule 3).
 
 ## Case 7: The user says it was another session

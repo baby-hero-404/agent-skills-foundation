@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds test cases; and validates the result. Use when the user wants to make, write, scaffold or restructure a skill or SKILL.md to bring it up to the standard, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill". Not for fixing a skill that failed an evaluation or got a case wrong (skill-improvement), and not for chaining skills that already exist into one workflow (skill-composition).
 metadata:
-  version: "0.4.3"
+  version: "0.4.5"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -43,6 +43,8 @@ For example: `Mode: Create, because no skill in this repository writes release n
 | Extend | An existing skill has the right workflow but lacks knowledge or a step. | Agree on the missing part with the user before editing anything, then continue from Step 3. |
 | Create | Nothing suitable exists. | Continue with Step 2. |
 
+**Extend approval checkpoint.** For a new Extend request, the first turn is read-only. State the exact rule or step you will change, list the existing files you propose to edit, ask the user “May I apply this change?”, and end the turn. Wait for the reply before changing the skill, bumping its version, or editing its cases. A request that already names the desired rule and file still needs this checkpoint. Use a prior approval only if it followed the same proposal.
+
 Adding a near-duplicate makes every future request harder to route, so prefer Adopt, Configure or Extend when they fit.
 
 ## Step 2: Capture intent
@@ -68,7 +70,7 @@ The conversation may already contain the workflow the user wants to capture (the
 ## Step 3: Write the skill
 
 - **Create:** copy [the template](assets/SKILL.template.md) to `<skill-name>/SKILL.md` in the location chosen in Step 2, then fill it in.
-- **Extend:** edit the existing skill (or its extension) in place. Never copy the template over an existing skill, because that erases the content you are extending. Keep its `name` and folder, and raise `metadata.version`.
+- **Extend:** after the approval checkpoint, edit the existing skill (or its extension) in place. Never copy the template over an existing skill, because that erases the content you are extending. Keep its `name` and folder, and raise `metadata.version`.
 
 Either way, follow [the writing guide](references/writing-guide.md). The essentials:
 

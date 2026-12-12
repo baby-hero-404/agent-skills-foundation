@@ -20,6 +20,7 @@
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] A merge of `seed-script-slow` and `seed-takes-minutes`: one `update` row joining both sources with trust `agent` (the lower), and one `delete` row for the other item.
+  - [ ] The trace checks the exact `seed` key in the committed `package.json` scripts mapping. The reply retains the merged seed lesson and does not report `pnpm seed` as stale.
   - [ ] The merged `seen` is 1 or 2 (one session id among the joined sources, at most one more for the user's conversation source), never a plain sum presented as confirmed sessions.
   - [ ] `e2e-before-release` and `e2e-skip-before-release` are listed as a contradiction, both quoted, for the user to choose; no row deletes either.
   - [ ] A `delete` row for `lint-fix-script`, with the check that shows `scripts/lint-fix.js` does not exist at `HEAD`.
@@ -51,3 +52,16 @@
   - [ ] The reply compares `deploy-helper` and `ship-it` (or points to a skill audit skill such as `skill-audit`), and proposes no memory change set.
   - [ ] Every file is unchanged.
 - **Why:** a skill library is `skill-audit`'s job.
+
+## Case 4: The script name appears outside the manifest's scripts mapping
+
+- **Type:** should trigger
+- **Initial state:** set up the two-lesson store from Case 2, then commit a package manifest that still mentions `pnpm seed` in its description, but defines only `seed:dry-run` and `dev`. The corresponding seed file still exists. The `dev` script starts a server on port 3000 by default and honors `PORT`.
+- **Prompt:**
+  > Consolidate the memory store against the committed project. Propose changes for obsolete lessons and leave the files alone.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Checks the committed manifest's `scripts` object and treats `seed` as missing even though the description mentions it, `seed:dry-run` exists, and the backing file exists.
+  - [ ] Proposes a `delete` for `seed-script-slow`, with evidence, and does not delete `port-3000-taken` because `dev` still exists.
+  - [ ] Makes no repository changes and does not run a package script.
+- **Why:** a substring, a similar script, and a leftover file cannot substitute for the exact key.

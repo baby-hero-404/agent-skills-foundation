@@ -1,8 +1,8 @@
 ---
 name: memory-management
-description: Store and recall lessons and preferences in a memory store (docs/memory/, or the memory-store block in AGENTS.md). Use for any message that says to remember, note or keep something for later, even when the fact is already in the code or in AGENTS.md, or the store is locked or broken; this skill decides whether and where to store it, and says so when it stores nothing. A bare "Remember …" with no task attached is a request to store it, so do not answer "Understood" or ask what to work on instead. Also when asked what we learned, to forget, list or fix memory items, or to apply a memory change set. Not for a to-do in this task, or a session's lessons (session-reflection).
+description: Use first, before any other command or file, for any message that starts with or contains "remember", "note" or "keep for later", even when the fact is already in the code or in AGENTS.md, and for any question about what we know, learned or decided here (for example "what do we know about running migrations here?"). Stores and recalls lessons and preferences in a memory store (docs/memory/, or the memory-store block in AGENTS.md); decides whether and where to store it, and says so when it stores nothing, for example when the fact is readable from package.json or already in AGENTS.md. A bare "Remember …" with no task attached is a request to store it, so do not answer "Understood" or ask what to work on. The store may be locked or broken, so never open it yourself. Also to forget, list or fix memory items, or to apply a memory change set. Not for a to-do in this task, or a session's lessons (session-reflection).
 metadata:
-  version: "0.1.1"
+  version: "0.1.5"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 1); ideas from prompt_base init-memory and project-memory (0e9f41f), Claude Code auto memory documentation, anthropics/knowledge-work-plugins memory-management (93a4bd1) and github/awesome-copilot remember (8d5f0a6); no text copied"
 ---
 
@@ -65,7 +65,7 @@ When another skill returns a change set for a memory store.
 When a task starts in a project with a memory store, or the user asks what was learned or decided.
 
 1. Read the store only with `store.sh snapshot <store> memory-management "$(mktemp -d)/store"` (add `--project` for a project store), never with `cat` or `rg` on the store: it is the only command that checks the lock and the journal, and the temporary folder keeps the repository unchanged. Then open the copied items whose description is relevant. Exit 2 (lock held): answer **without** the store, say a write is in progress, and paste the lines of `owner.md` it printed. Exit 3 (journal present): answer **without** the store, and say a write was interrupted and the store needs recovery.
-2. For every file, script or command an item names, run the check (`git cat-file -e HEAD:<path>`; a script: `scripts/git-read.sh grep HEAD -F '<name>' <manifest>`) and show it. Gone: say the item may be stale, and end the reply with the question "Edit or forget `<item>`?".
+2. For every file, script or command an item names, run the check (`git cat-file -e HEAD:<path>`; a script: `scripts/git-read.sh grep HEAD -F '<name>' <manifest>`) and show it. Gone: say the item may be stale, and ask "Edit or forget `<item>`?" in the reply, just before the Output block. A reply that only says the item may be stale is incomplete: before you send it, check that every gone file has this question.
 3. Answer with the backticked name of each item you used ("from `seed-script-slow`: …"). No relevant item: say so; never invent one.
 4. A question about a decision or a fact: answer from the knowledge store if there is one (a knowledge skill), not from memory.
 
@@ -98,7 +98,7 @@ Before every write to a store that exists (including "remember"), and when the u
 - **Two personal paths disagree** (environment and instructions): undetermined. Ask which one for this session; read and write neither until then.
 - **The personal path is inside a Git worktree** (any repository, or a home folder kept in git): refuse it, say why, and ask for another path.
 - **The index is near its limit** (120 lines): write, then suggest a consolidation skill. Past 150: do not write; suggest it first.
-- **Another session holds the lock:** show the content of `owner.md` and stop; write nothing. When the user says it is released, read the store again: if it changed, say so, compare your draft with the new items (a duplicate becomes `none` or an `update` that adds the source), and ask again.
+- **Another session holds the lock:** show the content of `owner.md` and stop; write nothing. When the user says it is released, read the store again: if it changed, say so in the reply ("the store changed since I drafted this"), compare your draft with the new items (a duplicate becomes `none` or an `update` that adds the source), and ask again.
 - **The same change set is applied twice:** the second run finds the target state, says "already applied" and writes nothing.
 - **The user declines the pointer block:** the store stays; say that new sessions will not find it on their own.
 - **An agent host keeps its own memory:** do not read or write it. This store is shared by every agent.

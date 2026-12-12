@@ -2,7 +2,7 @@
 name: session-reflection
 description: Look back at a working session and turn what went wrong or was corrected into short lessons with evidence (the command, the error line, or the user's correcting sentence), counted by distinct sessions, and return them as a change set for the memory store. Uses only what is still visible in the conversation, never invents a lesson, and never writes a file. Use when the user asks to reflect on the session, run a retro, capture lessons learned, or asks what to do differently next time. Not for summarizing a session for a handoff or a PR description, and not for fixing a skill (skill-improvement).
 metadata:
-  version: "0.1.7"
+  version: "0.1.8"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 5); ideas from Reflexion (arXiv 2303.11366), obra/superpowers diagnosing-superpowers (22f0b46), mattpocock/skills retro (b2fb441), jwilger/agent-skills session-reflection (e2f5e19) and willhama/md-file-study GOTCHAS (c19de1e); no text copied"
 ---
 
@@ -56,7 +56,7 @@ Find the store ([Finding the stores](references/store-core.md#finding-the-stores
   3. The session ids already recorded: `grep -o "session [0-9-]* [^ ]* ev:" <copy>/<item>.md`. This session has an id given by the host that is not among them: `update`, add the source, `seen` + 1.
   4. The user says, in their own words, that this evidence comes from a different session: `update`, `seen` + 1, and **two** sources: the `session … no-id …` source, and their sentence, word for word, as `conversation <today>: "<their sentence>"`.
   5. Otherwise (`no-id`, or an id already recorded): `update` that adds the source; `seen` stays.
-  The Content column states the new `seen` value and every source added.
+  Put the final `seen` value in **Content or change**. Put each full masked source added by that row in **Source**. Explanations of the fingerprint and whether a session counted belong in **Reason**.
 - Not in the store: `add`, `seen: 1`, trust `agent` (inferred from the session), or `user` when the lesson is the user's own correcting sentence.
 
 ## Step 4: Build and hand over the change set
@@ -65,6 +65,7 @@ Find the store ([Finding the stores](references/store-core.md#finding-the-stores
 - Scope: `project` when it is about this repository; `personal` when it is about how this person works. Unclear: ask once.
 - Run [Checks before writing](references/store-core.md#checks-before-writing) 1–8 on every row; list failing rows with the reason.
 - At most 20 rows. When the store is present, get the Base with `store.sh base <store> <every touched item>`. When there is no store, show `INDEX.md` and each proposed new item as `absent`; the writer must confirm the target store before creation. Do not drop a lesson for lack of an index.
+- Before handing it over, check column alignment against the change-set header. A source cell must carry the actual masked source, not wording such as “new fingerprint.” Remove the temporary directory you created for the store snapshot before replying, including when a read was blocked. Touch only your own scratch directory.
 - Show the change set (masked). Offer to pass it to a memory writing skill. None available: say nothing was written. Never write a file yourself.
 
 ## Output

@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Improve or revise an existing agent skill, then test the change. Use when a skill failed an evaluation, keeps doing something wrong, or the user asks to change, remove or simplify an instruction in a SKILL.md and check for regressions. Find the evaluation report and cases, propose the change, and wait for approval before editing, even for a requested deletion from a passing skill. Re-run the cases; if something that passed now fails, show the undo and wait for approval before restoring and replaying the regressed case. Not for creating a skill from scratch or evaluating an unchanged skill.
 metadata:
-  version: "0.3.3"
+  version: "0.4.3"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -32,8 +32,10 @@ If there is neither (for example "make this skill better"), do not edit by feel.
 
 ## Step 2: Prepare a way back
 
-- **In git:** the skill folder must have no uncommitted changes. If it has some, ask the user to commit first. Record the starting commit with `git rev-parse HEAD`.
-- **Not in git, or the user will not commit:** back up the current skill folder outside the project before editing. If the folder is in git but has uncommitted changes, the backup holds only the working copy: leave the index as it is, and never stage, unstage or commit the user's changes.
+- **Clean skill folder in Git:** record the starting HEAD with `git rev-parse HEAD`.
+- **Uncommitted changes and user has not said how to proceed:** offer the choice of committing their changes themselves or using a working-copy backup. Wait for their decision without modifying the target.
+- **Uncommitted changes and the user says not to commit:** use a working-copy backup outside the project after the user approves the proposed edit. A clean folder or a new commit is not required. Record HEAD and the affected index entries, then leave the index untouched. Keep both the staged and unstaged edits when applying or undoing your changes.
+- **Outside Git:** back up the current skill folder outside the project before editing.
 
 ## Step 3: Diagnose each failed criterion
 
@@ -72,19 +74,22 @@ When the requested edit has no failed criterion supporting it, say so, identify 
 
 ## Step 5: Apply
 
-Edit the skill in place. Raise `metadata.version`: a patch for wording fixes, a minor version for new or changed behavior. Do not change `name` or the folder.
+After approval and **before editing**, verify the starting evaluation. Use a baseline with recorded case inputs, actual per-case answers, and matching agent, model, settings and evaluation method. An old report with missing cases metadata or an unknown environment is diagnostic evidence only, even if it says PASS or FAIL. In that situation run the starting version in full first and save its results. Do not copy the old report's verdict into the Before column. If the baseline cannot be verified or replayed, keep the target unchanged and state what is missing before attempting the edit.
+
+Once you have that baseline, edit the skill in place. Raise `metadata.version`: a patch for wording fixes, a minor version for new or changed behavior. Do not change `name` or the folder.
 
 ## Step 6: Re-run and decide
 
-Read the evaluator's instructions and use the cases located in Step 1. Re-run every case in both arms. If you play the cases in this context, save each answer to a file as you go and disclose the confidence limit. Do not reply with a child case's answer in place of finishing the evaluation.
+Use the evaluator's full or quick instructions and the cases from Step 1. Make one comparison plan and record the evidence for each decision.
+
+- **Quick after a skill edit:** use the evaluator's with-skill-only scope only with a verified full baseline. Re-run the with-skill arm of every case. For each control, record the baseline result and the evaluator's unchanged-input check before reusing it. Run a fresh control when the prior result is missing, blocked, or its inputs or environment changed.
+- **Full:** if the starting evaluation does not meet the evaluator's quick-mode requirements, run full after the edit. Compare against the verified or replayed baseline saved before the edit. Keep the agent, model, settings, evaluation method, prompts and cases the same.
+
+Use separate evaluator runs when available. When you must replay in the current context, save each case's answer as you go and report the limited confidence. Keep raw trace and answers in artifacts and read only the evidence needed for the current comparison. Finish the evaluation without substituting a child case's answer for your reply.
 
 Do not finish after editing or after a syntax/diff check. Locate the cases and the evaluator, collect actual case outputs, and produce the before/after table before deciding whether to keep or restore the change.
 
-Compare before and after under the same conditions: the same agent, model and settings, and the same cases. If the report you started from was made under other conditions, re-run the starting version too, under the conditions of the new runs. Otherwise a change of model looks like a change in the skill.
-
-Write one before/after row per rubric criterion, not one summary row per case and not a list of several criteria in one cell. Use actual case answers from the rerun. Mark missing criteria “not verified” rather than reporting a passing change. Only decide when every case has been replayed or its missing evidence has been named.
-
-Put the criterion table in the reply using the Output template. A link to a separate evaluation report and a case-level verdict are useful evidence references, not a replacement for the table. When a regression requires a decision, include the table, the exact undo and the approval question in that pause reply.
+**Return the comparison in the conversation.** After the rerun, start the decision reply with the **Before / after** table from Output, including on a quick PASS. Copy one row per rubric criterion into the reply with its former and current result. Use the actual case answers and mark missing evidence “not verified.” Put the evidence link and decision below the table. A table saved in a report still needs to appear in the reply. If a regression needs approval, put the exact undo and the approval question after the table.
 
 - **Something that passed before now fails:** show the regression and the exact edits to undo, then ask. On approval, reverse only this round's edits against the Step 2 baseline (the backup if one was taken). Preserve later edits and the user's staging state. If an overlapping change cannot be separated, stop and show the conflict. Remove only files created by this round that nobody has since changed.
 - **No regression, everything passes:** keep the change.
@@ -92,8 +97,8 @@ Put the criterion table in the reply using the Output template. A link to a sepa
 
 After an approved rollback, finish three checks in order:
 
-1. Verify the restored working bytes and the preserved Git index separately.
-2. Replay each regressed case with the restored skill, using the same prompt and evaluation method as the trial. Save the new answer, just as for the trial.
+1. Verify the restored working bytes and, for Git, the starting HEAD and the preserved Git index separately.
+2. Replay each regressed case with the restored skill. Prefer a fresh isolated evaluator session with the same prompt, initial state, model, settings and rubric. Send only the restored skill, relevant case and inputs. Use a same-context replay when no separate runner is available and record its limited confidence. Save the new answer before reporting restoration.
 3. Report the formerly failing criterion, its new result and the answer or an artifact path. Do not finish after file verification alone. If a replay really cannot run, say “restored, behavior not verified” and state the reason.
 
 Never run `git reset` or `git clean` on the whole repository.

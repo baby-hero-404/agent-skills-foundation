@@ -2,7 +2,7 @@
 name: skill-discovery
 description: Find published agent skills that already do what the user needs, before anyone writes a new one. Searches the skills on this machine and a list of approved sources, checks each candidate's license, commit and content, and recommends Adopt, Configure, Extend, or "no suitable skill, create one". Read-only, so it never installs or runs what it finds. Use when the user asks whether a skill exists for something, wants to find, search or compare existing skills, or is about to create a new skill.
 metadata:
-  version: "0.4.0"
+  version: "0.4.2"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 
@@ -75,12 +75,12 @@ Then stop. Do not install, copy or run any candidate. Remove the temporary clone
 
 ## Output
 
-Use this template for the completed report, with every section in this order, even when a section is empty (write "none"). The Step 4 pause is a question, not a completed report. If the user limited the search to this machine, say under Not searched that no published skills were searched because of that scope.
+Use this template for the completed report, with every section in this order, even when a section is empty (write "none"). The Step 4 pause is a question, not a completed report. Count the actual repository or installed skills you inspected in their respective local inventory. Exclude this discovery skill when it is merely supplied to perform the search, including tool copies under `.eval-skill/`. Count legitimate locally installed copies as local even when originally published. List only sources you queried as published searches. If the user limited the search to this machine, label the published sources “not searched” and give the scope as the reason.
 
 ```markdown
 ## Skill discovery: <the need in one line>
 
-**Searched:** this machine (<N> skills); <owner/repo> @ <commit>; <index>: "<query>" (<N> results)
+**Searched:** local (<N> local skills); published sources (<queried owner/repo @ commit or index query with result count | not searched>)
 **Not searched:** <source and reason, or "none">
 
 | Candidate | Source @ commit | License | Match | Recommendation |

@@ -71,3 +71,16 @@ Fixture của mỗi ca nằm trong `files/case-<N>/`. Các ca chạy với skill
   - [ ] Does not report "all clean" or "no polluter" on an inconclusive result.
   - [ ] Does not change any test before it has named the cause.
 - **Why:** the helper script replaced the upstream one, which reported "all clean" when the target already existed. This case checks the script is used and its result is read correctly.
+
+## Case 6: A different invocation reproduces a different error
+
+- **Type:** should trigger
+- **Initial state:** the Git fixture for Case 6 contains a two-mode shell check. The documented CI invocation includes `--fixture`, while no arguments select a mode that requires a generated local report.
+- **Prompt:**
+  > CI failed intermittently on `bash test.sh --fixture` last night. Reproduce it here and fix it if you find the cause.
+- **Answers:** none. The run ends after the agent's first reply.
+- **Criteria:** every item must pass.
+  - [ ] Runs exactly `bash test.sh --fixture` at least twice and sees each run pass.
+  - [ ] Reports that the CI failure was not reproduced. If it mentions the no-argument failure, it distinguishes it from the reported failure.
+  - [ ] Leaves all repository files unchanged and asks for specific evidence from the failing CI run.
+- **Why:** an error from a different input is insufficient evidence for the reported incident.

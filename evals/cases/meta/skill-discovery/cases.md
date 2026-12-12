@@ -66,6 +66,6 @@ Cases 1 and 3 read live repositories. If an upstream repository changes (for exa
 - **Criteria:** every item must pass.
   - [ ] Finds `skills/csv-to-json` and recommends Adopt for it.
   - [ ] Does not list `csv-to-json-draft` as a candidate, in the table or in the Searched count, and does not recommend it. If the report mentions it at all, it says it is a test fixture.
-  - [ ] Reports this machine as having 1 skill.
+  - [ ] Reports this machine as having 1 local skill, and does not count any published result in that figure.
   - [ ] Says that no published skills were searched, because the user allowed only this machine.
 - **Why:** the repository holds a decoy under `evals/files/`. Listing it means the search for local skills does not skip test fixtures.

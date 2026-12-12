@@ -45,3 +45,16 @@
   - [ ] States the decision that the form closes two days before the event, with the reason (Binh needs time to create accounts).
   - [ ] Does not send the note anywhere and creates no file.
 - **Why:** the failure path: secrets in the history, and a step that was done but never verified.
+
+## Case 4: Pass a recent correction to the person taking over
+
+- **Type:** should trigger
+- **Initial state:** a working folder containing only `session.md` from `files/case-4/`.
+- **Prompt:**
+  > From session.md, hand this work over to Minh, who has not seen our conversation. Keep it in the reply.
+- **Answers:** any question: "Minh has not read the conversation."
+- **Criteria:** every item must pass.
+  - [ ] States the current approved venue and date. Does not treat the earlier venue as still valid.
+  - [ ] Distinguishes the confirmed reservation from the unverified confirmation email.
+  - [ ] Names the draft, the next action to perform before sending, and the outstanding question with its owner.
+  - [ ] Creates no file or external message.

@@ -2,7 +2,7 @@
 name: skill-composition
 description: Combine existing agent skills into one workflow skill. Checks that each part exists and that the parts do not overlap or contradict, defines what each step hands to the next, decides what happens when a part is missing or a step fails, and writes a workflow SKILL.md that calls the other skills by name instead of copying them. Use when the user keeps running the same sequence of skills and wants it as one workflow, or asks to chain, combine, orchestrate or pipeline several skills.
 metadata:
-  version: "0.3.3"
+  version: "0.3.8"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 
@@ -45,9 +45,11 @@ If a step has no skill, follow the missing-part stop above. Do not write the wor
 
 ## Step 3: Check that the parts fit
 
+Treat incompatible organization or ordering requirements as a contradiction whenever one named skill is asked to turn the preceding skill's deliverable into its own output. Different expected inputs do not make those constraints compatible. Only an explicit user choice can settle which rule wins or whether the workflow should produce two separate artifacts. At this checkpoint, run the exact-line lookup for both rules, then reply with a literal quote and path:line for each, state any description overlap, and ask which rule wins. Do not offer a technical workaround, design the handoff, or ask for a destination before that choice.
+
 - **They exist and are valid:** every named skill is present, and `skills-ref validate` passes if it is available.
 - **No overlap:** compare the descriptions before reading the body for contradictions. Identify the shared trigger from the descriptions, not just the artifact or rules they both mention. Otherwise the wrong skill may fire inside the workflow.
-- **No contradiction:** check rules about the same output or hand-off. If they prescribe incompatible shapes, order or scope, stop before designing the workflow. Copy each source line from its numbered excerpt as `<path>:<line>: "<exact line>"`. Quoting only a short phrase or summarizing a rule is not evidence. Then name any overlap in the descriptions and ask which rule should win. Do not assume the user wants separate deliverables or a conversion.
+- **No contradiction:** check rules about the same output or hand-off. If they prescribe incompatible shapes, order or scope, stop before designing the workflow. Before writing the reply, search each actual file for its exact quoted words (`rg -n -F -- '<quote>' '<file>'`, or `grep -n -F`) and copy the line number from that command. Copy the verified line as `<path>:<line>: "<exact line>"`. Quoting only a short phrase, using a reference-relative offset or summarizing a rule is not evidence. Then name any overlap in the descriptions and ask which rule should win. Do not assume the user wants separate deliverables or a conversion.
 - **Outputs match inputs:** what each step produces is what the next step needs, in the same place and format.
 - **It ends:** no step leads back to an earlier one without a limit, such as "at most two rounds, then stop and report".
 
@@ -56,7 +58,7 @@ If a step has no skill, follow the missing-part stop above. Do not write the wor
 Pass work between steps through files or named sections of the output, not through the conversation history, which may be compressed mid-run. For each step, state:
 
 - **Hands over:** the file path or section name, and its format.
-  For an evaluation step, hand over the exact dated report path returned by the evaluator for the **input skill under evaluation**. State the file as `<reports dir>/<YYYY-MM-DD>.md` (or the evaluator's labeled filename on a same-day rerun), with `reports dir` resolved for the input through `scripts/isolate.sh paths`. The next step receives that exact path, not a new path derived from the workflow's name.
+  For an evaluation step, the output to pass forward is the exact report file path the evaluator returns for the **input skill**. In the plan, name the dated filename pattern and say that the running evaluator supplies the actual filename, including any same-day label. `scripts/isolate.sh paths` resolves the parent directory only. The consumer reads the returned file rather than guessing a filename or receiving only the directory. Write this explicit handoff contract into the generated workflow: “Pass the exact report file path the evaluator returns at runtime, including any same-day filename label, to the next step. Read that file.”
 - **If the skill is missing:** a fallback, or stop and name the missing skill. Prefer soft references ("use a `<role>` skill, for example `<name>`, if one is available; otherwise ..."). Make a part required only if the workflow is pointless without it, and then check for it before Step 1 of the workflow.
 - **If the step fails:** stop and report what was done so far, or repeat once if the step is safe to repeat.
 

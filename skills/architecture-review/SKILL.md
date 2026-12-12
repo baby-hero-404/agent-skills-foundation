@@ -2,7 +2,7 @@
 name: architecture-review
 description: Review the module structure of a repository, or of a diff, from evidence. Finds dependency cycles between modules, each with the chain of import lines that closes it, and imports that break module boundaries the project itself declares, each with the import line and where the boundary is declared. For a diff or branch, also lists the files and tests that depend on what changed. Uses the project's own dependency or architecture tool only after the user allows the exact command; otherwise reads imports itself and states what that can miss. Gives no scores and changes no code. Use when the user asks for an architecture review, whether modules depend on each other in a loop, whether layering or boundaries are broken, or what a change could affect. Not for code style or refactoring.
 metadata:
-  version: "0.3.3"
+  version: "0.3.4"
   origin: "Ideas from prompt_base architecture-audit (6e2c070: declared rules first, map before judging, cite the import lines); rewritten, no text copied. https://github.com/getsentry/warden/tree/3f45cf4126e5932b2ab43fff64eb8baf3cd7187b/.agents/skills/architecture-review was read and not used (numeric thresholds, FSL-1.1)"
 ---
 
@@ -104,6 +104,7 @@ For each finding, choose one smallest move that addresses it. Put only that acti
 
 ### Notes
 - <suggested boundaries, marked as suggestions>
+- <if a knowledge store exists: its stored decisions were excluded from boundary checks>
 ```
 
-A section with nothing in it says "none found". If there are no cycles and no breaks, say so plainly, and keep the header lines that show what was checked.
+A section with nothing in it says "none found". Keep the Boundaries header for declared rules or “none declared: boundaries not checked”. Use Notes for exclusions of knowledge-store decisions. If there are no cycles and no breaks, say so plainly, and keep the header lines that show what was checked.

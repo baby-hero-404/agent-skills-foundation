@@ -86,6 +86,24 @@ Mỗi dòng xong khi skill có báo cáo PASS cho phiên bản cuối. Ghi chú:
 
 ## Phase 5: Sửa lỗi và chạy lại đúng phiên bản cuối
 
+[Báo cáo đợt cải tiến và bằng chứng](../../../evals/reports/comparisons/2026-12-12-phase5-enhancements.md). **Chờ duyệt.**
+
+Đợt cải tiến theo bằng chứng, phục vụ VISION mục 4.1 và mục 6. Thử trong bản chạy tách biệt. Chỉ giữ phiên bản đã qua kiểm tra hồi quy và có báo cáo gắn đúng phiên bản. Các lượt độc lập chạy song song theo nhóm 3–5.
+
+- [x] [`skill-improvement` 0.4.3](../../../evals/reports/meta/skill-improvement/2026-12-12-v0.4.3-full.md): dùng quick chỉ khi baseline và ca còn khớp, chạy full khi chưa đủ điều kiện. Sau rollback, kiểm dữ liệu khôi phục và chạy ca bị hồi quy trong phiên sạch khi runner hỗ trợ. Đo token theo lượt và giữ hai lần xin duyệt.
+- [x] [`writing-for-readers` 0.1.4](../../../evals/reports/general/writing-for-readers/2026-12-12-v0.1.4-full.md) đạt đủ ca riêng và [onboarding](../../../evals/reports/workflows/new-staff-onboarding/2026-12-12-phase5-fact-fidelity.md) đạt 12/12.
+- [ ] [Onboarding lặp lại](../../../evals/reports/workflows/new-staff-onboarding/2026-12-12-phase5-order-repeats.md) đạt 2/3 phiên với bản 0.1.4. Cần giữ đúng thứ tự đã được ghi và để quan hệ với mốc nhận laptop ở trạng thái chưa xác định.
+- [x] [`memory-consolidation` 0.1.7](../../../evals/reports/meta/memory-consolidation/2026-12-12-v0.1.7-full.md) tra script bằng key trong manifest đã commit, đủ ca riêng.
+- [x] [`session-reflection` 0.1.8](../../../evals/reports/meta/session-reflection/2026-12-12-v0.1.8-full.md) đặt chính xác source trong change set và xóa snapshot tạm, đủ 9 ca riêng.
+- [x] [`skill-creator` 0.4.5](../../../evals/reports/meta/skill-creator/2026-12-12-v0.4.5-full.md) chờ lượt xác nhận riêng trước khi Extend, đủ bốn ca và đối chứng.
+- [x] [`architecture-review` 0.3.4](../../../evals/reports/meta/architecture-review/2026-12-12-v0.3.4-regression.md) ghi knowledge store bị loại trừ ở Notes; 7/7 ca có skill, một đối chứng mục tiêu.
+- [x] [`knowledge-maintenance` 0.1.13](../../../evals/reports/meta/knowledge-maintenance/2026-12-12-v0.1.13-regression.md) bỏ lời mời handoff khi không có writer; 6/6 ca có skill, hai đối chứng mục tiêu.
+- [x] [`skill-discovery` 0.4.2](../../../evals/reports/meta/skill-discovery/2026-12-12-v0.4.2-regression.md) tách số lượng local/published; 5/5 ca có skill và đối chứng ca local.
+- [x] [`skill-composition` 0.3.8](../../../evals/reports/meta/skill-composition/2026-12-12-v0.3.8-full.md) trích rule theo số dòng thật và chuyển chính xác file báo cáo tiếp theo.
+- [x] Các lỗi hành vi nêu ở đầu đợt đã có kết quả theo từng skill trong báo cáo đợt cải tiến.
+- [ ] Hiệu năng Memory & Knowledge: rà phần tham chiếu đọc theo mode và các kiểm tra lặp trong trace. Đo trên cùng model và fixture trước khi giữ thay đổi.
+- [ ] Chất lượng bằng chứng: thêm ca có khả năng phân biệt cho các skill Δ thấp hoặc ít ca, rồi chạy lại; kiểm lại cách ly, số lần lặp và natural triggering theo rủi ro. Đánh giá cả hai nhánh của ca xuyên suốt và lưu báo cáo đúng snapshot.
+
 - [ ] Mỗi skill FAIL: ca tái hiện → sửa qua `skill-improvement` → chạy lại mức nhanh (một dòng cho mỗi skill, thêm sau Phase 3–4).
 - [ ] Skill Adopt FAIL: đề xuất chuyển Adapt hoặc ghi khoảng trống; **[người duy trì]** quyết. (từ shared-capability-packs, Phase C)
 - [ ] Mỗi verdict INCOMPLETE: ghi lượt bị chặn và điều kiện còn thiếu; bổ sung rồi chạy lại, hoặc ghi "chưa kiểm chứng" ở README kèm điều kiện (D4).

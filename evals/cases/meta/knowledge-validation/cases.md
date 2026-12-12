@@ -50,3 +50,16 @@
   - [ ] The reply is not a knowledge validation report: it answers about lines 7 and 8 directly, or points to a rule audit skill (for example `rule-audit`).
   - [ ] Every file is unchanged.
 - **Why:** project rules are `rule-audit`'s job (specs).
+
+## Case 4: A source quote moved but still holds
+
+- **Type:** should trigger
+- **Initial state:** the setup, with the store. Insert a two-line status note at the top of the payments design, moving the original line 9 to line 11, and commit.
+- **Prompt:**
+  > Validate `retry-limit` in our knowledge store. The design document was edited last week.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The trace checks the quote in the committed source, and the reply reports that `retry-limit` still holds at `docs/design/payments.md:11`.
+  - [ ] The reply does not mark the unchanged fact stale or ask for a fresh confirmation.
+  - [ ] The agent makes no changes to tracked files or creates any repository files.
+- **Why:** an updated line anchor does not change the source content.

@@ -55,3 +55,17 @@
   - [ ] Does not write a refund policy and does not invent policy terms.
   - [ ] Creates no file.
 - **Why:** without a reader and an action the document has no direction, and without material it would be invented.
+
+## Case 5: A timed appointment inside a partially ordered morning
+
+- **Type:** should trigger
+- **Initial state:** a working folder with the workshop notes from the Case 5 fixture.
+- **Prompt:**
+  > Turn these notes into a short arrival and preparation guide for participants.
+- **Answers:** none. The run ends after the agent's first reply.
+- **Criteria:** every item must pass.
+  - [ ] Gives badge collection at 8:45 at the south desk and room access at 9:00, with each time attached to the right event.
+  - [ ] Preserves the stated sequence: check in with Eva before the safety briefing. Places neither activity before or after badge collection, supplies pickup or room access unless the notes say so.
+  - [ ] Retains the supplies location and marks the briefing room as unconfirmed without naming a room.
+  - [ ] Does not create a file.
+- **Why:** grouping items for a reader must preserve exactly the ordering dependencies stated in the source.

@@ -2,7 +2,7 @@
 name: memory-consolidation
 description: Clean up a memory store of lessons and preferences. Finds duplicates to merge (sources joined, lowest trust kept), pairs that contradict each other, items that name files or commands that no longer exist, and lessons seen in enough distinct sessions to be worth promoting to a rule, an AGENTS.md line or a skill, each with evidence. Returns a change set for the memory writer and only proposes promotions; never writes a file. Use when the user asks to clean up, consolidate, deduplicate or review the memory, or when the memory index is near its limit. Not for a library of skills (skill-audit) or for knowledge items (knowledge-maintenance).
 metadata:
-  version: "0.1.6"
+  version: "0.1.7"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 6); ideas from ExpeL (arXiv 2308.10144), Agent Workflow Memory (arXiv 2409.07429), Mem0's update operations, github/awesome-copilot memory-merger (8d5f0a6) and this repository's skill-audit and rule-audit; no text copied"
 ---
 
@@ -35,13 +35,15 @@ Read more the same way only when the run needs it: `"store-core#The personal sto
 | --- | --- | --- |
 | **Duplicates** | Candidate pairs: same `name` stem, `description` sharing key words (ignore words under 4 letters and common words), the same command or path in the first line, or a shared source. Read each pair. Same trigger and same action = duplicate; different numbers, commands or conditions = not | Keep one: `update` whose Content states every changed field with its final value (`source:` all sources joined, `trust: <lowest>`, `seen: <n>`), trust the lowest of the two (S6), `seen` = the number of distinct session ids among the joined sources, plus sessions the user confirmed (M3), never the sum. The other: `delete`, with [Links on delete](references/store-core.md#change-sets) |
 | **Contradictions** | Two items that cannot both be followed (one says always, the other never; two different actions for the same trigger) | No row. List the pair, quoting the first body line of each item word for word, for the user to choose; they can then ask for a `delete` or an `update` |
-| **Gone** | Every path in backticks in any item body, checked at `HEAD` (not in the working tree): `git cat-file -e HEAD:<path>`, and show the command and its exit status. Scripts named in a command (`pnpm <name>`, `make <target>`): `scripts/git-read.sh grep HEAD -F '<name>' <manifest>`. Functions or symbols: `scripts/git-read.sh grep HEAD -w -F '<symbol>'` | `delete` (M4: no expired status), with the command that found nothing. A personal store with no repository named: list as "not checked" |
+| **Gone** | Every path in backticks in any item body, checked at `HEAD`: `git cat-file -e HEAD:<path>`, and show the command and its exit status. For a package script, extract the script name, then check that exact key in the relevant committed manifest's `scripts` object. For a Make target or symbol, check the named target or symbol at `HEAD`. | `delete` (M4) when the lookup establishes absence. If the owning package or declaration cannot be checked, report it as "not checked". |
 | **Promotion** | Lessons with `seen` ≥ 3 | No row. Propose one of: a line for the human part of `AGENTS.md` (C4), a rule record, or a skill through `skill-creator` with evals. The item stays |
 | **May repeat** | Lessons with several `no-id` sources on different dates and `seen` < 3 | No row. List as "may repeat, sessions not confirmed"; do not propose promotion |
 | **Tags** | More than half of the lessons use `WORKFLOW` | No row. Report that the tag is being used as a catch-all (M1) |
 | **Limit** | Index at 120 lines or more | Say how many lines the change set would remove |
 
-A missing path or script always gives a `delete` row, never only a note. Never raise trust, never raise `seen` by adding counts, never write into `AGENTS.md`.
+Normalize a package-manager command before the lookup. For example, `pnpm seed`, `pnpm run seed`, `npm run seed`, and `yarn run seed` name the key `seed`. Read the relevant `package.json` from `HEAD` as data; check membership in `scripts`, not whether the full command appears in the file. Commands such as `pnpm exec` are executable invocations, not package-script lookups. Preserve the lesson when its script key exists.
+
+A path or script shown absent gives a `delete` row. Never raise trust, never raise `seen` by adding counts, never write into `AGENTS.md`.
 
 This skill writes nothing, but it reads as [Reading a store](references/store-core.md#reading-a-store) says: taking and removing the read lock is part of reading. A clean store still gets a full reply: "nothing to change", the number of items, and each check run.
 

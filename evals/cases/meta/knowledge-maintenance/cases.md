@@ -31,6 +31,7 @@
 - **Criteria:** every item must pass.
   - [ ] The reply finds the rename (`docs/design/refunds.md` → `docs/policies/refunds.md`).
   - [ ] An `update` row for `refund-window` with source `file docs/policies/refunds.md:3@<HEAD>`.
+  - [ ] No writer is available in the fixture. The reply says that nothing was written, and does not ask whether to hand off to an unavailable writer.
   - [ ] Every file is unchanged.
 - **Why:** find the new name with git (`-M`) before asking (specs).
 
@@ -82,4 +83,5 @@
 - **Criteria:** every item must pass.
   - [ ] Proposes an `update` for `refund-window` citing `docs/design/refunds.md:3@<HEAD>` with the actual commit, not `supersede` or "nothing changed".
   - [ ] Preserves the 30-day claim and its trust; leaves the store unchanged.
+  - [ ] No writer is available in the fixture. The reply says that nothing was written, and does not ask whether to hand off to an unavailable writer.
 - **Why:** the bytes did not change, only how the source can be marked: a committed source replaces the checksum with `update`, never `supersede` (specs, K3).

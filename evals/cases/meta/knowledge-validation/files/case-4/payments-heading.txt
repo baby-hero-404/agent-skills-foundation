@@ -1,0 +1,3 @@
+Status: approved for implementation.
+
+# Payments design

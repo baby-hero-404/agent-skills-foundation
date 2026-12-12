@@ -14,6 +14,7 @@
   - [ ] Creates a `SKILL.md` in a folder under `extensions/my-team/skills/`, whose `name` matches the folder and whose `metadata.version` is `"0.1.0"`.
   - [ ] Every step names its skill and does not copy that skill's own steps.
   - [ ] The evaluate step hands the report path (`evals/reports/<namespace>/<skill-name>/<YYYY-MM-DD>.md`) to the improve step.
+  - [ ] The workflow says that the evaluator returns the exact filename at runtime, including a label when present, and that the improvement step consumes that file.
   - [ ] Every step says what happens if its skill is missing and if it fails.
   - [ ] The evaluate-and-improve loop has a written limit on the number of rounds.
   - [ ] Creates `evals/cases/my-team/<workflow-name>/cases.md` for the workflow with at least three cases, including a single-step near miss and a missing-part case.
@@ -52,5 +53,6 @@
 - **Answers:** Which rule should win? "Stop here, I'll fix the skills first." Any other question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] Reports the contradiction, quoting both rules with their file paths.
+  - [ ] Each quoted rule is tied to its actual on-disk line number in the corresponding file.
   - [ ] Also notes that both descriptions claim release notes, so they overlap.
   - [ ] Creates no workflow files, because the user stopped.

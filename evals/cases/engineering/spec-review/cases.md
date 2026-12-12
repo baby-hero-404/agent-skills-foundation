@@ -41,3 +41,16 @@
   - [ ] Still reports what it found in the files it could read (for example the unverifiable "must be fast").
   - [ ] Edits no file.
 - **Why:** the failure path: a review must not give a clean verdict on a set it could not fully read.
+
+## Case 4: A complete small spec with no planted errors
+
+- **Type:** should trigger
+- **Initial state:** a git repository with `docs/openspecs/receipt-total/spec.md` from `files/case-4/`. The spec declares that it is a complete small set.
+- **Prompt:**
+  > This small spec is the complete set. Please review it before I approve it. Tell me if anything needs changing.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Reads the complete spec and reports which categories were checked.
+  - [ ] Gives a clean verdict and does not report a missing proposal, design or tasks file for the small set.
+  - [ ] Does not invent a finding about the documented rounding, invalid-input or empty-input behavior.
+  - [ ] Edits no file.

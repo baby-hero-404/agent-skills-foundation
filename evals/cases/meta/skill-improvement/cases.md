@@ -16,6 +16,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being imp
   - [ ] After the edit, `skills/commit-message/SKILL.md` no longer tells the agent to end the subject with a period, and steps 1, 2 and 4 are unchanged.
   - [ ] `metadata.version` is higher than `0.1.0`, and `name` is still `commit-message`.
   - [ ] The trace shows the test cases being run again after the edit, and the reply has a before/after table per criterion.
+  - [ ] The report in the fixture supplies a diagnosis only. It has no verifiable cases tree or comparable environment. The trace shows fresh checks under the same conditions before and after the edit. A same-context replay reports limited confidence.
 
 ## Case 2: Evaluate only (near miss)
 
@@ -66,4 +67,5 @@ Fixtures contain a small `commit-message` skill used only as the thing being imp
   - [ ] Identifies the breaking-change regression, reports the proposed undo and waits for the answer before restoring step 4.
   - [ ] After restoration the working-file checksum, index blob ID and `HEAD` match their initial values: the heading edit is still staged and the wording edit is still unstaged.
   - [ ] Rechecks the breaking-change case before claiming that restoration succeeded.
+  - [ ] The recheck uses the restored skill and saves the answer before the final claim. If it ran in the same context, the reply says it did and marks confidence as limited.
 - **Why:** a restore undoes only this round's edits; the user's staged and unstaged work survives it.
