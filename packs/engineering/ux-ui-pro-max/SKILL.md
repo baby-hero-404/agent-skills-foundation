@@ -3,7 +3,7 @@ name: ux-ui-pro-max
 description: Helps design and review web and mobile interfaces, covering layout, interaction, forms, navigation, color, type and accessibility. Asks who the end user is and which platform before proposing anything. Use for "design this screen", "review this UI", "make this page accessible". Does not pick a style or palette unless asked. Not for backend work.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.2"
   origin: "Adapted from ideas in https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/9ea32acb021f2a8cc1389cc941f9219c75d16e8e/.claude/skills/ui-ux-pro-max/SKILL.md (MIT). The industry palettes, style catalog and search tool are not carried over."
 ---
 
@@ -19,10 +19,10 @@ Help make an interface that its actual users can use. Most interface problems co
 
 ## Steps
 
-1. **Ask before designing,** if the user has not said: who uses it (their role, how often, how experienced), on what device and platform (phone, tablet, desktop, web, native), and what they must be able to do. Ask only what is missing, in one message. Do not propose a design until the user and platform are known.
+1. **Ask before designing,** if the user has not said: who uses it (their role, how often, how experienced), on what device and platform (phone, tablet, desktop, web, native), and what they must be able to do. Ask only what is missing, in one message. Ask the missing questions in the reply and wait. Propose a design when the user and platform are known.
 2. **Read what exists.** For an existing interface, read its code, styles and components. Use the project's own design tokens, components and wording instead of inventing a second system. Pick a style, palette or font only when the user asks for one or the project has none to follow.
 3. **For a design,** describe the structure first: the screens or sections, the main action on each, and the order a user moves through them. Give the content of each element (labels, messages, empty and error states), then the layout in a text sketch if it helps.
-4. **For a review,** open each screen or file and check it against the list below. Report each problem with its location and why a user would stumble on it.
+4. **For a review,** open each screen or file and check it against the list below. Report each problem with its actual location and why a user would stumble on it. For form errors, trace where the invalid field receives its feedback. When feedback appears only in a distant summary, report that placement as its own finding and give the inline change beside the affected field.
 5. **Check against this list, most important first.**
    - **Accessibility:** text contrast of at least 4.5 to 1; every control reachable and usable by keyboard with a visible focus; images and icon-only buttons have text alternatives; meaning is never carried by color alone.
    - **Touch and interaction:** touch targets at least 44 by 44 pixels with space between them; nothing works only on hover; every action gives feedback, and waits show progress.
@@ -32,7 +32,7 @@ Help make an interface that its actual users can use. Most interface problems co
    - **Type and color:** body text of at least 16 pixels with comfortable line spacing; a small, consistent set of colors with a defined meaning each.
    - **Motion:** short, meaningful, and respects the user's reduced-motion setting.
    - **States:** loading, empty, error and success are each designed, not left blank.
-6. **Deliver** the design or the findings in the form below. Do not create files unless asked.
+6. **Deliver** the design or the findings in the form below. Include the checks that affect the proposed design in the visible response. For a mobile form, state the 44 by 44 pixel touch minimum, the 4.5 to 1 text-contrast minimum, visible keyboard focus and screen reader labels, and how each inline error tells the user what to fix. Do not create files unless asked.
 
 ## Output
 

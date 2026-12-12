@@ -1,8 +1,8 @@
 ---
 name: project-sync
-description: Bring an existing project context (docs/project-context.md) up to date with the latest commit. Lists the files changed between the context's anchor commit and HEAD, picks the sections those changes affect, has a project analysis and a rule discovery re-read those sections at HEAD, shows the draft, and after approval writes those sections and the new anchor together, or writes nothing. Never puts uncommitted changes into the context. Use when the user wants to sync, refresh or update the project context or agent context after code changes. To create a context use project-bootstrap; to check a context without changing it use context-audit; to summarize a diff for code review, this is not the skill.
+description: Bring an existing project context (docs/project-context.md) up to date with the latest commit. Lists the files changed between the context's anchor commit and HEAD, picks the sections those changes affect, has a project analysis and a rule discovery re-read those sections at HEAD, shows the draft, and after approval writes those sections and the new anchor together, or writes nothing. Never puts uncommitted changes into the context. Use when the user wants to sync, refresh or update the project context or agent context after code changes. To create a context use project-bootstrap; to check a context without changing it use context-audit; to summarize a diff for code review, this is not the skill. Before reading a context file that AGENTS.md points to, read this skill first, because the path may lie outside the repository and must be checked.
 metadata:
-  version: "0.3.3"
+  version: "0.3.5"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D9, D15); the 'incremental update' idea from docs/research/notes/project_intelligence.md, section 4.4, rewritten around a commit anchor"
 ---
 
@@ -92,7 +92,7 @@ Show, in this order:
 
 1. The anchor, the target commit, and the number of commits between them.
 2. The changed files that picked each section, and the sections not affected.
-3. A diff per affected section, and the result of the check that text outside the markers is unchanged.
+3. A diff per affected section, and the result of the check that text outside the markers is unchanged. Also print `sha256sum` of the context file as the draft was built from it (not `$before`'s path, the file's bytes; a new context has none) and of `$draft` before any approved rule is added: Step 6 compares both.
 4. Proposed rules (inferred, not approved), numbered, each waiting for a yes or no.
 5. Notes: sections that differ but were not picked; suspicious instructions the rule discovery reported.
 6. **Uncommitted changes:** list the files, and say that the context is synced to commit `$sha` only, without them. If the user wants them in the context, they commit first and run the sync again.
@@ -104,7 +104,7 @@ Ask once: write these sections and the new anchor, and which proposed rules to a
 
 Only after the user explicitly approves:
 
-0. **Check that the approval still applies:** the draft files and the copy the draft was built from must still exist, and the context file must be as it was when you built the draft. If a temporary file is gone, `context.sh replace` exits 64, or the file changed, build the draft again from the current file, go back to Step 5, and show the diff and ask again. Never rebuild and write in the same turn.
+0. **Check that the approval still applies:** the draft files and the copy the draft was built from must still exist, and the context file must be as it was when you built the draft. If only temporary files are gone (a new turn or shell) and the context file is as it was, build the draft again from the same inputs (same target commit, same section files, before any approved rule is added). If the context file's `sha256sum` now equals the one you showed in Step 5 (so nobody edited it, including text outside the markers) and the rebuilt draft's `sha256sum` equals the draft's, the approval still applies: carry on in the same turn. If it differs, or `context.sh replace` exits 64, or the file changed, build the draft again from the current file, go back to Step 5, show the diff and ask again. Never write on an approval for different content.
 1. Add the approved inferred rules to Rules as R4 says (level `written`, Origin `code, inferred and approved <YYYY-MM-DD>`), and splice Rules again.
 2. Write the draft with `context.sh replace` ([Write and check](references/context-file.md#write-and-check)): one write, with every affected section and the anchor. **Exit 2** (the file changed since the draft): write nothing, and never write on the old approval. Compare the generated parts with `context.sh changed`:
    - **Only text outside the markers changed** (a note added while the draft waited): copy the current file to `$before`, build the draft again from it with the same section files, go back to Step 5, and ask again.

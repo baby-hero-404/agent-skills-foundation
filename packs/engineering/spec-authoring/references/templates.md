@@ -66,6 +66,8 @@ Add **Assumptions** (things taken for granted and not checked) and **Impact** (f
 ```markdown
 # Expected behavior: <task name>
 
+Status: pending approval
+
 ## Scenario: <name of the behavior>
 **When:** <the trigger>
 **Then:** <what must happen, specific enough to check>
@@ -84,6 +86,8 @@ Write one failure scenario for each distinct failure. Use only the sections that
 
 ```markdown
 # Design: <task name>
+
+Status: pending approval
 
 ## Approach
 <how it will be built, in a few paragraphs, and why this way>

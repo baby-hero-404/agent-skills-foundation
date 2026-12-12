@@ -3,7 +3,7 @@ name: test-driven-development
 description: Use when implementing a feature, fixing a bug or changing behavior in a project that can run tests. Write one failing test first, watch it fail for the right reason, then write the least code that passes. Not for throwaway prototypes, generated code, configuration files or documentation.
 license: MIT
 metadata:
-  version: "0.1.1"
+  version: "0.1.5"
   origin: "Rewritten from the ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/test-driven-development (MIT). Wording, examples and the rule for code that already exists are written for this project."
 ---
 
@@ -30,13 +30,13 @@ No production code without a failing test that asks for it.
 
 1. Do not delete it, overwrite it or discard it with `git checkout` or `git stash drop`. If it is not committed, it may be the only copy, and deleting it is hard to undo.
 2. Say plainly that the code was written first, so a test added now cannot show the code was driven by a test.
-3. Ask the user which they prefer: keep it and add tests after it (stated honestly as tests added afterwards), or set it aside and rebuild from tests. Setting aside means a copy, a commit on a side branch or a stash, with the path or name given to the user.
+3. Name the existing code path and ask the user how to preserve the work before attempting a test-first rebuild. Offer two choices: keep the implementation and add tests afterwards, or save a recoverable copy and rebuild from tests. When the user already requested tests, add and run the tests while leaving the existing implementation alone. In your final report state its exact path, whether it was kept or copied, and what the first test run showed. Ask one explicit follow-up choice even when the requested tests were added successfully: keep these tests against the existing code, or plan a separate test-first rebuild with a preserved copy? Keep the implementation intact while waiting. Setting aside means a copy, a commit on a side branch or a stash, with the path or name given to the user.
 4. Never keep the code open as a "reference" while you rebuild it. If you rebuild, write from the tests.
 
 ## Steps
 
 1. **Red: write one test.** It checks one behavior, has a name that states that behavior, and uses real code. Use a mock only when the real dependency is slow or outside your control. Before writing it, name the change to production code that would make it fail.
-2. **Watch it fail.** Run it. Confirm it fails (not errors), that the message is the one you expected, and that it fails because the behavior is missing, not because of a typo. If it passes, it describes behavior that already exists: fix the test, or report that the behavior was already there. If it errors, fix the error and run again.
+2. **Watch it fail.** Run it. Confirm it fails (not errors), that the message is the one you expected, and that it fails because the behavior is missing, not because of a typo. If it passes immediately, say explicitly that you did not observe a failing test and that this result cannot demonstrate test-first work. In the final report, use a sentence that explicitly states the limitation: “This test passed on its first run and does not demonstrate a red-to-green TDD cycle.” Then report the existing behavior or make the test demonstrate the failure safely. If it errors, fix the error and run again.
 3. **Green: write the least code that passes.** No options, no extra features, no cleanup of other code.
 4. **Watch it pass.** Run the test, then the project's whole test command. A scope in the task bounds what you deliver, not what you check. Any failure in that run goes in your report by name, including one you did not cause. Output should have no errors or warnings.
 5. **Refactor, only while green.** Remove duplication, improve names, extract helpers. Add no behavior. Run the tests again.

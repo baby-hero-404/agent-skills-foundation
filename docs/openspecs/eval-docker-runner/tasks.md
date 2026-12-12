@@ -51,7 +51,7 @@ Trạng thái: **đã duyệt** (người duy trì, 2026-12-09; phạm vi chỉ 
 
 ## Phase 5: Phiên nhiều lượt bằng `--session-dir` (D13–D15)
 
-Trạng thái: OpenSpec Phase 5 **đã duyệt** (người duy trì, 2026-12-09); 5a đã duyệt (2026-12-09); 5b đã duyệt (2026-12-09); 5c đã duyệt (2026-12-09): bootstrap, smoke offline và `smoke --live` lần 3 đã chạy (resume chạy được); kiểm skill đã sửa chưa chạy lại trên máy thật. Phụ thuộc aicli `v0.3.3` (Phase 1–2 của [aicli-run-session](../../../../aicli/docs/openspecs/aicli-run-session/tasks.md), người duy trì đã duyệt và tag 2026-12-09). Lý do: lượt `resume` ở smoke `--live` đầu hỏng vì mất `~/.codex/sessions`.
+Trạng thái: OpenSpec Phase 5 **đã duyệt** (người duy trì, 2026-12-09); 5a đã duyệt (2026-12-09); 5b đã duyệt (2026-12-09); 5c đã duyệt (2026-12-09): bootstrap, smoke offline và `smoke --live` lần 3 đã chạy (resume chạy được); kiểm skill đã sửa chưa chạy lại trên máy thật. Phụ thuộc aicli `v0.3.3` (Phase 1–2 của [aicli-run-session](../../../../aicli/docs/openspecs/warm-session/spec.md), người duy trì đã duyệt và tag 2026-12-09). Lý do: lượt `resume` ở smoke `--live` đầu hỏng vì mất `~/.codex/sessions`.
 
 ### Phase 5a: Ghim và công cụ
 

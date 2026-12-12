@@ -3,7 +3,7 @@ name: writing-for-agents
 description: Rewords documents an agent reads (AGENTS.md, SKILL.md instructions, assistant guides) to cut tokens and improve compliance while keeping every behavior, and reports each removal. Use for "shorten this AGENTS.md", "tighten these instructions". Not for documents people read (writing-for-readers) or for adding metadata and test cases to a skill (skill-creator).
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   origin: "Rewritten from ideas in https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/productivity/writing-for-agents/SKILL.md (MIT)"
 ---
 
@@ -27,9 +27,9 @@ An agent reads the whole document on every run, so each line costs attention whe
    - Delete lines that say nothing new: things the agent does by default, or statements that restate what a config file or the project layout already shows. Delete the whole sentence, not a few words of it.
    - Move material that only some tasks need behind a pointer to a separate file, and write the pointer so it says when to open it. Keep what every task needs in the main file.
    - State rules as what to do, not only what to avoid ("write one-line comments", not "do not write long comments").
-   - Give each step a way to tell it is done, so the agent does not stop early.
+   - Keep any completion check already in the source. Suggest a missing check outside the edit if it matters.
    - Put the trigger or the key word first in any line that decides whether the agent opens something.
-5. **Check against the inventory.** Every item must still be in the document, or in your removal list with a reason. Count the lines before and after.
+5. **Check against the inventory.** Check in both directions. Every original item must still be in the document or in the removal list with a reason. Every final instruction must correspond to an original obligation or an explicit user request. Preserve an existing sequence when it matters, and leave independent instructions independent. Count the lines before and after.
 6. **Deliver.** Edit in place if the user named the file; otherwise return the new text. Always return the change report below. Add no rule the user did not ask for.
 
 ## Output

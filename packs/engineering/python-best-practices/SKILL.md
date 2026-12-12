@@ -2,7 +2,7 @@
 name: python-best-practices
 description: Guides writing, refactoring and reviewing Python code, covering typing, errors, async, testing and packaging. Reads the project configuration first (pyproject.toml, lockfile, lint settings, Python version) and follows it over any default. Use for "add type hints", "refactor this module", "review this Python", or pytest, asyncio, ruff. Not for other languages.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   origin: "Brought up to standard from python-best-practices at https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/packs/pack-backend/skills/python-best-practices. Wording and examples are written for this project; project-specific tool preferences are not carried over."
 ---
 
@@ -48,7 +48,7 @@ Write Python that the next person can read and debug. The project's own settings
 
 ## Output
 
-Code that follows the project's conventions, plus a short note listing the commands you ran and their result, any version limit that shaped the code, and any dependency question you are leaving to the user.
+Return code that follows the project's conventions. In the final verification note, name the project's configured lint, type-check and test commands even if you could not run them. For each named check, record the observed result or the reason it remains unrun. Include any version limit or dependency question.
 
 ## Edge cases
 

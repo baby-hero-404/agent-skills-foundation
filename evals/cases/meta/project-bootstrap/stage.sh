@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Initial state of the project-bootstrap cases (cases.md); run by batch.sh for every case. Cases that the fixture folder alone describes exit 3.
+# Initial state of the project-bootstrap cases (cases.md); run by batch.sh for every case. Cases 10 and 11 are refused (stage_die): run them by hand.
 set -eu
 . "$(cd "$(dirname "$0")" && pwd)/../../../../scripts/skill-evaluation/stage-lib.sh"
 stage_args "$@"

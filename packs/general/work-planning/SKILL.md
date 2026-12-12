@@ -2,7 +2,7 @@
 name: work-planning
 description: Turns a chosen goal into an ordered plan with tasks, owners, timing and done-signs, using only the deadline, people and limits the user gives. Works without a repository. Use for "break this down", "who does what", "plan the next two weeks". Points to an existing plan instead of writing a second one. Not for choosing between options.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Work Planning
@@ -19,7 +19,7 @@ Turn a decided goal into work people can start on. A plan is only useful if it r
 ## Steps
 
 1. **Look for the plan's home first.** If the project already has a task list or plan (for example `docs/openspecs/<task>/tasks.md`, a `tasks.md`, or a place the user mentions), do not write a second one. Name that file, say what it shows is next, and ask what the user wants changed in it. Having two plans means they drift apart.
-2. **Collect the inputs.** You need the goal, the deadline or time frame, the people and what each can do, and the limits (budget, tools, other commitments). Ask for what is missing in one message. Never invent a deadline, a person or a budget. If the user says to choose for them, offer your choice as a proposal marked "to confirm", not as a fact.
+2. **Collect the inputs.** You need the goal, the deadline or time frame, the people and what each can do, and the limits (budget, tools, other commitments). First check whether the goal, people and time already show a shortfall. If they do, lead with the shortfall and offer concrete choices to reduce the scope, extend the time, or add help. Ask which limit may change before drafting a full plan. When feasibility depends on a missing input, ask for what is missing in one message. Never invent a deadline, a person or a budget. If the user says to choose for them, offer your choice as a proposal marked "to confirm", not as a fact.
 3. **Split the goal into tasks.** Each task starts with a verb, is small enough for one person to finish, and has a **done when** line that someone else could check. Order them by what depends on what.
 4. **Assign only the people given.** Put a name on a task only if the user gave that person and the task fits their role. Otherwise write `unassigned: needs an owner`. Keep each person's load realistic for the time frame.
 5. **Place tasks in the user's own time frame.** Use their words (day 3, week 2, before the 15th) and do not turn them into calendar dates you cannot know.

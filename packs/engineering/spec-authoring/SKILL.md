@@ -1,8 +1,8 @@
 ---
 name: spec-authoring
-description: Writes an OpenSpec set before coding, sized to the task. Small work gets spec.md, medium work gets proposal.md, specs.md and tasks.md, large or risky work also gets design.md. Records decisions, expected behavior with failure paths, and checks, in plain words, as "pending approval". Use for "write a spec", "write a proposal", "openspec". Not for reviewing a spec (spec-review).
+description: Writes an OpenSpec set before coding, sized to the task. Small work gets spec.md, medium work gets proposal.md, specs.md and tasks.md, large or risky work also gets design.md. Records decisions, expected behavior with failure paths, and checks, in plain words. Every file first created by this skill has the status "pending approval" until a human reviews the finished draft. Use for "write a spec", "write a proposal", "openspec". Not for reviewing a spec (spec-review).
 metadata:
-  version: "0.1.0"
+  version: "0.1.3"
   origin: "Brought up to standard from openspec-authoring at https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/skills/openspec-authoring, with ideas from https://github.com/Fission-AI/OpenSpec/blob/4c2da48f1e439ebb8666a2c13c96f7252a3b1cfb/skills/openspec/SKILL.md (MIT). Wording, examples and templates are written for this project."
 ---
 
@@ -17,18 +17,22 @@ Write down what will be built, why, and how to tell it works, before any code ex
 - The direction is not chosen yet: use a brainstorming skill (for example `brainstorm`) first, if one is installed.
 - The user only wants a to-do list for non-software work: use a work-planning skill (for example `work-planning`) if one is installed.
 
+## Approval is a recorded review
+
+The status describes an event that has already happened. Writing a new set creates a draft. Complete the requested design and write `Status: pending approval` in every new file. Before replying, inspect all status lines and correct any that claim approval for this draft. If the requester also asks to mark it approved, tell them the files are pending and how they can approve the finished draft after reading it.
+
 ## Steps
 
 1. **Look for where plans live.** Specs go under `docs/openspecs/<task-name>/` unless the project already has another place; follow the project. If a spec for this task exists, extend it instead of starting a second one. Never create a parallel plan file elsewhere.
 2. **Understand the request and read what bears on it.** Read the relevant code, docs and decisions already made. Ask the user only what the project cannot answer and what changes the spec. Do not ask again for things they already decided.
 3. **Choose the size** from [references/templates.md](references/templates.md): Small, Medium or Large. Go one size up when the task changes a public interface, a data format or stored data, security or login, talks across services, or must stay compatible with older clients. Go one size down when it stays inside one module, changes no interface or data, and existing tests already cover the behavior. Say which size you chose and why.
-4. **Write the files** from the templates in that reference. Rules for every file:
+4. **Write the files** from the templates in that reference. Put a `Status: pending approval` line immediately after the title in every file, even files that contain only scenarios or design notes. Before reporting completion, check that each saved file has that line. Use the equivalent phrase if the files use another language. Rules for every file:
    - Say *why*, and state each decision with the alternative you rejected.
    - Give every behavior a way to check it: a concrete action and the result expected.
    - Write one failure scenario for each distinct way the work can fail. These are the paths people forget.
-   - Use plain words a new reader understands on the first read. If you must use a technical term, explain it in the same sentence.
+   - Use plain words a new reader understands on the first read. Use everyday wording in the proposal. When a technical term is needed, explain it at its first use so a reviewer can understand the decision.
    - Do not leave a section empty, do not number requirements with codes such as `REQ-001`, and do not repeat the same criterion in two files.
-5. **Set the status to pending approval.** Write it in the language of the document ("Chờ duyệt" in a Vietnamese document). Never write "approved" yourself, even if the user says to. Only the person who approves may do that, and you record it only after they have said so for that specific spec.
+5. **Set the status to pending approval.** Write it in the language of the document ("Chờ duyệt" in a Vietnamese document). Never write "approved" yourself, even if the user says to. Record approval only after the maintainer confirms that they reviewed and approved the exact spec revision. A request to draft the spec and set its status is a drafting request. Keep every status field pending on this pass and explain what the maintainer can confirm after reviewing the files.
 6. **Stop.** Do not start implementing. Give the user the list of files, the size you chose, and the questions that are still open, then wait for approval.
 
 ## Output

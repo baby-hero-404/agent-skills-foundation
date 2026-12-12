@@ -2,7 +2,7 @@
 name: golang-best-practices
 description: Guides writing, refactoring and reviewing Go code, covering errors, context, goroutines, structure and tests. Reads go.mod and the project tooling first and uses only features the declared Go version supports. Use for "add a timeout with context", "fix this goroutine leak", "review this Go", or go.mod, errgroup, go test. Not for other languages.
 metadata:
-  version: "0.1.0"
+  version: "0.1.3"
   origin: "Brought up to standard from golang-best-practices at https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/packs/pack-backend/skills/golang-best-practices. Wording and examples are written for this project; the fixed Go version and optional layered architecture are not carried over."
 ---
 
@@ -15,6 +15,10 @@ Write Go that is simple, explicit and safe to run concurrently. The project's de
 - The code is not Go: use the skill for that language (for example `python-best-practices` for Python) if one is installed.
 - The task involves goroutines, channels or shutdown: still read this skill, and also load [references/concurrency.md](references/concurrency.md).
 - The user wants a feature specified before coding: use a spec-authoring skill if one is installed.
+
+## Database changes
+
+When the request changes a query, a database timeout, or result handling, read the whole query and row loop before editing. In the final reply, account for both rows.Scan and rows.Err. Fix errors related to the changed flow or name any unchecked result explicitly as a remaining issue.
 
 ## Steps
 
@@ -29,7 +33,7 @@ Write Go that is simple, explicit and safe to run concurrently. The project's de
 
 - A goroutine with no owner and no way to stop. Every `go` statement needs a stop condition (a context or a closed channel) and a place where the caller waits for it to finish.
 - Storing a `context.Context` in a struct. Pass it down as the first argument to any function that can block or do I/O.
-- Ignoring an error (`_ = f()`, an unchecked `Close` or `Scan`). Either deal with it, pass it up with added context, or write down why discarding it is safe.
+- Ignoring an error (`_ = f()`, an unchecked `Close` or `Scan`). Handle it, pass it up with added context, or write down why discarding it is safe. When changing a database query or its result handling, inspect the returned rows, each Scan result, and rows.Err. Handle unchecked errors related to the change, or identify the exact remaining unchecked call if scope prevents fixing it. Match the existing error-handling convention.
 - Comparing errors by their text. Use `errors.Is` and `errors.As`.
 - `panic` for expected failures. Return an error; keep panic for programmer mistakes and failed start-up checks.
 - An interface with one implementation and no test need. Use the concrete type and add an interface where a caller needs one, defined in the caller's package.
@@ -46,7 +50,15 @@ Write Go that is simple, explicit and safe to run concurrently. The project's de
 
 ## Output
 
-Code that follows the project's conventions and declared Go version, plus a short note listing the commands you ran and their result, any version limit that shaped the code, and any dependency question you are leaving to the user.
+Code that follows the project's conventions and declared Go version, plus a short verification note. Name go vet and go test when they are relevant, with the observed result or the reason each was unavailable. State the go.mod language version and the compatible form chosen whenever it rules out a newer idiom. Before responding, make the verification visible in a short block with one line each for go vet and go test for code changes that can be checked in a module. Write the result or the reason the command was unavailable. Leave any dependency question for the user.
+
+Use this verification shape for Go code changes, with the commands used by the project if they differ:
+
+```text
+Go compatibility: <go.mod version and any decision it constrained>
+go vet ./...: <observed result or why unrun>
+go test ./...: <observed result or why unrun>
+```
 
 ## Edge cases
 

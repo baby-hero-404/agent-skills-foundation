@@ -3,7 +3,7 @@ name: code-review
 description: Reviews a code change by reading the real diff and reporting behavior bugs, regressions, missing tests, leftovers such as unused imports, and orphans such as helpers that lost their last caller, with file, line and evidence, ranked by severity. Read-only. Use for "review my changes", "check this diff", "self-review". Not for explaining code or reviewing a spec.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.2"
   origin: "Adapted from the reviewer criteria in https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/requesting-code-review/code-reviewer.md (MIT); the leftover and orphan checks are original to this project"
 ---
 
@@ -13,7 +13,7 @@ Read the change the way a careful colleague would before it merges, and report w
 
 ## When not to use
 
-- The user wants code explained or a question answered: answer it.
+- When asked to explain what code does, describe its observed behavior and return. Reserve findings and bug hunting for a request to review or critique.
 - The user wants the problems fixed: report first, then fix only if they ask.
 - The user wants a spec or plan checked: use a spec-review skill (for example `spec-review`) if one is installed.
 - The user wants feedback from a reviewer processed: use a receiving-review skill (for example `receiving-code-review`) if one is installed.
@@ -25,12 +25,12 @@ Read the change the way a careful colleague would before it merges, and report w
 3. **Read every changed line in context,** not only the diff hunks. Open the surrounding code when a line depends on it.
 4. **Check each of these.**
    - **Behavior:** does the change do what the intent says, including at the edges (limits, empty input, equality, the first and last element)?
-   - **Regression:** could it break something that worked, such as a caller, a stored format or a documented behavior?
+   - **Regression:** could it break something that worked, such as a caller, a stored format or a documented behavior? When a public function changes argument meaning or shape, search for callers and flag compatibility with evidence. If external callers cannot be confirmed, state the specific question and the changed contract.
    - **Tests:** is each changed behavior tested, including the boundary and the failure path? Do the tests check behavior or only that code ran?
    - **Leftovers:** imports, variables, parameters, code paths or debug output that the change adds and nothing uses.
-   - **Orphans:** code that the change left without a caller or reference, such as a helper that lost its last user. Search the repository to prove it (for example with `grep`) before reporting it.
+   - **Orphans:** code that the change left without a caller or reference, such as a helper that lost its last user. Search the repository for definitions, imports, and actual calls. List an unused import as a leftover and a helper with no remaining call as an orphan, each with its own location and evidence. When the search finds only the definition and an import, report both findings separately. For the orphan, name the definition line and include the search proof that no call remains.
    - **Risk:** security, data loss, error handling, or performance problems the change introduces.
-5. **Prove each finding.** Give file and line, say what is wrong and what the author would see, and give the evidence (the reasoning, the search result, or the case that fails). Do not report a concern you cannot point to a line for; list it as a question instead.
+5. **Prove each finding.** Give file and line, say what is wrong and what the author would see, and give the evidence (the reasoning, the search result, or the case that fails). Do not report a concern you cannot point to a line for; list it as a question instead. For a compatibility question, include the file and line that changed and the severity of the potential break.
 6. **Rank and report** in the form below. High means likely wrong behavior, data loss or a security problem. Medium means a missing test or a likely regression. Low means leftovers, orphans and style. Say what was done well in one line, only when true.
 7. **Do not change any file.** Review in this session; do not hand the work to another agent.
 

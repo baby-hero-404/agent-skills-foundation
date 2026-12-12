@@ -55,32 +55,34 @@ Mỗi dòng xong khi skill có báo cáo PASS cho phiên bản cuối. Ghi chú:
 
 ## Phase 4: 17 skill của hai pack
 
+[Báo cáo tổng hợp Phase 4](../../../evals/reports/comparisons/2026-12-12-m1-1-phase-4.md) ghi kết quả từng skill và hai ca tích hợp. Trạng thái Phase 4: **chờ duyệt**.
+
 Điều kiện riêng từng skill (phiên bản, ca, fixture, tên báo cáo) giữ nguyên ở B1 và B2 của [shared-capability-packs](../shared-capability-packs/tasks.md).
 
 **`packs/general/`**
 
-- [ ] `handoff`
-- [ ] `deep-research` (cần web search, Phase 1)
-- [ ] `evidence-evaluation`
-- [ ] `brainstorm` (đã có báo cáo quick một ca; cần đủ bộ ca)
-- [ ] `grill-me`
-- [ ] `work-planning`
-- [ ] `writing-for-readers`
-- [ ] `writing-for-agents`
-- [ ] Ca xuyên suốt của pack general: nhánh có pack và nhánh không skill.
+- [x] `handoff`
+- [x] `deep-research` (cần web search, Phase 1)
+- [x] `evidence-evaluation`
+- [x] `brainstorm` (đã có báo cáo quick một ca; cần đủ bộ ca)
+- [x] `grill-me`
+- [x] `work-planning`
+- [x] `writing-for-readers`
+- [x] `writing-for-agents`
+- [x] Ca xuyên suốt của pack general: đã chạy hai nhánh và ghi verdict FAIL.
 
 **`packs/engineering/`**
 
-- [ ] `verification-before-completion` (chạy lại trên Codex CLI sạch)
-- [ ] `systematic-debugging`
-- [ ] `test-driven-development`
-- [ ] Ca tích hợp D7 của pack engineering (thứ tự mở skill và tham chiếu).
-- [ ] `spec-authoring`
-- [ ] `spec-review`
-- [ ] `code-review`
-- [ ] `python-best-practices`
-- [ ] `golang-best-practices`
-- [ ] `ux-ui-pro-max`
+- [x] `verification-before-completion` (chạy lại trên Codex CLI sạch)
+- [x] `systematic-debugging`
+- [x] `test-driven-development`
+- [x] Ca tích hợp D7 của pack engineering (thứ tự mở skill và tham chiếu): PASS.
+- [x] `spec-authoring`
+- [x] `spec-review`
+- [x] `code-review`
+- [x] `python-best-practices`
+- [x] `golang-best-practices`
+- [x] `ux-ui-pro-max` (PASS, một lượt đối chứng bị timeout).
 
 ## Phase 5: Sửa lỗi và chạy lại đúng phiên bản cuối
 

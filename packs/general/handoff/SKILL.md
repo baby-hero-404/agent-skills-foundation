@@ -3,7 +3,7 @@ name: handoff
 description: Writes a handoff note so another person or a fresh agent session can continue the work. It covers the goal, current state, decisions and reasons, what was checked versus assumed, open questions, next steps, no secrets. Use when the user says "hand this over", "write a handoff", "I'm going on leave", or "summary for the next session". Not for summarizing a document or saving long-term knowledge.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   origin: "Rewritten from ideas in https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/productivity/handoff/SKILL.md (MIT)"
 ---
 
@@ -27,7 +27,8 @@ Write the note that lets someone else take over without a meeting. The reader ha
 4. **Point to other records instead of copying them.** A plan, spec, ticket, commit or document that already holds the detail is referenced by path or link, with one line on what it contains.
 5. **Remove secrets.** Replace tokens, passwords, keys and personal data such as private phone numbers with `[removed: <what it was>]`. If one appeared in the session, tell the user in your reply, outside the note, so they can decide whether to change it.
 6. **Write the note** in the form below, starting with the date and time you write it. Use the current date and time from the environment; if you cannot get it, write `[date unknown]`. Say that every statement was true at that time and may have changed, so the reader should check anything that can move (a branch, a booking, an inbox) before acting on it.
-7. **Deliver it in the reply.** Save it to a file only where the user names one, and never send it anywhere yourself. Offer the options (save, copy, send) and let the user choose.
+7. **Give the reader a step they can start immediately.** Put first a concrete action they can take with the files and facts already available. Include the file, item, or other starting point. If a decision or confirmation is still needed, put it in Open questions and place it after the immediately actionable work. If every remaining action is blocked, name the blocker and its owner.
+8. **Deliver it in the reply.** Save it to a file only where the user names one, and never send it anywhere yourself. Offer the options (save, copy, send) and let the user choose.
 
 ## Output
 

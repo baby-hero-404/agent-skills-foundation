@@ -2,7 +2,7 @@
 name: grill-me
 description: Stress-tests a plan, design or decision by interviewing the user, one decision at a time, until no open branch is left, then summarizes what was decided. Use when the user says "grill me", "stress-test this plan", "poke holes in this", "what am I missing before I build this", or shares a plan and wants its gaps found. Asks questions and edits nothing. Not for reviewing a written spec set and reporting its problems (spec-review); this skill interviews the user to settle decisions.
 metadata:
-  version: "0.2.3"
+  version: "0.2.6"
   origin: "Rewritten from https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/skills (grill-me and grilling merged into one skill)"
 ---
 
@@ -20,7 +20,7 @@ Find the gaps in a plan before anyone builds it. Act as a demanding but fair int
 
 ## Steps
 
-1. **Read before you ask.** Start with the plan, notes or conversation the user shared. Read relevant code and tests when available. Use this context to answer what you can before asking, and keep decisions the user already made.
+1. **Read before you ask.** Start with the plan, notes or conversation the user shared. Before the first question, read the project README when one exists. Check relevant code and tests when available. Use this context to answer what you can before asking, and keep decisions the user already made.
 2. **Map the decision tree.** List the open branches for yourself:
    - the goal and what success looks like;
    - inputs, states and their transitions;
@@ -28,14 +28,14 @@ Find the gaps in a plan before anyone builds it. Act as a demanding but fair int
    - boundaries: security, permissions, who owns the data;
    - reversibility: migration, rollback, backward compatibility;
    - scope: what is explicitly not part of this.
-3. **Draft the answer first.** Complete this sentence for yourself: “If the user agrees, the ledger will say `<decision name>: <value>`.” Pick the earliest open choice the others depend on. For a quantity, propose a number with its unit; for behavior, propose a rule someone could apply. “Set a limit” is not a limit.
-   - Turn that one line into a question the user can accept or amend. Recommend exactly that value and explain why. If a single “yes” would also settle a different choice, remove it from **both** the question and the recommendation. Whether a feature exists comes before how it works; choosing a set does not choose how its members are represented.
+3. **Draft the answer first.** Complete this sentence for yourself: “If the user agrees, the ledger will say `<decision name>: <value>`.” Pick the earliest open choice the others depend on. Anchor the first question in an unresolved detail in the plan that affects feasibility, such as an unspecified quantity used in a budget or an unset date needed for scheduling. If the plan already gives a goal, start with a concrete dependency instead of reopening the goal. For a quantity, propose a number with its unit; for behavior, propose a rule someone could apply. “Set a limit” is not a limit.
+   - Turn that one line into a question the user can accept or amend. Recommend exactly that value and explain why. If a single “yes” would also settle a different choice, remove it from **both** the question and the recommendation. Decide whether a feature exists before asking how it works. Choose a set before asking how its members are represented. Ask separately about policies for distinct actions when the user could reasonably assign different rules to them.
    - Use established facts as context. If a target depends on an unknown workload, ask about the workload alone. Present your value as a proposal, not a fact about the project. Ask rather than silently defaulting on data loss, security or breaking changes.
 4. **Acknowledge only the latest reply.** Before the next question, render the line the user just settled, replacing the proposed value if they chose another. Copy the Decision name verbatim. Older lines belong in the final ledger, not in this turn.
    - The user supplies a value or explicitly agrees (“yes”, “I agree”): `Decided`. The user delegates (“go with your recommendation”, “you decide”): `Your calls`. “Continue” alone settles nothing.
    - Classify by what was asked. “Should we offer X?” answered “no” goes only under `Non-goals`; append `(your call)` if you chose the exclusion. “How should X work?” stays under `Decided` or `Your calls`, even when the rule is phrased negatively.
    - If one reply actually settles two independent choices, give each its own name and line. If the user doesn't know, record an assumption and what would disprove it, or explicitly defer the branch; don't turn uncertainty into agreement.
-5. **Close with the ledger.** Group the recorded lines by label and add the last answer. Copy the names and values rather than summarizing by topic: two separate answers still need two lines. Keep only the latest confirmed value of a corrected decision. Stay read-only throughout.
+5. **Close with the ledger.** Before closing, walk the user replies from the start of the interview and recover the receipt for each answer, including the first. For each settled question, check the actual user reply before writing the ledger. An explicit value or explicit agreement belongs under Decided. The words “Go with your recommendation” assign the choice to Your calls, even when the recommendation was an obvious default. A delegated exclusion belongs under Non-goals marked as your call. Include a ledger line only if a user reply in this interview settled it. Keep previously recorded plan decisions as context for choosing questions. Put an explicit yes in Decided, and a delegated answer in Your calls, when the answer settles how something works. Group the recorded lines by label and add the last answer. Check that the number of settled questions matches the number of decision lines. Reuse each decision name and the corresponding value rather than summarizing by topic: two separate answers still need two lines. Keep only the latest confirmed value of a corrected decision. Stay read-only throughout.
 
 ## Output
 
