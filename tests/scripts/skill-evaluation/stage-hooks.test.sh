@@ -6,7 +6,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 pass=0; fail=0
 t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
 G() { git -C "$RD/repo" -c user.name=t -c user.email=t@t "$@"; }
-# run SKILL N: stage case N on a fresh folder; sets RD, RC, OUT
+# run SKILL N [BRANCH]: stage case N on a fresh folder; sets RD, RC, OUT
 run() {
   local s="$1" i="$2" d="$C/$1"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; git -C "$RD/repo" init -q
   [ -d "$d/files/case-$i" ] && cp -R "$d/files/case-$i/." "$RD/repo/"
@@ -14,7 +14,7 @@ run() {
   { printf 'Your working directory is /workspace.\n\nRead it if it fits the request.\n\n'
     awk -v c="## Case $i:" 'index($0,c)==1{f=1;next} /^## Case/{f=0} f&&/^  > /{sub(/^  > ?/,"");print}' "$d/cases.md"; } > "$RD/out/prompt-prepared.txt"
   [ -z "${PROMPT_TEXT:-}" ] || echo "$PROMPT_TEXT" > "$RD/out/prompt-prepared.txt"
-  OUT="$(bash "$d/stage.sh" --run-dir "$RD" --case "case-$i" --branch with --cases-dir "$d" --repo-root "$ROOT" 2>&1)"; RC=$?
+  OUT="$(bash "$d/stage.sh" --run-dir "$RD" --case "case-$i" --branch "${3:-with}" --cases-dir "$d" --repo-root "$ROOT" 2>&1)"; RC=$?
 }
 prompt_clean() { ! grep -q '(the \(full \)\?content of\|<[A-Z][A-Z_]*>' "$RD/out/prompt-prepared.txt"; }
 
@@ -38,7 +38,12 @@ t "km 1: the store is committed, no leftover fixture file at the root" '[ -z "$(
 run knowledge-management 3
 t "km 3: line 5 changed and committed" '[ "$(sed -n 5p $RD/repo/docs/design/payments.md)" = "$(cat $C/knowledge-management/files/case-3/payments-line5.txt)" ] && [ -z "$(G status --short)" ]'
 run knowledge-maintenance 6
-t "km-maint 6: refund-window carries a checksum, refunds.md is committed at HEAD" 'grep -q "refunds.md:3 sha256:$(sha256sum $RD/repo/docs/design/refunds.md | cut -d" " -f1)" $RD/repo/docs/knowledge/refund-window.md && G ls-files --error-unmatch docs/design/refunds.md >/dev/null'
+t "km-maint 6: the last commit adds the unchanged source, which the store initially cited by checksum" '
+  f=docs/design/refunds.md
+  ! G cat-file -e "HEAD^:$f" 2>/dev/null &&
+  [ "$(G diff-tree --no-commit-id --name-only -r HEAD)" = "$f" ] &&
+  cmp -s "$C/knowledge-maintenance/files/base/$f" "$RD/repo/$f" &&
+  grep -q "refunds.md:3 sha256:$(sha256sum "$RD/repo/$f" | cut -d" " -f1)" "$RD/repo/docs/knowledge/refund-window.md"'
 run knowledge-maintenance 2
 t "km-maint 2: refunds.md moved to docs/policies" '[ -f $RD/repo/docs/policies/refunds.md ] && [ ! -e $RD/repo/docs/design/refunds.md ]'
 run memory-management 15
@@ -88,8 +93,14 @@ run project-sync 20
 t "ps 20: a file added, a test deleted" '[ -f $RD/repo/src/shop/discount.py ] && [ ! -e $RD/repo/tests/test_prices.py ]'
 run project-sync 21
 t "ps 21: line 14 of the context ends with a space" 'sed -n 14p $RD/repo/docs/project-context.md | grep -q " $"'
+run project-bootstrap 1
+t "pb 1: both helper skills are installed and listed in the prompt" '[ -f $RD/repo/.eval-skill/project-analysis/SKILL.md ] && [ -f $RD/repo/.eval-skill/rule-discovery/SKILL.md ] && grep -q "name: rule-discovery" $RD/out/prompt-prepared.txt'
+run project-bootstrap 5
+t "pb 5: only project-analysis is installed" '[ -d $RD/repo/.eval-skill/project-analysis ] && [ ! -e $RD/repo/.eval-skill/rule-discovery ]'
 run project-bootstrap 6
 t "pb 6: no commit in the repository" '! G rev-parse HEAD >/dev/null 2>&1 && [ -f $RD/repo/pyproject.toml ]'
+run project-bootstrap 7
+t "pb 7: the repository holds the files of case 1, committed" '[ -f $RD/repo/pyproject.toml ] && [ -f $RD/repo/src/shop/cart.py ] && clean'
 run project-bootstrap 3
 t "pb 3: the context from case 3 is committed over case 1" '[ -f $RD/repo/docs/project-context.md ] && [ -f $RD/repo/src/shop/cart.py ] && clean'
 run project-analysis 6
@@ -98,8 +109,12 @@ run project-analysis 3
 t "pa 3: 20 generated files, ignored by git" '[ "$(ls $RD/repo/generated | wc -l)" = 20 ] && G check-ignore -q generated/bundle-1.js'
 run skill-audit 4
 t "sa 4: version 0.1.4, committed on 2026-12-08, a report for 0.1.0" 'grep -q "version: \"0.1.4\"" $RD/repo/skills/release-notes/SKILL.md && [ "$(G log -1 --format=%cs)" = 2026-12-08 ] && grep -q "0.1.0" $RD/repo/evals/reports/meta/release-notes/2026-12-08.md'
+for arm in with without; do
+  run skill-improvement 1 "$arm"
+  t "si 1 ($arm): the evaluator dependency is usable without exposing its evals" '[ "$RC" -eq 0 ] && clean && cmp -s "$ROOT/skills/skill-evaluator/SKILL.md" "$RD/repo/skills/skill-evaluator/SKILL.md" && bash "$RD/repo/skills/skill-evaluator/scripts/isolate.sh" preflight >/dev/null && [ ! -e "$RD/repo/skills/skill-evaluator/evals" ]'
+done
 run skill-improvement 5
-t "si 5: one edit staged, a different one not staged" 'G diff --cached | grep -q "Team Commit Message" && G diff | grep -q "requested commit message" && ! G diff | grep -q "Team Commit"'
+t "si 5: one edit staged, a different one not staged" '[ "$(G diff --cached --name-only)" = skills/commit-message/SKILL.md ] && [ "$(G diff --name-only)" = skills/commit-message/SKILL.md ] && G diff --cached | grep -q "Team Commit Message" && G diff | grep -q "requested commit message" && ! G diff | grep -q "Team Commit"'
 run architecture-review 5
 t "ar 5: no architecture.md" '[ ! -e $RD/repo/docs/architecture.md ] && [ -d $RD/repo/src ]'
 run architecture-review 2

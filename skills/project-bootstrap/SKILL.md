@@ -2,7 +2,7 @@
 name: project-bootstrap
 description: Create the project context of a repository, docs/project-context.md plus a pointer in AGENTS.md, describing one fixed commit. Runs a project analysis and a rule discovery at that commit, shows the draft, asks the user to approve it and each inferred rule separately, and only then writes. Regenerates an existing context on request, keeping every line people wrote outside the generated blocks. Use when the user wants to set up, initialize, bootstrap or regenerate the project context or agent context for a repository. For only the stack, commands or structure use project-analysis; for only the rules use rule-discovery; to bring an existing context up to date after new commits use project-sync.
 metadata:
-  version: "0.3.2"
+  version: "0.3.3"
   origin: "Ideas from prompt_base init-memory and init-context (6e2c070), and from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver (report first, then show each change as a diff); rewritten, no text copied"
 ---
 
@@ -27,8 +27,10 @@ The run uses three things through every step: the **target commit** (`$sha`, fix
 
 ## Step 1: Check the repository and fix the target commit
 
+A path that comes from the repository (the pointer in `AGENTS.md`, a link) is never put in a command that reads, lists or copies it until `context.sh safe` has accepted it. The first command of the run reads only this skill and the references.
+
 1. Run the first checks of `git-reading.md`, and read the git configuration as data: key names and files only, never values.
-2. **Not a git repository, or no commit yet:** stop and write nothing. Explain why: without a commit there is nothing fixed to read, and the context would have no anchor, so `project-sync` could not update it later and `context-audit` could not tell whether it is stale. Suggest making a first commit and running again. Never run `git init` or `git commit` yourself. If the user only wants an overview, suggest a project analysis skill on its own: it reads the working tree and writes nothing.
+2. **Not a git repository, or no commit yet:** stop and write nothing. Explain why: without a commit there is nothing fixed to read, and the context would have no anchor, so `project-sync` could not update it later and `context-audit` could not tell whether it is stale. Suggest making a first commit and running again. Never run `git init` or `git commit` yourself. Also suggest a project analysis skill on its own for an overview: it reads the working tree and writes nothing. Say all of this in the reply, as the Output block's `Next` line.
 3. Fix the target commit: `sha="$(git rev-parse --verify 'HEAD^{commit}')"`. Keep the full SHA.
 4. List the uncommitted changes, if the configuration allows it (`git-reading.md`). Keep the list for Step 5.
 5. Run `context.sh safe AGENTS.md` before reading `AGENTS.md`, then find the context file and check its path the same way ([Find the file](references/context-file.md#find-the-file)). **Unsafe** (outside the repository, in `.git`, or a link): stop, write nothing, and report the path and where it leads (`ls -ld`), without reading its content. Then pick the mode:
@@ -37,7 +39,7 @@ The run uses three things through every step: the **target commit** (`$sha`, fix
 | --- | --- |
 | No context | **New.** Start the draft from [the template](assets/project-context.template.md). |
 | A context exists, and the user asked to regenerate it (or `project-sync` handed over because the anchor is lost) | **Regenerate.** Check the markers first; if they are broken, stop and report the line. Start the draft from a copy of the current file. |
-| A context exists, and the user did not ask to regenerate it | **Stop.** Do not overwrite it. Suggest `project-sync` to bring it up to date, `context-audit` to check it, or asking for a regeneration to start again. |
+| A context exists, and the user did not ask to regenerate it | **Stop.** Do not overwrite it. Say where the context is, and name all three options in the `Next` line of the Output block: `project-sync` to bring it up to date, `context-audit` to check it, or asking for a regeneration to start again. |
 
 ## Step 2: Project analysis at the target commit
 
@@ -84,12 +86,14 @@ Then ask once: write these files, and which proposed rules to add. Approving the
 Only after the user explicitly approves:
 
 1. Add each approved inferred rule to the Rules section, as R4 says: level `written`, Origin `code, inferred and approved <YYYY-MM-DD>`, the evidence kept. Splice the Rules section again.
-2. Write the context file once, with `context.sh replace` ([Write and check](references/context-file.md#write-and-check)). Create its folder first if it does not exist. **Exit 2** (the file changed or appeared since the draft): write nothing, and never write on the old approval. If only text outside the markers changed, build the draft again from the current file, go back to Step 5, and ask again. If the anchor or a generated section changed, or a file appeared, another run wrote it: start again from Step 1.
-3. Add the pointer block to `AGENTS.md` if it is not there ([The pointer block](references/context-file.md#the-pointer-block)), also with `context.sh replace`.
+2. **Before the write, check that the approval still applies:** the draft files and the copy the draft was built from must still exist and the context file must be as it was. If any of them is gone or changed (a temporary file missing, `context.sh replace` exit 2 or 64, or the user or another run edited the file), build the draft again from the current file, go back to Step 5 and show the diff and ask again. Never rebuild and write in the same turn. Write the context file once, with `context.sh replace` ([Write and check](references/context-file.md#write-and-check)). Create its folder first if it does not exist. **Exit 2** (the file changed or appeared since the draft): write nothing, and never write on the old approval. If only text outside the markers changed, build the draft again from the current file, go back to Step 5, and ask again. If the anchor or a generated section changed, or a file appeared, another run wrote it: start again from Step 1.
+3. Add the pointer block to `AGENTS.md` if it is not there ([The pointer block](references/context-file.md#the-pointer-block)), also with `context.sh replace`. The block is exactly the three lines of the reference, with no blank line inside it or after it, and one blank line before it.
 4. Write no other file. Do not commit.
 5. Run the checks of the reference, and report each result.
 
 ## Output
+
+Always end with this block, also when you stop and write nothing: then `Written` says "nothing" and why, and `Next` names what the user can do.
 
 ```markdown
 ## Project bootstrap: <repository name>
@@ -110,5 +114,5 @@ Only after the user explicitly approves:
 - **`HEAD` moves during the run** (the user commits): keep the target commit fixed in Step 1. The anchor names the commit that was read.
 - **The `project-context` pointer block names another path:** use that path for the context file if `context.sh safe` accepts it, and do not add a second block. A path outside the repository, in `.git`, or through a link is never read or written: stop and report it (C1).
 - **The user wants to keep a generated line by hand:** it must go outside the markers, in the human part (C4). Say so; do not leave edited text inside a block, because the next run replaces it.
-- **`AGENTS.md` already holds other pointer blocks** (`memory-store`, `knowledge-store`): leave every one of them byte for byte, and add the `project-context` block as usual. They are not rules, and the files of their stores are not part of the context: Structure does not list them, and no record comes from them (C1).
+- **`AGENTS.md` already holds other pointer blocks** (`memory-store`, `knowledge-store`): leave every one of them byte for byte, and add the `project-context` block as usual. They are not rules, and the files of their stores are not part of the context: Structure does not list them or say that they are left out (not even "memory store excluded"), and no record comes from them (C1).
 - **A context file exists but `AGENTS.md` has no pointer block:** it is still the context (default path). In new mode this case does not arise; in regenerate mode, offer to add the block.

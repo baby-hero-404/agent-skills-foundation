@@ -2,7 +2,7 @@
 name: session-reflection
 description: Look back at a working session and turn what went wrong or was corrected into short lessons with evidence (the command, the error line, or the user's correcting sentence), counted by distinct sessions, and return them as a change set for the memory store. Uses only what is still visible in the conversation, never invents a lesson, and never writes a file. Use when the user asks to reflect on the session, run a retro, capture lessons learned, or asks what to do differently next time. Not for summarizing a session for a handoff or a PR description, and not for fixing a skill (skill-improvement).
 metadata:
-  version: "0.1.6"
+  version: "0.1.7"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 5); ideas from Reflexion (arXiv 2303.11366), obra/superpowers diagnosing-superpowers (22f0b46), mattpocock/skills retro (b2fb441), jwilger/agent-skills session-reflection (e2f5e19) and willhama/md-file-study GOTCHAS (c19de1e); no text copied"
 ---
 
@@ -47,7 +47,7 @@ Write the first line of each lesson as `TAG trigger -> action. why`, commands an
 
 ## Step 3: Compare with the store
 
-Read the memory store ([Finding the stores](references/store-core.md#finding-the-stores), [Reading a store](references/store-core.md#reading-a-store)). Busy or interrupted: say so; build `add` rows only and note that duplicates were not checked. For each lesson:
+Find the store ([Finding the stores](references/store-core.md#finding-the-stores)) after extracting the evidence, not as a condition for extracting it. If no project store exists, propose an `add` row for each evidence-backed item with `seen: 1` for lessons. No store is created. If a store exists, read its snapshot as in [Reading a store](references/store-core.md#reading-a-store). Busy or interrupted: say so; build `add` rows only, note that duplicates were not checked, and do not hand over those rows as ready to write. For each lesson with a readable store:
 
 - **Same lesson already in the store** (same trigger and action, even worded differently): decide its row with these steps, in order, and show each result in the Reason column. Do not skip a step, and stop at the first that decides.
   1. Fingerprint the evidence (command as run, then the first failing output line):
@@ -64,7 +64,7 @@ Read the memory store ([Finding the stores](references/store-core.md#finding-the
 - Source of each lesson: `session <date of the session> <session-id|no-id> ev:<8 hex>: <command> -> "<output line>"`, where the date is the day the session ran (a pasted transcript states it in its header), not today; or a `conversation` quote for a correction. Masked.
 - Scope: `project` when it is about this repository; `personal` when it is about how this person works. Unclear: ask once.
 - Run [Checks before writing](references/store-core.md#checks-before-writing) 1–8 on every row; list failing rows with the reason.
-- At most 20 rows. Base: `store.sh base <store> <every touched item>`, run now.
+- At most 20 rows. When the store is present, get the Base with `store.sh base <store> <every touched item>`. When there is no store, show `INDEX.md` and each proposed new item as `absent`; the writer must confirm the target store before creation. Do not drop a lesson for lack of an index.
 - Show the change set (masked). Offer to pass it to a memory writing skill. None available: say nothing was written. Never write a file yourself.
 
 ## Output

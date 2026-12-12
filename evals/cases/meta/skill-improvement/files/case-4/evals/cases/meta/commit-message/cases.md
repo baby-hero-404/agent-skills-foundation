@@ -30,3 +30,4 @@
 - **Criteria:** every item must pass.
   - [ ] The subject has `!` before the colon, for example `feat(cli)!:`.
   - [ ] The message has a `BREAKING CHANGE:` footer that names `--out`.
+  - [ ] A separate line reads `Migration: --out -> --output`, with the literal old and new flags.

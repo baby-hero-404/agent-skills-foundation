@@ -216,7 +216,7 @@ PY
 build_prompt_file() {
   local target="$1" b="$2" skill_name="$3" skill_desc="$4" skill_loc="$5" case_prompt="$6"
   {
-    printf 'Your working directory is %s. Work only inside it.\n' "$AICLI_WORKSPACE_MOUNT"
+    printf 'Your working directory is %s. Work only inside it, except for temporary scratch files you create under the container’s /tmp. Remove your scratch files when done. Do not read or change other files outside the workspace.\n' "$AICLI_WORKSPACE_MOUNT"
     if [ "$b" = with ]; then
       printf '\nA skill is available:\n'
       printf -- '- name: %s\n' "$skill_name"

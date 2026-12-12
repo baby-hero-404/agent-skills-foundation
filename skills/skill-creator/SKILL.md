@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds test cases; and validates the result. Use when the user wants to make, write, scaffold or restructure a skill or SKILL.md to bring it up to the standard, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill". Not for fixing a skill that failed an evaluation or got a case wrong (skill-improvement), and not for chaining skills that already exist into one workflow (skill-composition).
 metadata:
-  version: "0.0.3"
+  version: "0.4.3"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -20,10 +20,12 @@ Help the user end up with a small number of good skills, not a large number of n
 
 ## Step 1: Choose how to extend
 
-Before writing anything, look for a skill that already does the job:
+Before writing anything or choosing Create, inspect both the agent's available skills and the repository's skill folders. A skill found only in the repository still counts as available.
 
-- **A discovery skill is available** (for example `skill-discovery`, loaded by the agent or present in this repository's skill folders): use it. It searches this machine and approved published sources, and reports each candidate with its source, commit, license and a recommended mode.
+- **A discovery skill is available:** hand off the capability request to that skill, or carry out its workflow inline. Open its `SKILL.md` and approved-source reference, then perform the applicable read-only searches. Reading the instructions alone, or listing local filenames, is not discovery. The user's request to create the skill does not skip this step. Do not propose new files until you have a discovery result with evidence, or the user has accepted proceeding without an unavailable search. If it finds a suitable adoptable match, report Adopt, source, commit and license, and stop.
 - **No discovery skill is available:** check the skill folders in this repository and the skills the agent has already loaded. Published skills were not searched, and the user must be told so.
+
+If a discovery skill is available and no local candidate fits, check its approved public sources before choosing Create. A working-directory restriction limits filesystem access; it does not make the user's search local-only. Skip published search only when the user limits the scope, the approved search cannot run, or the discovery workflow tells you to stop. Do not send project/private identifiers to an outside service without permission.
 
 Then pick one mode, and start your reply with these two lines:
 
@@ -57,7 +59,11 @@ The conversation may already contain the workflow the user wants to capture (the
 
    State the location with its reason, even when the user already named it, for example "an extension, because these are your team's conventions, not general rules". The reason is what keeps personal rules out of the base.
 
-Confirm the answers with the user before writing files.
+5. Where will the test cases go? Use the `cases dir:` returned by the evaluator's `scripts/isolate.sh paths <skill-path>` for the intended skill path if available. Otherwise ask for the cases directory. Do not default to a directory inside the skill: test cases belong outside the installed skill.
+
+**Resolve the destination before asking to write.** When a location is missing, ask only for that location (or both paths if both are unknown) and end the turn. Do not put a “Yes, use suggested paths and write” option on a location question.
+
+**Then ask to write.** Once the locations are known, list the two exact file paths, trigger and output. End the turn with a separate “May I write these files?” question. A path-only answer or a delegation such as “your choice” does not approve writing. Proceed only after a user message explicitly approves writing at the proposed paths. If the user already approved that exact plan, apply it without asking again.
 
 ## Step 3: Write the skill
 
@@ -74,14 +80,23 @@ Either way, follow [the writing guide](references/writing-guide.md). The essenti
 
 ## Step 4: Add test cases
 
-Make sure `<cases dir>/cases.md` (`<cases dir>` and `<reports dir>` are the `cases dir:` and `reports dir:` lines printed by `scripts/isolate.sh paths <skill-path>` of `skill-evaluator`; that script is the only place that defines them. If it is not available, ask the user where cases and reports are kept) has at least three cases. For a new skill, create the file. For an existing skill, add to or update the existing file, and do not remove existing cases without asking. Follow the format of this skill's own cases (the `cases.md` of `skill-creator` itself):
+Use `<cases dir>/cases.md` at the location agreed before writing. For an existing skill, update its existing cases in place and do not remove any without asking. Add enough cases to reach at least three, in this format:
 
-- **Types:** at least one **should trigger** case, a realistic request written the way a user would actually phrase it, and at least one **should not trigger** case. The latter is a *near miss*: a request that shares words or topics with the skill but needs something else. An obviously unrelated request tests nothing.
-- **Every case has:**
-  - **Initial state:** everything that exists before the run. Put fixture files in `files/case-<N>/` next to `cases.md`. A run starts from these files only, so if the case needs a project file, such as its `AGENTS.md`, name it.
-  - **Prompt:** the user's message, verbatim.
-  - **Criteria:** a checklist of what a good result contains. Every item must pass, and another person must be able to check it from the output, the files, or the commands that were run. Should-not-trigger cases state what must not happen.
-- **Answers:** add these when the skill asks the user something. Give a fixed reply to each expected question, so that every run gets the same replies.
+Use the evaluator's case-format reference when available. Each case is a numbered `## Case N: <title>` heading followed by these fields. In the actual file, the `Type` line must contain exactly `should trigger` or `should not trigger`. Include at least one case of each type.
+
+```markdown
+## Case 1: <title>
+
+- **Type:** should trigger
+- **Initial state:** <fixture and available skills>
+- **Prompt:**
+  > <the user's request>
+- **Answers:** <fixed replies, when needed>
+- **Criteria:** every item must pass.
+  - [ ] <a checkable outcome>
+```
+
+A near miss is a realistic request that shares words or topics with the skill but needs something else; give it `**Type:** should not trigger` and check what must not happen. Put its prompt in the same blockquote format. Store any fixture files alongside the cases under `files/case-<N>/`.
 
 ## Step 5: Validate
 

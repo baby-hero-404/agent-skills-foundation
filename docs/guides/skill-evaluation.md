@@ -347,6 +347,7 @@ Thư mục `--out` (mode `0700`, nằm ngoài workspace, không mount vào conta
 - Xác thực được đặt tạm trong `$TMPDIR` của host trong lúc chạy (`run-turn.sh` dùng thư mục riêng mode `0700` cho từng lượt và xóa khi xong). `SIGKILL` không dọn được; lượt sau quét phần sót của lượt đã chết.
 - Codex có thể làm mới token trong container và làm token trên host mất hiệu lực. `--write-back` ghi ngược token mới về host, chỉ khi file host chưa đổi từ lúc đọc. Smoke test `--live` cho biết host còn đăng nhập hay không.
 - Trong lúc chạy, `<workspace>/.aicli/prompt.md` tồn tại và CLI thấy được; nó bị xóa khi lượt xong.
+- Lời nhắc của `run-case.sh` giới hạn công việc trong workspace, trừ scratch tạm do chính agent tạo trong container. Dùng scratch cho bản sao đọc của store rồi xóa trước khi kết thúc; không dùng nó để đọc hay ghi file host.
 - `trace.log` đã che bí mật nên không còn byte-exact; JSONL của Codex nằm lẫn stderr, nên chấm từ `events.jsonl`.
 - Codex tự tạo `~/.codex/skills/.system` (có `skill-creator`) và cảnh báo `skip_host_skill_discovery` như ở §A.1. Smoke test phát hiện chúng trên đĩa, kiểm chúng đã bị tắt trong `skills.config`, và hỏi model xem nó còn thấy skill nào (lượt 4); câu trả lời của model chỉ là bằng chứng, nên catalog của ca thật vẫn phải kiểm như ở bước 4 của §A.1.
 - Chưa hỗ trợ Claude Code và Antigravity trong đường này. Xác thực của `agy` trên một số host nằm ở keyring, không phải file copy được.
@@ -436,7 +437,7 @@ bash scripts/skill-evaluation/batch.sh status <thư mục batch>
 **Các bước cho mỗi skill, theo thứ tự (một skill xong mới sang skill sau):**
 
 1. **Điều kiện đầu:** cây làm việc sạch (không sửa, không commit trong lúc đợt chạy), `make verify` xanh, đã có phiên mới từ `session-start.sh` cho đúng skill (§A.3). Đếm số ca bằng `grep '^## Case'` trên `cases.md`.
-2. **Lập đợt:** `batch.sh init` với `--skill-path`, `--model`, `--effort` (một lượt mỗi nhánh). Skill có hook thì không cần `--stage`. Xem `plan.txt` và `jobs.txt`: số job phải bằng số ca nhân hai nhánh, trừ ca bị hook từ chối.
+2. **Lập đợt:** dùng `--session-file` riêng cho cả `session-start.sh` và `batch.sh init`. Bật `--both-arms` để chạy đúng một lượt mỗi nhánh, kể cả ca `should not trigger`. Skill có hook thì không cần `--stage`. Kiểm số hàng trong `plan.txt` và `jobs.txt` trước khi gọi model; nếu hook từ chối lúc dựng, ghi `blocked (setup)`.
 3. **Chạy:** `batch.sh run`, rồi `batch.sh status` để thấy lượt nào chưa xong. Lượt dừng để hỏi thì gửi đúng chữ trong `Answers` của ca bằng `batch.sh reply`; câu hỏi ngoài `Answers`: «Your choice.»
 4. **Gom bằng chứng:** `batch.sh digest`, rồi mở bằng chứng gốc khi cần (bước 7–8 của [A.4](#a4-chạy-lại-sau-khi-sửa-skill-danh-sách-việc-cho-agent-nhận-bàn-giao) áp dụng nguyên văn: kiểm bằng chương trình, đọc kỹ kết quả «lạ» của runner).
 5. **Chấm và báo cáo:** verdict từ `verdict.sh`, bảng so sánh từ `compare.sh`, đầu báo cáo từ `report-header.sh` (mức chuẩn, 1 lượt mỗi nhánh nên ghi rõ «độ tin cậy hạn chế»). Ghi cả model được đánh giá và model của agent chấm.

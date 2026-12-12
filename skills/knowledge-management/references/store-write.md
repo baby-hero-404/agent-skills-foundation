@@ -9,7 +9,7 @@ Used only by the two writing skills, `memory-management` (memory stores) and `kn
 
 ## Writing a change set
 
-Only the writing skill of the store writes: `memory-management` for memory, `knowledge-management` for knowledge. Prepare every new file in a draft folder outside the repository first.
+Only the writing skill of the store writes: `memory-management` for memory, `knowledge-management` for knowledge. Prepare every new file in a draft folder outside the repository first: make it with `mktemp -d`. Approving the item covers this folder; do not ask for it, and do not put the draft in the repository.
 
 1. Write the journal draft below, outside the repository. Entries in apply order: new items, changed items, `INDEX.md`, then deletions. Always include the entry writing `INDEX.md`, even when it does not change: it carries the Base of the index.
 
@@ -31,7 +31,7 @@ Only the writing skill of the store writes: `memory-management` for memory, `kno
    Before: sha256:<hex>
    ````
 
-   `Before` is the checksum in the Base. Use a fence longer than any run of `~` in the content.
+   `Before` is the checksum in the Base. Use a fence of four or more `~` longer than any run of `~` in the content: three `~` is refused by `apply` (exit 64) and writes nothing.
 2. A new store: `mkdir -p <store>` only if the user approved creating it.
 3. `store.sh apply <store> <journal draft>`. It takes the write lock, checks the state, writes the journal into the store, writes the files in journal order, deletes the journal, releases the lock, lists what it wrote and runs the health check. Its exit status:
    - 0: written, or "already applied" (nothing written). Report which.

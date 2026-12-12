@@ -144,6 +144,7 @@ prep_wo="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch
 rd_wo="$(sed -n 's/^run_dir=//p' <<<"$prep_wo")"
 p_wo="$(sed -n 's/^prompt_file=//p' <<<"$prep_wo")"
 t "prepare-only without: prompt hides skill and keeps multiline prompt" '! grep -q "SKILL\.md" "$p_wo" && ! grep -q "Demo skill for testing" "$p_wo" && grep -q "First line of prompt\." "$p_wo"'
+t "prepare-only: both arms allow only their own container scratch outside the workspace" 'test "$(head -n1 "$p_with")" = "$(head -n1 "$p_wo")" && head -n1 "$p_with" | grep -Fq "temporary scratch files you create under the container" && head -n1 "$p_with" | grep -Fq "/tmp. Remove your scratch files when done. Do not read or change other files outside the workspace."'
 
 # --- Custom commit in prepared repo + --run-dir + --resume
 echo "custom" > "$rd_with/repo/custom.txt"

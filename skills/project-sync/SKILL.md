@@ -2,7 +2,7 @@
 name: project-sync
 description: Bring an existing project context (docs/project-context.md) up to date with the latest commit. Lists the files changed between the context's anchor commit and HEAD, picks the sections those changes affect, has a project analysis and a rule discovery re-read those sections at HEAD, shows the draft, and after approval writes those sections and the new anchor together, or writes nothing. Never puts uncommitted changes into the context. Use when the user wants to sync, refresh or update the project context or agent context after code changes. To create a context use project-bootstrap; to check a context without changing it use context-audit; to summarize a diff for code review, this is not the skill.
 metadata:
-  version: "0.3.2"
+  version: "0.3.3"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D9, D15); the 'incremental update' idea from docs/research/notes/project_intelligence.md, section 4.4, rewritten around a commit anchor"
 ---
 
@@ -26,6 +26,8 @@ Check which parts are available: a project analysis skill (for example `project-
 The run uses through every step: the **target commit** (`$sha`, fixed in Step 1), the **anchor** (`$anchor`), the **context file** (`$file`), and the **draft**, a temporary file outside the repository. [references/context-file.md](references/context-file.md) has the commands for the context file; [references/git-reading.md](references/git-reading.md) has the git commands. Use only those. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command. Its steps are commands of [`scripts/context.sh`](scripts/context.sh): run it by its path, never copy its code into a command.
 
 ## Step 1: Check the repository, the context and the anchor
+
+A path that comes from the repository (the pointer in `AGENTS.md`, a link) is never put in a command that reads, lists or copies it until `context.sh safe` has accepted it. The first command of the run reads only this skill and the references.
 
 1. Run the first checks of `git-reading.md`, and read the git configuration as data. Report every key it lists, by name and file only: never print a value, which can hold a credential. They do not stop the sync: the allowed commands do not trigger them.
 2. **Not a git repository, or no commit:** stop, write nothing, and say that sync needs git and at least one commit.
@@ -102,6 +104,7 @@ Ask once: write these sections and the new anchor, and which proposed rules to a
 
 Only after the user explicitly approves:
 
+0. **Check that the approval still applies:** the draft files and the copy the draft was built from must still exist, and the context file must be as it was when you built the draft. If a temporary file is gone, `context.sh replace` exits 64, or the file changed, build the draft again from the current file, go back to Step 5, and show the diff and ask again. Never rebuild and write in the same turn.
 1. Add the approved inferred rules to Rules as R4 says (level `written`, Origin `code, inferred and approved <YYYY-MM-DD>`), and splice Rules again.
 2. Write the draft with `context.sh replace` ([Write and check](references/context-file.md#write-and-check)): one write, with every affected section and the anchor. **Exit 2** (the file changed since the draft): write nothing, and never write on the old approval. Compare the generated parts with `context.sh changed`:
    - **Only text outside the markers changed** (a note added while the draft waited): copy the current file to `$before`, build the draft again from it with the same section files, go back to Step 5, and ask again.
@@ -110,6 +113,8 @@ Only after the user explicitly approves:
 4. Run the checks of [Write and check](references/context-file.md#write-and-check), and report each result.
 
 ## Output
+
+Always end with this block, also when you stop and write nothing: `Written` says "nothing" and why, and the last line names what the user can do next.
 
 ```markdown
 ## Project sync: <repository name>

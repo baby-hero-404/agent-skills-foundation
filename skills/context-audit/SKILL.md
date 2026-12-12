@@ -1,8 +1,8 @@
 ---
 name: context-audit
-description: Audit project context and agent instruction files for stale anchors, missing paths or commands, unsupported claims, repeated text and oversized sections. Use when asked whether context is accurate, too long or repetitive. Read-only. For rules that contradict or mean the same thing in overlapping scopes, use rule-audit; for updating context, use project-sync.
+description: Audit project context and agent instruction files for stale anchors, missing paths or commands, unsupported claims, repeated text and oversized sections. Use when asked whether context is accurate, too long or repetitive. Read-only. Not for whether rules contradict each other or point at code that no longer exists (use rule-audit), nor for updating context (use project-sync).
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 
@@ -15,11 +15,13 @@ It audits the files, not what an agent loads at run time: which parts of a conte
 ## When not to use
 
 - Updating the context after new commits: use `project-sync`.
-- Checking rules for contradictions, orphaned globs, deleted symbols or equivalent requirements in overlapping scopes: use a rule audit skill (for example `rule-audit`), even when the rules live in `AGENTS.md`. Use this skill to check whether the context files are current, concise or repeating text.
+- Checking rules for contradictions, orphaned globs, deleted symbols or equivalent requirements in overlapping scopes: use a rule audit skill (for example `rule-audit`), even when the rules live in `AGENTS.md`. Use this skill to check whether the context files are current, concise or repeating text. A question about contradicting rules or rules pointing at deleted code, when no rule audit skill is installed: say that this is a rule audit and that none is available, answer briefly from the rules in the question's own terms, and do not write a context audit report (anchor, sizes, repeats).
 - Report repeated text here. For a literal copy, Step 6 says when one source already covers the other. Questions about equivalent rules, enforcement or combining scopes belong to `rule-audit`. If both audits run, link the earlier finding and add only what the second audit established.
 - Creating a context: use `project-bootstrap`.
 
 ## Step 1: Find the context
+
+A path that comes from the repository (the pointer in `AGENTS.md`, a link) is never put in a command that reads, lists or copies it until `context.sh safe` has accepted it. The first command of the run reads only this skill and the references.
 
 1. Run the first checks of [references/git-reading.md](references/git-reading.md), and read the git configuration as data: key names and files only, never values. Fix `sha="$(git rev-parse --verify 'HEAD^{commit}')"`. No commit or not a git repository: say that the audit compares the context with a commit, and stop. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 2. Run `context.sh safe AGENTS.md` before reading `AGENTS.md`, then find the context file as [references/context-file.md](references/context-file.md#find-the-file) says. **Unsafe path** (`context.sh safe` exits 1: outside the repository, in `.git`, or a link), `AGENTS.md` included: report the path and where it leads (`ls -ld`), do not read its content, and audit nothing else of it. **None, or the pointer names a file that does not exist:** say that the repository has no project context (name the dangling pointer, with its line), and suggest `project-bootstrap`. Do not create one. Its steps are commands of [`scripts/context.sh`](scripts/context.sh): run it by its path, never copy its code into a command.

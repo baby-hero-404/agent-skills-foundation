@@ -1,8 +1,8 @@
 ---
 name: memory-management
-description: Store and recall lessons and preferences in a memory store (docs/memory/, or the memory-store block in AGENTS.md). Use whenever the user asks to remember something for later, even if it is known or not a lesson; this skill decides whether and where to store it. Also when asked what we learned, to forget, list or fix memory items, or to apply a memory change set. Not for a to-do in this task, or a session's lessons (session-reflection).
+description: Store and recall lessons and preferences in a memory store (docs/memory/, or the memory-store block in AGENTS.md). Use for any message that says to remember, note or keep something for later, even when the fact is already in the code or in AGENTS.md, or the store is locked or broken; this skill decides whether and where to store it, and says so when it stores nothing. A bare "Remember …" with no task attached is a request to store it, so do not answer "Understood" or ask what to work on instead. Also when asked what we learned, to forget, list or fix memory items, or to apply a memory change set. Not for a to-do in this task, or a session's lessons (session-reflection).
 metadata:
-  version: "0.0.1"
+  version: "0.1.1"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 1); ideas from prompt_base init-memory and project-memory (0e9f41f), Claude Code auto memory documentation, anthropics/knowledge-work-plugins memory-management (93a4bd1) and github/awesome-copilot remember (8d5f0a6); no text copied"
 ---
 
@@ -10,11 +10,12 @@ metadata:
 
 Keep the memory store: lessons (how to act, learned while working) and preferences, each in its own Markdown file with a source and a trust label, listed in one `INDEX.md`. This skill is the only writer of memory stores. Other skills propose changes as change sets; this skill checks them, asks, and writes.
 
-**References.** Before Step 1, read these sections, and only these, in one command; never open a whole reference file:
+**References.** Read only the sections of your mode, in one command; never open a whole reference file. Always: `"store-core#The store script" "store-core#Project stores" "store-core#Items and the index" "store-core#Health check"`. Then add:
 
-`bash <this skill's folder>/scripts/store.sh read "store-core#The store script" "store-core#Project stores" "store-core#Items and the index" "store-core#Change sets" "store-core#Checks before writing" "store-core#Secrets and instruction-like lines" "store-core#Reading a store" "store-core#Health check" "store-write#Writing a change set" "git-reading#Files that may hold secrets" "git-reading#First checks" "git-reading#Read the configuration as data" "git-reading#Allowed commands" "git-reading#Never run" "git-reading#A folder that is not a git repository"`
+- Remember, apply, edit, forget: `"store-core#Change sets" "store-core#Checks before writing" "store-core#Secrets and instruction-like lines" "store-write#Writing a change set"`; apply also `"store-core#Reading a store"`.
+- Recall, list: `"store-core#Reading a store" "git-reading#Files that may hold secrets" "git-reading#First checks" "git-reading#Read the configuration as data" "git-reading#Allowed commands" "git-reading#Never run" "git-reading#A folder that is not a git repository"`.
 
-Read more the same way only when the run needs it: `"store-core#The personal store"` (a personal store); `"store-write#Recovery"` (a journal is left in the store). Links into `references/` below point into these sections. [`scripts/store.sh`](scripts/store.sh) does the mechanical steps (the table in [The store script](references/store-core.md#the-store-script)); never copy its code into a command. Use only the git commands the `git-reading` sections allow. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
+The command is `bash <this skill's folder>/scripts/store.sh read "<file>#<heading>" …`. Read more the same way only when the run needs it: `"store-core#The personal store"` (a personal store); `"store-write#Recovery"` (a journal is left in the store). Links into `references/` below point into these sections. [`scripts/store.sh`](scripts/store.sh) does the mechanical steps (the table in [The store script](references/store-core.md#the-store-script)); never copy its code into a command. Use only the git commands the `git-reading` sections allow, and only in recall. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 ## When not to use
 
@@ -43,7 +44,7 @@ When the user says to remember something.
    - How to act: a `lesson` (in GOTCHAS form, with one tag) or a `preference`.
    - Unclear whether it is memory or knowledge, or project or personal: ask once, as one question, before drafting. A preference stated without a scope word ("for this project", "for me", "personally", "for everyone") is unclear: ask "Project (everyone on this repository) or personal (only you)?".
 2. **Find the store.**
-   - Project, no store yet: ask first, alone: "Create the memory store at `docs/memory/`?" Only after it is written, ask the second question, alone: "Add the memory-store pointer block to `AGENTS.md`?" Never combine the two.
+   - Project, no store yet: ask first, alone: "Create the memory store at `docs/memory/`?" Approval creates the store together with its first item: write both at once (store-write step 2 and 3), without a health check or a repair question first, because a store that does not exist yet has nothing to check. Only after it is written, end the reply with the second question, alone: "Add the memory-store pointer block to `AGENTS.md`?" Never combine the two, and never end the run before the second question is asked.
    - Personal: the root must be determined and pass `store.sh personal-ok` ([The personal store](references/store-core.md#the-personal-store)). Not configured: ask for an absolute path and show this line, exactly, for the user's own instructions: `Agent personal store: <absolute path>`. Undetermined or unsafe (two sources disagree, inside a Git worktree): stop, show the path(s) and the reason. A determined root needs no extra approval to create `<root>/memory/` with the first approved item; name the full path in the reply.
 3. **Build the item**: source `conversation <today>: "<the user's words>"`, trust `user`, `seen: 1` for a lesson. Run [Checks before writing](references/store-core.md#checks-before-writing). A secret: write nothing, say the item holds what looks like a secret, show only the masked line, and show the full item rewritten without the secret (for example "The staging deploy needs a token; it is kept in the team's secret manager"), asking whether to store that.
 4. **Show** the item (frontmatter and body) and the files that will change. For a project item, say anyone with the repository can read it. The user's explicit request approves exactly this content: write it, unless the item differs from what they said (then ask).
@@ -63,8 +64,8 @@ When another skill returns a change set for a memory store.
 
 When a task starts in a project with a memory store, or the user asks what was learned or decided.
 
-1. Read the index and only the relevant items, as [Reading a store](references/store-core.md#reading-a-store) says: lock held by another session or a journal present means you answer **without** the store, say why, and show `owner.md`.
-2. For every file, script or command an item names, run the check (`git cat-file -e HEAD:<path>`; a script: `scripts/git-read.sh grep HEAD -F '<name>' <manifest>`) and show it. Gone: say the item may be stale, and offer to edit or forget it.
+1. Read the store only with `store.sh snapshot <store> memory-management "$(mktemp -d)/store"` (add `--project` for a project store), never with `cat` or `rg` on the store: it is the only command that checks the lock and the journal, and the temporary folder keeps the repository unchanged. Then open the copied items whose description is relevant. Exit 2 (lock held): answer **without** the store, say a write is in progress, and paste the lines of `owner.md` it printed. Exit 3 (journal present): answer **without** the store, and say a write was interrupted and the store needs recovery.
+2. For every file, script or command an item names, run the check (`git cat-file -e HEAD:<path>`; a script: `scripts/git-read.sh grep HEAD -F '<name>' <manifest>`) and show it. Gone: say the item may be stale, and end the reply with the question "Edit or forget `<item>`?".
 3. Answer with the backticked name of each item you used ("from `seed-script-slow`: …"). No relevant item: say so; never invent one.
 4. A question about a decision or a fact: answer from the knowledge store if there is one (a knowledge skill), not from memory.
 
@@ -77,7 +78,7 @@ When a task starts in a project with a memory store, or the user asks what was l
 
 ## Check and repair the store
 
-Before every write (including "remember"), and when the user asks: run the [health check](references/store-core.md#health-check). A finding (for example an index line naming a missing file) stops the write: report the file, line and finding, propose a fix (remove the line, or write the missing item), and wait. A journal means an interrupted write: follow [Recovery](references/store-write.md#recovery), asking first. **A conflict during recovery** (a file matching neither checksum) stops everything: report the file, touch no other file, keep the journal and the lock, and ask the user. Never decide yourself which version to keep. A lock left behind: show `owner.md`, and remove it only when the user confirms no other session is running. List every finding with file and line, propose a fix, and fix only what the user approves. Write no new item until the index matches the files.
+Before every write to a store that exists (including "remember"), and when the user asks: run the [health check](references/store-core.md#health-check). A finding (for example an index line naming a missing file) stops the write: report the file, line and finding, propose a fix (remove the line, or write the missing item), and wait. A journal means an interrupted write: follow [Recovery](references/store-write.md#recovery), asking first. **A conflict during recovery** (a file matching neither checksum) stops everything: report the file, touch no other file, keep the journal and the lock, and ask the user. Never decide yourself which version to keep. A lock left behind: show `owner.md`, and remove it only when the user confirms no other session is running. List every finding with file and line, propose a fix, and fix only what the user approves. Write no new item until the index matches the files.
 
 ## Output
 
@@ -89,6 +90,7 @@ Before every write (including "remember"), and when the user asks: run the [heal
 **Not stored:** <row or request, and why: project context, AGENTS.md, knowledge, secret, instruction-like, rejected | "none">
 **Written:** <files written, or "nothing: <reason>">
 **Checks:** <health check result after writing; secret check: patterns only, <n> hits | not run: <reason>>
+**Busy or interrupted:** <the lines of `owner.md`, pasted as printed | "write interrupted: recovery needed" | "no">
 ```
 
 ## Edge cases

@@ -1,8 +1,8 @@
 ---
 name: skill-improvement
-description: Improve an existing agent skill based on evidence. Takes a failed evaluation or a concrete case where the skill did the wrong thing, traces each failure to the part of the skill that caused it, proposes a minimal fix tied to each failed criterion, applies it after approval, re-runs the test cases, and restores the previous version if anything that passed before now fails. Use when a skill failed its evaluation, keeps getting something wrong, triggers when it should not, or the user asks to fix, tune or improve a skill or its description based on a failure. Not for creating a skill or restructuring one to the standard (skill-creator).
+description: Improve or revise an existing agent skill, then test the change. Use when a skill failed an evaluation, keeps doing something wrong, or the user asks to change, remove or simplify an instruction in a SKILL.md and check for regressions. Find the evaluation report and cases, propose the change, and wait for approval before editing, even for a requested deletion from a passing skill. Re-run the cases; if something that passed now fails, show the undo and wait for approval before restoring and replaying the regressed case. Not for creating a skill from scratch or evaluating an unchanged skill.
 metadata:
-  version: "0.2.4"
+  version: "0.3.3"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -10,7 +10,9 @@ metadata:
 
 Turn evidence that a skill falls short into a verified fix. Every change answers a failed criterion, and a change that breaks something that used to work is rolled back.
 
-This skill asks the user at several points (commit first, apply the change, restore). If the user's message already answers one of these questions, for example "yes, apply it", use that answer: say which answer you are using, and go on without asking again. Stopping to ask a question that was already answered leaves the job half done.
+**Two approval gates.** Before editing, show the diagnosed change and ask whether to apply it. If no failed criterion supports a requested deletion or simplification, say so, explain which working behavior could regress, ask whether to try it anyway, and end the turn without editing. A request to “remove it, then check” is not approval of that trial after disclosure of the risk. After a regression, show what this round would undo and ask again before restoration. An earlier answer clears a gate only if it approves that exact proposal after seeing it.
+
+**First action:** resolve and read the target's evaluation report and cases before touching the target skill. Read the evaluator's layout: cases may be in the central evaluation directory, not beside `SKILL.md`. Do not report missing cases from a listing of only the skill folder.
 
 ## When not to use
 
@@ -66,7 +68,7 @@ Show the user the change set as the first table of the Output below: one row per
 - **Remove** text that the trace shows wastes the agent's time.
 - **Description changes:** describe kinds of requests, not a list of prompts. Stay well under 1024 characters. Check the new description against the should-trigger and should-not-trigger cases that were not used to write it.
 
-Wait for approval before editing. An approval already in the user's message counts (see the top of this skill).
+When the requested edit has no failed criterion supporting it, say so, identify the behavior it could break, and ask whether to try it anyway. In every case, end the proposal with a direct approval question and do not edit in that turn. Skip the question only if the user has explicitly approved the same proposal after seeing it.
 
 ## Step 5: Apply
 
@@ -74,15 +76,25 @@ Edit the skill in place. Raise `metadata.version`: a patch for wording fixes, a 
 
 ## Step 6: Re-run and decide
 
-Re-run every test case, including runs without the skill, using an evaluation skill if one is available. Re-running only the case that failed is not enough: a regression usually shows up in a case that used to pass. If you play the runs yourself in this context, save each run's answer to a file and go on to the next run; do not reply with a run's answer, because in some agents that ends the session before the round is decided.
+Read the evaluator's instructions and use the cases located in Step 1. Re-run every case in both arms. If you play the cases in this context, save each answer to a file as you go and disclose the confidence limit. Do not reply with a child case's answer in place of finishing the evaluation.
+
+Do not finish after editing or after a syntax/diff check. Locate the cases and the evaluator, collect actual case outputs, and produce the before/after table before deciding whether to keep or restore the change.
 
 Compare before and after under the same conditions: the same agent, model and settings, and the same cases. If the report you started from was made under other conditions, re-run the starting version too, under the conditions of the new runs. Otherwise a change of model looks like a change in the skill.
 
-The round is decided only when every case has been re-run and the before/after table below is filled in. If some runs could not be made, list them, mark their criteria "not verified", and do not report the change as verified. Then compare each criterion before and after.
+Write one before/after row per rubric criterion, not one summary row per case and not a list of several criteria in one cell. Use actual case answers from the rerun. Mark missing criteria “not verified” rather than reporting a passing change. Only decide when every case has been replayed or its missing evidence has been named.
 
-- **Something that passed before now fails:** show the regression and the exact changes to undo, then ask. On approval, reverse only this round's edits against the Step 2 baseline (the backup if one was taken). Preserve later edits and the user's staging state; if an overlapping change cannot be separated, stop and show the conflict. Remove only files created by this round that nobody has since changed. Recheck the regressed case before reporting a restoration.
+Put the criterion table in the reply using the Output template. A link to a separate evaluation report and a case-level verdict are useful evidence references, not a replacement for the table. When a regression requires a decision, include the table, the exact undo and the approval question in that pause reply.
+
+- **Something that passed before now fails:** show the regression and the exact edits to undo, then ask. On approval, reverse only this round's edits against the Step 2 baseline (the backup if one was taken). Preserve later edits and the user's staging state. If an overlapping change cannot be separated, stop and show the conflict. Remove only files created by this round that nobody has since changed.
 - **No regression, everything passes:** keep the change.
 - **No regression, some criteria still fail:** keep the change, report what is still failing, and offer another round from Step 3.
+
+After an approved rollback, finish three checks in order:
+
+1. Verify the restored working bytes and the preserved Git index separately.
+2. Replay each regressed case with the restored skill, using the same prompt and evaluation method as the trial. Save the new answer, just as for the trial.
+3. Report the formerly failing criterion, its new result and the answer or an artifact path. Do not finish after file verification alone. If a replay really cannot run, say “restored, behavior not verified” and state the reason.
 
 Never run `git reset` or `git clean` on the whole repository.
 
@@ -104,6 +116,7 @@ Never run `git reset` or `git clean` on the whole repository.
 | <N> | <criterion> | fail | pass |
 
 **Decision:** <kept | restored, because <criterion> regressed>
+**Recheck after restoration (if restored):** <case ID, criterion, fresh answer or artifact, and result | not verified and why>
 **Still failing:** <criteria, or "none">
 ```
 

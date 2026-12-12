@@ -33,7 +33,9 @@ cat > evals/cases/meta/demo/cases.md <<'EOF2'
   > Third thing.
 EOF2
 git add -A && git -c user.name=t -c user.email=t@t commit -qm init
-echo "SESSION=1" > .evals/session.env
+printf 'skill_path=skills/demo\n' > .evals/session.env
+printf 'skill_path=skills/demo\n' > .evals/session-demo.env
+printf 'skill_path=skills/other\n' > .evals/session-other.env
 
 # Fakes: prepare-only makes a run folder; a run writes one agent message; a reply writes the next turn.
 cat > "$T/run-case.sh" <<'EOF2'
@@ -154,6 +156,24 @@ t "hook: runs before the model turn of the same job" 'awk "/^hook.*--case case-1
 t "hook: exit 3 (nothing to stage) is not a failure and the run goes on" '! grep -q "STAGE FAILED" "$B4"/logs/*.log && grep -q -- "^--run-dir .*--model" "$FAKE_LOG"'
 : > "$FAKE_LOG"; FAKE_HOOK_RC=2 b run "$B4" >/dev/null 2>&1; code=$?
 t "hook: any other exit stops the job before the model call and fails the batch" '[ $code -eq 1 ] && grep -q "STAGE FAILED (stage.sh exit 2)" "$B4/logs/case-1-with-r1.log" && ! grep -q -- "^--run-dir .*--model" "$FAKE_LOG"'
+
+# A named batch must never borrow the default session, even when it has cases with the same IDs.
+out="$(b "${INIT[@]}" --name both --both-arms --session-file .evals/session-demo.env)"; code=$?
+BN="$(sed -n 's/^batch: //p' <<<"$out")"
+t "both arms: a near miss gets one job and one plan row per arm" '[ $code -eq 0 ] && [ "$(wc -l < "$BN/jobs.txt")" = 6 ] && [ "$(wc -l < "$BN/plan.txt")" = 6 ] && grep -qx "case-2 without 1" "$BN/jobs.txt" && grep -q "case-2, without | run_dir: pending" "$BN/plan.txt"'
+if [ "$code" -eq 0 ]; then
+  mv .evals/session.env .evals/session.env.off
+  : > "$FAKE_LOG"
+  t "named session: run and reply work without the default session" 'b run "$BN" >/dev/null && b reply "$BN" case-2-without-r1 "$T/reply.txt" >/dev/null'
+  t "named session: prepare and resume use the selected file, and the near-miss control is staged" 'grep -q -- "--case case-2 --branch without .*--session-file $R/.evals/session-demo.env" "$FAKE_LOG" && grep -q "^hook .*--case case-2 --branch without " "$FAKE_LOG" && grep -q -- "--resume .*--session-file $R/.evals/session-demo.env" "$FAKE_LOG"'
+  mv .evals/session.env.off .evals/session.env
+  mv .evals/session-demo.env .evals/session-demo.env.off
+  t "named session: a missing file never falls back to the default" '[ "$(rc b run "$BN")" = 2 ] && [ "$(rc b reply "$BN" case-2-without-r1 "$T/reply.txt")" = 2 ]'
+  mv .evals/session-demo.env.off .evals/session-demo.env
+fi
+out="$(b "${INIT[@]}" --name wrong-session --session-file "$R/.evals/session-other.env")"; code=$?
+BW="$(sed -n 's/^batch: //p' <<<"$out")"
+t "named session: another skill's session is refused before creating a run" '[ $code -eq 0 ] && [ "$(rc b run "$BW")" = 2 ] && [ ! -s "$BW/rundirs.tsv" ]'
 rm -f evals/cases/meta/demo/stage.sh
 
 echo "batch.sh tests: $pass passed, $fail failed"

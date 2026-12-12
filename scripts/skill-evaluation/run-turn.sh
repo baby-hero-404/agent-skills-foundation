@@ -126,9 +126,15 @@ args=(--profile openai_codex --workspace "$workspace" --prompt-file "$out/prompt
 
 TMPDIR="$run_tmp" AICLI_TOOLS_ROOT="$tools_root" "$aicli_run" "${args[@]}" -- "${codex_args[@]}" &
 child=$!
-trap 'kill -TERM "$child" 2>/dev/null' INT TERM
+interrupted=0
+trap 'interrupted=1; trap "" INT TERM; kill -TERM "$child" 2>/dev/null || true' INT TERM
 wait "$child"; rc=$?
-if kill -0 "$child" 2>/dev/null; then wait "$child"; rc=$?; fi
+# Only a trapped signal can interrupt wait. PID existence does not establish child ownership.
+if [ "$interrupted" -eq 1 ] && [ "$rc" -gt 128 ]; then
+  wait "$child" 2>/dev/null
+  child_rc=$?
+  [ "$child_rc" -eq 127 ] || rc=$child_rc
+fi
 trap - INT TERM
 
 # manifest.json and events.jsonl. The status is a mechanical first reading of the run; the guide's

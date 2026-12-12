@@ -14,6 +14,8 @@ usage() {
   cat <<'EOF2'
 batch.sh init --skill-path PATH --model M --effort L [options]   plan a batch: folder, batch.env, plan.txt, jobs.txt
   --repeats N          runs of each with-skill arm (default 1); the without arm always runs once
+  --both-arms          also run the without-skill arm for should-not-trigger cases
+  --session-file F     use this session from session-start.sh for all jobs and replies (default: see lib.sh)
   --stage IDS          cases that stage-case.sh prepares, comma or space separated (stage-case.sh --list prints them)
   --agent-line TEXT    the Agent line of the evaluator under test; needed when --stage includes case-7
   --timeout D          per turn (default 90m)    --idle-timeout D   (default 20m)    --parallel N   (default 3)
@@ -32,23 +34,34 @@ ident() { [[ "${1:-}" =~ ^[A-Za-z0-9._:-]+$ ]]; }   # a value that is safe to wr
 batch_dir() { [ -f "${1:-}/batch.env" ] && [ -f "$1/jobs.txt" ] || die "not a batch folder: ${1:-}"; (cd "$1" && pwd); }
 load() { # source batch.env of a batch folder
   B="$(batch_dir "${1:-}")" || exit 2
+  SESSION_FILE="$EVAL_SESSION_FILE"
   . "$B/batch.env"
   cd "$REPO" || die "the repository of this batch is gone: $REPO"
 }
-need_session() { [ -f "$EVAL_SESSION_FILE" ] || die "no session: run session-start.sh first"; }
+need_session() {
+  [ -f "$SESSION_FILE" ] || die "no session: run session-start.sh first ($SESSION_FILE)"
+  local session_skill
+  session_skill="$(kv_get skill_path "$SESSION_FILE")"
+  [ "$session_skill" = "$SKILL" ] || die "session $SESSION_FILE is for ${session_skill:-no skill}, not $SKILL"
+}
 
 cmd_init() {
   local skill_path="" model="" effort="" repeats=1 stage="" agent_line="" timeout=90m idle=20m parallel=3 name=""
+  local session_file="$EVAL_SESSION_FILE" both_arms=0
   while [ $# -gt 0 ]; do
+    if [ "$1" = --both-arms ]; then both_arms=1; shift; continue; fi
     [ $# -ge 2 ] || die_usage
     case "$1" in
       --skill-path) skill_path="${2%/}" ;; --model) model="$2" ;; --effort) effort="$2" ;; --repeats) repeats="$2" ;;
       --stage) stage="${2//,/ }" ;; --agent-line) agent_line="$2" ;; --timeout) timeout="$2" ;;
-      --idle-timeout) idle="$2" ;; --parallel) parallel="$2" ;; --name) name="$2" ;; *) die_usage ;;
+      --idle-timeout) idle="$2" ;; --parallel) parallel="$2" ;; --name) name="$2" ;;
+      --session-file) session_file="$2" ;; *) die_usage ;;
     esac
     shift 2
   done
   [ -n "$skill_path" ] && [ -n "$model" ] && [ -n "$effort" ] || die_usage
+  require_session_file_location "$session_file"
+  [[ "$session_file" = /* ]] || session_file="$PWD/${session_file#./}"
   ident "$model" && ident "$effort" && ident "$timeout" && ident "$idle" || die "model, effort and timeouts may only hold letters, digits and . _ : -"
   [[ "$repeats" =~ ^[1-9][0-9]?$ ]] && [[ "$parallel" =~ ^[1-9][0-9]?$ ]] || die "--repeats and --parallel must be a number from 1 to 99"
   [ -z "$name" ] || ident "$name" || die "--name may only hold letters, digits and . _ : -"
@@ -81,7 +94,7 @@ cmd_init() {
       n=$((n+1)); echo "$id with $r" >> "$B/jobs.txt"
       printf '%02d. %s, with, repeat %s | run_dir: pending | questions: pending\n' "$n" "$id" "$r" >> "$B/plan.txt"
     done
-    if [ "$kind" = trigger ]; then
+    if [ "$kind" = trigger ] || [ "$both_arms" -eq 1 ]; then
       n=$((n+1)); echo "$id without 1" >> "$B/jobs.txt"
       printf '%02d. %s, without | run_dir: pending | questions: pending\n' "$n" "$id" >> "$B/plan.txt"
     fi
@@ -90,6 +103,7 @@ cmd_init() {
     echo "# Settings of this batch. Written by batch.sh init; edit here only."
     printf 'REPO=%q\nSKILL=%q\nMODEL=%q\nEFFORT=%q\nTIMEOUT=%q\nIDLE_TIMEOUT=%q\nPARALLEL=%q\nSTAGE=%q\nAGENT_LINE=%q\nCASES_DIR=%q\n' \
       "$PWD" "$skill_path" "$model" "$effort" "$timeout" "$idle" "$parallel" "$stage" "$agent_line" "$PWD/$cases_dir"
+    printf 'SESSION_FILE=%q\n' "$session_file"
   } > "$B/batch.env"
   echo "batch: $B"; echo "jobs: $n ($(wc -l < "$B/jobs.txt" | tr -d ' ') lines in $B/jobs.txt)"; echo "skill: $skill_path"
 }
@@ -100,7 +114,7 @@ cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
   exec >"$log" 2>&1
   echo "job=$job start=$(date -Is) model=$MODEL effort=$EFFORT"
   local limits=(--timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT")
-  prep="$(bash "$RUN_CASE" --skill-path "$SKILL" --case "$case_id" --branch "$branch" --prepare-only)" || { echo "PREPARE FAILED"; exit 2; }
+  prep="$(bash "$RUN_CASE" --skill-path "$SKILL" --case "$case_id" --branch "$branch" --prepare-only --session-file "$SESSION_FILE")" || { echo "PREPARE FAILED"; exit 2; }
   rd="$(printf '%s\n' "$prep" | sed -n 's/^run_dir=//p' | head -n1)"
   [ -n "$rd" ] || { echo "PREPARE FAILED: no run_dir"; exit 2; }
   printf '%s\t%s\n' "$job" "$rd" >> "$B/rundirs.tsv"
@@ -114,7 +128,7 @@ cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
       [ "$case_id" = case-7 ] && extra=(--agent-line "$AGENT_LINE")
       bash "$STAGE_CASE" --skill-path "$SKILL" --run-dir "$rd" --case "$case_id" ${extra[@]+"${extra[@]}"} || { echo "STAGE FAILED"; exit 2; } ;;
   esac
-  bash "$RUN_CASE" --run-dir "$rd" --model "$MODEL" --effort "$EFFORT" "${limits[@]}"
+  bash "$RUN_CASE" --run-dir "$rd" --model "$MODEL" --effort "$EFFORT" "${limits[@]}" --session-file "$SESSION_FILE"
 }
 
 cmd_run() {
@@ -138,7 +152,7 @@ cmd_reply() {
   [ -f "$rf" ] && rf="$(cd "$(dirname "$rf")" && pwd)/$(basename "$rf")" || rf="$B/$rf"
   rd="$(awk -F'\t' -v j="$job" '$1==j{print $2}' "$B/rundirs.tsv" | tail -n1)"
   [ -n "$rd" ] || die "no run folder recorded for $job"
-  bash "$RUN_CASE" --run-dir "$rd" --resume --reply-file "$rf" --model "$MODEL" --effort "$EFFORT" --timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT" 2>&1 | tee -a "$B/logs/$job.log"
+  bash "$RUN_CASE" --run-dir "$rd" --resume --reply-file "$rf" --model "$MODEL" --effort "$EFFORT" --timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT" --session-file "$SESSION_FILE" 2>&1 | tee -a "$B/logs/$job.log"
 }
 
 cmd_status() {

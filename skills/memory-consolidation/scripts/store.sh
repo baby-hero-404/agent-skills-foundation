@@ -357,6 +357,7 @@ journal_check() {
       [ "$f" = INDEX.md ] && index_written=1
     fi
     [ -n "$(journal_before "$j" "$n")" ] || { echo "entry $n has no Before line"; ok=1; }
+    [ "$op" = write ] && [ -z "$(journal_block "$j" "$n")" ] && { echo "entry $n has no content block: fence the new content with four or more ~ (~~~~markdown ... ~~~~)"; ok=1; }
     [ "$op" = delete ] && [ "$f" = INDEX.md ] && { echo "entry $n deletes INDEX.md"; ok=1; }
   done <<EOF
 $e

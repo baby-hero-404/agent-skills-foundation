@@ -119,6 +119,8 @@ new_repo 3; journal "$T/j3"; sed -i -e '/^## 3\./,/^## 4\./{/^## 4\./!d}' -e 's/
 run apply "$M" "$T/j3"; ok "$([ $rc = 64 ] && has 'no entry writing INDEX.md' && [ ! -e "$M/.lock" ]; echo $?)" "apply refuses a journal without INDEX.md"
 journal "$T/j3b"; sed -i 's/^## 1\. write `c.md`/## 1. write `..\/x.md`/' "$T/j3b"
 run apply "$M" "$T/j3b"; ok "$([ $rc = 64 ] && has 'unsafe file name in entry 1' && [ ! -e "$M/.lock" ]; echo $?)" "apply refuses an unsafe file name"
+journal "$T/j3d"; sed -i 's/^~~~~markdown$/~~~markdown/; s/^~~~~$/~~~/' "$T/j3d"; cp -a "$M" "$T/before3d"
+run apply "$M" "$T/j3d"; ok "$([ $rc = 64 ] && has 'entry 1 has no content block' && [ ! -e "$M/.lock" ] && diff -r "$M" "$T/before3d" >/dev/null; echo $?)" "apply refuses a content fence of three tildes and writes nothing"
 journal "$T/j3c"; touch "$M/.write-journal.md"
 run apply "$M" "$T/j3c"; ok "$([ $rc = 3 ] && has 'interrupted write' && [ ! -e "$M/.lock" ] && [ ! -e "$M/c.md" ]; echo $?)" "apply: a journal left behind means recovery first"
 rm "$M/.write-journal.md"

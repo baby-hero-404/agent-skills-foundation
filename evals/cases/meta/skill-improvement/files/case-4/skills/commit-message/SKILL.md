@@ -14,7 +14,7 @@ Write one commit message for the change the user describes.
 1. Pick the type: `feat`, `fix`, `docs`, `refactor`, `test` or `chore`.
 2. Pick the scope: the module or area the change touches, in lowercase.
 3. Write the subject as `<type>(<scope>): <summary>`, in the imperative mood, at most 72 characters, with no period at the end.
-4. If the change breaks compatibility, put `!` after the scope and add a `BREAKING CHANGE: <what breaks>` footer.
+4. If the change breaks compatibility, put `!` after the scope and add a `BREAKING CHANGE: <what breaks>` footer. For an interface rename, append a separate `Migration: <old interface> -> <new interface>` line so users can copy the exact replacement.
 
 ## Output
 

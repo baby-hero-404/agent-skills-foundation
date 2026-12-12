@@ -99,6 +99,16 @@ t "output directory is private" '[ "$(stat -c %a "$T/out-ok")" = 700 ] && [ "$(s
 t "the login value is nowhere in the outputs" '! grep -rq "$MARKER" "$T/out-ok" "$T/err-ok"'
 t "the workspace is not modified" '[ -z "$(git -C "$T/ws" status --porcelain)" ]'
 
+# A live PID isn't proof that it is still a waitable child. Reproduce that disagreement without PID reuse.
+(
+  kill() { if [ "$1" = -0 ]; then return 0; fi; builtin kill "$@"; }
+  wait() { if [ "${waited:-0}" = 1 ]; then return 127; fi; waited=1; builtin wait "$@"; }
+  export -f kill wait
+  run ok >/dev/null
+)
+rc=$?
+t "a completed turn preserves exit 0 even if its PID still appears live" '[ $rc -eq 0 ] && [ "$(jget "$T/out-ok/manifest.json" "d[\"aicli_run_exit\"]")" = 0 ]'
+
 # resume
 SESS="$T/sess"
 run ok --session-dir "$SESS" >/dev/null

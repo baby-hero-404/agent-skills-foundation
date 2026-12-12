@@ -2,7 +2,7 @@
 name: skill-audit
 description: Audit a library of agent skills for overlap, contradictions and staleness. Finds skills that would compete for the same requests, instructions that contradict each other, duplicate names, broken links, missing or outdated evaluations, and skills whose published source has moved on, each with evidence and a recommendation. Read-only, so it never edits, merges or deletes a skill. Use when the user wants to review, clean up or check their skills, asks which skills overlap, conflict or are out of date, or has many skills and wants to know which to keep.
 metadata:
-  version: "0.1.9"
+  version: "0.2.1"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -23,7 +23,7 @@ Keep a skill library small and trustworthy: every skill does one job, no two ski
 List the skills in scope: the folder the user names, or every skill folder in the repository. For each skill, record:
 
 - `name`, `description`, `metadata.version`, `metadata.origin`, and its path (deriving `<namespace>` from its folder: `meta` for `skills/<name>`, `<pack>` for `packs/<pack>/<name>`, or the extension/example folder name);
-- whether `<cases dir>/cases.md` exists (`<cases dir>` and `<reports dir>` are the `cases dir:` and `reports dir:` lines printed by `scripts/isolate.sh paths <skill-path>` of `skill-evaluator`; that script is the only place that defines them. If it is not available, ask the user where cases and reports are kept);
+- whether `<cases dir>/cases.md` exists. When available, take `cases dir:` and `reports dir:` from `scripts/isolate.sh paths <skill-path>` of `skill-evaluator`. Without that resolver, inventory case files and Markdown reports throughout the repository, including tracked files (for example with `git ls-files`). Match them to the skill by their path and report header. Do not limit this search to the skills folder or to a fixed depth. Ask for the location only if the inventory cannot establish it.
 - the date of its last change (`git log -1 --format=%cs -- <skill-path>`, or "not committed");
 - the date of its latest evaluation report (`<reports dir>/<YYYY-MM-DD>.md`, sometimes with a label after the date, such as `<YYYY-MM-DD>-rerun.md`), or "none";
 - the `metadata.version` that report evaluated, if it records one.
@@ -41,7 +41,7 @@ Shared keywords alone are only a hint. Agents choose a skill by what its descrip
 For each overlapping pair, and each pair that covers the same kind of task, read both bodies. A contradiction is two instructions that cannot both be followed in the same situation. The same situation means one request that both skills would handle: an overlap from Step 2, or a task that both descriptions name.
 
 - For an overlapping pair, the overlap prompt is that situation. Check every instruction about the same part of the output (its order, grouping, format or length): two rules that cannot both hold for that prompt, such as "list findings by severity" and "list findings in file order", are a contradiction.
-- Quote both lines verbatim, each with its file path and line number. A paraphrase hides whether the conflict is real.
+- Give the contradiction its own finding even when the pair also overlaps. Put the two exact rule lines, each with its file path and line number, in that finding's Evidence cell. Quoting the trigger prompt or paraphrasing the bodies does not establish the contradictory wording.
 - Different wording for the same advice is not a contradiction.
 - Two skills that produce different outputs for different requests do not contradict each other. Do not invent a request that asks for both outputs at once in order to create a conflict.
 
@@ -58,7 +58,7 @@ Report only signals you can check:
 | Description or body over the size budget (skill-standard A3) | Run `bash scripts/size.sh <skills folder>` (path inside this skill). Exit 0: all within budget. Exit 1: report each row whose status starts with `over` or `unreadable`, with its numbers. The total line is what every session keeps in context. If the script is missing or exits 64, report that and skip this signal; do not count by hand |
 | The published source has newer commits | See below |
 
-For a skill whose `metadata.origin` names a repository and commit, run `git ls-remote <repository-url> HEAD` and compare. If the commits differ, give the comparison link `https://github.com/<owner>/<repo>/compare/<old>...<new>` for GitHub sources. This shows that the repository moved, not that this skill's folder changed; say so.
+For a skill whose `metadata.origin` names a repository and commit, run `git ls-remote <repository-url> HEAD` over HTTPS. Equal commits mean the pin matches HEAD. Different commits show only that the refs differ; check their relationship before calling HEAD newer. On GitHub, use the public comparison endpoint `https://api.github.com/repos/<owner>/<repo>/compare/<old>...<new>` and include the corresponding `https://github.com/<owner>/<repo>/compare/<old>...<new>` link in the report. An `ahead` result with a positive `ahead_by` count means the source has newer commits. Report a behind or diverged result as such. If the relationship cannot be checked, say it was not verified. Repository history alone never proves the skill folder changed.
 
 Without network access, skip this signal and say that upstream was not checked.
 

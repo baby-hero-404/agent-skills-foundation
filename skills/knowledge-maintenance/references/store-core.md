@@ -151,7 +151,7 @@ For every row, before any write (S9). A row that fails is not written; say why.
 Every skill reads this way, including read-only skills: the read lock that `snapshot` takes and releases is part of reading, not a write.
 
 1. Find the store (project: `store.sh find`; personal: `store.sh personal-ok`).
-2. `store.sh snapshot <store> <skill> <new folder outside the repository>` (add `--project` for a project store). It takes the read lock, checks for `.write-journal.md`, copies `INDEX.md` and the item files, releases the lock, and prints the index and the health check. Work on the copies only.
+2. `store.sh snapshot <store> <skill> <"$(mktemp -d)/store">` (add `--project` for a project store). It takes the read lock, checks for `.write-journal.md`, copies `INDEX.md` and the item files, releases the lock, and prints the index and the health check. Work on the copies only.
    - Exit 2 (busy): show the `owner.md` it printed, say a write is in progress, and do not use the store: no item from it in the answer.
    - Exit 3 (interrupted write): do not use the store (no item from it in the answer), and say a write was interrupted and needs recovery by the writing skill. Never complete or delete the journal yourself unless you are the writing skill running its recovery.
    - A line "reading without the lock": say that a concurrent write could not be excluded.

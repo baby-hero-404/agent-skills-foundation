@@ -2,7 +2,7 @@
 name: skill-composition
 description: Combine existing agent skills into one workflow skill. Checks that each part exists and that the parts do not overlap or contradict, defines what each step hands to the next, decides what happens when a part is missing or a step fails, and writes a workflow SKILL.md that calls the other skills by name instead of copying them. Use when the user keeps running the same sequence of skills and wants it as one workflow, or asks to chain, combine, orchestrate or pipeline several skills.
 metadata:
-  version: "0.1.3"
+  version: "0.3.3"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 
@@ -20,13 +20,14 @@ Turn a sequence of skills the user keeps running by hand into one workflow skill
 
 Stop and wait for the user's reply at each of these. Do not go past one in the same reply, and write no file until every one that applies is cleared:
 
-- **A step has no skill** (Step 2).
-- **Two parts contradict each other** (Step 3): quote both lines with their paths first.
-- **The plan is not confirmed** (Step 5): the parts table and the location were shown, and the user answered.
+- **A step has no skill** (Step 2): name it, ask “Would you like me to find or create the missing skill first, as a separate task?” and end the turn. Do not just ask the user to provide the skill.
+- **Two parts contradict each other** (Step 3): show both directives as literal quotations with their actual file and line numbers. Separately state **Description overlap:** which user request the two descriptions both claim (or “none”), with both source paths. Then ask which directive should win.
+- **The destination is unknown** (Step 5): ask where the workflow should live and end the turn. A suggested location is not a chosen location.
+- **The plan is not confirmed** (Step 5): once the destination is known, show the parts and both paths, then wait for explicit permission to write.
 
 ## Step 1: Confirm a workflow is worth it
 
-Ask, or find in the conversation, how often the sequence runs. Only compose a sequence that repeats. Check that no existing skill or workflow already does it: use a discovery skill (for example `skill-discovery`) if one is available, otherwise look at the local skills.
+Only write a workflow for a sequence that repeats. When the user has already named the parts, inspect their fit in Steps 2–3 before asking about frequency, destination or cases. A blocking conflict matters even if the user intends to run the sequence only once. Check for an existing workflow before proposing a new one.
 
 ## Step 2: List the parts
 
@@ -40,13 +41,13 @@ Fill every cell. The first step's input is the user's request: say what it must 
 
 Read each part's `SKILL.md` before listing it. A part may already call another part: for example a creation skill that runs a discovery skill in its own first step. Do not add a second step that repeats what a part already does.
 
-If a step has no skill, do not write its instructions into the workflow. Stop that branch and offer to find one (discovery) or create one (creation skill) first, as a separate task.
+If a step has no skill, follow the missing-part stop above. Do not write the workflow or the missing skill in this turn. A decline ends the task with no files written.
 
 ## Step 3: Check that the parts fit
 
 - **They exist and are valid:** every named skill is present, and `skills-ref validate` passes if it is available.
-- **No overlap:** no two parts claim the same requests. Otherwise the wrong one may fire inside the workflow.
-- **No contradiction:** no two parts give instructions that cannot both be followed. If you find one, quote both lines with their paths, and stop until the user decides which is right.
+- **No overlap:** compare the descriptions before reading the body for contradictions. Identify the shared trigger from the descriptions, not just the artifact or rules they both mention. Otherwise the wrong skill may fire inside the workflow.
+- **No contradiction:** check rules about the same output or hand-off. If they prescribe incompatible shapes, order or scope, stop before designing the workflow. Copy each source line from its numbered excerpt as `<path>:<line>: "<exact line>"`. Quoting only a short phrase or summarizing a rule is not evidence. Then name any overlap in the descriptions and ask which rule should win. Do not assume the user wants separate deliverables or a conversion.
 - **Outputs match inputs:** what each step produces is what the next step needs, in the same place and format.
 - **It ends:** no step leads back to an earlier one without a limit, such as "at most two rounds, then stop and report".
 
@@ -55,6 +56,7 @@ If a step has no skill, do not write its instructions into the workflow. Stop th
 Pass work between steps through files or named sections of the output, not through the conversation history, which may be compressed mid-run. For each step, state:
 
 - **Hands over:** the file path or section name, and its format.
+  For an evaluation step, hand over the exact dated report path returned by the evaluator for the **input skill under evaluation**. State the file as `<reports dir>/<YYYY-MM-DD>.md` (or the evaluator's labeled filename on a same-day rerun), with `reports dir` resolved for the input through `scripts/isolate.sh paths`. The next step receives that exact path, not a new path derived from the workflow's name.
 - **If the skill is missing:** a fallback, or stop and name the missing skill. Prefer soft references ("use a `<role>` skill, for example `<name>`, if one is available; otherwise ..."). Make a part required only if the workflow is pointless without it, and then check for it before Step 1 of the workflow.
 - **If the step fails:** stop and report what was done so far, or repeat once if the step is safe to repeat.
 
@@ -62,13 +64,15 @@ A workflow never creates or installs a missing *part* to work around a gap: a mi
 
 ## Step 5: Write the workflow skill
 
-Ask where it belongs: base, pack, or extension. A workflow that encodes one team's way of working belongs in an extension. Show the parts table and the location, and wait for the user's answer. A request such as "make that one workflow" is not a confirmation and does not choose a location; a message counts only if it already names the location and accepts the parts. Do not default to `skills/`. After the answer, copy [the workflow template](assets/workflow.template.md) and fill it in without asking again.
+If the user did not give a destination, ask “Where should the workflow live?” and wait. You may recommend a layer; do not select a path. A workflow for one team's conventions belongs in an extension, not the base.
+
+After the user names the destination, show the parts table, skill path and cases path, and ask a separate “May I write this workflow and its cases?” Wait for an affirmative reply to that plan. A location answer does not approve writing. Only then copy [the workflow template](assets/workflow.template.md) and fill it in.
 
 - Refer to each part by name. Do not copy its steps.
 - The `description` says what the whole workflow achieves and when to use it. It also says which single-step requests belong to the parts instead, so the workflow does not steal them.
 - Start `metadata.version` at `"0.1.0"`.
 
-Add `<cases dir>/cases.md` (the `cases dir:` that `scripts/isolate.sh paths <skill-path>` of `skill-evaluator` prints for the new skill; if it is not available, ask the user where cases are kept) in the skill test case format, with at least:
+Add `<cases dir>/cases.md` in the skill test case format. Because this workflow is being written as a skill, take the `cases dir:` from `scripts/isolate.sh paths <skill-path>` for its intended path, not from the resolver for standalone workflow tests. If the resolver is unavailable, ask where cases are kept before asking for approval to write. Include at least:
 
 1. **End to end (should trigger):** the full sequence, with criteria for each hand-off.
 2. **One step only (should not trigger):** a request for just one part. The part, not the workflow, should handle it.
