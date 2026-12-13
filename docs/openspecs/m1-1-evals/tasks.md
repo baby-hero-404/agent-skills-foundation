@@ -25,7 +25,7 @@ Ký hiệu **[người duy trì]**: việc chỉ người duy trì làm. `(từ 
 
 - [x] Liệt kê lượt cần chạy cho `skill-evaluator` (phiên bản hiện tại, full). **[người duy trì]** chạy. (42 lượt hợp lệ, 3 lần lặp cho nhánh with-skill; đã chạy xong 2026-12-10.)
 - [x] `skill-evaluator` 0.11.0 (commit `def7e62`; bản người duy trì sửa: `verdict.sh`) được người duy trì duyệt làm công cụ chấm, coi là đạt Phase 2 (2026-12-11), dù verdict của báo cáo là FAIL: [2026-12-11-v0.11.0](../../../evals/reports/meta/skill-evaluator/2026-12-11-v0.11.0.md), verdict FAIL, confidence limited, 29/32 lượt with-skill đạt (bằng 0.10.2; khác lỗi: case 1 r1, 7 r3, 9 r3); không còn verdict sai trong báo cáo con.
-- [ ] `skill-evaluator` 0.11.1 (chưa commit): sửa `compare.sh` theo Next steps của báo cáo 0.11.0. Ô ghi tỉ lệ lượt lặp (`fail (2/3 runs)`) hoặc không có số tiêu chí không được tính vào lợi ích, và được liệt kê ở cột «Excluded»; mỗi nhánh dùng mẫu số riêng. SKILL.md và mẫu báo cáo ghi tỉ lệ lượt lặp dạng `<n>/<runs> runs`. Có 5 test mới. Chưa chạy eval cho 0.11.1. Chờ duyệt, gồm cả việc có cần chạy lại không.
+- [x] (Thay bằng dòng 0.12.4 bên dưới: 0.11.1 không còn là bản dùng làm công cụ chấm.) `skill-evaluator` 0.11.1 (chưa commit): sửa `compare.sh` theo Next steps của báo cáo 0.11.0. Ô ghi tỉ lệ lượt lặp (`fail (2/3 runs)`) hoặc không có số tiêu chí không được tính vào lợi ích, và được liệt kê ở cột «Excluded»; mỗi nhánh dùng mẫu số riêng. SKILL.md và mẫu báo cáo ghi tỉ lệ lượt lặp dạng `<n>/<runs> runs`. Có 5 test mới. Chưa chạy eval cho 0.11.1. Chờ duyệt, gồm cả việc có cần chạy lại không.
 - [x] `skill-evaluator` 0.12.4 (chưa commit; thêm vào `scripts/isolate.sh` các lệnh `plan-check`, `exec`, `quick-baseline`, `cases`, `plan`, `quick-plan`, `report-check`) được người duy trì chọn làm công cụ chấm (2026-12-13), dù verdict của báo cáo là FAIL: [2026-12-13](../../../evals/reports/meta/skill-evaluator/2026-12-13.md), 28/32 lượt with-skill đạt (case 7 r2, r3, case 9 r3, case 11 r2 trượt), confidence limited. Bản 0.11.1–0.11.3 ([2026-12-12](../../../evals/reports/meta/skill-evaluator/2026-12-12.md)) và 0.12.5 đã thay hoặc rút lại. Người duy trì cũng chọn: lần thử hỏng vì sandbox của agent lồng không khởi động được, rồi chạy lại ở bản sao mới, không tính là một lượt.
 - [x] (Thay bằng dòng trên: người duy trì chọn 0.11.0.) Đề xuất chốt `skill-evaluator` 0.10.2 làm công cụ chấm cho Phase 3–4 (verdict của 0.10.2 vẫn FAIL, confidence limited, quick mode chưa ổn định ở ca 6 và 11; 0.10.3 chạy kém hơn, 24/32, nên đã khôi phục: [2026-12-11](../../../evals/reports/meta/skill-evaluator/2026-12-11.md)). Mỗi nhánh 1 lượt cho Phase 3–4; script: `scripts/skill-evaluation/batch.sh`, guide §A.3.
 - [x] (Lịch sử, đã thay bằng 0.11.0.) Chạy lại sau sửa 0.10.2: [2026-12-10-rerun](../../../evals/reports/meta/skill-evaluator/2026-12-10-rerun.md), verdict FAIL, confidence limited, 29/32 lượt with-skill đạt (trước: 22/32); còn 3 lượt lỗi (case 6 r2, case 11 r1 và r2), xem Next steps của báo cáo. Báo cáo trước: [2026-12-10](../../../evals/reports/meta/skill-evaluator/2026-12-10.md), 0.10.1, verdict FAIL, confidence limited (22/32 lượt with-skill đạt; 10 lượt lỗi). Còn lại: sửa qua `skill-improvement` (Phase 5), chạy lại; xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau. Viết báo cáo; sửa nếu FAIL qua `skill-improvement` (Phase 5); xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau.
@@ -34,25 +34,25 @@ Ký hiệu **[người duy trì]**: việc chỉ người duy trì làm. `(từ 
 
 Mỗi dòng xong khi skill có báo cáo PASS cho phiên bản cuối. Ghi chú: 3 skill đã có báo cáo cũ (`skill-creator`, `memory-management`, `knowledge-extraction`), cần xác minh phiên bản và verdict; báo cáo cũ không làm baseline quick (D7).
 
-- [ ] `skill-creator`
-- [ ] `skill-discovery`
-- [ ] `skill-improvement`
-- [ ] `skill-audit`
-- [ ] `skill-composition`
-- [ ] `project-bootstrap`
-- [ ] `project-analysis`
-- [ ] `rule-discovery`
-- [ ] `rule-audit`
-- [ ] `architecture-review`
-- [ ] `context-audit`
-- [ ] `project-sync`
-- [ ] `memory-management`
-- [ ] `knowledge-extraction`
-- [ ] `knowledge-management`
-- [ ] `knowledge-validation`
-- [ ] `session-reflection`
-- [ ] `memory-consolidation`
-- [ ] `knowledge-maintenance`
+- [x] `skill-creator`: 0.4.5 PASS, [2026-12-12-v0.4.5-full.md](../../../evals/reports/meta/skill-creator/2026-12-12-v0.4.5-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `skill-discovery`: 0.4.2 PASS (bản 0.4.0), [2026-12-11-phase3-v0.4.0.md](../../../evals/reports/meta/skill-discovery/2026-12-11-phase3-v0.4.0.md); [2026-12-12-v0.4.2-regression.md](../../../evals/reports/meta/skill-discovery/2026-12-12-v0.4.2-regression.md) (regression, chỉ nhánh có skill) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `skill-improvement`: 0.4.3 PASS, [2026-12-12-v0.4.3-full.md](../../../evals/reports/meta/skill-improvement/2026-12-12-v0.4.3-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `skill-audit`: 0.2.1 PASS, [2026-12-11-phase3-v0.2.1.md](../../../evals/reports/meta/skill-audit/2026-12-11-phase3-v0.2.1.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `skill-composition`: 0.3.8 PASS, [2026-12-12-v0.3.8-full.md](../../../evals/reports/meta/skill-composition/2026-12-12-v0.3.8-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `project-bootstrap`: 0.3.5 PASS, [2026-12-12.md](../../../evals/reports/meta/project-bootstrap/2026-12-12.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `project-analysis`: 0.4.3 PASS, [2026-12-11-phase3-v0.4.3.md](../../../evals/reports/meta/project-analysis/2026-12-11-phase3-v0.4.3.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `rule-discovery`: 0.4.5 PASS, [2026-12-11-phase3-v0.4.5.md](../../../evals/reports/meta/rule-discovery/2026-12-11-phase3-v0.4.5.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `rule-audit`: 0.4.8 PASS, [2026-12-11-phase3-v0.4.8.md](../../../evals/reports/meta/rule-audit/2026-12-11-phase3-v0.4.8.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `architecture-review`: 0.3.4 PASS (bản 0.3.3), [2026-12-11-phase3-v0.3.3.md](../../../evals/reports/meta/architecture-review/2026-12-11-phase3-v0.3.3.md); [2026-12-12-v0.3.4-regression.md](../../../evals/reports/meta/architecture-review/2026-12-12-v0.3.4-regression.md) (regression, chỉ nhánh có skill) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `context-audit`: 0.4.2 PASS, [2026-12-12.md](../../../evals/reports/meta/context-audit/2026-12-12.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `project-sync`: 0.3.8 PASS, [2026-12-12.md](../../../evals/reports/meta/project-sync/2026-12-12.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `memory-management`: 0.1.8 PASS, [2026-12-12.md](../../../evals/reports/meta/memory-management/2026-12-12.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `knowledge-extraction`: 0.0.7 PASS, [2026-12-11-v0.0.7.md](../../../evals/reports/meta/knowledge-extraction/2026-12-11-v0.0.7.md); [three-repeats](../../../evals/reports/meta/knowledge-extraction/2026-12-12-v0.0.7-three-repeats.md): ca 2 và 8, 6/6 lượt đạt (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `knowledge-management`: 0.1.8 PASS, [2026-12-11-phase3-v0.1.8.md](../../../evals/reports/meta/knowledge-management/2026-12-11-phase3-v0.1.8.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `knowledge-validation`: 0.1.7 PASS, [2026-12-11-phase3-scratch-fixed.md](../../../evals/reports/meta/knowledge-validation/2026-12-11-phase3-scratch-fixed.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `session-reflection`: 0.1.8 PASS, [2026-12-12-v0.1.8-full.md](../../../evals/reports/meta/session-reflection/2026-12-12-v0.1.8-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `memory-consolidation`: 0.1.7 PASS, [2026-12-12-v0.1.7-full.md](../../../evals/reports/meta/memory-consolidation/2026-12-12-v0.1.7-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `knowledge-maintenance`: 0.1.13 PASS (bản 0.1.12), [2026-12-11-phase3-v0.1.12.md](../../../evals/reports/meta/knowledge-maintenance/2026-12-11-phase3-v0.1.12.md); [2026-12-12-v0.1.13-regression.md](../../../evals/reports/meta/knowledge-maintenance/2026-12-12-v0.1.13-regression.md) (regression, chỉ nhánh có skill) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
 
 ## Phase 4: 17 skill của hai pack
 
@@ -142,4 +142,4 @@ Mỗi dòng: skill, bước phát hiện, ca tái hiện, trạng thái. Chỉ s
 
 | Skill | Phát hiện ở | Ca tái hiện | Trạng thái |
 | --- | --- | --- | --- |
-| | | | |
+| `project-foundation` (skill mới, viết từ vướng mắc P1 của M1.3) | M1.3, lần đánh giá đầu (2026-12-13) | 0.1.0 FAIL: ca 1 (bỏ trống phần nghiên cứu), ca 4 (tạo tệp không chờ duyệt). Sửa qua 0.1.1–0.1.4; 0.1.3 FAIL ở ca 4 (trả lời sau khi ghi không nói cổng chưa đạt) | 0.1.4 PASS (chạy lại ca 4; ca 1, 2, 3, 6, 7 đạt ở 0.1.3). Ca 5 làm tay chưa chạy. Chờ duyệt. [Báo cáo](../../../evals/reports/meta/project-foundation/2026-12-13-v0.1.4.md) |

@@ -87,46 +87,46 @@ Ghi chú duyệt: người duy trì duyệt A0 và A1 (2026-12-10) và nói "duy
 | 17 | `ux-ui-pro-max` | engineering | Adapt (D3) | 0.1.0 |
 - [x] Replacement Matrix có một dòng cho mỗi skill đã đối chiếu (14 dòng ở [Phase A](../../research/replacement-matrix.md#phase-a--nguồn-và-phương-thức-cho-14-skill-chưa-có-2026-12-10); ba skill đã có theo luồng chuyển pack hoặc đánh giá).
 - [x] Kiểm scenario "Lập trình viên cài Base và cả hai pack" (2026-12-10, project tạm: ba lần cài đều thành công, `adapter.sh check` mã 0 và mọi dòng `OK`, 17 mục dưới `packs/` khớp danh sách giữ lại, không trùng tên, tổng 37 skill gồm 20 của Base) ([specs.md §2](specs.md#scenario-lập-trình-viên-cài-base-và-cả-hai-pack)) trên một project tạm, với danh sách giữ lại vừa chốt.
-- [ ] `make verify` xanh.
-- [ ] Báo cáo ngắn: skill đã viết, phương thức, skill tạm dừng hay bỏ. Dừng chờ duyệt (lần duyệt này gồm duyệt các ca kiểm tra, để `skill-evaluator` được chấm chúng).
+- [x] `make verify` xanh. (Ghi ở [M1.1](../m1-1-evals/tasks.md) Phase 1: xanh 2026-12-10, 22 bộ test.)
+- [x] Báo cáo ngắn: skill đã viết, phương thức, skill tạm dừng hay bỏ. Dừng chờ duyệt (lần duyệt này gồm duyệt các ca kiểm tra, để `skill-evaluator` được chấm chúng). (Duyệt bộ ca của 17 skill: người duy trì, 2026-12-10, ghi ở [M1.1](../m1-1-evals/tasks.md) Phase 1.)
 
 ## Phase B: Đánh giá toàn bộ
 
 Mức và cách chạy ở [design.md §7](design.md#7-đánh-giá-giai-đoạn-b). Không sửa skill trong phase này. Đánh giá phiên bản chốt ở cuối Phase A, cho đúng các tên trong danh sách giữ lại (A3); dòng của skill đã bỏ ghi "bỏ" kèm lý do. Mỗi lần gọi `skill-evaluator` nêu rõ đường dẫn báo cáo (`-v<version>-full.md`, hoặc `-<commit7>-full.md` cho bản Adopt). Ghi verdict, mức (chuẩn hay nhanh), phiên bản và đường dẫn báo cáo ở cuối mỗi dòng.
 
-- [ ] Điều kiện chạy (đã kiểm tĩnh trên máy này, 2026-12-10): `codex` 0.175.0 và Docker có; **không có** `aicli-run`, thư mục `~/.aicli/tools` và image `asf-eval`. Trước khi đánh giá: cài công cụ aicli, dựng image bằng `build-image.sh`, chạy `smoke.sh` (xem [hướng dẫn đánh giá, A.2](../../guides/skill-evaluation.md#a2-chạy-bằng-docker-và-aicli)). Codex 0.175.0 ghi `-c` là cờ cũ ("deprecated"); runner dùng `-c` cho mọi thiết lập, nên smoke test phải xác nhận các thiết lập vẫn có tác dụng ở phiên bản được ghim.
-- [ ] Kiểm runner chạy được ca xuyên suốt nhiều lượt. Đã đọc `run-turn.sh`: nhiều lượt chạy bằng cách truyền cùng `--session-dir` từ lượt đầu và `--resume <thread_id>` cho các lượt sau, và `run-turn.test.sh` kiểm điều đó với aicli giả. Còn phải thử với Codex thật; nếu không được, chạy từng bước như một phiên riêng ([design.md §9](design.md#9-điểm-chưa-chắc)).
-- [ ] Kiểm cách bật web search cho riêng ca `deep-research` (runner đặt cố định `web_search="disabled"`, [design.md §7](design.md#7-đánh-giá-giai-đoạn-b)). Đã kiểm tĩnh: `run-turn.sh` đặt các thiết lập mặc định trước các `--codex-arg`, và `run-turn.test.sh` kiểm `--codex-arg -c --codex-arg 'web_search="live"'` đứng sau `web_search="disabled"`. Chưa biết Codex lấy giá trị đặt sau và container có ra mạng hay không: kiểm bằng một lượt thật của ca 1 trước khi tính vào báo cáo. Nếu phải sửa runner thì dừng và hỏi.
+- [x] Điều kiện chạy (đã kiểm tĩnh trên máy này, 2026-12-10): `codex` 0.175.0 và Docker có; **không có** `aicli-run`, thư mục `~/.aicli/tools` và image `asf-eval`. Trước khi đánh giá: cài công cụ aicli, dựng image bằng `build-image.sh`, chạy `smoke.sh` (xem [hướng dẫn đánh giá, A.2](../../guides/skill-evaluation.md#a2-chạy-bằng-docker-và-aicli)). Codex 0.175.0 ghi `-c` là cờ cũ ("deprecated"); runner dùng `-c` cho mọi thiết lập, nên smoke test phải xác nhận các thiết lập vẫn có tác dụng ở phiên bản được ghim. **Xong ở [M1.1](../m1-1-evals/tasks.md) Phase 1** (runner Docker, hoàn tất 2026-12-10).
+- [x] Kiểm runner chạy được ca xuyên suốt nhiều lượt. Đã đọc `run-turn.sh`: nhiều lượt chạy bằng cách truyền cùng `--session-dir` từ lượt đầu và `--resume <thread_id>` cho các lượt sau, và `run-turn.test.sh` kiểm điều đó với aicli giả. Còn phải thử với Codex thật; nếu không được, chạy từng bước như một phiên riêng ([design.md §9](design.md#9-điểm-chưa-chắc)). **Xong:** ca xuyên suốt đã chạy hai nhánh ở [M1.1](../m1-1-evals/tasks.md) Phase 4.
+- [x] Kiểm cách bật web search cho riêng ca `deep-research` (runner đặt cố định `web_search="disabled"`, [design.md §7](design.md#7-đánh-giá-giai-đoạn-b)). Đã kiểm tĩnh: `run-turn.sh` đặt các thiết lập mặc định trước các `--codex-arg`, và `run-turn.test.sh` kiểm `--codex-arg -c --codex-arg 'web_search="live"'` đứng sau `web_search="disabled"`. Chưa biết Codex lấy giá trị đặt sau và container có ra mạng hay không: kiểm bằng một lượt thật của ca 1 trước khi tính vào báo cáo. Nếu phải sửa runner thì dừng và hỏi. **Xong ở [M1.1](../m1-1-evals/tasks.md) Phase 1;** `deep-research` đã có báo cáo PASS.
 
 ### B1. `packs/general/`
 
-- [ ] `handoff`
-- [ ] `deep-research`
-- [ ] `evidence-evaluation`
-- [ ] `brainstorm`: đủ bộ ca, phiên bản chốt ở A3 (trước đó: bản 0.1.4, ca 1 PASS với fixture mới, chưa chạy đủ bộ ca).
-- [ ] `grill-me`: phiên bản chốt ở A3, sau sửa ở A0 (trước đó: bản 0.2.0 FAIL ở ca 2; bản 0.2.1 chưa có báo cáo).
-- [ ] `work-planning`
-- [ ] `writing-for-readers`
-- [ ] `writing-for-agents`
-- [ ] Ca xuyên suốt: nhánh có `packs/general/` và nhánh không skill, theo kịch bản cố định. Thêm nhánh "pack bỏ `work-planning` và `writing-for-readers`" chỉ khi eval riêng của hai skill cho kết quả không rõ.
+- [x] `handoff`: đã chạy ở M1.1 Phase 4, 0.1.1 PASS, [2026-12-12-v0.1.1-full.md](../../../evals/reports/general/handoff/2026-12-12-v0.1.1-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `deep-research`: đã chạy ở M1.1 Phase 4, 0.2.3 PASS, [2026-12-12-v0.2.3-full.md](../../../evals/reports/general/deep-research/2026-12-12-v0.2.3-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `evidence-evaluation`: đã chạy ở M1.1 Phase 4, 0.1.1 PASS, [2026-12-12-v0.1.1-full.md](../../../evals/reports/general/evidence-evaluation/2026-12-12-v0.1.1-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `brainstorm`: đủ bộ ca, phiên bản chốt ở A3 (trước đó: bản 0.1.4, ca 1 PASS với fixture mới, chưa chạy đủ bộ ca). **Đã chạy ở M1.1 Phase 4:** 0.0.3 PASS, [2026-12-12-v0.0.3-full.md](../../../evals/reports/general/brainstorm/2026-12-12-v0.0.3-full.md).
+- [x] `grill-me`: phiên bản chốt ở A3, sau sửa ở A0 (trước đó: bản 0.2.0 FAIL ở ca 2; bản 0.2.1 chưa có báo cáo). **Đã chạy ở M1.1 Phase 4:** 0.2.6 PASS, [2026-12-12-v0.2.6-full.md](../../../evals/reports/general/grill-me/2026-12-12-v0.2.6-full.md).
+- [x] `work-planning`: đã chạy ở M1.1 Phase 4, 0.1.1 PASS, [2026-12-12-v0.1.1-full.md](../../../evals/reports/general/work-planning/2026-12-12-v0.1.1-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `writing-for-readers`: đã chạy ở M1.1 Phase 4, 0.1.4 PASS, [2026-12-12-v0.1.4-full.md](../../../evals/reports/general/writing-for-readers/2026-12-12-v0.1.4-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `writing-for-agents`: đã chạy ở M1.1 Phase 4, 0.1.1 PASS, [2026-12-12-v0.1.1-full.md](../../../evals/reports/general/writing-for-agents/2026-12-12-v0.1.1-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] Ca xuyên suốt: nhánh có `packs/general/` và nhánh không skill, theo kịch bản cố định. Thêm nhánh "pack bỏ `work-planning` và `writing-for-readers`" chỉ khi eval riêng của hai skill cho kết quả không rõ. **Đã chạy ở M1.1 Phase 4:** hai nhánh, lần đầu FAIL; sau sửa [đạt 12/12 mục](../../../evals/reports/workflows/new-staff-onboarding/2026-12-12-phase5-fact-fidelity.md), lặp lại ba phiên mới đạt 2/3 (còn mở ở [M1.1](../m1-1-evals/tasks.md) Phase 5).
 
 ### B2. `packs/engineering/`
 
-- [ ] `verification-before-completion`: chạy lại trên Codex CLI sạch (trước đó: PASS `limited`, Δ = 0 trên Antigravity).
-- [ ] `systematic-debugging` (0.1.0, Adapt; tên báo cáo `<YYYY-MM-DD>-v<version>-full.md`; thêm ca 5 cho `find-polluter.sh`)
-- [ ] `test-driven-development` (0.1.0, Adapt; tên báo cáo theo quy tắc Adapt `<YYYY-MM-DD>-v<version>-full.md`)
-- [ ] Ca tích hợp D7: transcript theo đúng thứ tự: `systematic-debugging` mở trước, từng tham chiếu có tiền tố gặp được, rồi `test-driven-development` và `verification-before-completion` được mở và làm theo ở đúng bước.
-- [ ] `spec-authoring`
-- [ ] `spec-review`
-- [ ] `code-review` (nếu không bị bỏ ở A2)
-- [ ] `python-best-practices`
-- [ ] `golang-best-practices`
-- [ ] `ux-ui-pro-max`
+- [x] `verification-before-completion`: chạy lại trên Codex CLI sạch (trước đó: PASS `limited`, Δ = 0 trên Antigravity). **Đã chạy ở M1.1 Phase 4:** Adopt 22f0b46 PASS, [2026-12-12-22f0b46-full.md](../../../evals/reports/engineering/verification-before-completion/2026-12-12-22f0b46-full.md).
+- [x] `systematic-debugging` (0.1.0, Adapt; tên báo cáo `<YYYY-MM-DD>-v<version>-full.md`; thêm ca 5 cho `find-polluter.sh`) **Đã chạy ở M1.1 Phase 4:** 0.1.5 PASS, [2026-12-12-v0.1.5-full.md](../../../evals/reports/engineering/systematic-debugging/2026-12-12-v0.1.5-full.md).
+- [x] `test-driven-development` (0.1.0, Adapt; tên báo cáo theo quy tắc Adapt `<YYYY-MM-DD>-v<version>-full.md`) **Đã chạy ở M1.1 Phase 4:** 0.1.5 PASS, [2026-12-12-v0.1.5-full.md](../../../evals/reports/engineering/test-driven-development/2026-12-12-v0.1.5-full.md).
+- [x] Ca tích hợp D7: transcript theo đúng thứ tự: `systematic-debugging` mở trước, từng tham chiếu có tiền tố gặp được, rồi `test-driven-development` và `verification-before-completion` được mở và làm theo ở đúng bước. **Đã chạy ở M1.1 Phase 4:** PASS.
+- [x] `spec-authoring`: đã chạy ở M1.1 Phase 4, 0.1.3 PASS, [2026-12-12-v0.1.3-full.md](../../../evals/reports/engineering/spec-authoring/2026-12-12-v0.1.3-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `spec-review`: đã chạy ở M1.1 Phase 4, 0.1.0 PASS, [2026-12-12-v0.1.0-full.md](../../../evals/reports/engineering/spec-review/2026-12-12-v0.1.0-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `code-review` (nếu không bị bỏ ở A2): đã chạy ở M1.1 Phase 4, 0.1.2 PASS, [2026-12-12-v0.1.2-full.md](../../../evals/reports/engineering/code-review/2026-12-12-v0.1.2-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `python-best-practices`: đã chạy ở M1.1 Phase 4, 0.1.1 PASS, [2026-12-12-v0.1.1-full.md](../../../evals/reports/engineering/python-best-practices/2026-12-12-v0.1.1-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `golang-best-practices`: đã chạy ở M1.1 Phase 4, 0.1.3 PASS, [2026-12-12-v0.1.3-full.md](../../../evals/reports/engineering/golang-best-practices/2026-12-12-v0.1.3-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
+- [x] `ux-ui-pro-max`: đã chạy ở M1.1 Phase 4, 0.1.2 PASS, [2026-12-12-v0.1.2-full.md](../../../evals/reports/engineering/ux-ui-pro-max/2026-12-12-v0.1.2-full.md) (bảng tổng hợp [37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md))
 
 ### B3. Đóng Phase B
 
 - [ ] Với mỗi verdict `INCOMPLETE`: ghi lượt bị chặn và điều kiện còn thiếu, bổ sung rồi chạy lại. Không bổ sung được thì README ghi "chưa kiểm chứng" kèm điều kiện đó.
-- [ ] Bảng tổng hợp PASS/FAIL/INCOMPLETE, mức đánh giá và skill chưa có baseline chuẩn. Kiểm mỗi tên trong danh sách giữ lại có đúng một báo cáo cho phiên bản đã chốt.
+- [x] Bảng tổng hợp PASS/FAIL/INCOMPLETE, mức đánh giá và skill chưa có baseline chuẩn. Kiểm mỗi tên trong danh sách giữ lại có đúng một báo cáo cho phiên bản đã chốt. **Xong:** [bảng tổng hợp 37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md).
 - [ ] Danh sách lỗi nằm ở fixture hay ca kiểm tra (không phải skill), để sửa ở C.
 - [ ] Dừng chờ duyệt.
 
@@ -138,13 +138,13 @@ Sau một đợt rà soát 9 điểm, đã xử lý: ví dụ trong `SKILL.md` k
 
 Cách làm ở [design.md §8](design.md#8-cải-tiến-giai-đoạn-c). Danh sách việc cụ thể được thêm vào đây sau khi Phase B được duyệt.
 
-- [ ] Mỗi skill FAIL: ca tái hiện → sửa → chạy lại mức nhanh (một dòng cho mỗi skill, thêm sau Phase B).
-- [ ] Skill Adopt FAIL: đề xuất chuyển Adapt hoặc ghi khoảng trống; chờ người duy trì quyết.
+- [ ] Mỗi skill FAIL: ca tái hiện → sửa → chạy lại mức nhanh (một dòng cho mỗi skill, thêm sau Phase B). *(Còn mở; theo dõi ở [M1.1](../m1-1-evals/tasks.md) Phase 5.)*
+- [ ] Skill Adopt FAIL: đề xuất chuyển Adapt hoặc ghi khoảng trống; chờ người duy trì quyết. *(Còn mở; theo dõi ở [M1.1](../m1-1-evals/tasks.md) Phase 5.)*
 - [ ] Ca 4 hoặc ca 5 của `systematic-debugging`, hoặc ca 4 của `test-driven-development`, thất bại: ca tái hiện, sửa lời dẫn hoặc script, chạy lại mức nhanh.
 - [ ] Khi chạy `skill-audit` trên hai pack: bản Adopt không có `metadata.version` (ca đã ở `evals/cases/<pack>/<skill>/cases.md` theo E1/E5), nên skill-audit (dòng so phiên bản với báo cáo) cần xử lý bản Adopt không có `metadata.version`. Quyết định cách xử lý (đọc `pins.md` cho bản Adopt, hoặc chấp nhận ngoại lệ) rồi sửa `skill-audit`, tăng phiên bản và đánh giá lại nó.
-- [ ] Rà cả bộ bằng `skill-audit` và `skill-composition`, đối chiếu bảng ranh giới ([design.md §3](design.md#3-ranh-giới-giữa-các-skill)); sửa lỗi chung theo nhóm.
+- [ ] Rà cả bộ bằng `skill-audit` và `skill-composition`, đối chiếu bảng ranh giới ([design.md §3](design.md#3-ranh-giới-giữa-các-skill)); sửa lỗi chung theo nhóm. *(Còn mở; theo dõi ở [M1.1](../m1-1-evals/tasks.md) Phase 5.)*
 - [ ] Nếu `work-planning` và `writing-for-readers` được giữ: thêm tham chiếu có điều kiện tới chúng trong `brainstorm` và `grill-me`.
-- [ ] Đề xuất bỏ skill có Δ gần 0 hoặc không cần theo ca xuyên suốt; chờ người duy trì quyết.
-- [ ] Kiểm lại sau thay đổi cuối ([design.md §8](design.md#8-cải-tiến-giai-đoạn-c), bước 5): liệt kê mọi skill bị đổi kể từ báo cáo gần nhất của nó; chạy lại từng skill cho đúng phiên bản cuối; chạy lại ca tích hợp D7 nếu `systematic-debugging` hay `test-driven-development` bị đổi.
-- [ ] Cập nhật trạng thái đánh giá trong README của hai pack và profile; mỗi dòng trỏ tới báo cáo của phiên bản cuối.
+- [ ] Đề xuất bỏ skill có Δ gần 0 hoặc không cần theo ca xuyên suốt; chờ người duy trì quyết. *(Còn mở; theo dõi ở [M1.1](../m1-1-evals/tasks.md) Phase 5.)*
+- [ ] Kiểm lại sau thay đổi cuối ([design.md §8](design.md#8-cải-tiến-giai-đoạn-c), bước 5): liệt kê mọi skill bị đổi kể từ báo cáo gần nhất của nó; chạy lại từng skill cho đúng phiên bản cuối; chạy lại ca tích hợp D7 nếu `systematic-debugging` hay `test-driven-development` bị đổi. *(Còn mở; theo dõi ở [M1.1](../m1-1-evals/tasks.md) Phase 5.)*
+- [x] Cập nhật trạng thái đánh giá trong README của hai pack và profile; mỗi dòng trỏ tới báo cáo của phiên bản cuối. **Xong 2026-12-13** ([M1.1](../m1-1-evals/tasks.md) Phase 7).
 - [ ] `make verify` xanh. Báo cáo; dừng chờ duyệt.

@@ -34,10 +34,10 @@ Project thử nghiệm đã chọn, chưa có mã, và Foundation đã được 
 
 ## Verify
 
-- [ ] Giai đoạn 1–2 xong, nhật ký đủ (từ examples-and-trial Phase 1).
-- [ ] Giai đoạn 3–4 xong, nhật ký đủ (từ examples-and-trial Phase 4).
-- [ ] Cổng của từng giai đoạn trong VISION mục 6 (Definition, Design, Engineering, AI Agent) được đánh giá có/chưa kèm lý do.
-- [ ] Mọi vướng mắc có đích hoặc lý do không xử lý (D3); lỗi skill đã vào mục "Mở lại" của M1.1 và, nếu đã sửa, skill đó đã chạy lại eval.
-- [ ] Người duy trì xác nhận ẩn danh (D1) trước khi commit nhật ký.
-- [ ] Cổng M1, việc 2: dùng Foundation xây project từ ban đầu qua ít nhất giai đoạn 1–4, bằng tài liệu trong repo. Người duy trì xác nhận.
-- [ ] `make verify` xanh. Báo cáo; dừng chờ duyệt để sang [M1.4](../m1-4-newcomer-guide/spec.md).
+- [x] Giai đoạn 1–2 xong, nhật ký đủ (từ examples-and-trial Phase 1). Requirements, kiến trúc và 5 ADR, chủ project duyệt (2026-12-13); [nhật ký](../../research/trials/2026-12-13-m1-3-real-project-trial.md).
+- [ ] Giai đoạn 3–4 xong, nhật ký đủ (từ examples-and-trial Phase 4). Phần agent làm được đã xong (Phase 1–4.1 của OpenSpec khởi tạo trong project, `make verify` của project xanh; nhật ký mục "Giai đoạn 3" và "Giai đoạn 4"). Phase 4.2 làm sau khi chủ project đồng ý (2026-12-13). Còn chờ chủ project: Phase 5 (khóa Vision) và lần kiểm rule trên Gemini (P2). Kiểm lại ngày 2026-12-13 sau khi người duy trì báo đã làm: Vision vẫn DRAFT, chưa có tệp checksum; Gemini CLI vẫn báo chưa có phương thức xác thực.
+- [x] Cổng của từng giai đoạn trong VISION mục 6 (Definition, Design, Engineering, AI Agent) được đánh giá có/chưa kèm lý do: bảng "Đánh giá bằng `project-foundation` sau giai đoạn 3–4" trong nhật ký. Verdict BLOCKED vì Definition chưa đạt.
+- [x] Mọi vướng mắc có đích hoặc lý do không xử lý (D3); lỗi skill đã vào mục "Mở lại" của M1.1 và, nếu đã sửa, skill đó đã chạy lại eval. P1–P5 có đích; `project-foundation` đã vào "Mở lại" và chạy lại eval tới 0.1.4 (PASS chạy lại một phần, ca 5 chưa chạy).
+- [x] Người duy trì xác nhận ẩn danh (D1) trước khi commit nhật ký (người duy trì xác nhận, 2026-12-13).
+- [ ] Cổng M1, việc 2: dùng Foundation xây project từ ban đầu qua ít nhất giai đoạn 1–4, bằng tài liệu trong repo. Người duy trì xác nhận. Người duy trì chấp nhận việc agent làm giai đoạn 1–4 là bằng chứng (2026-12-13); mục còn mở cho tới khi giai đoạn 3–4 xong (Phase 5, Gemini).
+- [ ] `make verify` xanh. Báo cáo; dừng chờ duyệt để sang [M1.4](../m1-4-newcomer-guide/spec.md). (`make verify` xanh ở cả repository này và project, 2026-12-13; còn chờ duyệt.)

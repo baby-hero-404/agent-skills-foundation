@@ -1,6 +1,6 @@
 # Agent Skills Foundation
 
-Một repository giúp bạn tạo ra, phát triển, cá nhân hóa và duy trì những skill chất lượng cho coding agent. Phần gốc (**base**) không chứa cá nhân hóa: nó cung cấp 20 skill nền, các tiêu chuẩn, công cụ kiểm tra và cách cài vào agent. Phần của riêng bạn nằm ngoài base, trong một **extension**.
+Một repository giúp bạn tạo ra, phát triển, cá nhân hóa và duy trì những skill chất lượng cho coding agent. Phần gốc (**base**) không chứa cá nhân hóa: nó cung cấp 21 skill nền (20 skill của VISION mục 4 và `project-foundation` để chuẩn bị một project trước khi triển khai, theo vòng đời ở mục 6), các tiêu chuẩn, công cụ kiểm tra và cách cài vào agent. Phần của riêng bạn nằm ngoài base, trong một **extension**.
 
 Mục tiêu và nguyên tắc: [docs/VISION.md](docs/VISION.md). Quy tắc làm việc của agent trong repository này: [AGENTS.md](AGENTS.md).
 
@@ -40,7 +40,7 @@ Theo [bảng tương thích](docs/architecture/cross-agent-compatibility.md):
 | `knowledge-management` | Muốn ghi lại một quyết định, thuật ngữ hay sự kiện kèm nguồn. |
 | `memory-management` | Muốn agent nhớ một bài học hay sở thích qua các phiên. |
 
-Danh sách đủ 20 skill, nhóm, phiên bản và trạng thái đánh giá: [docs/catalog.md](docs/catalog.md). Pack tùy chọn: [general](packs/general/README.md) và [engineering](packs/engineering/README.md). Ví dụ chạy thử: [examples/project-context](examples/project-context/README.md) và [examples/starter-profile](examples/starter-profile/README.md).
+Danh sách đủ các skill base, nhóm, phiên bản và trạng thái đánh giá: [docs/catalog.md](docs/catalog.md). Pack tùy chọn: [general](packs/general/README.md) và [engineering](packs/engineering/README.md). Ví dụ chạy thử: [examples/project-context](examples/project-context/README.md) và [examples/starter-profile](examples/starter-profile/README.md).
 
 ## Thêm skill của riêng bạn
 
@@ -67,7 +67,7 @@ Lệnh này giữ nguyên tệp của bạn và các tệp bạn đã sửa.
 | Vì sao có repository này, và nguyên tắc | [docs/VISION.md](docs/VISION.md) |
 | Cấu trúc thư mục và chỗ khác VISION | [docs/repository-structure.md](docs/repository-structure.md) |
 | Nghiên cứu nguồn đã làm trước khi viết từng skill | [docs/research-report.md](docs/research-report.md) |
-| Bắt đầu một project mới (kể cả chưa có repository): lập báo cáo nền tảng, đối chiếu bốn cổng kiểm định | [docs/guides/project-foundation-report.md](docs/guides/project-foundation-report.md) (hướng dẫn chờ duyệt, chưa phải skill) |
+| Bắt đầu một project mới (kể cả chưa có repository): skill `project-foundation` lập báo cáo nền tảng, đối chiếu bốn cổng, soạn tài liệu còn thiếu khi bạn duyệt | [skills/project-foundation/SKILL.md](skills/project-foundation/SKILL.md), [hướng dẫn](docs/guides/project-foundation-report.md) |
 | Cách chạy đánh giá skill | [docs/guides/skill-evaluation.md](docs/guides/skill-evaluation.md) |
 | Lộ trình và các mốc | [docs/ROADMAP.md](docs/ROADMAP.md) |
 

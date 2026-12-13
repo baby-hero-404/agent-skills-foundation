@@ -6,7 +6,7 @@
 | Phục vụ | [VISION](../../VISION.md) mục 2 (Layer 4: Project Context), mục 4.2 (Project Intelligence), mục 4.3 (Memory & Knowledge), mục 5 (Success Criteria 2: một project mới dùng foundation để hiểu và quản lý knowledge nhất quán), mục 6 (vòng đời: giai đoạn 1–5, mô hình trưởng thành, cổng kiểm định). |
 | Liên quan | [Hướng dẫn và mẫu báo cáo](../../guides/project-foundation-report.md); [repository-development-lifecycle.md](repository-development-lifecycle.md); [repository-lifecycle/proposal.md](../../openspecs/repository-lifecycle/proposal.md); [repository-lifecycle-assessment.md](../repository-lifecycle-assessment.md); [project-intelligence/proposal.md](../../openspecs/project-intelligence/proposal.md); [shared-capability-packs/proposal.md](../../openspecs/shared-capability-packs/proposal.md). |
 | Ngày | 2026-12-10 |
-| Trạng thái | Hướng "Project Foundation là một báo cáo, không phải một skill" do người duy trì nêu (2026-12-10). Các đề xuất ở mục 12: **chờ duyệt**. |
+| Trạng thái | Hướng "Project Foundation là một báo cáo, không phải một skill" do người duy trì nêu (2026-12-10). Các đề xuất ở mục 12: **chờ duyệt**. Ngày 2026-12-13 người duy trì đổi hướng: viết skill [`project-foundation`](../../../skills/project-foundation/SKILL.md) làm việc của báo cáo này, gộp cả `repository-lifecycle`; skill được soạn tài liệu còn thiếu, mỗi tệp một lần duyệt. |
 
 ## Kết luận
 

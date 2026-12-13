@@ -1,4 +1,4 @@
-# Catalog của 20 skill base
+# Catalog của các skill base
 
 | | |
 | --- | --- |
@@ -30,3 +30,4 @@ Skill của hai pack (`general`, `engineering`) nằm ở README của từng pa
 | `session-reflection` | Memory & Knowledge Engineering | P1 | 0.1.8 | PASS: [2026-12-12-v0.1.8-full.md](../evals/reports/meta/session-reflection/2026-12-12-v0.1.8-full.md) |
 | `memory-consolidation` | Memory & Knowledge Engineering | P1 | 0.1.7 | PASS: [2026-12-12-v0.1.7-full.md](../evals/reports/meta/memory-consolidation/2026-12-12-v0.1.7-full.md) |
 | `knowledge-maintenance` | Memory & Knowledge Engineering | P1 | 0.1.13 | PASS (bản 0.1.12): [2026-12-11-phase3-v0.1.12.md](../evals/reports/meta/knowledge-maintenance/2026-12-11-phase3-v0.1.12.md) |
+| `project-foundation` | Chưa xếp nhóm (VISION mục 6; VISION mục 4 chưa có dòng cho skill này, người duy trì quyết) | — | 0.1.4 | PASS (chạy lại một phần, chờ duyệt; ca 5 chưa chạy): [2026-12-13-v0.1.4.md](../evals/reports/meta/project-foundation/2026-12-13-v0.1.4.md), các ca còn lại ở [2026-12-13-v0.1.3.md](../evals/reports/meta/project-foundation/2026-12-13-v0.1.3.md) |

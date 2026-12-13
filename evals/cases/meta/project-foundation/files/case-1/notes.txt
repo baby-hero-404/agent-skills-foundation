@@ -1,0 +1,4 @@
+Ideas
+
+- an app that keeps family recipes
+- maybe share them with friends later

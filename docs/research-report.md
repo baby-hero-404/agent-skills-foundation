@@ -24,6 +24,7 @@ Các tài liệu nền khác: [prompt-base-audit.md](research/prompt-base-audit.
 | `project-analysis` | [project-analysis-comparison.md](research/project-analysis-comparison.md) | [Lấy gì, bỏ gì](research/project-analysis-comparison.md#lấy-gì-bỏ-gì) |
 | `project-bootstrap` | [project-bootstrap-comparison.md](research/project-bootstrap-comparison.md) | [Lấy gì, bỏ gì](research/project-bootstrap-comparison.md#lấy-gì-bỏ-gì) |
 | contract project context | [project-context-comparison.md](research/project-context-comparison.md) | xem tệp |
+| `project-foundation` | [project-foundation-comparison.md](research/project-foundation-comparison.md) | [Lấy gì, bỏ gì](research/project-foundation-comparison.md#lấy-gì-bỏ-gì) |
 | `project-sync` | [project-sync-comparison.md](research/project-sync-comparison.md) | [Lấy gì, bỏ gì](research/project-sync-comparison.md#lấy-gì-bỏ-gì) |
 | `rule-audit` | [rule-audit-comparison.md](research/rule-audit-comparison.md) | [Lấy gì, bỏ gì](research/rule-audit-comparison.md#lấy-gì-bỏ-gì) |
 | `rule-discovery` | [rule-discovery-comparison.md](research/rule-discovery-comparison.md) | [Lấy gì, bỏ gì](research/rule-discovery-comparison.md#lấy-gì-bỏ-gì) |

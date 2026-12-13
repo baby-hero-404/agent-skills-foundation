@@ -1,5 +1,7 @@
 # Proposal: `repository-lifecycle`
 
+> **Gộp vào `project-foundation` (người duy trì, 2026-12-13).** Xem ghi chú ở [tasks.md](tasks.md). Các quyết định D1–D9 bên dưới là lịch sử; D1 (chỉ đọc) được thay: skill mới được tạo tệp mới khi người dùng duyệt từng tệp.
+
 | | |
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 6 (Vòng đời phát triển repository: 7 giai đoạn, mô hình trưởng thành, cổng kiểm định, anti-patterns). Mục 5, Success Criteria 2: "Một project mới có thể sử dụng foundation để … quản lý knowledge một cách nhất quán." |
