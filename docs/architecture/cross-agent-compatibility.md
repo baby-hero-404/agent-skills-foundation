@@ -53,3 +53,12 @@ Theo D1 của [proposal.md](../openspecs/cross-agent-adapters/proposal.md#decisi
 | **Antigravity** | `project` | **`supported`** *(smoke test D13 đạt)* | `.agents/skills/<name>/SKILL.md` (và `.agents/skills.json`) *(nguồn: [customization-discovery.md](https://antigravity.google/docs/customization-discovery.md) & smoke test, `1.5.25`)* | `AGENTS.md` trực tiếp (không tạo file mới) *(nguồn: smoke test `1.5.25`)* | `symlink` *(đã xác minh `1.5.25` đi theo symlink)* | Có *(đã chạy `scripts/store.sh`)* | Chưa xác minh hành vi riêng (`1.5.25`) | **Có** *(xác minh trên `1.5.25`)* | `1.5.25` (2026-12-08) | Smoke test D13 PASS; quick eval PASS ([skill-creator](../../evals/reports/meta/skill-creator/2026-12-08-antigravity.md), [memory-management](../../evals/reports/meta/memory-management/2026-12-08-antigravity.md)) |
 | **Antigravity** | `personal` | **`supported`** *(smoke test D13 đạt)* | `~/.gemini/config/skills/<name>/SKILL.md` (App & CLI; **không** đọc `~/.agents/skills/`) *(nguồn: [customization-discovery.md](https://antigravity.google/docs/customization-discovery.md) & smoke test, `1.5.25`)* | Không nối (D10) | `symlink` *(đã xác minh `1.5.25` đi theo symlink)* | Có *(đã chạy `scripts/store.sh`)* | Chưa xác minh hành vi riêng (`1.5.25`) | **Có** *(xác minh trên `1.5.25`)* | `1.5.25` (2026-12-08) | Smoke test personal D13 PASS (`$HOME/.gemini/config/skills/memory-management`, `1.5.25`) |
 
+
+### 2.1. Giới hạn quan sát khi dùng skill
+
+Các dòng dưới đây ghi điều thấy khi chạy skill trên agent thật. Chúng không đổi cột "Trạng thái (D14)" của bảng trên. Nguồn: [nhật ký M1.2](../research/trials/2026-12-12-m1-2-example-trial.md).
+
+| Agent | Phiên bản & Ngày | Giới hạn | Cách làm | Nguồn |
+| --- | --- | --- | --- | --- |
+| **Codex CLI** | `0.175.0`, 2026-12-12 (một lần chạy cho mỗi bước) | Danh sách skill Codex đưa cho model chỉ có tên và đường dẫn, không có `description`, kể cả skill dựng sẵn của Codex. Vì vậy một câu hỏi tự nhiên không kích hoạt skill: `project-analysis` không chạy, agent tự đọc repository. Gọi đúng tên (`$project-analysis`) thì skill chạy. | Với Codex, gọi skill bằng `$<tên-skill>` thay vì trông vào việc tự khớp từ `description`. Hướng dẫn ví dụ nên nhắc điều này. | S1 trong [nhật ký M1.2](../research/trials/2026-12-12-m1-2-example-trial.md#vướng-mắc-đã-ghi) |
+| **Codex CLI**, trong container | `0.175.0`, 2026-12-12 | Cài bằng symlink không dùng được vì đường dẫn đích nằm ngoài thư mục được mount. | Cài bằng `adapter.sh install … --mode copy`. | S4 trong cùng nhật ký |

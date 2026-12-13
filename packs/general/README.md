@@ -5,6 +5,10 @@
 | Phục vụ | [VISION mục 2–3](../../docs/VISION.md) và [Shared capability packs](../../docs/openspecs/shared-capability-packs/proposal.md). |
 | Phạm vi | Công việc ở mọi lĩnh vực, không cần repository: chọn hướng, rà giả định, nghiên cứu, kiểm bằng chứng, lập kế hoạch, viết tài liệu và bàn giao. |
 
+## Trạng thái đánh giá
+
+Cả 8 skill có báo cáo PASS, mức `full`, độ tin cậy `limited`, gắn đúng phiên bản hiện tại (cột cuối của bảng dưới; tổng hợp 37 skill ở [bảng tổng hợp](../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md)). Giới hạn: `writing-for-readers` có bản thử 0.1.5 trượt nên pack giữ 0.1.4 (người duy trì chọn, 2026-12-13). Ca xuyên suốt của pack (onboarding nhân sự mới): lần đầu [FAIL, 11/12 mục](../../evals/reports/workflows/new-staff-onboarding/2026-12-12-phase4-baseline.md); sau sửa, [đạt 12/12 mục](../../evals/reports/workflows/new-staff-onboarding/2026-12-12-phase5-fact-fidelity.md); lặp lại ba phiên chỉ [đạt 2/3](../../evals/reports/workflows/new-staff-onboarding/2026-12-12-phase5-order-repeats.md), còn mở ở Phase 5 của M1.1.
+
 ## Cài đặt
 
 Từ thư mục Foundation, cài vào thư mục làm việc đã có:
@@ -15,14 +19,14 @@ bash adapters/adapter.sh install --agent codex --source packs/general --root /pa
 
 | Skill | Phương thức | Công việc và đánh giá |
 | --- | --- | --- |
-| [brainstorm](brainstorm/SKILL.md) | Adapt | So sánh các hướng và đánh đổi trước khi chọn. **0.0.1 chưa đánh giá lại** *(đặt lại version từ 0.1.5 theo E18)*. Bản 0.1.0 FAIL, full *(báo cáo đã xóa, xem lịch sử git)*. Bản 0.1.4 [PASS, quick, riêng ca 1](../../evals/reports/general/brainstorm/2026-12-09-v0.1.4-case-1-fixture-rerun-quick.md). |
-| [grill-me](grill-me/SKILL.md) | Adapt | Rà một kế hoạch đã có, hỏi từng quyết định và ghi lại phần còn mở. **0.2.3 chưa đánh giá**. Bản 0.2.0 FAIL, quick *(báo cáo đã xóa, xem lịch sử git)*. |
-| [handoff](handoff/SKILL.md) | Adapt | Viết ghi chú bàn giao cho người hoặc phiên agent khác, tách điều đã kiểm khỏi điều chưa kiểm. **0.1.0 chưa đánh giá.** |
-| [deep-research](deep-research/SKILL.md) | Adapt | Trả lời câu hỏi mở bằng nhiều nguồn, có trích dẫn, mức tin cậy và khoảng trống. **0.2.0 chưa đánh giá.** Cần công cụ web của agent. |
-| [evidence-evaluation](evidence-evaluation/SKILL.md) | Adapt | Kiểm các nhận định với ghi chú nguồn đã có: nguồn độc lập, thiếu bằng chứng, bằng chứng mâu thuẫn hay bị bác bỏ. **0.1.0 chưa đánh giá.** |
-| [work-planning](work-planning/SKILL.md) | Build | Chia một hướng đã chọn thành việc, người phụ trách, thời gian và dấu hiệu hoàn thành; trỏ về plan có sẵn nếu project đã có. **0.1.0 chưa đánh giá.** |
-| [writing-for-readers](writing-for-readers/SKILL.md) | Adapt | Viết tài liệu cho người đọc từ ghi chú cho trước, đánh dấu chỗ thiếu thông tin. **0.1.0 chưa đánh giá.** |
-| [writing-for-agents](writing-for-agents/SKILL.md) | Adapt | Rút gọn câu chữ tài liệu cho agent đọc, giữ nguyên hành vi và báo từng phần bỏ. **0.1.0 chưa đánh giá.** |
+| [brainstorm](brainstorm/SKILL.md) | Adapt | So sánh các hướng và đánh đổi trước khi chọn. **0.0.3** [PASS, full, độ tin cậy limited](../../evals/reports/general/brainstorm/2026-12-12-v0.0.3-full.md). *(đặt lại version từ 0.1.5 theo E18)*. Bản 0.1.0 FAIL, full *(báo cáo đã xóa, xem lịch sử git)*. Bản 0.1.4 [PASS, quick, riêng ca 1](../../evals/reports/general/brainstorm/2026-12-09-v0.1.4-case-1-fixture-rerun-quick.md). |
+| [grill-me](grill-me/SKILL.md) | Adapt | Rà một kế hoạch đã có, hỏi từng quyết định và ghi lại phần còn mở. **0.2.6** [PASS, full, độ tin cậy limited](../../evals/reports/general/grill-me/2026-12-12-v0.2.6-full.md). Bản 0.2.0 FAIL, quick *(báo cáo đã xóa, xem lịch sử git)*. |
+| [handoff](handoff/SKILL.md) | Adapt | Viết ghi chú bàn giao cho người hoặc phiên agent khác, tách điều đã kiểm khỏi điều chưa kiểm. **0.1.1** [PASS, full, độ tin cậy limited](../../evals/reports/general/handoff/2026-12-12-v0.1.1-full.md). |
+| [deep-research](deep-research/SKILL.md) | Adapt | Trả lời câu hỏi mở bằng nhiều nguồn, có trích dẫn, mức tin cậy và khoảng trống. **0.2.3** [PASS, full, độ tin cậy limited](../../evals/reports/general/deep-research/2026-12-12-v0.2.3-full.md). Cần công cụ web của agent. |
+| [evidence-evaluation](evidence-evaluation/SKILL.md) | Adapt | Kiểm các nhận định với ghi chú nguồn đã có: nguồn độc lập, thiếu bằng chứng, bằng chứng mâu thuẫn hay bị bác bỏ. **0.1.1** [PASS, full, độ tin cậy limited](../../evals/reports/general/evidence-evaluation/2026-12-12-v0.1.1-full.md). |
+| [work-planning](work-planning/SKILL.md) | Build | Chia một hướng đã chọn thành việc, người phụ trách, thời gian và dấu hiệu hoàn thành; trỏ về plan có sẵn nếu project đã có. **0.1.1** [PASS, full, độ tin cậy limited](../../evals/reports/general/work-planning/2026-12-12-v0.1.1-full.md). |
+| [writing-for-readers](writing-for-readers/SKILL.md) | Adapt | Viết tài liệu cho người đọc từ ghi chú cho trước, đánh dấu chỗ thiếu thông tin. **0.1.4** [PASS, full, độ tin cậy limited](../../evals/reports/general/writing-for-readers/2026-12-12-v0.1.4-full.md). |
+| [writing-for-agents](writing-for-agents/SKILL.md) | Adapt | Rút gọn câu chữ tài liệu cho agent đọc, giữ nguyên hành vi và báo từng phần bỏ. **0.1.1** [PASS, full, độ tin cậy limited](../../evals/reports/general/writing-for-agents/2026-12-12-v0.1.1-full.md). |
 
 ## Chuyển từ pack engineering
 

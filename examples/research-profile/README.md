@@ -5,7 +5,7 @@ A profile for a person who reads sources and keeps notes, built **only** from an
 | | |
 | --- | --- |
 | Serves | [VISION](../../docs/VISION.md) section 3 (`examples/`), section 4 (the four methods) and section 5 (Success Criteria 1). Phase 3 of the [examples-and-trial OpenSpec](../../docs/openspecs/examples-and-trial/tasks.md) |
-| Status | **Approved** (maintainer, 2026-12-08; Phase 3). Not yet installed and run on an agent by the maintainer |
+| Status | **Approved** (maintainer, 2026-12-08; Phase 3). Installed and tried once on Codex CLI 0.175.0 (the skill ran; `check` green). The maintainer approved that result on 2026-12-13. Not yet tried on Antigravity or Claude Code. See the [trial log](../../docs/research/trials/2026-12-12-m1-2-example-trial.md) |
 | Profile | A list of extensions plus the base skills they rely on ([design](../../docs/openspecs/extensions/design.md), section 4). There is no profile mechanism |
 | Content | Sample content to copy from. It is not anyone's real setup |
 
@@ -52,6 +52,8 @@ The adapter installs skills only. A project uses the rest as [extensions/README.
 - **Preferences:** give `research-source-note` the path of `preferences/research-preferences.md`, or copy it into the project.
 
 **Claude Code:** reading `AGENTS.md` is not verified, so do not assume the rule applies there.
+
+**Starting the skill:** on Codex CLI, name it with `$`, for example `$research-source-note`. Codex gives the model only skill names, not descriptions, so a plain request may not start it (see [compatibility, section 2.1](../../docs/architecture/cross-agent-compatibility.md#21-giới-hạn-quan-sát-khi-dùng-skill)).
 
 ## Make it yours
 

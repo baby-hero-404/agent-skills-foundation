@@ -162,3 +162,23 @@ Phần 3d đã được người duy trì duyệt ngày 2026-12-04.
 
 **Verify:**
 - [ ] Mọi mục trong phần Success của [proposal.md](proposal.md#success) đều đạt. Mục 1 (`skill-evaluator` cho ra kết quả trên `skill-creator`) và phần "đánh giá đạt" của các skill còn chờ hai lần chạy đã hoãn. Các mục còn lại đã đạt: hai skill qua `skills-ref validate`, và Case 4 của `skill-creator` mô tả việc nối hai skill.
+
+## Đóng (M1.1 Phase 7, 2026-12-13)
+
+Phục vụ [VISION](../../VISION.md) mục 4.1 và Phase 7 của [M1.1](../m1-1-evals/tasks.md). **Trạng thái: đã đóng** (người duy trì duyệt, 2026-12-13), với các phần chưa đóng ghi dưới đây.
+
+Các dòng "Hoãn" và "Báo cáo đánh giá … kết luận đạt" ở trên giữ nguyên làm lịch sử, không tick. Báo cáo của phiên bản hiện tại (chạy ở M1.1, độ tin cậy `limited`) thay chúng; số liệu lấy từ [bảng tổng hợp 37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md):
+
+| Skill | Phiên bản | Verdict | Báo cáo chính | Báo cáo bổ sung |
+| --- | --- | --- | --- | --- |
+| `skill-evaluator` | 0.12.4 | FAIL | [2026-12-13.md](../../../evals/reports/meta/skill-evaluator/2026-12-13.md) | — |
+| `skill-creator` | 0.4.5 | PASS | [2026-12-12-v0.4.5-full.md](../../../evals/reports/meta/skill-creator/2026-12-12-v0.4.5-full.md) | — |
+| `skill-discovery` | 0.4.2 | PASS (bản 0.4.0) | [2026-12-11-phase3-v0.4.0.md](../../../evals/reports/meta/skill-discovery/2026-12-11-phase3-v0.4.0.md) | [2026-12-12-v0.4.2-regression.md](../../../evals/reports/meta/skill-discovery/2026-12-12-v0.4.2-regression.md) (regression, chỉ nhánh có skill) |
+
+Chưa đóng hoặc không làm:
+
+- `skill-evaluator` vẫn FAIL (0.12.4, 28/32 lượt with-skill đạt). Mục Success "có báo cáo đạt, mới hơn lần sửa gần nhất" không đạt theo đúng chữ; người duy trì chọn giữ 0.12.4 làm công cụ chấm và dừng ở đó (2026-12-13), xem [Phase 7 của M1.1](../m1-1-evals/tasks.md).
+- Các tiêu chí riêng của từng Phase (ví dụ manifest trước và sau giống hệt, trích dẫn nguyên văn, không ghi trước khi người dùng xác nhận) không được đối chiếu từng dòng với báo cáo. Bằng chứng hiện có là verdict PASS của các ca tương ứng. Người duy trì chấp nhận verdict PASS của các ca làm bằng chứng cho các tiêu chí này (2026-12-13).
+- `skill-discovery`: báo cáo `full` PASS ở 0.4.0; bản 0.4.2 hiện tại chỉ có báo cáo regression, chạy nhánh có skill.
+
+Cột trạng thái ở bước 7–11 của `AGENTS.md` do người duy trì cập nhật; phần Đóng này không sửa nó.

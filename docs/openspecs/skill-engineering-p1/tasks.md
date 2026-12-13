@@ -89,3 +89,20 @@ Ngày 2026-12-04, người duy trì cho phép viết skill trước, khi các b�
 
 **Verify:**
 - [ ] Mọi mục trong phần Success của [proposal.md](proposal.md#success) đều đạt. Còn thiếu các báo cáo đánh giá.
+
+## Đóng (M1.1 Phase 7, 2026-12-13)
+
+Phục vụ [VISION](../../VISION.md) mục 4.1 và Phase 7 của [M1.1](../m1-1-evals/tasks.md). **Trạng thái: đã đóng** (người duy trì duyệt, 2026-12-13), với các phần chưa đóng ghi dưới đây.
+
+Các dòng "Hoãn" và "Báo cáo đánh giá … kết luận đạt" ở trên giữ nguyên làm lịch sử, không tick. Báo cáo của phiên bản hiện tại (chạy ở M1.1, độ tin cậy `limited`) thay chúng; số liệu lấy từ [bảng tổng hợp 37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md):
+
+| Skill | Phiên bản | Verdict | Báo cáo chính | Báo cáo bổ sung |
+| --- | --- | --- | --- | --- |
+| `skill-improvement` | 0.4.3 | PASS | [2026-12-12-v0.4.3-full.md](../../../evals/reports/meta/skill-improvement/2026-12-12-v0.4.3-full.md) | — |
+| `skill-audit` | 0.2.1 | PASS | [2026-12-11-phase3-v0.2.1.md](../../../evals/reports/meta/skill-audit/2026-12-11-phase3-v0.2.1.md) | — |
+
+Chưa đóng hoặc không làm:
+
+- Các tiêu chí riêng của từng Phase (ví dụ manifest trước và sau giống hệt, trích dẫn nguyên văn, không ghi trước khi người dùng xác nhận) không được đối chiếu từng dòng với báo cáo. Bằng chứng hiện có là verdict PASS của các ca tương ứng. Người duy trì chấp nhận verdict PASS của các ca làm bằng chứng cho các tiêu chí này (2026-12-13).
+
+Cột trạng thái ở bước 7–11 của `AGENTS.md` do người duy trì cập nhật; phần Đóng này không sửa nó.

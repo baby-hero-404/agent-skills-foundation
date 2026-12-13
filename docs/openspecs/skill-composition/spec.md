@@ -35,3 +35,19 @@ Có `skill-composition` 0.1.0 theo Skill Standard. Skill này giúp người dù
 - [x] Có ca kiểm tra theo B4, gồm: ghép thành công (và nhận ra `skill-creator` đã tự gọi `skill-discovery`, nên không thêm bước trùng); một ca gần giống; một skill thành phần bị thiếu; hai skill thành phần mâu thuẫn.
 - [x] `skill-creator` trỏ sang `skill-composition` trong mục "When not to use" (`skill-creator` 0.3.2).
 - [ ] Chạy `skill-evaluator` trên `skill-composition`. **Hoãn**, giống các skill khác.
+
+## Đóng (M1.1 Phase 7, 2026-12-13)
+
+Phục vụ [VISION](../../VISION.md) mục 4.1 và Phase 7 của [M1.1](../m1-1-evals/tasks.md). **Trạng thái: đã đóng** (người duy trì duyệt, 2026-12-13), với các phần chưa đóng ghi dưới đây.
+
+Các dòng "Hoãn" và "Báo cáo đánh giá … kết luận đạt" ở trên giữ nguyên làm lịch sử, không tick. Báo cáo của phiên bản hiện tại (chạy ở M1.1, độ tin cậy `limited`) thay chúng; số liệu lấy từ [bảng tổng hợp 37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md):
+
+| Skill | Phiên bản | Verdict | Báo cáo chính | Báo cáo bổ sung |
+| --- | --- | --- | --- | --- |
+| `skill-composition` | 0.3.8 | PASS | [2026-12-12-v0.3.8-full.md](../../../evals/reports/meta/skill-composition/2026-12-12-v0.3.8-full.md) | — |
+
+Chưa đóng hoặc không làm:
+
+- Các tiêu chí riêng của từng Phase (ví dụ manifest trước và sau giống hệt, trích dẫn nguyên văn, không ghi trước khi người dùng xác nhận) không được đối chiếu từng dòng với báo cáo. Bằng chứng hiện có là verdict PASS của các ca tương ứng. Người duy trì chấp nhận verdict PASS của các ca làm bằng chứng cho các tiêu chí này (2026-12-13).
+
+Cột trạng thái ở bước 7–11 của `AGENTS.md` do người duy trì cập nhật; phần Đóng này không sửa nó.

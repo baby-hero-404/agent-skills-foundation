@@ -60,7 +60,13 @@ The `with` argument of `run` does this: it copies the skill to `$run_dir/skill/<
 
 A fresh session still loads the agent's own global instructions, such as a user-level `AGENTS.md` or `CLAUDE.md`. They apply to both arms but can change the result: record any you know of in the report.
 
-Start the run with `$run_dir/repo` as its working directory. If you play the run yourself (limited confidence), save its final answer to `$run_dir/output.md` instead of replying with it.
+Start the run with `$run_dir/repo` as its working directory. For a fresh session (full confidence), write the prompt to `$run_dir/prompt.md`, then:
+
+```bash
+bash <this skill's folder>/scripts/isolate.sh exec "$run_dir" -- <your agent's non-interactive command>
+```
+
+It saves the run's output to `$run_dir/output.md`, its errors to `stderr.txt` and its exit code to `exit.txt`, and exits 1 if the command failed. If you play the run yourself (limited confidence), save its final answer to `$run_dir/output.md` instead of replying with it.
 
 After the run, run `bash <this skill's folder>/scripts/isolate.sh check <snapshot>`. It compares the `git status` lines and a content hash of every modified or untracked file, so it also sees a file that was already modified and then overwritten. Exit 1 (any difference) means the run wrote outside its copy: stop and report it. Files ignored by git are not compared.
 

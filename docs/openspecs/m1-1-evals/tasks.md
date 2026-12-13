@@ -26,6 +26,7 @@ Ký hiệu **[người duy trì]**: việc chỉ người duy trì làm. `(từ 
 - [x] Liệt kê lượt cần chạy cho `skill-evaluator` (phiên bản hiện tại, full). **[người duy trì]** chạy. (42 lượt hợp lệ, 3 lần lặp cho nhánh with-skill; đã chạy xong 2026-12-10.)
 - [x] `skill-evaluator` 0.11.0 (commit `def7e62`; bản người duy trì sửa: `verdict.sh`) được người duy trì duyệt làm công cụ chấm, coi là đạt Phase 2 (2026-12-11), dù verdict của báo cáo là FAIL: [2026-12-11-v0.11.0](../../../evals/reports/meta/skill-evaluator/2026-12-11-v0.11.0.md), verdict FAIL, confidence limited, 29/32 lượt with-skill đạt (bằng 0.10.2; khác lỗi: case 1 r1, 7 r3, 9 r3); không còn verdict sai trong báo cáo con.
 - [ ] `skill-evaluator` 0.11.1 (chưa commit): sửa `compare.sh` theo Next steps của báo cáo 0.11.0. Ô ghi tỉ lệ lượt lặp (`fail (2/3 runs)`) hoặc không có số tiêu chí không được tính vào lợi ích, và được liệt kê ở cột «Excluded»; mỗi nhánh dùng mẫu số riêng. SKILL.md và mẫu báo cáo ghi tỉ lệ lượt lặp dạng `<n>/<runs> runs`. Có 5 test mới. Chưa chạy eval cho 0.11.1. Chờ duyệt, gồm cả việc có cần chạy lại không.
+- [x] `skill-evaluator` 0.12.4 (chưa commit; thêm vào `scripts/isolate.sh` các lệnh `plan-check`, `exec`, `quick-baseline`, `cases`, `plan`, `quick-plan`, `report-check`) được người duy trì chọn làm công cụ chấm (2026-12-13), dù verdict của báo cáo là FAIL: [2026-12-13](../../../evals/reports/meta/skill-evaluator/2026-12-13.md), 28/32 lượt with-skill đạt (case 7 r2, r3, case 9 r3, case 11 r2 trượt), confidence limited. Bản 0.11.1–0.11.3 ([2026-12-12](../../../evals/reports/meta/skill-evaluator/2026-12-12.md)) và 0.12.5 đã thay hoặc rút lại. Người duy trì cũng chọn: lần thử hỏng vì sandbox của agent lồng không khởi động được, rồi chạy lại ở bản sao mới, không tính là một lượt.
 - [x] (Thay bằng dòng trên: người duy trì chọn 0.11.0.) Đề xuất chốt `skill-evaluator` 0.10.2 làm công cụ chấm cho Phase 3–4 (verdict của 0.10.2 vẫn FAIL, confidence limited, quick mode chưa ổn định ở ca 6 và 11; 0.10.3 chạy kém hơn, 24/32, nên đã khôi phục: [2026-12-11](../../../evals/reports/meta/skill-evaluator/2026-12-11.md)). Mỗi nhánh 1 lượt cho Phase 3–4; script: `scripts/skill-evaluation/batch.sh`, guide §A.3.
 - [x] (Lịch sử, đã thay bằng 0.11.0.) Chạy lại sau sửa 0.10.2: [2026-12-10-rerun](../../../evals/reports/meta/skill-evaluator/2026-12-10-rerun.md), verdict FAIL, confidence limited, 29/32 lượt with-skill đạt (trước: 22/32); còn 3 lượt lỗi (case 6 r2, case 11 r1 và r2), xem Next steps của báo cáo. Báo cáo trước: [2026-12-10](../../../evals/reports/meta/skill-evaluator/2026-12-10.md), 0.10.1, verdict FAIL, confidence limited (22/32 lượt with-skill đạt; 10 lượt lỗi). Còn lại: sửa qua `skill-improvement` (Phase 5), chạy lại; xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau. Viết báo cáo; sửa nếu FAIL qua `skill-improvement` (Phase 5); xác nhận PASS cho phiên bản dùng làm công cụ chấm của các phase sau.
 
@@ -73,7 +74,7 @@ Mỗi dòng xong khi skill có báo cáo PASS cho phiên bản cuối. Ghi chú:
 
 **`packs/engineering/`**
 
-- [x] `verification-before-completion` (chạy lại trên Codex CLI sạch)
+- [x] `verification-before-completion` (chạy lại trên Codex CLI sạch). Δ = 0; người duy trì quyết định giữ trong pack (2026-12-13).
 - [x] `systematic-debugging`
 - [x] `test-driven-development`
 - [x] Ca tích hợp D7 của pack engineering (thứ tự mở skill và tham chiếu): PASS.
@@ -119,10 +120,21 @@ Mỗi dòng xong khi skill có báo cáo PASS cho phiên bản cuối. Ghi chú:
 
 ## Phase 7: Đóng
 
-- [ ] Bảng tổng hợp 37 skill: phiên bản, báo cáo, verdict, mức đánh giá, skill chưa có baseline chuẩn.
-- [ ] Cập nhật trạng thái đánh giá trong README của hai pack và profile; mỗi dòng trỏ tới báo cáo của phiên bản cuối. (từ shared-capability-packs, Phase C)
-- [ ] Đóng 5 OpenSpec của chặng B (skill-engineering-p0, skill-engineering-p1, skill-composition, project-intelligence, memory-knowledge) hoặc ghi phần không làm.
-- [ ] `make verify` xanh. Báo cáo; dừng chờ duyệt để sang [M1.2](../m1-2-example-trial/spec.md).
+### Giới hạn đã biết của bằng chứng
+
+Bảng này ghi những chỗ bằng chứng chưa đạt đủ chuẩn PASS đầy đủ, để README và bảng tổng hợp không nói quá. Cả bốn dòng đã có quyết định của người duy trì.
+
+| Skill hoặc phần | Giới hạn | Quyết định |
+| --- | --- | --- |
+| `skill-evaluator` 0.12.4 | Verdict FAIL, 28/32 lượt with-skill đạt ([báo cáo](../../../evals/reports/meta/skill-evaluator/2026-12-13.md)). Lượt hỏng đổi chỗ giữa các vòng (0.12.0–0.12.5: 1, 4, 4, 5, 4 và ít nhất 4 lượt), nguyên nhân chính là agent lồng dừng giữa chừng, không còn là lỗ hổng chỉ dẫn. Vẫn là công cụ chấm của các phase sau. | Người duy trì chọn dừng ở 0.12.4 (2026-12-13). Chỉ mở lại khi đổi agent hoặc model chạy đánh giá, hoặc khi người duy trì đổi quy tắc chấm cho meta-skill. |
+| `verification-before-completion` | Δ = 0 so với nhánh không có skill. | Người duy trì giữ trong pack (2026-12-13). |
+| `golang-best-practices`, `test-driven-development` (ca 5), `writing-for-readers` | Bản thử mới hơn trượt ([Go 0.1.7](../../../evals/reports/engineering/golang-best-practices/2026-12-12-v0.1.7-trial.md), [TDD 0.1.9](../../../evals/reports/engineering/test-driven-development/2026-12-12-v0.1.9-trial.md), [writing-for-readers 0.1.5](../../../evals/reports/general/writing-for-readers/2026-12-12-v0.1.5-trial.md)). | Pack giữ bản đã PASS (Go 0.1.3, TDD 0.1.5, writing-for-readers 0.1.4); người duy trì chọn giữ (2026-12-13). |
+| `project-bootstrap` 0.3.5 | Quy tắc nới lỏng của 0.3.5 và hai ca (10, 11) dựng tay, mỗi ca chạy một lượt, không có nhánh đối chứng ([báo cáo](../../../evals/reports/meta/project-bootstrap/2026-12-12.md)). | Người duy trì duyệt quy tắc 0.3.5 và hai ca dựng tay, kèm các giới hạn này (2026-12-13). |
+
+- [x] [Bảng tổng hợp 37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md): phiên bản, báo cáo, verdict, mức đánh giá, skill chưa có baseline chuẩn (36 PASS, 1 FAIL; 19 skill có baseline quick, 18 chưa). Người duy trì duyệt việc làm bước này (2026-12-13); nội dung bảng chờ người duy trì rà.
+- [x] Cập nhật trạng thái đánh giá trong README của hai pack và profile; mỗi dòng trỏ tới báo cáo của phiên bản cuối. (từ shared-capability-packs, Phase C) Đã thêm phần trạng thái ở [pack general](../../../packs/general/README.md), [pack engineering](../../../packs/engineering/README.md) và [profile](../../../examples/starter-profile/README.md), kèm giới hạn và ca xuyên suốt; 16 dòng skill có version khớp `SKILL.md` và trỏ đúng báo cáo `full` (kiểm bằng lệnh một lần, 2026-12-13); dòng `verification-before-completion` (Adopt) trỏ báo cáo `22f0b46`. Chờ người duy trì rà.
+- [x] Đóng 5 OpenSpec của chặng B (skill-engineering-p0, skill-engineering-p1, skill-composition, project-intelligence, memory-knowledge) hoặc ghi phần không làm. Mỗi OpenSpec có thêm phần "Đóng (M1.1 Phase 7, 2026-12-13)" ở cuối ([p0](../skill-engineering-p0/tasks.md), [p1](../skill-engineering-p1/tasks.md), [skill-composition](../skill-composition/spec.md), [project-intelligence](../project-intelligence/tasks.md), [memory-knowledge](../memory-knowledge/tasks.md)): bảng báo cáo cuối của từng skill và phần chưa đóng (`skill-evaluator` FAIL; tiêu chí riêng chưa đối chiếu từng dòng). Các dòng "Hoãn" cũ giữ nguyên, không tick. Người duy trì duyệt đóng, chấp nhận verdict PASS của các ca làm bằng chứng cho tiêu chí riêng (2026-12-13).
+- [x] `make verify` xanh (exit 0, 111 test đạt, 0 hỏng, 1431 link ok, 2026-12-13). Báo cáo; người duy trì duyệt đóng Phase 7 và cho sang [M1.2](../m1-2-example-trial/spec.md) (2026-12-13).
 
 ## Mở lại (lỗi muộn từ M1.2–M1.4, D6)
 

@@ -315,3 +315,26 @@ Người duy trì duyệt làm ngày 2026-12-08, theo quy tắc [B7 của skill-
 - [x] `context-file.md` viết lại theo các lệnh trên (11,3 KB → 8,4 KB). `project-bootstrap`, `project-sync`, `context-audit` gọi `context.sh` thay cho `safe_path`, `markers_ok`, `replace`, `inside`; khối 3 lệnh của `project-sync` thành danh sách; khối awk của `context-audit` thành `context.sh repeats`. Ca kiểm tra `project-bootstrap` (ca dùng `diff <(outside …)`, ca `replace`) và `project-sync` (ca `replace`) đổi theo tên lệnh mới.
 - [x] Mỗi SKILL.md dùng các file này có một câu giới thiệu script. Phiên bản: `architecture-review`, `context-audit`, `project-analysis`, `project-bootstrap`, `rule-discovery` 0.3.1; `project-sync`, `rule-audit` 0.3.2.
 - [x] B7 cho 2 skill Skill Engineering (người duy trì yêu cầu làm tiếp 2026-12-08; kết quả người duy trì duyệt 2026-12-08): `skills/skill-evaluator/scripts/isolate.sh` (Markdown gọi qua `<this skill's folder>/scripts/`; lệnh `baseline`, `run <skill> case-N fixture|project|plain [with]`, `check`, `cleanup`, `finish`; test `skills/skill-evaluator/evals/isolate.test.sh`, 20 kiểm tra đạt) và `skills/skill-discovery/scripts/repo-skills.sh` (in commit và danh sách `SKILL.md` của một bản clone; test `skills/skill-discovery/evals/repo-skills.test.sh`, 3 kiểm tra đạt). `git clone` và `curl` giữ trong Markdown vì dùng mạng (B7 cấm script dùng mạng). `isolation.md` và `sources.md` không còn khối code dài hơn 2 dòng (trừ mẫu prompt, là template). Phiên bản: `skill-evaluator` 0.3.1, `skill-discovery` 0.1.5. `skills-ref validate` qua cả hai. Chưa chạy lại `skill-evaluator` cho 2 skill này.
+
+## Đóng (M1.1 Phase 7, 2026-12-13)
+
+Phục vụ [VISION](../../VISION.md) mục 4.1 và Phase 7 của [M1.1](../m1-1-evals/tasks.md). **Trạng thái: đã đóng** (người duy trì duyệt, 2026-12-13), với các phần chưa đóng ghi dưới đây.
+
+Các dòng "Hoãn" và "Báo cáo đánh giá … kết luận đạt" ở trên giữ nguyên làm lịch sử, không tick. Báo cáo của phiên bản hiện tại (chạy ở M1.1, độ tin cậy `limited`) thay chúng; số liệu lấy từ [bảng tổng hợp 37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md):
+
+| Skill | Phiên bản | Verdict | Báo cáo chính | Báo cáo bổ sung |
+| --- | --- | --- | --- | --- |
+| `project-analysis` | 0.4.3 | PASS | [2026-12-11-phase3-v0.4.3.md](../../../evals/reports/meta/project-analysis/2026-12-11-phase3-v0.4.3.md) | — |
+| `rule-discovery` | 0.4.5 | PASS | [2026-12-11-phase3-v0.4.5.md](../../../evals/reports/meta/rule-discovery/2026-12-11-phase3-v0.4.5.md) | — |
+| `project-bootstrap` | 0.3.5 | PASS | [2026-12-12.md](../../../evals/reports/meta/project-bootstrap/2026-12-12.md) | — |
+| `project-sync` | 0.3.8 | PASS | [2026-12-12.md](../../../evals/reports/meta/project-sync/2026-12-12.md) | — |
+| `rule-audit` | 0.4.8 | PASS | [2026-12-11-phase3-v0.4.8.md](../../../evals/reports/meta/rule-audit/2026-12-11-phase3-v0.4.8.md) | — |
+| `architecture-review` | 0.3.4 | PASS (bản 0.3.3) | [2026-12-11-phase3-v0.3.3.md](../../../evals/reports/meta/architecture-review/2026-12-11-phase3-v0.3.3.md) | [2026-12-12-v0.3.4-regression.md](../../../evals/reports/meta/architecture-review/2026-12-12-v0.3.4-regression.md) (regression, chỉ nhánh có skill) |
+| `context-audit` | 0.4.2 | PASS | [2026-12-12.md](../../../evals/reports/meta/context-audit/2026-12-12.md) | — |
+
+Chưa đóng hoặc không làm:
+
+- Các tiêu chí riêng của từng Phase (ví dụ manifest trước và sau giống hệt, trích dẫn nguyên văn, không ghi trước khi người dùng xác nhận) không được đối chiếu từng dòng với báo cáo. Bằng chứng hiện có là verdict PASS của các ca tương ứng. Người duy trì chấp nhận verdict PASS của các ca làm bằng chứng cho các tiêu chí này (2026-12-13).
+- Dòng D5 về năng lực Adopt (ghim commit, ca nghiệm thu) không áp dụng cho 7 skill này: không skill nào là Adopt, tất cả tự viết (đã kiểm `SKILL.md`: chỉ `skill-creator` và `skill-discovery` nhắc tới Adopt, vì chúng điều khiển quy trình này).
+
+Cột trạng thái ở bước 7–11 của `AGENTS.md` do người duy trì cập nhật; phần Đóng này không sửa nó.

@@ -5,7 +5,7 @@ Một profile khởi đầu: hai pack và các skill Base nên dùng cùng nhau.
 | | |
 | --- | --- |
 | Phục vụ | [VISION](../../docs/VISION.md) mục 3 (`examples/`), mục 4 (Adopt → Adapt → Build) và mục 5 (Success Criteria 1). [Shared capability packs](../../docs/openspecs/shared-capability-packs/proposal.md). |
-| Trạng thái | **Chờ duyệt** (cùng Phase A). Các skill trong hai pack chưa được đánh giá; xem cột trạng thái ở README của từng pack. |
+| Trạng thái | **Chờ duyệt** (cùng Phase A). Cả 17 skill của hai pack có báo cáo PASS (mức `full`, độ tin cậy limited) cho phiên bản hiện tại; xem phần đánh giá ở README của [pack general](../../packs/general/README.md) và [pack engineering](../../packs/engineering/README.md), và [bảng tổng hợp 37 skill](../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md). `verification-before-completion` (Adopt) có Δ = 0, người duy trì giữ (2026-12-13). Ca xuyên suốt của pack general chưa ổn định (2/3 phiên), còn mở ở M1.1. |
 | Nội dung | Danh sách để chọn từ đó. Không phải thiết lập của riêng ai |
 
 ## Chọn pack theo người dùng
@@ -43,6 +43,8 @@ Các skill dưới đây đã có trong Base, không lặp lại trong pack.
 | Hiểu một project và phạm vi ảnh hưởng của thay đổi | `project-bootstrap`, `project-analysis`, `architecture-review` |
 
 ## Gọi skill nào khi nào
+
+Trên Codex CLI, gọi skill bằng tên kèm `$`, ví dụ `$handoff`. Codex chỉ đưa cho model tên skill, không có `description`, nên một câu hỏi thường có thể không kích hoạt skill ([giới hạn đã quan sát](../../docs/architecture/cross-agent-compatibility.md#21-giới-hạn-quan-sát-khi-dùng-skill)).
 
 | Khi bạn muốn | Dùng | Không dùng |
 | --- | --- | --- |

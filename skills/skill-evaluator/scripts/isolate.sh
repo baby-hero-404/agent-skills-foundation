@@ -22,6 +22,14 @@ isolate.sh <command> [arguments]
   check <snapshot>                              compare the working tree (status and file contents) with the snapshot
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree); refuses any other folder
   finish                                        prune worktrees and list them
+  quick-baseline <skill-path> [<report>]        can <report> (default: newest report in the reports dir) serve quick mode? prints "baseline: ok" or the reason
+  cases <skill-path>                            count the cases of the skill and list each one with its type; exit 1 when there is no cases.md
+  quick-plan <skill-path> <report> failures-only|with-skill-only [case-N:with|without ...]
+                                                print the quick-mode run plan: rows to run and rows reused from <report>; the case-N:arm list names arms that were blocked in <report>
+  plan <skill-path> [repeats]                   print the full run plan: a with row per case and repeat, a without row per should-trigger case
+  report-check <report> <plan> full|quick       check the report against the template and the plan: header lines, sections, verdict, Mode line
+  plan-check <plan>                             list plan rows not yet ticked with/without + pass|fail|blocked|reused; "plan: complete" when none
+  exec <run-dir> -- <command...>                run <command> in <run-dir>/repo with <run-dir>/prompt.md on stdin; save output.md, stderr.txt, exit.txt
 Exit: 0 ok, 1 refused or differs, 64 usage.
 EOF2
 }
@@ -359,6 +367,174 @@ cmd_cleanup() {
 
 cmd_finish() { git worktree prune && git worktree list; }
 
+# Quick mode needs a previous full report whose snapshot header verifies (references/quick-mode.md, What it needs).
+check_quick_baseline() { # <skill id> <cases dir> <report>
+  local id="$1" cdir="$2" rep="$3" skill_line cases_line commit tree actual scommit
+  grep -Eq '^- \*\*Mode:\*\* *full' "$rep" || { echo "baseline: not usable: its Mode line is not full: $rep"; return 1; }
+  skill_line="$(grep -m1 '^- \*\*Skill:\*\*' "$rep" | tr -d '`')"
+  case "$skill_line" in *"$id"*) ;; *) echo "baseline: not usable: its Skill line has no skill id $id: $rep"; return 1 ;; esac
+  cases_line="$(grep -m1 '^- \*\*Cases:\*\*' "$rep" | tr -d '`')"
+  [ -n "$cases_line" ] || { echo "baseline: not usable: no Cases line (cases commit and tree): $rep"; return 1; }
+  commit="$(sed -nE 's/.*commit ([0-9a-f]{7,40}).*/\1/p' <<<"$cases_line")"
+  tree="$(sed -nE 's/.*tree ([0-9a-f]{40}).*/\1/p' <<<"$cases_line")"
+  [ -n "$commit" ] && [ -n "$tree" ] || { echo "baseline: not usable: the Cases line has no commit and tree id: $rep"; return 1; }
+  actual="$(git rev-parse --verify -q "$commit:$cdir" 2>/dev/null)"
+  [ "$actual" = "$tree" ] || { echo "baseline: not usable: the cases tree at $commit is ${actual:-missing}, the report says $tree: $rep"; return 1; }
+  scommit="$(sed -nE 's/.*commit ([0-9a-f]{7,40}).*/\1/p' <<<"$skill_line")"
+  echo "baseline: ok $rep"
+  echo "skill commit: ${scommit:-unknown}"
+  echo "cases commit: $commit"
+  echo "next: isolate.sh unchanged <skill-path> ${scommit:-<skill commit>} for the skill, then the same with case-N for each reusable case"
+}
+
+cmd_quick_baseline() {
+  local skill="${1%/}" rep="${2:-}" id cdir rdir
+  id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
+  cdir="$(resolve_evals_dir "$skill")"; rdir="$(reports_dir_for "$id")"
+  if [ -n "$rep" ]; then
+    [ -f "$rep" ] || { echo "no such report: $rep"; return 1; }
+    check_quick_baseline "$id" "$cdir" "$rep"; return
+  fi
+  rep="$(ls -1 "$rdir"/*.md 2>/dev/null | grep -v -- '-quick' | sort -r | head -n1)"
+  [ -n "$rep" ] || { echo "baseline: none: no previous report in $rdir; run a full evaluation"; return 1; }
+  check_quick_baseline "$id" "$cdir" "$rep"
+}
+
+# Print "case-N trigger|no-trigger" for each case of a cases.md, in file order.
+case_types() {
+  awk '/^## Case [0-9]+:/ { id = "case-" $3; sub(/:$/, "", id); next }
+       /^- \*\*Type:\*\* should not trigger/ { if (id != "") { print id, "no-trigger"; id = "" } next }
+       /^- \*\*Type:\*\* should trigger/ { if (id != "") { print id, "trigger"; id = "" } next }' "$1"
+}
+
+cmd_cases() {
+  local skill="${1%/}" cdir list
+  resolve_skill_id "$skill" >/dev/null || { echo "not a skill path of this layout: $skill"; return 1; }
+  cdir="$(resolve_evals_dir "$skill")"
+  [ -f "$cdir/cases.md" ] || { echo "cases: none (no cases.md in $cdir)"; return 1; }
+  list="$(case_types "$cdir/cases.md")"
+  echo "cases: $(grep -c . <<<"$list") in $cdir/cases.md ($(grep -c ' trigger$' <<<"$list") should trigger, $(grep -c ' no-trigger$' <<<"$list") should not trigger)"
+  [ -n "$list" ] && awk '{ print $1, ($2 == "trigger" ? "should trigger" : "should not trigger") }' <<<"$list"
+  local missing
+  missing="$(awk '/^## Case [0-9]+:/ { if (id != "") chk(); id = "case-" $3; sub(/:$/, "", id); t = i = p = c = 0; next }
+                  /^- \*\*Type:\*\*/ { t = 1 } /^- \*\*Initial state:\*\*/ { i = 1 } /^- \*\*Prompt:\*\*/ { p = 1 } /^- \*\*Criteria:\*\*/ { c = 1 }
+                  function chk() { m = ""; if (!t) m = m " Type"; if (!i) m = m " Initial state"; if (!p) m = m " Prompt"; if (!c) m = m " Criteria"; if (m != "") print id " lacks" m }
+                  END { if (id != "") chk() }' "$cdir/cases.md")"
+  if [ -n "$missing" ]; then printf 'incomplete: %s\n' "$missing"
+  elif [ "$(grep -c ' trigger$' <<<"$list")" -ge 1 ] && [ "$(grep -c ' no-trigger$' <<<"$list")" -ge 1 ] && [ "$(grep -c . <<<"$list")" -ge 3 ]; then echo "complete: every case has Type, Initial state, Prompt and Criteria"
+  else echo "incomplete: needs at least three cases, with one should trigger and one should not trigger"; fi
+  return 0
+}
+
+cmd_plan() {
+  local skill="${1%/}" rep="${2:-1}" cdir cid kind r
+  [[ "$rep" =~ ^[1-9][0-9]?$ ]] || { echo "repeats must be a number from 1 to 99"; return 1; }
+  resolve_skill_id "$skill" >/dev/null || { echo "not a skill path of this layout: $skill"; return 1; }
+  cdir="$(resolve_evals_dir "$skill")"
+  [ -f "$cdir/cases.md" ] || { echo "no cases.md in $cdir"; return 1; }
+  while read -r cid kind; do
+    for r in $(seq 1 "$rep"); do
+      if [ "$rep" = 1 ]; then echo "$cid, with | questions: pending"; else echo "$cid, with, repeat $r | questions: pending"; fi
+    done
+    [ "$kind" = trigger ] && echo "$cid, without | questions: pending"
+  done < <(case_types "$cdir/cases.md")
+}
+
+cmd_quick_plan() {
+  local skill="${1%/}" rep="$2" scope="$3" id cdir base scommit cid kind arm rerun st; shift 3
+  case "$scope" in failures-only|with-skill-only) ;; *) die_usage ;; esac
+  local a; for a in "$@"; do [[ "$a" =~ ^case-[0-9]+:(with|without)$ ]] || { echo "not a case-N:with|without arm: $a"; return 1; }; done
+  id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
+  cdir="$(resolve_evals_dir "$skill")"
+  [ -f "$cdir/cases.md" ] || { echo "no cases.md in $cdir"; return 1; }
+  base="$(check_quick_baseline "$id" "$cdir" "$rep")" || { printf '%s\n' "$base"; echo "run a full evaluation instead"; return 1; }
+  scommit="$(sed -n 's/^skill commit: //p' <<<"$base")"
+  [ "$scommit" != unknown ] || { echo "the report's Skill line has no commit: $rep"; return 1; }
+  if [ "$scope" = failures-only ] && ! cmd_unchanged "$skill" "$scommit" >/dev/null 2>&1; then
+    echo "scope: failures-only is not allowed, the skill changed since $scommit; use with-skill-only"; return 1
+  fi
+  local blocked; blocked="$(awk -F'|' '/^\| *[0-9]+\. / { n = $2; sub(/^ */, "", n); sub(/\..*/, "", n)
+      if ($4 ~ /^ *(blocked|could not run)/) print "case-" n ":with"
+      if ($5 ~ /^ *(blocked|could not run)/) print "case-" n ":without" }' "$rep" | tr '\n' ' ')"
+  set -- "$@" $blocked
+  echo "# quick: ${scope//-/ } against $rep (skill commit $scommit)" >&2
+  echo "# blocked in the report (re-run): ${blocked:-none}" >&2
+  local tmp_rows; tmp_rows="$(mktemp)" || return 1
+  while read -r cid kind; do
+    st=unchanged; cmd_unchanged "$skill" "$scommit" "$cid" >/dev/null 2>&1 || st=changed
+    echo "# $cid: $st" >&2
+    for arm in with without; do
+      [ "$arm" = without ] && [ "$kind" = no-trigger ] && continue
+      rerun=0
+      [ "$st" = changed ] && rerun=1
+      [ "$arm" = with ] && [ "$scope" = with-skill-only ] && rerun=1
+      case " $* " in *" $cid:$arm "*) rerun=1 ;; esac
+      if [ "$rerun" = 1 ]; then echo "$cid, $arm | questions: pending"
+      else echo "$arm reused $cid | reused from $rep"; fi
+    done
+  done < <(case_types "$cdir/cases.md") > "$tmp_rows"
+  cat "$tmp_rows"
+  awk '{ c = ($2 == "reused") ? $3 : $1; sub(/,$/, "", c); if (!(c in seen)) { seen[c] = 1; order[++k] = c } if ($2 != "reused") ran[c] = 1 }
+       END { for (i = 1; i <= k; i++) if (!(order[i] in ran)) n = n " " order[i]; print "# cases not run (every arm reused):" (n == "" ? " none" : n) }' "$tmp_rows" >&2
+  rm -f "$tmp_rows"
+}
+
+cmd_report_check() {
+  local rep="$1" plan="$2" mode="$3" bad=0 want got k mline cid nr
+  case "$mode" in full|quick) ;; *) die_usage ;; esac
+  [ -f "$rep" ] || { echo "no such report: $rep"; return 1; }
+  for k in Date Skill Cases Mode Verdict Confidence; do
+    grep -q "^- \*\*$k:\*\*" "$rep" || { echo "missing header line: - **$k:**"; bad=1; }
+  done
+  for k in "## Summary" "## Diagnostics" "## Notes on the criteria"; do
+    grep -qx "$k" "$rep" || { echo "missing section heading (exact): $k"; bad=1; }
+  done
+  want="$(bash "$(dirname "$0")/verdict.sh" "$mode" "$plan" 2>&1)" || { echo "the plan is not complete: $want"; return 1; }
+  got="$(sed -n 's/^- \*\*Verdict:\*\* *//p' "$rep" | head -n1)"
+  [ "$got" = "$want" ] || { echo "Verdict line is \"$got\", verdict.sh gives \"$want\""; bad=1; }
+  mline="$(grep -m1 '^- \*\*Mode:\*\*' "$rep")"
+  if [ "$mode" = full ]; then
+    grep -Eq '^- \*\*Mode:\*\* *full' <<<"$mline" || { echo "Mode line does not start with full"; bad=1; }
+  else
+    grep -Eq '^- \*\*Mode:\*\* *quick: (failures only|with skill only)' <<<"$mline" || { echo "Mode line does not start with quick: failures only or quick: with skill only"; bad=1; }
+    case "$rep" in *-quick.md) ;; *) echo "a quick report is saved as <date>-quick.md"; bad=1 ;; esac
+    nr="$(awk '!NF { next } { c = ""; for (i = 1; i <= NF; i++) if ($i ~ /^case-[0-9]+,?$/) { c = $i; break } sub(/,$/, "", c); if (c == "") next
+                 seen[c] = 1; if ($2 != "reused") ran[c] = 1 }
+               END { for (c in seen) if (!(c in ran)) print c }' "$plan" | sort -t- -k2 -n | tr '\n' ' ')"
+    local after="${mline#*not run}"
+    [ "$after" != "$mline" ] || { echo "Mode line does not list the cases not run"; bad=1; after=""; }
+    if [ -z "$nr" ]; then
+      grep -qi 'none' <<<"$after" || { echo "Mode line: every case ran an arm, so the cases not run are none"; bad=1; }
+    else
+      for cid in $nr; do grep -Eq "(^|[^0-9])${cid#case-}([^0-9]|$)" <<<"$after" || { echo "Mode line: $cid had every arm reused, list it as not run"; bad=1; }; done
+    fi
+  fi
+  [ "$bad" = 0 ] && echo "report: ok"
+  [ "$bad" = 0 ]
+}
+
+# Same row rule as verdict.sh: a row is done when it starts with the arm and an outcome.
+cmd_plan_check() {
+  [ -f "$1" ] && [ -r "$1" ] || { echo "cannot read plan: $1"; return 1; }
+  awk '!NF { next } { rows++ }
+       $1 ~ /^(with|without)$/ && $2 ~ /^(pass|fail|blocked|reused)$/ && NF >= 3 { next }
+       { left++; print "pending row " NR ": " $0 }
+       END { if (!rows) { print "plan: no rows"; exit 1 } if (left) { print "plan: " left " of " rows " rows not done; make those runs before the verdict"; exit 1 } print "plan: complete" }' "$1"
+}
+
+cmd_exec() {
+  local run_dir="$1" abs rc; shift
+  abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
+    || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
+  [ -f "$abs/prompt.md" ] || { echo "write the run's prompt to $abs/prompt.md first"; return 1; }
+  [ -d "$abs/repo" ] || { echo "no repo/ in $abs"; return 1; }
+  (cd "$abs/repo" && "$@") < "$abs/prompt.md" > "$abs/output.md" 2> "$abs/stderr.txt"
+  rc=$?
+  echo "$rc" > "$abs/exit.txt"
+  echo "exec: exit $rc, output: $abs/output.md"
+  [ "$rc" -eq 0 ]
+}
+
 [ $# -ge 1 ] || die_usage
 cmd="$1"; shift
 case "$cmd" in
@@ -371,5 +547,12 @@ case "$cmd" in
   check) [ $# -eq 1 ] || die_usage; cmd_check "$@" ;;
   cleanup) [ $# -eq 1 ] || die_usage; cmd_cleanup "$@" ;;
   finish) [ $# -eq 0 ] || die_usage; cmd_finish ;;
+  quick-baseline) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_quick_baseline "$@" ;;
+  cases) [ $# -eq 1 ] || die_usage; cmd_cases "$1" ;;
+  quick-plan) [ $# -ge 3 ] || die_usage; cmd_quick_plan "$@" ;;
+  plan) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_plan "$@" ;;
+  report-check) [ $# -eq 3 ] || die_usage; cmd_report_check "$@" ;;
+  plan-check) [ $# -eq 1 ] || die_usage; cmd_plan_check "$1" ;;
+  exec) [ $# -ge 3 ] && [ "$2" = "--" ] || die_usage; rd="$1"; shift 2; cmd_exec "$rd" "$@" ;;
   *) die_usage ;;
 esac

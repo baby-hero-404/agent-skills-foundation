@@ -5,7 +5,7 @@ A profile for a person who writes code, built **only** from an extension. It sho
 | | |
 | --- | --- |
 | Serves | [VISION](../../docs/VISION.md) section 3 (`examples/`), section 4 (the four methods) and section 5 (Success Criteria 1). Phase 3 of the [examples-and-trial OpenSpec](../../docs/openspecs/examples-and-trial/tasks.md) |
-| Status | **Approved** (maintainer, 2026-12-08; Phase 3). Not yet installed and run on an agent by the maintainer |
+| Status | **Approved** (maintainer, 2026-12-08; Phase 3). Installed and tried once on Codex CLI 0.175.0 (the skill ran; `check` green). The maintainer approved that result on 2026-12-13. Not yet tried on Antigravity or Claude Code. See the [trial log](../../docs/research/trials/2026-12-12-m1-2-example-trial.md) |
 | Profile | In this Foundation a profile is a list of extensions plus the base skills they rely on ([design](../../docs/openspecs/extensions/design.md), section 4). There is no profile mechanism |
 | Content | Sample content to copy from. It is not anyone's real setup |
 
@@ -40,6 +40,8 @@ bash adapters/adapter.sh install --agent <agent> --source examples/developer-pro
 ```
 
 The adapter installs skills only. To make the rule and the preferences count, the project points to them as [extensions/README.md](../../extensions/README.md#5-rules-and-knowledge) explains: reference `rules/tests-before-pr.md` from the project's `AGENTS.md`, and give `dev-pr-note` the path of `preferences/dev-preferences.md` (or copy it into the project). **Claude Code:** reading `AGENTS.md` is not verified, so do not assume the rule applies there.
+
+**Starting the skill:** on Codex CLI, name it with `$`, for example `$dev-pr-note`. Codex gives the model only skill names, not descriptions, so a plain request may not start it (see [compatibility, section 2.1](../../docs/architecture/cross-agent-compatibility.md#21-giới-hạn-quan-sát-khi-dùng-skill)).
 
 ## Make it yours
 

@@ -346,4 +346,95 @@ for mode in project plain; do
 done
 rm -rf .evals
 
+# quick-baseline: a full report whose snapshot header verifies
+qb_commit="$(git rev-parse HEAD)"; qb_tree="$(git rev-parse HEAD:skills/demo/evals)"; qb_dir="$(bash "$S" paths skills/demo | sed -n 's/^reports dir: //p')"
+t "quick-baseline: no report gives none, exit 1" '! bash "$S" quick-baseline skills/demo >/dev/null && bash "$S" quick-baseline skills/demo | grep -q "^baseline: none"'
+mkdir -p "$qb_dir"
+printf -- '- **Skill:** `meta/demo`, version 0.1.0, commit %s, uncommitted changes: no\n- **Cases:** commit %s, tree %s\n- **Mode:** full\n' "$qb_commit" "$qb_commit" "$qb_tree" > "$qb_dir/2026-01-10.md"
+out="$(bash "$S" quick-baseline skills/demo)"; code=$?
+t "quick-baseline: verified header is ok (backticks allowed)" '[ $code -eq 0 ] && grep -q "^baseline: ok" <<<"$out" && grep -q "^skill commit: $qb_commit" <<<"$out"'
+printf -- '- **Skill:** meta/demo, version 0.1.0, commit %s\n- **Mode:** full\n' "$qb_commit" > "$qb_dir/legacy.md"
+t "quick-baseline: legacy report without Cases line refused" 'bash "$S" quick-baseline skills/demo "$qb_dir/legacy.md" | grep -q "no Cases line"'
+printf -- '- **Skill:** meta/demo, commit %s\n- **Cases:** commit %s, tree %040d\n- **Mode:** full\n' "$qb_commit" "$qb_commit" 0 > "$qb_dir/badtree.md"
+t "quick-baseline: wrong tree id refused" '! bash "$S" quick-baseline skills/demo "$qb_dir/badtree.md" >/dev/null'
+printf -- '- **Skill:** meta/demo, commit %s\n- **Cases:** commit %s, tree %s\n- **Mode:** quick: failures only\n' "$qb_commit" "$qb_commit" "$qb_tree" > "$qb_dir/q.md"
+t "quick-baseline: a quick report is not a baseline" 'bash "$S" quick-baseline skills/demo "$qb_dir/q.md" | grep -q "Mode line is not full"'
+t "quick-baseline: other skill id refused" 'sed "s#meta/demo#meta/other#" "$qb_dir/2026-01-10.md" > "$qb_dir/o.md"; bash "$S" quick-baseline skills/demo "$qb_dir/o.md" | grep -q "no skill id"'
+rm -rf evals
+
+# cases and quick-plan
+t "cases: a cases.md without typed cases counts 0" 'bash "$S" cases skills/demo | grep -q "^cases: 0 "'
+printf '## Case 1: A\n- **Type:** should trigger\n\n## Case 2: B\n- **Type:** should not trigger\n' > skills/demo/evals/cases.md
+git add -A && git -c user.name=t -c user.email=t@l commit -qm cases
+out="$(bash "$S" cases skills/demo)"
+t "cases: count and types" 'grep -q "^cases: 2 .*(1 should trigger, 1 should not trigger)" <<<"$out" && grep -q "^case-2 should not trigger$" <<<"$out"'
+t "cases: cases without fields are incomplete" 'bash "$S" cases skills/demo | grep -q "^incomplete: case-1 lacks Initial state Prompt Criteria$"'
+printf '## Case 1: A\n- **Type:** should trigger\n- **Initial state:** x\n- **Prompt:** p\n- **Criteria:** c\n\n## Case 2: B\n- **Type:** should not trigger\n- **Prompt:** p\n- **Criteria:** c\n\n## Case 3: C\n- **Type:** should trigger\n- **Initial state:** x\n- **Prompt:** p\n- **Criteria:** c\n' > cases-tmp.md
+cp skills/demo/evals/cases.md cases-keep.md; cp cases-tmp.md skills/demo/evals/cases.md
+t "cases: a missing field is named" 'bash "$S" cases skills/demo | grep -q "^incomplete: case-2 lacks Initial state$"'
+sed -i '/^## Case 2/a - **Initial state:** x' skills/demo/evals/cases.md
+t "cases: complete set" 'bash "$S" cases skills/demo | grep -q "^complete:"'
+t "plan: with rows per repeat, one without row per should-trigger case" '[ "$(bash "$S" plan skills/demo 2 | grep -c ", with, repeat")" = 6 ] && [ "$(bash "$S" plan skills/demo | grep -c ", without |")" = 2 ]'
+t "plan: bad repeats refused" '! bash "$S" plan skills/demo 0 >/dev/null'
+cp cases-keep.md skills/demo/evals/cases.md; rm -f cases-tmp.md cases-keep.md
+mkdir -p skills/none2 && t "cases: no cases.md exits 1" '! bash "$S" cases skills/none2 >/dev/null'; rmdir skills/none2
+qp_c="$(git rev-parse HEAD)"; qp_t="$(git rev-parse HEAD:skills/demo/evals)"; mkdir -p "$qb_dir"
+printf -- '- **Skill:** meta/demo, version 0.1.0, commit %s, uncommitted changes: no\n- **Cases:** commit %s, tree %s\n- **Mode:** full\n' "$qp_c" "$qp_c" "$qp_t" > "$qb_dir/2026-01-10.md"
+echo note > skills/demo/evals/files/case-1/note.txt && git add -A skills && git -c user.name=t -c user.email=t@l commit -qm fixture
+out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null)"
+t "quick-plan failures-only: changed case runs both arms, unchanged case reused" '[ "$out" = "$(printf "case-1, with | questions: pending\ncase-1, without | questions: pending\nwith reused case-2 | reused from %s" "$qb_dir/2026-01-10.md")" ]'
+out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" with-skill-only 2>/dev/null)"
+t "quick-plan with-skill-only: every with arm runs" '[ "$(grep -c ", with | questions: pending" <<<"$out")" = 2 ]'
+git checkout -q "$qp_c" -- skills/demo/evals/files 2>/dev/null; git rm -q --cached skills/demo/evals/files/case-1/note.txt 2>/dev/null; rm -f skills/demo/evals/files/case-1/note.txt; git -c user.name=t -c user.email=t@l commit -qm "drop note"
+out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only case-1:without 2>/dev/null)"
+t "quick-plan: a named blocked arm is re-run, the rest reused" 'grep -q "^case-1, without | questions: pending$" <<<"$out" && grep -q "^with reused case-1 " <<<"$out"'
+printf '\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. A | should trigger | blocked (could not run) | fail (0/2) |\n' >> "$qb_dir/2026-01-10.md"
+out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null)"
+t "quick-plan: a blocked cell in the report's Summary is re-run, its other arm reused" 'grep -q "^case-1, with | questions: pending$" <<<"$out" && grep -q "^without reused case-1 " <<<"$out"'
+echo y >> skills/demo/SKILL.md && git -c user.name=t -c user.email=t@l commit -qam skill
+t "quick-plan: failures-only refused after a skill change" 'bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null | grep -q "not allowed"'
+t "quick-plan: bad arm and bad scope refused" '! bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only case-1:both >/dev/null 2>&1 && [ "$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" everything >/dev/null 2>&1; echo $?)" = 64 ]'
+rm -rf evals
+
+# report-check: header, sections, verdict from verdict.sh, Mode line
+rc_hdr() { printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** %s\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n## Diagnostics\n\n## Notes on the criteria\n' "$1" "$2"; }
+printf 'with pass case-1, with | questions: none\nwithout fail case-1, without | questions: none\n' > rc-plan.txt
+rc_hdr full PASS > rc-full.md
+t "report-check: a complete full report is ok" 'bash "$S" report-check rc-full.md rc-plan.txt full | grep -q "^report: ok$"'
+rc_hdr full PASS | sed 's/^## Summary$/## Results/' > rc-nosum.md
+t "report-check: a renamed Summary heading is caught" 'bash "$S" report-check rc-nosum.md rc-plan.txt full | grep -q "missing section heading (exact): ## Summary"'
+rc_hdr full FAIL > rc-wrongv.md
+t "report-check: a verdict that differs from verdict.sh is caught" '! bash "$S" report-check rc-wrongv.md rc-plan.txt full >/dev/null'
+printf 'with reused case-1 | reused from r\nwithout reused case-1 | reused from r\nwith reused case-2 | reused from r\nwith pass case-3, with | questions: none\nwithout reused case-3 | reused from r\n' > rc-qplan.txt
+rc_hdr "quick: failures only; previous report r; cases not run: none" "PASS (quick)" > rc-x-quick.md
+t "report-check: quick Mode must list fully reused cases" 'out="$(bash "$S" report-check rc-x-quick.md rc-qplan.txt quick)"; grep -q "case-1 had every arm reused" <<<"$out" && grep -q "case-2 had every arm reused" <<<"$out"'
+rc_hdr "quick: failures only; previous report r; cases not run: 1 and 2" "PASS (quick)" > rc-y-quick.md
+t "report-check: a correct quick report is ok" 'bash "$S" report-check rc-y-quick.md rc-qplan.txt quick | grep -q "^report: ok$"'
+cp rc-y-quick.md rc-y.md
+t "report-check: quick report name must end in -quick.md" 'bash "$S" report-check rc-y.md rc-qplan.txt quick | grep -q -- "-quick.md"'
+printf 'case-1, with | questions: pending\n' > rc-open.txt
+t "report-check: an open plan is refused" '! bash "$S" report-check rc-full.md rc-open.txt full >/dev/null'
+rm -f rc-*.md rc-*.txt
+
+# plan-check: same row rule as verdict.sh
+printf 'with pass case-1, repeat 1 | questions: none\n\nwithout fail case-1 | questions: none\n' > plan-ok.txt
+printf 'with pass case-1 | questions: none\n02. case-2, with | run_dir: pending | questions: pending\ncase-3, without | questions: pending\n' > plan-left.txt
+t "plan-check: all rows done" 'bash "$S" plan-check plan-ok.txt | grep -q "^plan: complete$"'
+out="$(bash "$S" plan-check plan-left.txt)"; code=$?
+t "plan-check: pending rows listed, exit 1" '[ $code -eq 1 ] && [ "$(grep -c "^pending row" <<<"$out")" = 2 ] && grep -q "2 of 3 rows not done" <<<"$out"'
+: > plan-empty.txt
+t "plan-check: empty plan refused" '! bash "$S" plan-check plan-empty.txt >/dev/null'
+t "plan-check: missing plan refused" '! bash "$S" plan-check no-such-plan.txt >/dev/null'
+rm -f plan-ok.txt plan-left.txt plan-empty.txt
+
+# exec: runs the command in repo/ with prompt.md on stdin
+rdx="$(bash "$S" run skills/demo case-1 fixture with | sed -n 's/^run dir: //p')"
+t "exec: refused without prompt.md" '! bash "$S" exec "$rdx" -- cat >/dev/null'
+printf 'hello run\n' > "$rdx/prompt.md"
+t "exec: output, exit code, working dir" 'bash "$S" exec "$rdx" -- sh -c "cat; pwd" >/dev/null && grep -q "^hello run$" "$rdx/output.md" && grep -q "/repo$" "$rdx/output.md" && [ "$(cat "$rdx/exit.txt")" = 0 ]'
+t "exec: failing command exits 1 and records its code" '! bash "$S" exec "$rdx" -- sh -c "echo bad >&2; exit 3" >/dev/null && [ "$(cat "$rdx/exit.txt")" = 3 ] && grep -q bad "$rdx/stderr.txt"'
+t "exec: not a run folder refused" '! bash "$S" exec "$outside" -- true >/dev/null'
+t "exec: missing -- is a usage error" '[ "$(bash "$S" exec "$rdx" true >/dev/null 2>&1; echo $?)" = 64 ]'
+bash "$S" cleanup "$rdx" >/dev/null
+
 echo "isolate.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

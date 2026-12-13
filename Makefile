@@ -10,14 +10,14 @@ AICLI_TAG := $(shell sed -n 's/^tag=//p' scripts/skill-evaluation/aicli.pin | he
 AICLI_CACHED := $(HOME)/.cache/asf-eval/aicli-$(AICLI_TAG)/bin/aicli-run
 AICLI_RUN ?= $(if $(wildcard $(AICLI_CACHED)),$(AICLI_CACHED),)
 
-.PHONY: help verify verify-fast validate copies pins test eval-smoke eval-clean
+.PHONY: help verify verify-fast validate copies pins catalog test eval-smoke eval-clean
 
 help: ## List targets (verify never runs LLM evaluations)
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  %-12s %s\n", $$1, $$2 }'
 
-verify: validate copies pins test ## Everything (no LLM evals): validate skills, shared copies, pack pins, all tests
+verify: validate copies pins catalog test ## Everything (no LLM evals): validate skills, shared copies, pack pins, catalog, all tests
 
-verify-fast: validate copies pins ## Only validate, shared copies, and pack pins (for Markdown-only changes)
+verify-fast: validate copies pins catalog ## Only validate, shared copies, pack pins, and catalog (for Markdown-only changes)
 
 validate: ## skills-ref validate every skill (skill-standard B6) and check skill layout (B8, E9, E12, E15) and relative Markdown links
 	@echo "== validate"
@@ -35,6 +35,10 @@ copies: ## Shared copies of scripts and references are identical (skill-standard
 pins: ## Pinned published skills match packs/*/pins.md (published-skills D2)
 	@echo "== pins"
 	@bash scripts/check-pins.sh .
+
+catalog: ## docs/catalog.md has one row per skill in skills/, with the version in SKILL.md
+	@echo "== catalog"
+	@bash scripts/check-catalog.sh .
 
 test: ## Run every *.test.sh
 	@echo "== test"

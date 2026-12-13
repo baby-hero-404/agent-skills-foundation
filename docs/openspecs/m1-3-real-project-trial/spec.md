@@ -4,7 +4,7 @@
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 6 (bảy giai đoạn và cổng kiểm định), mục 5 (Success Criteria 2). [ROADMAP](../../ROADMAP.md) chặng E, mục 3; cổng M1, việc 1 và 2. |
 | Quy mô | Small |
-| Trạng thái | **Chờ duyệt** |
+| Trạng thái | **Chờ duyệt** (người duy trì cho bắt đầu sau khi duyệt M1.2, 2026-12-13; câu hỏi 1 còn mở) |
 | Ngày lập | 2026-12-10, theo yêu cầu của người duy trì |
 | Điều kiện bắt đầu | [M1.2](../m1-2-example-trial/spec.md) xong và được duyệt |
 | Nguồn | Phase 1, 4, 5 của [examples-and-trial](../examples-and-trial/tasks.md); nhật ký [đợt 1](../../research/trials/2026-12-08-trial.md) |
@@ -29,6 +29,8 @@ Project thử nghiệm đã chọn, chưa có mã, và Foundation đã được 
 ## Câu hỏi cho người duy trì
 
 1. Project đã đi tới giai đoạn nào (nhật ký đợt 1 ghi "chờ chạy giai đoạn 1–2")? Spec này giữ nguyên các giai đoạn 1–2 chưa làm của đợt 1.
+
+   **Trả lời (2026-12-13, người duy trì chỉ ra project; trạng thái dưới đây do agent đọc thư mục, chờ người duy trì xác nhận):** project nằm trong một repository riêng, ngoài repository này. Đã có một tệp Vision, vài tài liệu nghiên cứu, hai OpenSpec nhỏ và hướng dẫn dùng ba agent; hai commit; chưa có mã; chưa có `AGENTS.md`, `CLAUDE.md` hay `docs/project-context.md`. Đã cài 20 skill base bằng symlink (chưa cài pack). Theo D4: bắt đầu từ Vision, Problem và nền repository; `project-bootstrap` và `project-analysis` chưa chạy vì chưa có mã. Tên, đường dẫn và nội dung của project không được ghi vào tài liệu của Foundation (D1).
 
 ## Verify
 

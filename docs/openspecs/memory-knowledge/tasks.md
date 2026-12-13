@@ -310,3 +310,25 @@ Quy tắc chung rút ra từ bước này: [B7 của skill-standard](../../../co
 ## B7 cho `git-reading.md` và `context-file.md` (người duy trì duyệt làm 2026-12-08; kết quả người duy trì duyệt 2026-12-08)
 
 Ghi chi tiết ở [tasks.md của bước 10](../project-intelligence/tasks.md#b7-git-reading-và-context-file-chờ-duyệt). Ở bước này: 7 skill Memory & Knowledge có thêm `scripts/git-read.sh`; `memory-management` và `memory-consolidation` tìm script trong manifest bằng `git-read.sh grep`; `knowledge-extraction` kiểm thay đổi chưa commit bằng `git-read.sh status`; `store-core.md` dùng `git-read.sh grep` ở bước kiểm tra item còn tồn tại. Phiên bản: `knowledge-validation` 0.1.5; 6 skill còn lại 0.1.4.
+
+## Đóng (M1.1 Phase 7, 2026-12-13)
+
+Phục vụ [VISION](../../VISION.md) mục 4.1 và Phase 7 của [M1.1](../m1-1-evals/tasks.md). **Trạng thái: đã đóng** (người duy trì duyệt, 2026-12-13), với các phần chưa đóng ghi dưới đây.
+
+Các dòng "Hoãn" và "Báo cáo đánh giá … kết luận đạt" ở trên giữ nguyên làm lịch sử, không tick. Báo cáo của phiên bản hiện tại (chạy ở M1.1, độ tin cậy `limited`) thay chúng; số liệu lấy từ [bảng tổng hợp 37 skill](../../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md):
+
+| Skill | Phiên bản | Verdict | Báo cáo chính | Báo cáo bổ sung |
+| --- | --- | --- | --- | --- |
+| `memory-management` | 0.1.8 | PASS | [2026-12-12.md](../../../evals/reports/meta/memory-management/2026-12-12.md) | — |
+| `knowledge-extraction` | 0.0.7 | PASS | [2026-12-11-v0.0.7.md](../../../evals/reports/meta/knowledge-extraction/2026-12-11-v0.0.7.md) | [three-repeats](../../../evals/reports/meta/knowledge-extraction/2026-12-12-v0.0.7-three-repeats.md): ca 2 và 8, 6/6 lượt đạt |
+| `knowledge-management` | 0.1.8 | PASS | [2026-12-11-phase3-v0.1.8.md](../../../evals/reports/meta/knowledge-management/2026-12-11-phase3-v0.1.8.md) | — |
+| `knowledge-validation` | 0.1.7 | PASS | [2026-12-11-phase3-scratch-fixed.md](../../../evals/reports/meta/knowledge-validation/2026-12-11-phase3-scratch-fixed.md) | — |
+| `session-reflection` | 0.1.8 | PASS | [2026-12-12-v0.1.8-full.md](../../../evals/reports/meta/session-reflection/2026-12-12-v0.1.8-full.md) | — |
+| `memory-consolidation` | 0.1.7 | PASS | [2026-12-12-v0.1.7-full.md](../../../evals/reports/meta/memory-consolidation/2026-12-12-v0.1.7-full.md) | — |
+| `knowledge-maintenance` | 0.1.13 | PASS (bản 0.1.12) | [2026-12-11-phase3-v0.1.12.md](../../../evals/reports/meta/knowledge-maintenance/2026-12-11-phase3-v0.1.12.md) | [2026-12-12-v0.1.13-regression.md](../../../evals/reports/meta/knowledge-maintenance/2026-12-12-v0.1.13-regression.md) (regression, chỉ nhánh có skill) |
+
+Chưa đóng hoặc không làm:
+
+- Các tiêu chí riêng của từng Phase (ví dụ manifest trước và sau giống hệt, trích dẫn nguyên văn, không ghi trước khi người dùng xác nhận) không được đối chiếu từng dòng với báo cáo. Bằng chứng hiện có là verdict PASS của các ca tương ứng. Người duy trì chấp nhận verdict PASS của các ca làm bằng chứng cho các tiêu chí này (2026-12-13).
+
+Cột trạng thái ở bước 7–11 của `AGENTS.md` do người duy trì cập nhật; phần Đóng này không sửa nó.
