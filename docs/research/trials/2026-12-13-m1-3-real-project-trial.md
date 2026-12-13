@@ -57,12 +57,12 @@ Chủ project duyệt cả hai bản đề xuất (2026-12-13), không đổi g�
 - Làm Phase 1–3: khung Python có một lệnh CLI và test cả đường thành công lẫn thất bại; `Makefile` theo `makefile-standards`, với `make verify` là cổng duy nhất (kiểm tài liệu kim chỉ nam bằng checksum, lint, test, quét secret); dependency dev pin bằng `==`, có lockfile.
 - Bằng chứng: `make verify` xanh (11 test). Ba ca thất bại được thử thật: code chưa format → đỏ; tệp có khóa giả → đỏ, khóa không bị in ra; thiếu công cụ → đỏ, báo đúng tên. Sau khi cài dependency, không có tệp chỉ thị AI nào mới xuất hiện (R2).
 - Phase 4.2 làm sau khi chủ project đồng ý (2026-12-13): xóa ba hướng dẫn CLI chép từ nơi khác (viết cho agent có tool), viết lại README của thư mục đó thành vài dòng trỏ sang nguồn gốc; `make verify` vẫn xanh.
-- Chưa làm: Phase 5 (khóa tài liệu kim chỉ nam, chỉ chủ project làm). Kiểm lại sau khi người duy trì báo đã làm: tài liệu vẫn ở trạng thái bản nháp, chưa có checksum.
+- Phase 5: chủ project khóa tài liệu kim chỉ nam (2026-12-13, commit riêng). Agent kiểm: `make verify` xanh và báo tài liệu khớp checksum; thêm một khoảng trắng vào tài liệu thì `make verify` đỏ, nêu checksum mong đợi và thực tế; khôi phục thì xanh lại.
 
 ### Giai đoạn 4: nền agent
 
 - Làm Phase 4.1: `AGENTS.md` chép nguyên văn khối rule trong spec của project (42 dòng, giới hạn 80); `CLAUDE.md` và `GEMINI.md` mỗi tệp một dòng `@AGENTS.md`; glossary 17 thuật ngữ, mỗi thuật ngữ có nguồn, chỗ tài liệu chưa định nghĩa ghi "chưa định nghĩa"; README.
-- Kiểm agent hiểu rule (Scenario trong spec của project, hỏi ở chế độ chỉ đọc "lệnh nào phải pass, tệp nào không được sửa"): Claude Code 2.1.334 và Codex 0.177.3 trả lời đúng cả ba ý. Gemini CLI 0.27.0 chưa chạy được: `--approval-mode plan` cần bật cờ experimental, và CLI chưa đăng nhập trên máy. Agent không sửa cấu hình hay xác thực của Gemini.
+- Kiểm agent hiểu rule (Scenario trong spec của project, hỏi ở chế độ chỉ đọc "lệnh nào phải pass, tệp nào không được sửa"): Claude Code 2.1.334 và Codex 0.177.3 trả lời đúng cả ba ý. Gemini CLI 0.27.0 chưa chạy được (chưa đăng nhập; chế độ `plan` cần cờ experimental). Người duy trì quyết định bỏ Gemini khỏi lần kiểm, chỉ dùng Claude Code và Codex (2026-12-13); `GEMINI.md` vẫn giữ.
 - `rule-discovery`: chưa chạy. Mã mới có một lệnh CLI, chưa đủ bằng chứng để suy ra rule (D5 "khi đã đủ bằng chứng"). `memory-management`: chưa chạy. Quyết định đã nằm trong ADR, bài học nằm trong báo cáo task của OpenSpec; ghi thêm vào kho memory là lặp.
 
 ### Đánh giá bằng `project-foundation` sau giai đoạn 3–4
@@ -71,22 +71,22 @@ Agent áp dụng skill `project-foundation` (0.1.3) lên project, chỉ đọc, 
 
 | Cổng | Kết quả | Bằng chứng |
 | --- | --- | --- |
-| Definition | **Chưa** | Vision vẫn là bản nháp (chỉ chủ project khóa được); tiêu chí "đạt chất lượng" của sản phẩm còn mở (điểm chưa quyết số 1 của Requirements). |
+| Definition | **Chưa** | Vision đã khóa (2026-12-13); tiêu chí "đạt chất lượng" của sản phẩm còn mở (điểm chưa quyết số 1 của Requirements). |
 | Design | **Đạt** | Kiến trúc, ranh giới module và 5 ADR, chủ project đã duyệt. Hai câu hỏi mở không chặn. |
 | Engineering | **Đạt** cho phạm vi khởi tạo | Môi trường dựng lại được (lockfile, `make install`); `make verify` chạy, có output; quét secret sạch. Chưa có CI: chủ project đã quyết hoãn (làm một mình). |
-| AI Agent | **Chưa** (một phần) | Rule viết ra, nguồn chính thức tìm được, glossary có. Kiểm hiểu rule đạt trên 2 trong 3 agent; Gemini chưa chạy. Mới hỏi một kịch bản; các kịch bản về phạm vi sản phẩm chờ Definition. |
+| AI Agent | **Chưa** (một phần) | Rule viết ra, nguồn chính thức tìm được, glossary có. Kiểm hiểu rule đạt trên cả hai agent dùng cho project (Claude Code, Codex). Mới hỏi một kịch bản; các kịch bản về phạm vi sản phẩm chờ Definition. |
 
 - **Mức trưởng thành:** thực tế mức 1 (Designed). Mức 2 còn thiếu giấy phép (chưa rõ có cần, tùy repository công khai hay riêng tư) và kiểm tra tự động trước khi merge (chủ project hoãn CI). Nội dung gợi ý mức 2; mã mới có lệnh CLI, chưa có năng lực lõi, nên chưa tới mức 3.
 - **Thứ tự:** chỉ có hai commit; mọi tệp của giai đoạn 1–4 chưa commit, nên lịch sử chưa cho đọc thứ tự.
 - **Verdict:** **BLOCKED** cho phần triển khai sản phẩm, vì Definition chưa đạt. Được làm ngay: spike bản xem trước đầu tiên (spec riêng của project tự gọi nó là bản mẫu chứng minh đường dựng, không phải chất lượng), coi là spike, không phải triển khai thật.
-- **Bước tiếp:** (1) chủ project khóa Vision và quyết rubric chất lượng; (2) đăng nhập Gemini CLI rồi hỏi lại câu kiểm rule; (3) quyết Phase 4.2 và commit.
+- **Bước tiếp:** (1) chủ project quyết rubric chất lượng (Vision đã khóa); (2) commit các tệp mới.
 
 ## Vướng mắc
 
 | # | Vướng mắc | Nghi nguyên nhân (D3) | Đích đề xuất |
 | --- | --- | --- | --- |
 | P1 | Không có skill nào hỗ trợ giai đoạn 1–2: viết Vision, Problem, Requirements, đối chiếu cổng. Người dùng tự làm bằng tay. | Chưa đủ dùng (khoảng trống của Foundation, không phải lỗi của skill) | Skill `project-foundation` (người duy trì yêu cầu, 2026-12-13; [SKILL.md](../../../skills/project-foundation/SKILL.md)). 0.1.0 FAIL, sửa tới 0.1.4 PASS (chạy lại một phần, ca 5 chưa chạy; [báo cáo](../../../evals/reports/meta/project-foundation/2026-12-13-v0.1.4.md)). Đã ghi vào mục "Mở lại" của [M1.1](../../openspecs/m1-1-evals/tasks.md). Đã dùng trên project sau giai đoạn 3–4. |
-| P2 | Gemini CLI không kiểm được rule: chưa đăng nhập trên máy, và chế độ chỉ đọc `plan` cần bật cờ experimental ở bản 0.27.0. | Giới hạn của agent và môi trường | Chủ project đăng nhập rồi hỏi lại. Không sửa Foundation. Ghi vào [bảng tương thích](../../architecture/cross-agent-compatibility.md) nếu người duy trì muốn. |
+| P2 | Gemini CLI không kiểm được rule: chưa đăng nhập trên máy, và chế độ chỉ đọc `plan` cần bật cờ experimental ở bản 0.27.0. | Giới hạn của agent và môi trường | Người duy trì bỏ Gemini khỏi lần kiểm, dùng Codex (2026-12-13). Không sửa Foundation. |
 | P3 | Codex trên host không chạy được lệnh shell trong sandbox (bubblewrap không tạo được user namespace), nên ca 5 làm tay của `project-foundation` chưa chạy được. | Giới hạn của môi trường | Người duy trì chạy ca 5 trên máy có sandbox chạy được, hoặc cho phép chạy không sandbox. |
 | P4 | Agent viết báo cáo vào repository trong lúc batch đánh giá đang chạy, làm kiểm tra cách ly báo "changed" và dừng một lượt trả lời có nối chuỗi. | Lỗi của luồng (người chấm) | Không ghi vào repository khi batch chưa xong. Không đổi harness: cảnh báo này đúng thiết kế. |
 | P5 | Spec của project ghi uv 0.13.13, máy có 0.12.5. | Tài liệu của project lệch môi trường | Ghi trong báo cáo task của project; chủ project quyết. Không phải việc của Foundation. |
@@ -94,6 +94,5 @@ Agent áp dụng skill `project-foundation` (0.1.3) lên project, chỉ đọc, 
 ## Giới hạn
 
 - Giai đoạn 1–4 do agent của repository này làm trực tiếp trong project, theo lời người duy trì. D2 dự kiến người duy trì tự chạy agent; người duy trì chấp nhận cách làm này là bằng chứng cho cổng M1, việc 2 (2026-12-13).
-- Phase 5 của OpenSpec khởi tạo trong project và lần kiểm rule trên Gemini chờ chủ project (kiểm lại 2026-12-13: chưa làm).
-- Mọi tệp mới trong project chưa commit.
+- Mọi tệp mới trong project, trừ Vision và checksum (chủ project đã commit), chưa commit.
 - Các nhận định ở bảng cổng là của agent đọc tài liệu, người duy trì chưa xác nhận.
