@@ -1,74 +1,75 @@
 # Agent Skills Foundation
 
-Một repository giúp bạn tạo ra, phát triển, cá nhân hóa và duy trì những skill chất lượng cho coding agent. Phần gốc (**base**) không chứa cá nhân hóa: nó cung cấp 21 skill nền (20 skill của VISION mục 4 và `project-foundation` để chuẩn bị một project trước khi triển khai, theo vòng đời ở mục 6), các tiêu chuẩn, công cụ kiểm tra và cách cài vào agent. Phần của riêng bạn nằm ngoài base, trong một **extension**.
+A repository that helps you create, develop, personalize and maintain good skills for coding agents. The **base** holds no personalization. It gives you 21 foundational skills (the 20 skills of VISION section 4, plus `project-foundation` for preparing a project before implementation, following the lifecycle in section 6), standards, checking tools, and a way to install skills into your agent. What is yours lives outside the base, in an **extension**.
 
-Mục tiêu và nguyên tắc: [docs/VISION.md](docs/VISION.md). Quy tắc làm việc của agent trong repository này: [AGENTS.md](AGENTS.md).
+Goals and principles: [docs/VISION.md](docs/VISION.md). Rules for agents working in this repository: [AGENTS.md](AGENTS.md). The other documents are written in Vietnamese; technical terms stay in English.
 
-> **Trạng thái:** chưa phát hành (chưa có `v0.1.0`). Mọi báo cáo đánh giá ở độ tin cậy `limited` (một lượt cho mỗi ca). Xem [catalog](docs/catalog.md) và [giới hạn của bằng chứng](docs/openspecs/m1-1-evals/tasks.md#giới-hạn-đã-biết-của-bằng-chứng).
+> **Status:** not released yet (no `v0.1.0`). Every evaluation report has `limited` confidence (one or two runs per case). See the [catalog](docs/catalog.md) and the [known limits of the evidence](docs/openspecs/m1-1-evals/tasks.md#giới-hạn-đã-biết-của-bằng-chứng).
 
-## Cài vào một project
+## Install into a project
 
-Cần `bash`, `git` và `python3`, cùng agent bạn dùng. Clone repository vào một thư mục cố định rồi chạy từ thư mục đó:
+You need `bash`, `git` and `python3`, plus the agent you use. Clone this repository into a folder that will stay where it is, then run from that folder:
 
 ```bash
-bash adapters/adapter.sh install --agent <codex|antigravity|claude-code> --root /đường/dẫn/project --dry-run   # xem trước
-bash adapters/adapter.sh install --agent <codex|antigravity|claude-code> --root /đường/dẫn/project --yes
-bash adapters/adapter.sh check --root /đường/dẫn/project
+bash adapters/adapter.sh install --agent <codex|antigravity|claude-code> --root /path/to/project --dry-run   # preview
+bash adapters/adapter.sh install --agent <codex|antigravity|claude-code> --root /path/to/project --yes
+bash adapters/adapter.sh check --root /path/to/project
 ```
 
-- Mặc định cài bằng **symlink** về thư mục bạn đã clone; đừng xóa hay di chuyển nó sau khi cài. Thêm `--mode copy` nếu muốn bản sao độc lập (và khi cài trong container).
-- Thêm `--scope personal` để cài cho cả máy (vào `$HOME`), `--skill <tên>` để cài một skill, `--source packs/general` hoặc `--source packs/engineering` để cài một pack.
-- Cập nhật sau khi `git pull` Foundation: `adapter.sh sync`. Chi tiết: [adapters/README.md](adapters/README.md).
+- By default skills are installed as **symlinks** back to your clone, so do not delete or move the clone after installing. Add `--mode copy` for independent copies (also needed when installing inside a container).
+- Add `--scope personal` to install for your whole user account (into `$HOME`), `--skill <name>` to install one skill, and `--source packs/general` or `--source packs/engineering` to install a pack.
+- After a `git pull` of the Foundation, update with `adapter.sh sync`. Details: [adapters/README.md](adapters/README.md).
 
-### Giới hạn của từng agent
+### Limits of each agent
 
-Theo [bảng tương thích](docs/architecture/cross-agent-compatibility.md):
+From the [compatibility table](docs/architecture/cross-agent-compatibility.md):
 
-| Agent | Trạng thái | Cần biết |
+| Agent | Status | What to know |
 | --- | --- | --- |
-| **Codex CLI** | `supported` | Codex chỉ đưa model tên skill, không có mô tả: một câu hỏi thường có thể không kích hoạt skill. Gọi skill bằng tên kèm `$`, ví dụ `$project-analysis` ([giới hạn đã quan sát](docs/architecture/cross-agent-compatibility.md#21-giới-hạn-quan-sát-khi-dùng-skill)). |
-| **Antigravity** | `supported` | Cài vào `.agents/skills/`; phạm vi `personal` dùng `~/.gemini/config/skills/`. |
-| **Claude Code** | `blocked/unverified` | Cài và nạp skill chạy được. **Việc nạp quy tắc của project (`AGENTS.md`) chưa được xác minh**: đừng cho rằng agent đã đọc nó. |
+| **Codex CLI** | `supported` | Codex shows the model only skill names, not descriptions, so an ordinary question may not trigger a skill. Call the skill by name with `$`, for example `$project-analysis` ([observed limits](docs/architecture/cross-agent-compatibility.md#21-giới-hạn-quan-sát-khi-dùng-skill)). |
+| **Antigravity** | `supported` | Installs into `.agents/skills/`; the `personal` scope uses `~/.gemini/config/skills/`. |
+| **Claude Code** | `blocked/unverified` | Installing and loading skills works. Loading the project's rules (`AGENTS.md` through a `CLAUDE.md` that contains `@AGENTS.md`) has not passed the isolated smoke test, but it worked on a real project (`2.1.334`, [observation](docs/architecture/cross-agent-compatibility.md#21-giới-hạn-quan-sát-khi-dùng-skill)). If a rule matters, ask the agent one question about it before you hand over work. |
 
-## Năm skill nên dùng trước
+## Five skills to start with
 
-| Skill | Dùng khi |
+| Skill | Use it when |
 | --- | --- |
-| `project-bootstrap` | Muốn agent hiểu một project có sẵn: dựng `docs/project-context.md` (hỏi trước khi ghi). |
-| `project-analysis` | Cần biết stack, lệnh, cấu trúc của một repository, kèm tệp và dòng làm bằng chứng. Không chạy lệnh nào của project. |
-| `rule-discovery` | Muốn gom các quy tắc của project có bằng chứng. |
-| `knowledge-management` | Muốn ghi lại một quyết định, thuật ngữ hay sự kiện kèm nguồn. |
-| `memory-management` | Muốn agent nhớ một bài học hay sở thích qua các phiên. |
+| `project-bootstrap` | You want an agent to understand an existing project: it builds `docs/project-context.md` (and asks before writing). |
+| `project-analysis` | You need the stack, commands and structure of a repository, with file and line evidence. It runs none of the project's commands. |
+| `rule-discovery` | You want the project's rules gathered, each with evidence. |
+| `knowledge-management` | You want to record a decision, a term or a fact, with its source. |
+| `memory-management` | You want the agent to remember a lesson or a preference across sessions. |
 
-Danh sách đủ các skill base, nhóm, phiên bản và trạng thái đánh giá: [docs/catalog.md](docs/catalog.md). Pack tùy chọn: [general](packs/general/README.md) và [engineering](packs/engineering/README.md). Ví dụ chạy thử: [examples/project-context](examples/project-context/README.md) và [examples/starter-profile](examples/starter-profile/README.md).
+Starting a project from nothing (even before there is a repository)? Use `project-foundation`: it writes a foundation report, checks the four gates before implementation, and drafts missing documents once you approve each one ([SKILL.md](skills/project-foundation/SKILL.md), [guide](docs/guides/project-foundation-report.md)).
 
-## Thêm skill của riêng bạn
+All base skills, with their group, version and evaluation status: [docs/catalog.md](docs/catalog.md). Optional packs: [general](packs/general/README.md) and [engineering](packs/engineering/README.md). Worked examples: [examples/project-context](examples/project-context/README.md) and [examples/starter-profile](examples/starter-profile/README.md).
 
-Không sửa `core/` hay `skills/`. Làm trong một extension, cạnh repository này: thử lần lượt Adopt, Configure, Extend, Create. Hướng dẫn: [extensions/README.md](extensions/README.md); mẫu để chép: [extensions/example/](extensions/example/README.md). Hai skill giúp việc này: `skill-discovery` và `skill-creator`. Vòng phát triển và duy trì một skill: [docs/lifecycle.md](docs/lifecycle.md).
+## Add your own skills
 
-## Gỡ cài
+Do not edit `core/` or `skills/`. Work in an extension next to this repository, and try these in order: Adopt, Configure, Extend, Create. Guide: [extensions/README.md](extensions/README.md); a template to copy: [extensions/example/](extensions/example/README.md). Two skills help with this: `skill-discovery` and `skill-creator`. How a skill is developed and maintained: [docs/lifecycle.md](docs/lifecycle.md).
+
+## Uninstall
 
 ```bash
-bash adapters/adapter.sh uninstall --agent <id> --root /đường/dẫn/project --yes
+bash adapters/adapter.sh uninstall --agent <id> --root /path/to/project --yes
 ```
 
-Lệnh này giữ nguyên tệp của bạn và các tệp bạn đã sửa.
+This keeps your own files and any installed file you have changed.
 
-## Kiểm tra repository
+## Check the repository
 
-- `make verify`: toàn bộ kiểm tra tĩnh và test (không chạy đánh giá bằng LLM).
-- `make verify-fast`: chỉ kiểm skill, bản sao dùng chung, pin của pack và catalog (khi chỉ sửa Markdown).
-- `make verify` cần `skills-ref`; cách cài ở [core/standards/skill-standard.md](core/standards/skill-standard.md#using-skills-ref). Không cần nó để dùng skill.
+- `make verify`: every static check and test (it runs no LLM evaluation).
+- `make verify-fast`: only skills, shared copies, pack pins and the catalog (for Markdown-only changes).
+- `make verify` needs `skills-ref`; how to install it: [core/standards/skill-standard.md](core/standards/skill-standard.md#using-skills-ref). You do not need it to use the skills.
 
-## Tài liệu
+## Documents
 
-| Muốn biết | Đọc |
+| To learn | Read (in Vietnamese) |
 | --- | --- |
-| Vì sao có repository này, và nguyên tắc | [docs/VISION.md](docs/VISION.md) |
-| Cấu trúc thư mục và chỗ khác VISION | [docs/repository-structure.md](docs/repository-structure.md) |
-| Nghiên cứu nguồn đã làm trước khi viết từng skill | [docs/research-report.md](docs/research-report.md) |
-| Bắt đầu một project mới (kể cả chưa có repository): skill `project-foundation` lập báo cáo nền tảng, đối chiếu bốn cổng, soạn tài liệu còn thiếu khi bạn duyệt | [skills/project-foundation/SKILL.md](skills/project-foundation/SKILL.md), [hướng dẫn](docs/guides/project-foundation-report.md) |
-| Cách chạy đánh giá skill | [docs/guides/skill-evaluation.md](docs/guides/skill-evaluation.md) |
-| Lộ trình và các mốc | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Why this repository exists, and its principles | [docs/VISION.md](docs/VISION.md) |
+| The folder structure, and where it differs from VISION | [docs/repository-structure.md](docs/repository-structure.md) |
+| The source research done before writing each skill | [docs/research-report.md](docs/research-report.md) |
+| How to run a skill evaluation | [docs/guides/skill-evaluation.md](docs/guides/skill-evaluation.md) |
+| Roadmap and milestones | [docs/ROADMAP.md](docs/ROADMAP.md) |
 
-Giấy phép: [LICENSE](LICENSE) (MIT).
+License: [LICENSE](LICENSE) (MIT).

@@ -4,7 +4,7 @@
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 3 (`README.md`), mục 5 (Expected Deliverables: Research & Evidence Report, Foundational Skills Catalog, Skill Development & Maintenance Lifecycle, Target Repository Structure; Success Criteria 1). [ROADMAP](../../ROADMAP.md) chặng G; cổng M1, việc 1 và 3. |
 | Quy mô | Small |
-| Trạng thái | **Chờ duyệt** |
+| Trạng thái | **Đang làm** (người duy trì cho sang M1.4 sau khi duyệt M1.3, 2026-12-13) |
 | Ngày lập | 2026-12-10, theo yêu cầu của người duy trì |
 | Điều kiện bắt đầu | [M1.3](../m1-3-real-project-trial/spec.md) xong và được duyệt: tài liệu viết sau khi đã dùng thật, từ cấu trúc và vướng mắc thật |
 | Nguồn | [onboarding-docs](../onboarding-docs/spec.md): các quyết định D1–D6 và danh sách việc **vẫn là nguồn** của spec này, không chép lại ở đây |
@@ -36,8 +36,12 @@ Khác với spec onboarding-docs: spec này **thêm bước thử từ môi trư
 
 ## Câu hỏi cho người duy trì
 
-1. `README.md` viết bằng tiếng Anh hay tiếng Việt? (Câu hỏi 1 của onboarding-docs, vẫn mở.)
+1. `README.md` viết bằng tiếng Anh hay tiếng Việt? (Câu hỏi 1 của onboarding-docs.)
+
+   **Trả lời (người duy trì, 2026-12-13):** tiếng Anh. Chỉ `README.md`; các tài liệu khác vẫn tiếng Việt theo `AGENTS.md`.
 2. Người thử onboarding ở D2 là ai, và thử trên agent nào ngoài Claude Code?
+
+   **Trả lời (người duy trì, 2026-12-13):** người duy trì tự thử, trên Codex và Claude Code. Ghi là bằng chứng yếu hơn (D2). Antigravity không thử ở bước này.
 
 ## Verify
 

@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Phục vụ | [OpenSpec m1-3-real-project-trial](../../openspecs/m1-3-real-project-trial/spec.md); [VISION](../../VISION.md) mục 6 (vòng đời, cổng kiểm định). Nối tiếp [nhật ký đợt 1](2026-12-08-trial.md). |
-| Trạng thái | **Chờ duyệt.** Người duy trì cho phép agent chạy trực tiếp trên repository của project (2026-12-13). Người duy trì đã xác nhận ẩn danh (D1, 2026-12-13). |
+| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-13). Người duy trì cho phép agent chạy trực tiếp trên repository của project (2026-12-13). Người duy trì đã xác nhận ẩn danh (D1, 2026-12-13). |
 | Project | Một repository riêng, ngoài repository này. Một người làm, chưa có mã. Tên, đường dẫn và nội dung chuyên ngành không ghi ở đây. |
 | Việc đã làm trong project | Đọc, rồi thêm tệp mới (chưa commit): tài liệu Problem và Requirements, tài liệu kiến trúc và 5 ADR. Chỉ sửa dòng trạng thái của hai tài liệu do chính agent soạn. Giai đoạn 3–4: làm OpenSpec khởi tạo repository của project, Phase 1–4.1 (khung mã, cổng kiểm tra, rule cho agent), theo yêu cầu của người duy trì (2026-12-13); tệp có sẵn duy nhất bị sửa là `tasks.md` của OpenSpec đó (tick và báo cáo task). Không sửa Vision. |
 
@@ -90,6 +90,8 @@ Agent áp dụng skill `project-foundation` (0.1.3) lên project, chỉ đọc, 
 | P3 | Codex trên host không chạy được lệnh shell trong sandbox (bubblewrap không tạo được user namespace), nên ca 5 làm tay của `project-foundation` chưa chạy được. | Giới hạn của môi trường | Người duy trì chạy ca 5 trên máy có sandbox chạy được, hoặc cho phép chạy không sandbox. |
 | P4 | Agent viết báo cáo vào repository trong lúc batch đánh giá đang chạy, làm kiểm tra cách ly báo "changed" và dừng một lượt trả lời có nối chuỗi. | Lỗi của luồng (người chấm) | Không ghi vào repository khi batch chưa xong. Không đổi harness: cảnh báo này đúng thiết kế. |
 | P5 | Spec của project ghi uv 0.13.13, máy có 0.12.5. | Tài liệu của project lệch môi trường | Ghi trong báo cáo task của project; chủ project quyết. Không phải việc của Foundation. |
+| P6 | Với project chưa có mã, Foundation không có skill giúp dựng nền repository và nền agent (giai đoạn 3–4: `AGENTS.md`, lệnh kiểm tra duy nhất, khung mã, glossary). `project-bootstrap` cần mã có sẵn. Giai đoạn 3–4 ở đây đi theo OpenSpec riêng của project, không theo skill nào của Foundation. | Chưa đủ dùng (khoảng trống của Foundation) | Người duy trì quyết: mở rộng `project-foundation` (Step 6 soạn thêm `AGENTS.md` và đề xuất lệnh kiểm tra), cho `project-bootstrap` chạy được khi chưa có mã, hay một skill mới. Chưa làm. |
+| P7 | Phần lớn skill base đã cài không được agent gọi trong project: `project-bootstrap`, `project-analysis` (chưa có mã), `rule-discovery` (chưa đủ bằng chứng), `memory-management`, `knowledge-management` (quyết định đã nằm trong ADR). Agent của repository này đọc skill rồi tự làm. | Giới hạn của lần thử (project còn sớm; agent làm thay người duy trì) | Ghi làm giới hạn của bằng chứng cổng M1 việc 2. Thử lại khi project đã có mã: chạy `project-bootstrap` rồi `project-analysis` trong project bằng agent đã cài. |
 
 ## Giới hạn
 

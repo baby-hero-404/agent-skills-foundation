@@ -4,7 +4,7 @@
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 6 (bảy giai đoạn và cổng kiểm định), mục 5 (Success Criteria 2). [ROADMAP](../../ROADMAP.md) chặng E, mục 3; cổng M1, việc 1 và 2. |
 | Quy mô | Small |
-| Trạng thái | **Chờ duyệt** (người duy trì cho bắt đầu sau khi duyệt M1.2, 2026-12-13; câu hỏi 1 còn mở) |
+| Trạng thái | **Đã duyệt** (người duy trì duyệt M1.3 và cho sang M1.4, 2026-12-13) |
 | Ngày lập | 2026-12-10, theo yêu cầu của người duy trì |
 | Điều kiện bắt đầu | [M1.2](../m1-2-example-trial/spec.md) xong và được duyệt |
 | Nguồn | Phase 1, 4, 5 của [examples-and-trial](../examples-and-trial/tasks.md); nhật ký [đợt 1](../../research/trials/2026-12-08-trial.md) |
