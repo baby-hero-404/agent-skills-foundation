@@ -2,7 +2,7 @@
 name: golang-best-practices
 description: Guides writing, refactoring and reviewing Go code, covering errors, context, goroutines, structure and tests. Reads go.mod and the project tooling first and uses only features the declared Go version supports. Use for "add a timeout with context", "fix this goroutine leak", "review this Go", or go.mod, errgroup, go test. Not for other languages.
 metadata:
-  version: "0.1.3"
+  version: "0.1.8"
   origin: "Brought up to standard from golang-best-practices at https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/packs/pack-backend/skills/golang-best-practices. Wording and examples are written for this project; the fixed Go version and optional layered architecture are not carried over."
 ---
 
@@ -19,6 +19,10 @@ Write Go that is simple, explicit and safe to run concurrently. The project's de
 ## Database changes
 
 When the request changes a query, a database timeout, or result handling, read the whole query and row loop before editing. In the final reply, account for both rows.Scan and rows.Err. Fix errors related to the changed flow or name any unchecked result explicitly as a remaining issue.
+
+## Review only
+
+When the user asks only for a review, change nothing: no edit, no new file, no formatter or fixer with a write option. Report findings with the file, the line and what goes wrong. If the user also asks for the fix, report first, then follow the Steps. If a code-review skill is installed, it owns the review process; this skill adds only the Go-specific checks.
 
 ## Steps
 

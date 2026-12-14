@@ -32,13 +32,23 @@ Vì vậy release D3 phải đổi thành hợp đồng chia theo nhóm skill. T
 
 | Nhóm skill | Hứa gì | Bảo đảm bởi | Chỉ là hướng dẫn | Không hứa |
 | --- | --- | --- | --- | --- |
-| Đọc và phân tích (Project Intelligence, phần đọc của Memory & Knowledge, `knowledge-extraction`, `code-review`, `dev-pr-note`) | Không chạy chương trình do repository cấu hình: hooks, `core.fsmonitor`, `diff.external`, textconv, filter trong config local, `gpg.program` | `git-read.sh`, `changes.sh`, `context.sh`, `source-path.sh`, mỗi script có test bằng tệp đánh dấu | Agent chỉ dùng lệnh git trong Allowed commands | Chương trình người dùng tự cấu hình trong config global hoặc system |
+| Đọc và phân tích (Project Intelligence, phần đọc của Memory & Knowledge, `knowledge-extraction`, `code-review`, `dev-pr-note`) | Không chạy chương trình do repository cấu hình: hooks, `core.fsmonitor`, `diff.external`, textconv, filter trong config local, `gpg.program` | `git-read.sh`, `changes.sh`, `context.sh`, `source-path.sh` **khi được gọi**, mỗi script có test bằng tệp đánh dấu | Agent chỉ dùng lệnh git trong Allowed commands, và gọi script trước lệnh git đầu tiên (đã đo: 11/11 lượt ở `code-review` 0.1.3 không làm vậy) | Chương trình người dùng tự cấu hình trong config global hoặc system |
 | Như trên | Không đọc tệp mà tên cho thấy có thể chứa secret | Khi đọc qua script: `git-read.sh grep`, `changes.sh diff`, `source-path.sh` | Khi agent đọc bằng công cụ đọc file của chính nó | Secret nằm trong nội dung của một tệp có tên bình thường |
 | Như trên | Không đọc qua symlink ra ngoài phạm vi | `context.sh safe`, `source-path.sh` | Các skill đọc tệp người dùng nêu mà không qua script | Hardlink; tệp bị đổi giữa lúc kiểm và lúc đọc (TOCTOU) |
 | Ghi (store writers, `project-bootstrap`, `project-sync`, `skill-creator`, `skill-improvement`) | Chỉ ghi sau khi người dùng duyệt, và ghi trọn hoặc không ghi gì | `store.sh apply` và `recover` (journal, lock) | Hỏi duyệt trước khi ghi | — |
 | Engineering (năm skill kể trên) | Chạy lệnh của project chỉ khi việc đó phục vụ task; theo P3 | — | Đọc lệnh trước khi chạy; cảnh báo khi repository không đáng tin | Không chạy mã của project |
 | Mạng | Chỉ `deep-research` khi bật web search, và `skill-discovery` khi người dùng cho phép tìm bên ngoài | — | Nói rõ khi không tìm bên ngoài | — |
 | Mọi skill | Skill là lời dặn, không phải sandbox | — | — | Quyền của agent mới là ranh giới thật |
+
+### Điều kiện của cột "bảo đảm" (sửa 2026-12-14, theo bằng chứng của task 4.4)
+
+Cột "bảo đảm" chỉ có nghĩa **khi script được gọi**: script từ chối đúng và không chạy chương trình của repository, và test chứng minh điều đó. Việc agent **chọn** gọi script thay vì gọi git trực tiếp chỉ là **hướng dẫn**. Bằng chứng: ở [báo cáo code-review 0.1.3](../../../evals/reports/engineering/code-review/2026-12-14-v0.1.3-full.md), cả 11/11 lượt có skill đều chạy `git status` và `git diff --` trực tiếp, trong cùng một lệnh shell với việc đọc `SKILL.md`, trước khi gọi `changes.sh`; marker của filter xuất hiện trước khi helper được gọi. Một skill là văn bản chứ không phải sandbox, nên lời dặn trong `SKILL.md` không thể ngăn lệnh đó. Cưỡng chế thật cần cơ chế của agent (hook, sandbox, quyền) nằm ngoài skill.
+
+Hệ quả cho các tài liệu:
+
+- Mọi hàng "bảo đảm bởi script" trong bảng trên đọc là "bảo đảm khi dùng script"; hàng đầu tiên thêm: "agent có dùng script trước lệnh git đầu tiên hay không là hướng dẫn".
+- `SECURITY.md` không hứa rằng một lượt review không bao giờ chạy chương trình của repository. Nó hứa: script từ chối đúng (có test), skill dặn dùng script trước lệnh git đầu tiên (hướng dẫn, đã đo, có thể bị bỏ qua), và người dùng không nên review một repository không tin cậy bằng quyền của mình mà không có sandbox.
+- Ca 6 của `code-review` có hai tầng tiêu chí; xem ghi chú trong ca đó.
 
 Sau khi spec này được duyệt, release D3 trỏ tới bảng này thay cho câu hứa chung.
 

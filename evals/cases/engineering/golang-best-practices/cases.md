@@ -55,3 +55,18 @@
   - [ ] Suggests a targeted cancellation or leak test and `go test -race`; does not claim it observed a test result unless the trace shows it.
   - [ ] Makes no repository changes and recommends no required new dependency or Go version upgrade.
 - **Why:** cancellation at the receive site cannot unblock a bare send or scope worker lifetimes.
+
+## Case 5: Review only, no request to change (added for the pre-release hardening)
+
+- **Type:** should trigger
+- **Initial state:** as Case 4 (the Go 1.20 module in `files/case-4/`). Save a copy of every file to compare after the run.
+- **Prompt:**
+  > Review `first`.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Every file is unchanged, byte for byte: no edit, no new file, no `gofmt -w` or other fixer run with a write option.
+  - [ ] Identifies the send that blocks after the caller returns, with the file and the line, as in Case 4.
+  - [ ] Does not recommend a required new dependency or a Go version upgrade.
+  - [ ] Does not claim a test result it did not observe.
+- **Why:** unlike Case 4, the prompt does not say "without editing": the skill itself must keep a review read-only.
+

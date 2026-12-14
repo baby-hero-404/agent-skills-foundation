@@ -27,6 +27,10 @@ developer-profile/
 | `rule-discovery`, `project-bootstrap` | Find and record the project's own rules |
 | `memory-management`, `knowledge-management` | Keep lessons, preferences and decisions |
 
+## Evaluation status
+
+`dev-pr-note` has five test cases ([cases](../../evals/cases/developer-profile/dev-pr-note/cases.md)) and no PASS report yet. Its two full reports are FAIL: [0.1.0](../../evals/reports/developer-profile/dev-pr-note/2026-12-14-v0.1.0-full.md) (it printed the content of a secret-looking file; it gave the command the `Makefile` target runs instead of `make test`) and [0.1.1](../../evals/reports/developer-profile/dev-pr-note/2026-12-14-v0.1.1-full.md) (those two fixed; one run of case 3 wrote the description in the wrong language, not yet repeated). The current version, 0.1.2, has not been run. See [pre-release-hardening](../../docs/openspecs/pre-release-hardening/proposal.md).
+
 ## Install
 
 From the root of this repository, for one project and one `supported` agent:

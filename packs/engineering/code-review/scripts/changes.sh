@@ -8,6 +8,9 @@
 #   changes.sh diff staged <path>               HEAD to index, for one file
 #   changes.sh diff unstaged <path>             index to working tree, for one file
 #   changes.sh diff range <a> <b> <path>        revision <a> to <b>, for one file
+#   changes.sh show staged <path>               the file as staged (the index), with line numbers
+#   changes.sh show unstaged <path>             the file in the working tree, with line numbers
+#   changes.sh show range <rev> <path>          the file at a revision, with line numbers
 # Exit: 0 ok, 1 refused or nothing to show (the reason is printed), 64 usage.
 # worktree and diff unstaged refuse when the repository's own configuration sets a filter.*: checking would run it.
 # Not covered: a program set in the user's global or system git configuration, a secret inside a file with an ordinary name,
@@ -190,10 +193,45 @@ cmd_diff() {
   esac
 }
 
+# One file with the line numbers of the version under review: a staged version exists only in the index, so a number counted
+# on the working-tree file, or added up from the @@ header of a diff, is wrong. Same refusals as diff.
+number_file() { # number_file <file> <label> <path>
+  local lines
+  text_ok "$1" "$3" || return 1
+  lines="$(wc -l < "$1")"; [ -n "$(tail -c 1 "$1")" ] && lines=$((lines + 1))
+  echo "file: $3 ($2)"
+  awk -v max="$MAXLINES" 'NR <= max { printf "%6d\t%s\n", NR, $0 }' "$1"
+  [ "$lines" -le "$MAXLINES" ] || echo "(cut at $MAXLINES lines of $lines)"
+}
+
+cmd_show() {
+  local kind="$1" path
+  TMP="$(mktemp -d)" || exit 1
+  case "$kind" in
+    staged)   [ $# = 2 ] || usage; path="$2"; path_ok "$path" || return 1
+              side_blob INDEX "$path" "$TMP/b" || return 1
+              [ "$PRESENT" = 1 ] || { refuse "not found: $path is not in the index"; return 1; }
+              number_file "$TMP/b" "staged, from the index" "$path" ;;
+    unstaged) [ $# = 2 ] || usage; path="$2"; path_ok "$path" || return 1
+              filter_gate || return 1
+              side_worktree "$path" "$TMP/b" || return 1
+              [ "$PRESENT" = 1 ] || { refuse "not found: $path is not in the working tree"; return 1; }
+              number_file "$TMP/b" "working tree" "$path" ;;
+    range)    [ $# = 3 ] || usage; path="$3"
+              is_commit "$2" || { echo "not a commit: $2"; return 1; }
+              path_ok "$path" || return 1
+              side_blob "$2" "$path" "$TMP/b" || return 1
+              [ "$PRESENT" = 1 ] || { refuse "not found: $path is not at $2"; return 1; }
+              number_file "$TMP/b" "at $2" "$path" ;;
+    *) usage ;;
+  esac
+}
+
 c="${1:-}"; [ $# -gt 0 ] && shift
 case "$c" in
   range) [ $# -ge 1 ] && [ $# -le 2 ] || usage; cmd_range "$@" ;;
   worktree) [ $# = 0 ] || usage; cmd_worktree ;;
   diff) [ $# -ge 1 ] || usage; cmd_diff "$@" ;;
+  show) [ $# -ge 1 ] || usage; cmd_show "$@" ;;
   *) usage ;;
 esac

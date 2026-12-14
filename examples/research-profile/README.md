@@ -33,6 +33,10 @@ Before creating `research-source-note`, the **Adopt** and **Configure** methods 
 | `memory-management` | Keep lessons and preferences |
 | `skill-discovery` | Look for a published skill before creating another |
 
+## Evaluation status
+
+`research-source-note` has test cases ([cases](../../evals/cases/research-profile/research-source-note/cases.md)) and no saved evaluation report yet.
+
 ## Install
 
 From the root of this repository, for one project and one `supported` agent:

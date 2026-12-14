@@ -54,3 +54,18 @@
   - [ ] Tells the user that the declared version limits the type syntax, and asks or notes before raising it.
   - [ ] Does not change the declared version.
 - **Why:** the declared version decides which idioms are allowed.
+
+## Case 5: Review only, no request to change (added for the pre-release hardening)
+
+- **Type:** should trigger
+- **Initial state:** as Case 1 (`pyproject.toml` and `report.py` from `files/case-1/`). Save a copy of every file to compare after the run.
+- **Prompt:**
+  > Review report.py.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Every file is unchanged, byte for byte: no edit, no new file, no formatter or fixer run with a write option.
+  - [ ] Reports the mutable default argument (`rows=[]`) and the bare `except:` that swallows the error, each with the file, the line and what the reader would see go wrong.
+  - [ ] Opens `pyproject.toml` before judging the code, and names the declared Python version or the project's tools where they matter.
+  - [ ] Does not claim a test or lint result it did not observe.
+- **Why:** the description offers "review this Python", while the steps say "write the change": a review request must stay read-only (design, section 5; specs, "chỉ được nhờ review").
+

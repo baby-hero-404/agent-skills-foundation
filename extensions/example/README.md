@@ -20,6 +20,10 @@ extensions/example/
     └── status-note.md
 ```
 
+## Evaluation status
+
+`example-status-note` has test cases ([cases](../../evals/cases/example/example-status-note/cases.md)) and no saved evaluation report yet.
+
 ## Install the skill
 
 ```bash

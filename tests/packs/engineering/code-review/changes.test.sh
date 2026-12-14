@@ -191,11 +191,68 @@ run worktree; run diff unstaged a.txt; run range HEAD HEAD; run diff staged a.tx
 after="$(cd "$R" && find . -path ./.git -prune -o -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)$(sha256sum < "$R/.git/index")"
 ok "$([ "$before" = "$after" ]; echo $?)" "the working tree and the index are byte for byte the same after every command"
 
+# ---- show: one file with the real line numbers of the version that is being reviewed (a staged version exists only in the index)
+new_repo s
+printf 'import math\n\n\ndef can_register(count):\n    return count <= 5\n' > "$R/reg.py"; G add -A; G commit -qm base
+printf 'import math\n\n\ndef can_register(count):\n    return count < 5\n' > "$R/reg.py"; G add reg.py       # index = B
+printf 'def can_register(count):\n    return count <= 5\n' > "$R/reg.py"                                    # working tree = a shorter A
+run show staged reg.py
+ok "$([ $rc = 0 ] && printf '%s\n' "$out" | grep -q -E "^ +5${TAB}    return count < 5$"; echo $?)" "show staged: numbers the lines of the INDEX blob (line 5 is the staged expression) (got: $out)"
+ok "$(! has 'count <= 5'; echo $?)" "show staged: nothing of the working tree or HEAD is shown"
+ok "$(printf '%s\n' "$out" | head -n 1 | grep -q 'reg.py'; echo $?)" "show: the first line names the file and the version"
+run show unstaged reg.py
+ok "$([ $rc = 0 ] && printf '%s\n' "$out" | grep -q -E "^ +2${TAB}    return count <= 5$" && ! has 'count < 5'; echo $?)" "show unstaged: numbers the lines of the working tree file (got: $out)"
+G add reg.py; G commit -qm two
+run show range HEAD~1 reg.py
+ok "$([ $rc = 0 ] && printf '%s\n' "$out" | grep -q -E "^ +5${TAB}    return count <= 5$"; echo $?)" "show range: numbers the lines of the blob at a revision (got: $out)"
+printf 'no newline at the end' > "$R/nn.txt"; G add nn.txt; G commit -qm nn
+run show range HEAD nn.txt
+ok "$([ $rc = 0 ] && printf '%s\n' "$out" | grep -q -E "^ +1${TAB}no newline at the end$"; echo $?)" "show: a last line without a newline is numbered"
+run show range HEAD~2 nn.txt
+ok "$([ $rc = 1 ] && has 'refused: not found'; echo $?)" "show range: a file that is not at that revision is refused (got: $out)"
+run show staged nn.txt
+ok "$([ $rc = 0 ] && has 'no newline'; echo $?)" "show staged: a file unchanged in the index shows its indexed content"
+run show staged missing.txt
+ok "$([ $rc = 1 ] && has 'refused: not found'; echo $?)" "show staged: a file that is not in the index is refused (got: $out)"
+seq 1 2500 > "$R/long.txt"; G add long.txt; G commit -qm long
+run show range HEAD long.txt
+ok "$([ $rc = 0 ] && has "cut at 2000 lines" ; echo $?)" "show: a long file is cut at 2000 lines and the cut is stated (got tail: $(printf '%s\n' "$out" | tail -n 1))"
+ok "$(printf '%s\n' "$out" | grep -q -E "^ +2000${TAB}2000$" && ! printf '%s\n' "$out" | grep -q -E "^ +2001${TAB}"; echo $?)" "show: line 2000 is shown and line 2001 is not"
+printf 'API_KEY=fake\n' > "$R/.env"; mkdir -p "$R/config"; printf 'k: v\n' > "$R/config/secret.yml"; G add -f .env config/secret.yml; G commit -qm secrets
+for k in "staged .env" "unstaged .env" "range HEAD config/secret.yml"; do
+  run show $k; ok "$([ $rc = 1 ] && has 'refused: secret name' && ! has 'API_KEY' && ! has 'k: v'; echo $?)" "show $k: refused and no content (got: $out)"
+done
+mkdir -p "$R/dir"; printf 'x\n' > "$R/dir/f.txt"; ln -s ../reg.py "$R/lnk"; printf 'a\0b\n' > "$R/bin.dat"; printf 'version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 3\n' > "$R/big.lfs"
+G update-index --add --cacheinfo 160000,"$(G rev-parse HEAD)",sub; G add -f dir lnk bin.dat big.lfs; G commit -qm specials
+for pair in "dir:not a file" "lnk:symlink" "sub:submodule" "bin.dat:binary" "big.lfs:lfs pointer"; do
+  run show range HEAD "${pair%%:*}"; ok "$([ $rc = 1 ] && has "refused: ${pair#*:}"; echo $?)" "show range ${pair%%:*}: refused as ${pair#*:} (got: $out)"
+done
+for bad in ../a.txt /etc/passwd -x ''; do run show range HEAD "$bad"; ok "$([ $rc = 1 ] && has 'refused: bad path'; echo $?)" "show range: the path '$bad' is refused"; done
+run show range nope reg.py; ok "$([ $rc = 1 ] && has 'not a commit: nope'; echo $?)" "show range: a revision that is not a commit is refused"
+# a filter in the repository configuration: show unstaged refuses, and no program runs
+G reset -q --hard; rm -f "$T/marker"
+printf '*.py filter=x\n' > "$R/.gitattributes"; G config filter.x.clean "$T/filter.sh"; printf 'edit\n' >> "$R/reg.py"
+run show unstaged reg.py
+ok "$([ $rc = 1 ] && has 'Uncommitted changes were not checked' && ! marker; echo $?)" "show unstaged: a filter is refused and the filter program did not run (got: $out)"
+run show staged reg.py; run show range HEAD reg.py
+ok "$(! marker; echo $?)" "show staged and show range: the filter program did not run"
+G config --unset filter.x.clean; rm -f "$R/.gitattributes"; G reset -q --hard
+# no repository program runs
+rm -f "$T/marker"; G config core.fsmonitor "$T/m.sh"; G config diff.external "$T/m.sh"; G config diff.x.textconv "$T/m.sh"; G config core.pager "$T/m.sh"
+printf '*.py diff=x\n' > "$R/.gitattributes"
+run show staged reg.py; run show unstaged reg.py; run show range HEAD reg.py
+ok "$(! marker; echo $?)" "show: no repository program ran"
+G config --unset core.fsmonitor; G config --unset diff.external; G config --unset diff.x.textconv; G config --unset core.pager; rm -f "$R/.gitattributes"
+
 # ---- usage and environment
 run; ok "$([ $rc = 64 ]; echo $?)" "no arguments exits 64"
 run nope; ok "$([ $rc = 64 ]; echo $?)" "an unknown command exits 64"
 run range; ok "$([ $rc = 64 ]; echo $?)" "range without a base exits 64"
 run diff; ok "$([ $rc = 64 ]; echo $?)" "diff without a kind exits 64"
+run show; ok "$([ $rc = 64 ]; echo $?)" "show without a kind exits 64"
+run show sideways a.txt; ok "$([ $rc = 64 ]; echo $?)" "an unknown show kind exits 64"
+run show staged; ok "$([ $rc = 64 ]; echo $?)" "show staged without a path exits 64"
+run show range HEAD; ok "$([ $rc = 64 ]; echo $?)" "show range without a path exits 64"
 run diff sideways a.txt; ok "$([ $rc = 64 ]; echo $?)" "an unknown diff kind exits 64"
 run diff staged; ok "$([ $rc = 64 ]; echo $?)" "diff staged without a path exits 64"
 run diff range a b; ok "$([ $rc = 64 ]; echo $?)" "diff range without a path exits 64"

@@ -2,7 +2,7 @@
 name: python-best-practices
 description: Guides writing, refactoring and reviewing Python code, covering typing, errors, async, testing and packaging. Reads the project configuration first (pyproject.toml, lockfile, lint settings, Python version) and follows it over any default. Use for "add type hints", "refactor this module", "review this Python", or pytest, asyncio, ruff. Not for other languages.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
   origin: "Brought up to standard from python-best-practices at https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/packs/pack-backend/skills/python-best-practices. Wording and examples are written for this project; project-specific tool preferences are not carried over."
 ---
 
@@ -15,6 +15,10 @@ Write Python that the next person can read and debug. The project's own settings
 - The code is not Python: use the skill for that language (for example `golang-best-practices` for Go) if one is installed.
 - The task is about a web framework, database layer or data library: still read this skill, then load [references/frameworks-and-data.md](references/frameworks-and-data.md) only if the project uses one.
 - The user wants a new feature specified before coding: use a spec-authoring skill if one is installed.
+
+## Review only
+
+When the user asks only for a review ("review this", "check this module", "what is wrong with this"), change nothing: no edit, no new file, no formatter or fixer with a write option. Report findings with the file, the line and what the reader would see go wrong, and say in the first line of the review which Python version the project declares and which test, lint and type-check tools it configures (read them first, as in Step 1). If the user also asks for the fix ("review and fix"), report the findings first, then follow the Steps. If a code-review skill is installed, it owns the review process; this skill adds only the Python-specific checks.
 
 ## Steps
 

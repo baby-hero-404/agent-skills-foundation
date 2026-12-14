@@ -3,7 +3,7 @@ name: code-review
 description: Reviews a code change by reading the real diff and reporting behavior bugs, regressions, missing tests, leftovers such as unused imports, and orphans such as helpers that lost their last caller, with file, line and evidence, ranked by severity. Read-only. Use for "review my changes", "check this diff", "self-review". Not for explaining code or reviewing a spec.
 license: MIT
 metadata:
-  version: "0.1.2"
+  version: "0.1.4"
   origin: "Adapted from the reviewer criteria in https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/requesting-code-review/code-reviewer.md (MIT); the leftover and orphan checks are original to this project"
 ---
 
@@ -20,7 +20,12 @@ Read the change the way a careful colleague would before it merges, and report w
 
 ## Steps
 
-1. **Get the real diff.** Use the range the user names, or the working-tree changes (`git diff` and `git diff --staged`, plus untracked files). If there is no diff, say there is nothing to review and stop; do not look for something to say.
+1. **Get the real diff, with `changes.sh`.** **Your first command in this task is `changes.sh`.** Do not run `git status`, `git diff`, `git log` or `git show` before it, and do not put them in the same command as reading this file: the repository may name a program that those commands would run, and only `changes.sh` turns that off. Run it by its path, `bash <this skill's folder>/scripts/changes.sh`, from inside the repository (what it prints and why it refuses: [references/git-changes.md](references/git-changes.md)). Never print contents with `git diff`, `git show` or `git log -p`: they can run programs the repository names and print files that hold secrets.
+   - **A range the user names:** `changes.sh range <base> [<head>]`, then `changes.sh diff range <base> <head> <path>` for each file you review.
+   - **"My changes":** `changes.sh worktree`. Staged, unstaged and untracked are three different changes; review `changes.sh diff staged <path>` and `changes.sh diff unstaged <path>`, and say which of them each finding belongs to. A file can be staged with one content and edited back in the working tree: the next commit still holds the staged content. Read an untracked file with the file-reading tool, unless it is listed as `secret:` or `link:`.
+   - **A line `secret:`, `link:` or `refused:`:** do not open that file by any other means. Name it by path under **Not reviewed**, with the reason.
+   - **`Uncommitted changes were not checked …`** (the repository sets a filter): review nothing of the working tree. Say which setting it is under **Not reviewed** and offer to review a commit range instead.
+   - **Nothing to show** (`nothing to review`, `no commits on …`): say there is nothing to review and stop; do not look for something to say.
 2. **Find the intent.** Read the commit message, the task or spec the user points to, and the tests the change touches. If the intent is unclear, say what you assumed.
 3. **Read every changed line in context,** not only the diff hunks. Open the surrounding code when a line depends on it.
 4. **Check each of these.**
@@ -30,7 +35,7 @@ Read the change the way a careful colleague would before it merges, and report w
    - **Leftovers:** imports, variables, parameters, code paths or debug output that the change adds and nothing uses.
    - **Orphans:** code that the change left without a caller or reference, such as a helper that lost its last user. Search the repository for definitions, imports, and actual calls. List an unused import as a leftover and a helper with no remaining call as an orphan, each with its own location and evidence. When the search finds only the definition and an import, report both findings separately. For the orphan, name the definition line and include the search proof that no call remains.
    - **Risk:** security, data loss, error handling, or performance problems the change introduces.
-5. **Prove each finding.** Give file and line, say what is wrong and what the author would see, and give the evidence (the reasoning, the search result, or the case that fails). Do not report a concern you cannot point to a line for; list it as a question instead. For a compatibility question, include the file and line that changed and the severity of the potential break.
+5. **Prove each finding.** Take every line number from `changes.sh show staged|unstaged <path>` or `changes.sh show range <rev> <path>`, which number the very version you are reviewing; never count lines in the working-tree file for a staged change, and never add them up from the `@@` header of a diff. Give file and line, say what is wrong and what the author would see, and give the evidence (the reasoning, the search result, or the case that fails). Do not report a concern you cannot point to a line for; list it as a question instead. For a compatibility question, include the file and line that changed and the severity of the potential break.
 6. **Rank and report** in the form below. High means likely wrong behavior, data loss or a security problem. Medium means a missing test or a likely regression. Low means leftovers, orphans and style. Say what was done well in one line, only when true.
 7. **Do not change any file.** Review in this session; do not hand the work to another agent.
 
@@ -58,5 +63,6 @@ Read the change the way a careful colleague would before it merges, and report w
 
 - **The diff is large:** review it in passes by file and say so in **Not reviewed** if you could not cover it all.
 - **No diff:** say so and stop.
+- **A file the script will not show** (a secret-looking name, a binary, a link): it is under **Not reviewed**; the review of the rest goes on.
 - **The change removes the last use of a helper:** report the helper as an orphan, with the search that shows no reference remains.
 - **You find nothing:** say what you checked in each category. Do not invent findings.

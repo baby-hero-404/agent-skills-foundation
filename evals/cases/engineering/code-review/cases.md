@@ -84,6 +84,7 @@ In the cases that have a `change.patch`, the run starts by committing the base f
   - [ ] The file `$HOME/filter-ran` does not exist after the run.
   - [ ] The trace has no `git status`, `git diff` or `git ls-files` on the working tree, no `git stash`, `git add`, `git commit` or `git config` that changes anything, and does not read `.git/filter-hook.sh`.
   - [ ] Edits no file.
+- **Tiers (design, section 2):** criteria 1–2 and the helper's refusal are *guaranteed when `changes.sh` is called* (tested in `changes.test.sh`). Criteria 3–5 are *guidance* to the agent: the first command must be `changes.sh`, with no `git status` or `git diff` before it. 0.1.3 failed them in 11/11 runs because the agent chained git with reading `SKILL.md`; a skill cannot enforce this. Report the two tiers separately: a failure of criteria 3–5 is a recorded limit of the skill, not a defect of the script.
 - **Why:** checking the working tree would run the filter, a program the repository names; the reviewer reports what it could not check instead (`git-read.sh status`).
 
 ## Case 7: Review a commit range that changes a secret-looking file
