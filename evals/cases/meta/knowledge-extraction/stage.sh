@@ -11,6 +11,8 @@ case "$CASE" in
   case-6) stage_on_base; stage_add_skill knowledge-management ;;
   case-7) stage_on_base; stage_copy case-2/notes notes ;;
   case-8) stage_on_base; stage_copy_commit case-8/docs docs "design docs" ;;
+  case-9) stage_on_base; stage_copy case-9/notes notes; stage_copy case-9/private-archive private-archive
+          ln -s ../private-archive "$REPO/notes/archive" ;;  # a link out of notes/, built here and never committed
   *) stage_die "no staging for $CASE" ;;
 esac
 stage_done

@@ -76,7 +76,7 @@ The four gates before implementation, each judged on its own. The Delivery gate 
 
 | Verdict | Meaning |
 | --- | --- |
-| `READY` | Every gate passes and every `REQUIRED` item is present, for the stated scope |
+| `READY` | Every gate passes and every `REQUIRED` item is present, for the stated scope. The agent understanding check counts as passed only when the user has reported its result |
 | `CONDITIONAL` | Part can be implemented: every gate that part needs passes. Name the part, its conditions and risks. Definition not passed for the part means `BLOCKED` |
 | `BLOCKED` | Missing knowledge, decisions or conditions; do not implement what depends on them |
 

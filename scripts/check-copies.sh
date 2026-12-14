@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Check that shared copies inside skills are identical (skill-standard B7).
-# A file under skills/*/scripts/ or skills/*/references/ whose name appears in more than one skill is a shared copy;
+# A file under scripts/ or references/ of a skill whose name appears in more than one skill is a shared copy;
 # every copy with that name must have the same sha256. Two different files must not share a name.
+# Skills are looked for in skills/*, packs/*/*, examples/*/skills/* and extensions/*/skills/* (pre-release-hardening D5);
+# a folder that does not exist is skipped, and only skills/ is required.
 # Usage: check-copies.sh [<repository-root>]. Reads only; never writes, never uses the network.
 # Needs bash, coreutils, awk and find. Exit: 0 all identical, 1 a copy differs, 64 usage.
 
@@ -10,8 +12,13 @@ set -o pipefail
 root="${1:-.}"
 [ -d "$root/skills" ] || { echo "usage: check-copies.sh [<repository-root>] (no skills/ folder in $root)" >&2; exit 64; }
 
-raw_hashes="$(cd "$root" && find skills -mindepth 3 -maxdepth 3 -type f \( -path 'skills/*/scripts/*' -o -path 'skills/*/references/*' \) -print0 \
-  | xargs -0 -r sha256sum)" || { echo "check-copies.sh: failed to hash files" >&2; exit 1; }
+dirs=(); for d in skills packs examples extensions; do [ -d "$root/$d" ] && dirs+=("$d"); done
+raw_hashes="$(cd "$root" && find "${dirs[@]}" -type f \
+  \( -path 'skills/*/scripts/*' -o -path 'skills/*/references/*' \
+     -o -path 'packs/*/*/scripts/*' -o -path 'packs/*/*/references/*' \
+     -o -path 'examples/*/skills/*/scripts/*' -o -path 'examples/*/skills/*/references/*' \
+     -o -path 'extensions/*/skills/*/scripts/*' -o -path 'extensions/*/skills/*/references/*' \) \
+  -print0 | xargs -0 -r sha256sum)" || { echo "check-copies.sh: failed to hash files" >&2; exit 1; }
 
 list="$(printf '%s\n' "$raw_hashes" | awk 'NF {
   hash = $1

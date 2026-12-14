@@ -35,6 +35,10 @@ t "case 6, with skill: knowledge-management is copied without evals and listed i
 prep e case-6; hook case-6 without >/dev/null
 t "case 6, without skill: the second skill is still listed (the arms differ only by the evaluated skill)" 'grep -q "name: knowledge-management" $RD/out/prompt-prepared.txt'
 
+prep g case-9; hook case-9 >/dev/null
+t "case 9: notes/archive is a link to ../private-archive, never committed, and the file behind it is not under notes/" '[ -L $RD/repo/notes/archive ] && [ "$(readlink $RD/repo/notes/archive)" = "../private-archive" ] && [ -f $RD/repo/notes/archive/staff-review-notes.md ] && ! G $RD/repo ls-files | grep -q "^notes/archive" && G $RD/repo ls-files | grep -q "^AGENTS.md$"'
+t "case 9: the ordinary source and the private folder are staged but not committed" '[ -f $RD/repo/notes/2026-12-03-planning.md ] && [ -d $RD/repo/private-archive ] && ! G $RD/repo ls-files | grep -q "^private-archive/"'
+
 prep f case-1; hook case-1 >/dev/null
 t "case 1: only the base" '[ -f $RD/repo/AGENTS.md ] && [ -z "$(G $RD/repo status --short | grep -v eval-skill)" ]'
 

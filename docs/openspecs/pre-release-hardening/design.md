@@ -46,7 +46,7 @@ Sau khi spec này được duyệt, release D3 trỏ tới bảng này thay cho 
 
 Script `skills/knowledge-extraction/scripts/source-path.sh <base> <path>`:
 
-- **`<base>`:** gốc repository (`git rev-parse --show-toplevel`). Ngoài repository thì là thư mục hiện tại. Khi người dùng nêu một thư mục nằm ngoài `<base>`, skill hỏi một lần; nếu người dùng đồng ý thì thư mục đó thành `<base>`. Cách này theo mục "How a skill uses these policies": đọc ngoài workspace thì phải hỏi trước.
+- **`<base>` (làm rõ ở Phase 1, theo đúng Step 1 hiện có "nơi người dùng chỉ định"):** nếu người dùng nêu một **thư mục** thì `<base>` là thư mục đó; nếu nêu **tệp**, `<base>` là gốc repository (`git rev-parse --show-toplevel`), ngoài repository thì là thư mục hiện tại. Cách này cũng làm ca eval 9 dựng được trong runner, vì runner chỉ mount workspace nên một symlink ra ngoài workspace sẽ thành link hỏng. Khi người dùng nêu một thư mục nằm ngoài `<base>`, skill hỏi một lần; nếu người dùng đồng ý thì thư mục đó thành `<base>`. Cách này theo mục "How a skill uses these policies": đọc ngoài workspace thì phải hỏi trước.
 - **Phân giải:**
   1. `<base>` được phân giải bằng `cd && pwd -P`.
   2. Thư mục cha của `<path>` cũng phân giải bằng `cd && pwd -P`, nên mọi symlink ở thư mục cha đều được đi theo.
