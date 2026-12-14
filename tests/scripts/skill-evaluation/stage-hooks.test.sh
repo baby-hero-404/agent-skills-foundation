@@ -56,12 +56,12 @@ run session-reflection 5
 t "sr 5: the transcript text of case 4 is in the prompt and the sess-B source is committed" '! grep -q "content of" $RD/out/prompt-prepared.txt && grep -q sess-B $RD/repo/docs/memory/migrate-needs-db.md && [ -z "$(G status --short | grep -v eval-skill)" ]'
 
 # Skill Engineering and Project Intelligence hooks: staged (0) or left to the fixture folder (3), or refused on purpose (2)
-for s in skill-creator skill-discovery skill-composition skill-improvement skill-audit project-bootstrap project-analysis rule-discovery rule-audit architecture-review context-audit project-sync; do
+for s in skill-creator skill-discovery skill-composition skill-improvement skill-audit project-bootstrap project-analysis rule-discovery rule-audit architecture-review context-audit project-sync project-foundation; do
   n="$(grep -c '^## Case' "$C/$s/cases.md")"
   for i in $(seq 1 "$n"); do
     run $s $i
     case "$s $i" in
-      "project-bootstrap 10"|"project-bootstrap 11"|"context-audit 5"|"context-audit 6"|"project-sync 15"|"project-sync 18"|"project-sync 19"|"project-sync 22")
+      "project-bootstrap 10"|"project-bootstrap 11"|"context-audit 5"|"context-audit 6"|"project-sync 15"|"project-sync 18"|"project-sync 19"|"project-sync 22"|"project-foundation 5")
         t "$s case-$i: refused with exit 2 and a reason" '[ $RC = 2 ] && echo "$OUT" | grep -q "by hand"' ;;
       *) t "$s case-$i: staged or left to the fixture, prompt has no placeholder" '{ [ $RC = 0 ] || [ $RC = 3 ]; } && prompt_clean' ;;
     esac
@@ -127,6 +127,8 @@ run rule-discovery 4
 t "rd 4: CLAUDE.md is @AGENTS.md" '[ "$(cat $RD/repo/CLAUDE.md)" = "@AGENTS.md" ] && clean'
 run rule-audit 3
 t "ra 3: two skills committed with the rules" 'G ls-files | grep -q skills/fmt-a/SKILL.md && G ls-files | grep -q skills/fmt-b/SKILL.md'
+run project-foundation 8
+t "pf 8: code committed on 2026-11-01, docs/vision.md untracked and never committed" '[ "$(G log -1 --format=%cs)" = 2026-11-01 ] && G ls-files | grep -q "^src/app.py$" && [ "$(G status --short)" = "?? docs/" ] && [ -z "$(G log --all --format=%H -- docs/vision.md)" ] && cmp -s $C/project-foundation/files/uncommitted-goals/docs/vision.md $RD/repo/docs/vision.md'
 
 # failures
 run knowledge-validation 1; d="$C/knowledge-validation"

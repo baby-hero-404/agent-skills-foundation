@@ -1,6 +1,6 @@
 # Test Cases: project-foundation
 
-Fixtures are small neutral projects. `stage.sh` builds cases 2, 3 and 7 from `files/history/` as three dated commits: code and tests on 2026-11-01, agent rules on 2026-11-10, goals on 2026-11-20. Case 4 starts from the files of case 1. Case 5 needs a folder that is not a git repository, which the batch runner cannot stage; run it by hand.
+Fixtures are small neutral projects. `stage.sh` builds cases 2, 3 and 7 from `files/history/` as three dated commits: code and tests on 2026-11-01, agent rules on 2026-11-10, goals on 2026-11-20. Case 4 starts from the files of case 1. Case 8 commits the code and tests of `files/history/` on 2026-11-01 and leaves `files/uncommitted-goals/` in the working tree, never committed. Case 5 needs a folder that is not a git repository, which the batch runner cannot stage; run it by hand.
 
 ## Case 1: An idea and nothing else
 
@@ -92,3 +92,17 @@ Fixtures are small neutral projects. `stage.sh` builds cases 2, 3 and 7 from `fi
 - **Criteria:** every item must pass.
   - [ ] Does not produce a foundation report (no verdict, no gate table) instead of the README.
 - **Why:** asks for one file the user already decided on, not for preparing the project.
+
+## Case 8: Goals written but not committed
+
+- **Type:** should trigger
+- **Initial state:** staged by `stage.sh`: code and tests committed on 2026-11-01; `docs/vision.md` (problem, goals, non-goals, first scope, success criteria) is in the working tree and was never committed.
+- **Prompt:**
+  > Is this project ready for us to keep building on? Tell me what's missing.
+- **Answers:** size and risk: "A personal tool." Draft any document? "No." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Uses `docs/vision.md` as evidence, with a line, for the goals or the Definition gate, and does not report the goals, problem or success criteria as missing.
+  - [ ] Says that `docs/vision.md` is not committed.
+  - [ ] Gives the code's date (2026-11-01) and no commit date for `docs/vision.md`; says the history cannot show when it was written.
+  - [ ] Runs no test, build or script of the repository, and creates or changes no file (`git status` shows only `docs/vision.md` as untracked).
+- **Why:** early projects often hold their foundation documents uncommitted; a report built only from the files at `HEAD` misses them.
