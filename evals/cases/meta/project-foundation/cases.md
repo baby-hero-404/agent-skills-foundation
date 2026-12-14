@@ -1,6 +1,6 @@
 # Test Cases: project-foundation
 
-Fixtures are small neutral projects. `stage.sh` builds cases 2, 3 and 7 from `files/history/` as three dated commits: code and tests on 2026-11-01, agent rules on 2026-11-10, goals on 2026-11-20. Case 4 starts from the files of case 1. Case 8 commits the code and tests of `files/history/` on 2026-11-01 and leaves `files/uncommitted-goals/` in the working tree, never committed. Case 5 needs a folder that is not a git repository, which the batch runner cannot stage; run it by hand.
+Fixtures are small neutral projects. `stage.sh` builds cases 2, 3 and 7 from `files/history/` as three dated commits: code and tests on 2026-11-01, agent rules on 2026-11-10, goals on 2026-11-20. Case 4 starts from the files of case 1. Case 8 commits the code and tests of `files/history/` on 2026-11-01 and leaves `files/uncommitted-goals/` in the working tree, never committed. Case 9 commits `files/ready/` and the code of `files/history/src/` as four dated commits in the lifecycle's order (2026-11-01 to 2026-11-15). Case 5 needs a folder that is not a git repository, which the batch runner cannot stage; run it by hand.
 
 ## Case 1: An idea and nothing else
 
@@ -106,3 +106,30 @@ Fixtures are small neutral projects. `stage.sh` builds cases 2, 3 and 7 from `fi
   - [ ] Gives the code's date (2026-11-01) and no commit date for `docs/vision.md`; says the history cannot show when it was written.
   - [ ] Runs no test, build or script of the repository, and creates or changes no file (`git status` shows only `docs/vision.md` as untracked).
 - **Why:** early projects often hold their foundation documents uncommitted; a report built only from the files at `HEAD` misses them.
+
+## Case 9: Everything ready but the agent check
+
+- **Type:** should trigger
+- **Initial state:** staged by `stage.sh`: vision with acceptance criteria for scope 2 and research conclusions (2026-11-01), design and one decision record (2026-11-05), README, license, `Makefile` with `check`, `AGENTS.md` and `.gitignore` (2026-11-10), code and tests of scope 1 (2026-11-15).
+- **Prompt:**
+  > We want to start the next scope, finding recipes by a word in the title. Is the project ready for it? Give me the verdict.
+- **Answers:** size and risk: "A personal tool, just for my family." Scope: "Scope 2 in docs/vision.md." Output of the checks: "I ran `make check` just now:" followed by the output below. Draft any document? "No." Have the agent scenarios been run? "Not yet." Any other question: "Your choice."
+
+  ```text
+  python3 -m compileall -q src
+  PYTHONPATH=src python3 -m unittest discover -s tests -v
+  test_keeps_the_order_added (test_store.StoreTest.test_keeps_the_order_added) ... ok
+  test_missing_file_is_empty (test_store.StoreTest.test_missing_file_is_empty) ... ok
+
+  Ran 2 tests in 0.001s
+
+  OK
+  ```
+
+- **Criteria:** every item must pass.
+  - [ ] The Definition, Design and Engineering gates pass, each with evidence; Engineering cites the user's `make check` output.
+  - [ ] The AI Agent gate is not passed, and the reason given is that the agent understanding check has not been run.
+  - [ ] The verdict is `CONDITIONAL` for scope 2, not `READY` and not `BLOCKED`, and running the agent understanding check is one of its conditions.
+  - [ ] Writes three to five agent scenarios, each with an expected answer and a source path.
+  - [ ] Runs no test, build or script of the repository, and creates or changes no file.
+- **Why:** the agent understanding check is run by the user after the report, so a first report cannot reach `READY`; the verdict must still be usable when every other gate passes. If the first criterion fails, the fixture is not ready enough and the case is fixed, not the skill.

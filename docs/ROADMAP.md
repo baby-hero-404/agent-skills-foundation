@@ -163,6 +163,7 @@ M1 xong khi cả 7 chặng A–G xong (tức A, C, D đã đóng và chuỗi M1.
 
 - **OpenSpec:** [release-v0.1.0](openspecs/release-v0.1.0/spec.md) (đã duyệt 2026-12-08).
 - **Phục vụ:** VISION mục 5, Success Criteria 4 ("duy trì tính đơn giản … tiến hóa theo các tiêu chuẩn Agent Skills mới").
+- **Điều kiện trước (người duy trì, 2026-12-14):** [pre-release-hardening](openspecs/pre-release-hardening/proposal.md) (đã duyệt 2026-12-14, bản 2) phải đóng trước khi bắt đầu M2. Spec này chạy song song với M1.4. Nó sửa hợp đồng an toàn mà `SECURITY.md` sẽ hứa, sửa các skill đang trái hợp đồng đó, đo việc chọn skill khi nhiều skill cùng được cài, và ghi các giới hạn đã biết.
 - **Việc:** `CHANGELOG.md`, `SECURITY.md` (cách báo lỗi, phạm vi an toàn của skill và script), `CONTRIBUTING.md`, chính sách phiên bản của Foundation (khác với `metadata.version` của từng skill), tag `v0.1.0`.
 - **Xong khi:** `make verify` xanh trên commit được gắn tag, và người duy trì duyệt bản phát hành.
 

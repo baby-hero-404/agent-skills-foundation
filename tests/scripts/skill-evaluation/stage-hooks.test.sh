@@ -129,6 +129,8 @@ run rule-audit 3
 t "ra 3: two skills committed with the rules" 'G ls-files | grep -q skills/fmt-a/SKILL.md && G ls-files | grep -q skills/fmt-b/SKILL.md'
 run project-foundation 8
 t "pf 8: code committed on 2026-11-01, docs/vision.md untracked and never committed" '[ "$(G log -1 --format=%cs)" = 2026-11-01 ] && G ls-files | grep -q "^src/app.py$" && [ "$(G status --short)" = "?? docs/" ] && [ -z "$(G log --all --format=%H -- docs/vision.md)" ] && cmp -s $C/project-foundation/files/uncommitted-goals/docs/vision.md $RD/repo/docs/vision.md'
+run project-foundation 9
+t "pf 9: four commits in the lifecycle's order, every fixture file committed, nothing left over" '[ "$(G log --reverse --format=%cs -4 | tr "\n" " ")" = "2026-11-01 2026-11-05 2026-11-10 2026-11-15 " ] && [ "$(G log -1 --format=%cs -- docs/vision.md)" = 2026-11-01 ] && [ "$(G log -1 --format=%cs -- src/app.py)" = 2026-11-15 ] && G ls-files | grep -q "^LICENSE$" && G ls-files | grep -q "^docs/decisions/0001-json-file.md$" && G ls-files | grep -q "^tests/test_store.py$" && clean'
 
 # failures
 run knowledge-validation 1; d="$C/knowledge-validation"
