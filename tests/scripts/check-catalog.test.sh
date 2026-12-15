@@ -10,22 +10,55 @@ check() { # name expected_exit actual_exit [grep-pattern output]
   if [ "$2" = "$3" ] && { [ -z "${5:-}" ] || printf '%s' "$4" | grep -q -- "$5"; }; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: $1 (exit $3, want $2)"; printf '%s\n' "$4" | head -3; fi
 }
 
-mk() { # build a fresh root with skills alpha 0.1.0 and beta 0.2.0 and a matching catalog
-  rm -rf "$tmp/r"; mkdir -p "$tmp/r/skills/alpha" "$tmp/r/skills/beta" "$tmp/r/docs"
-  printf -- '---\nname: alpha\nmetadata:\n  version: "0.1.0"\n---\n' > "$tmp/r/skills/alpha/SKILL.md"
-  printf -- '---\nname: beta\nmetadata:\n  version: "0.2.0"\n---\n' > "$tmp/r/skills/beta/SKILL.md"
-  printf '| Skill | Nhóm | Priority | Phiên bản | Đánh giá |\n| --- | --- | --- | --- | --- |\n| `alpha` | G | P0 | 0.1.0 | PASS |\n| `beta` | G | P1 | 0.2.0 | PASS |\n' > "$tmp/r/docs/catalog.md"
+report() { # path version: a saved report whose header grades that version
+  mkdir -p "$(dirname "$1")"
+  printf '# Report\n\n- **Skill:** x/y, version %s, commit abc, uncommitted changes: no\n' "$2" > "$1"
 }
 
-mk; out="$(bash "$script" "$tmp/r" 2>&1)"; check "matching catalog" 0 $? "$out" "2 skills ok"
-mk; sed -i '/`beta`/d' "$tmp/r/docs/catalog.md"; out="$(bash "$script" "$tmp/r" 2>&1)"; check "missing row" 1 $? "$out" "no row for skill beta"
-mk; echo '| `beta` | G | P1 | 0.2.0 | PASS |' >> "$tmp/r/docs/catalog.md"; out="$(bash "$script" "$tmp/r" 2>&1)"; check "duplicate row" 1 $? "$out" "2 rows for skill beta"
-mk; sed -i 's/| 0.2.0 |/| 0.1.9 |/' "$tmp/r/docs/catalog.md"; out="$(bash "$script" "$tmp/r" 2>&1)"; check "wrong version" 1 $? "$out" "beta: catalog says version '0.1.9'"
-mk; echo '| `ghost` | G | P1 | 1.0.0 | PASS |' >> "$tmp/r/docs/catalog.md"; out="$(bash "$script" "$tmp/r" 2>&1)"; check "row without skill" 1 $? "$out" "row for ghost"
-mk; rm "$tmp/r/docs/catalog.md"; out="$(bash "$script" "$tmp/r" 2>&1)"; check "missing catalog" 1 $? "$out" "missing"
+mk() { # a fresh root: skills alpha 0.1.0 and beta 0.2.0 with a matching catalog; pack p with gamma 0.3.0 and an Adopt skill
+  rm -rf "$tmp/r"; mkdir -p "$tmp/r/skills/alpha" "$tmp/r/skills/beta" "$tmp/r/docs" "$tmp/r/packs/p/gamma" "$tmp/r/packs/p/adopted"
+  printf -- '---\nname: alpha\nmetadata:\n  version: "0.1.0"\n---\n' > "$tmp/r/skills/alpha/SKILL.md"
+  printf -- '---\nname: beta\nmetadata:\n  version: "0.2.0"\n---\n' > "$tmp/r/skills/beta/SKILL.md"
+  printf -- '---\nname: gamma\nmetadata:\n  version: "0.3.0"\n---\n' > "$tmp/r/packs/p/gamma/SKILL.md"
+  printf -- '---\nname: adopted\n---\n' > "$tmp/r/packs/p/adopted/SKILL.md"
+  report "$tmp/r/evals/reports/meta/alpha/a.md" 0.1.0
+  report "$tmp/r/evals/reports/meta/beta/old.md" 0.1.9
+  report "$tmp/r/evals/reports/p/gamma/g.md" 0.3.0
+  report "$tmp/r/evals/reports/p/gamma/old.md" 0.2.0
+  printf '%s\n' '| Skill | Nhóm | Priority | Phiên bản | Đánh giá |' '| --- | --- | --- | --- | --- |' \
+    '| `alpha` | G | P0 | 0.1.0 | PASS: [a.md](../evals/reports/meta/alpha/a.md) |' \
+    '| `beta` | G | P1 | 0.2.0 | PASS (bản 0.1.9): [old.md](../evals/reports/meta/beta/old.md) |' > "$tmp/r/docs/catalog.md"
+  printf '%s\n' '# Pack p' '' '| Skill | Phương thức | Công việc và đánh giá |' '| --- | --- | --- |' \
+    '| [gamma](gamma/SKILL.md) | Adapt | Does g. **0.3.0** [PASS, full](../../evals/reports/p/gamma/g.md). Bản 0.2.0 [PASS](../../evals/reports/p/gamma/old.md). |' \
+    '| `adopted` | Adopt | Pinned in pins.md. |' > "$tmp/r/packs/p/README.md"
+}
+run() { out="$(bash "$script" "$tmp/r" 2>&1)"; code=$?; }
+
+mk; run; check "matching catalog and pack" 0 $code "$out" "2 skills ok, 1 pack skills ok"
+mk; sed -i '/`beta`/d' "$tmp/r/docs/catalog.md"; run; check "missing row" 1 $code "$out" "no row for skill beta"
+mk; echo '| `beta` | G | P1 | 0.2.0 | PASS |' >> "$tmp/r/docs/catalog.md"; run; check "duplicate row" 1 $code "$out" "2 rows for skill beta"
+mk; sed -i 's/| 0.2.0 |/| 0.1.9 |/' "$tmp/r/docs/catalog.md"; run; check "wrong version" 1 $code "$out" "beta: catalog says version '0.1.9'"
+mk; echo '| `ghost` | G | P1 | 1.0.0 | PASS |' >> "$tmp/r/docs/catalog.md"; run; check "row without skill" 1 $code "$out" "row for ghost"
+mk; rm "$tmp/r/docs/catalog.md"; run; check "missing catalog" 1 $code "$out" "missing"
+
+# Catalog: a PASS claim must link a report of the version it claims.
+mk; report "$tmp/r/evals/reports/meta/alpha/a.md" 0.0.9; run; check "catalog PASS links an older report" 1 $code "$out" "docs/catalog.md:3: alpha: PASS for 0.1.0 links ../evals/reports/meta/alpha/a.md, which grades 0.0.9"
+mk; report "$tmp/r/evals/reports/meta/beta/old.md" 0.1.8; run; check "catalog 'PASS (bản X)' links another version" 1 $code "$out" "beta: PASS for 0.1.9 links .*, which grades 0.1.8"
+mk; rm "$tmp/r/evals/reports/meta/alpha/a.md"; run; check "catalog PASS links a missing report" 1 $code "$out" "alpha: PASS for 0.1.0 links .*, which does not exist"
+mk; printf '# No header\n' > "$tmp/r/evals/reports/meta/alpha/a.md"; run; check "catalog PASS links a report without version" 1 $code "$out" "which grades no version"
+mk; sed -i 's/| PASS: \[a.md\]/| FAIL: [a.md]/' "$tmp/r/docs/catalog.md"; report "$tmp/r/evals/reports/meta/alpha/a.md" 0.0.9; run; check "catalog FAIL cell is not checked" 0 $code "$out" "skills ok"
+
+# Pack README: the row shows the SKILL.md version, and a PASS right after it links a report of that version.
+mk; sed -i 's/"0.3.0"/"0.3.1"/' "$tmp/r/packs/p/gamma/SKILL.md"; run; check "pack row version is stale" 1 $code "$out" "packs/p/README.md:5: gamma: row says 0.3.0, SKILL.md says 0.3.1"
+mk; sed -i 's#\*\*0.3.0\*\* \[PASS, full\](../../evals/reports/p/gamma/g.md)#**0.3.0** [PASS, full](../../evals/reports/p/gamma/old.md)#' "$tmp/r/packs/p/README.md"; run; check "pack PASS links an older report" 1 $code "$out" "packs/p/README.md:5: gamma: PASS for 0.3.0 links ../../evals/reports/p/gamma/old.md, which grades 0.2.0"
+mk; sed -i 's#\*\*0.3.0\*\* \[PASS, full\](../../evals/reports/p/gamma/g.md)\. ##' "$tmp/r/packs/p/README.md"; run; check "pack row without version" 1 $code "$out" "packs/p/README.md:5: gamma: no version in row"
+mk; sed -i '/\[gamma\]/d' "$tmp/r/packs/p/README.md"; run; check "pack skill without row" 1 $code "$out" "packs/p/README.md: no row for skill gamma"
+mk; echo '| [ghost](ghost/SKILL.md) | Adapt | **1.0.0** |' >> "$tmp/r/packs/p/README.md"; run; check "pack row without skill" 1 $code "$out" "row for ghost, but packs/p/ghost/SKILL.md does not exist"
+mk; sed -i 's/\*\*0.3.0\*\* \[PASS, full\]/**0.3.0** [FAIL, full]/' "$tmp/r/packs/p/README.md"; report "$tmp/r/evals/reports/p/gamma/g.md" 0.2.9; run; check "pack FAIL link is not checked" 0 $code "$out" "1 pack skills ok"
+
 out="$(bash "$script" "$tmp/none" 2>&1)"; check "no skills dir" 64 $? "$out" "usage"
 out="$(bash "$script" a b 2>&1)"; check "too many arguments" 64 $? "$out" "usage"
-out="$(bash "$script" "$here" 2>&1)"; check "this repository" 0 $? "$out" "skills ok"
+out="$(bash "$script" "$here" 2>&1)"; check "this repository" 0 $? "$out" "pack skills ok"
 
 echo "check-catalog.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

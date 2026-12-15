@@ -1,6 +1,6 @@
 # Agent Skills Foundation
 
-A repository that helps you create, develop, personalize and maintain good skills for coding agents. The **base** holds no personalization. It gives you 21 foundational skills (the 20 skills of VISION section 4, plus `project-foundation` for preparing a project before implementation, following the lifecycle in section 6), standards, checking tools, and a way to install skills into your agent. What is yours lives outside the base, in an **extension**.
+A repository that helps you create, develop, personalize and maintain good skills for coding agents. The **base** holds no personalization. It gives you 22 foundational skills (the 20 skills of VISION section 4, plus `project-foundation` for preparing a project before implementation, following the lifecycle in section 6, and `rule-enforcement` for turning a written rule into a check that runs), standards, checking tools, and a way to install skills into your agent. What is yours lives outside the base, in an **extension**.
 
 Goals and principles: [docs/VISION.md](docs/VISION.md). Rules for agents working in this repository: [AGENTS.md](AGENTS.md). The other documents are written in Vietnamese; technical terms stay in English.
 

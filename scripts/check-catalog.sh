@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # Check docs/catalog.md against skills/: each skill directory has exactly one row, with the version in its SKILL.md,
 # and no row names a skill that does not exist. A row is a table line whose first cell is `name`.
-# Usage: check-catalog.sh [<repository-root>]. Reads only; never writes, never uses the network.
-# Exit: 0 ok, 1 mismatch, 64 usage. Spec: docs/openspecs/onboarding-docs/spec.md D3 (skill-standard B7).
+# Check packs/*/README.md the same way for each pack skill that has metadata.version: one row `| [name](name/SKILL.md) |`,
+# whose first **X.Y.Z** is that version. An Adopt skill kept unchanged has no version there (pins.md, skill-standard B3).
+# A PASS claim must link a report that grades the version it claims: a catalog cell "PASS: [..](..)" claims the row's
+# version, "PASS (bản X.Y.Z): [..](..)" claims X.Y.Z, and in a pack row a link labelled PASS right after the version
+# claims that version. The graded version is read from the report's "- **Skill:** <id>, version X.Y.Z," line.
+# Usage: check-catalog.sh [<repository-root>]. Reads only; never writes, never uses the network. Needs bash, coreutils,
+# grep, sed and awk. Exit: 0 ok, 1 mismatch, 64 usage.
+# Spec: docs/openspecs/onboarding-docs/spec.md D3; PASS and pack rows: docs/research/rule-enforcement-comparison.md (2).
 
 set -o pipefail
 [ $# -le 1 ] || { echo "usage: check-catalog.sh [<repository-root>]" >&2; exit 64; }
@@ -13,14 +19,27 @@ catalog="$root/docs/catalog.md"
 
 errors=0
 fail() { echo "catalog: $*" >&2; errors=$((errors + 1)); }
+skill_version() { sed -n 's/^  version: *"\{0,1\}\([^" ]*\)"\{0,1\}.*/\1/p' "$1" | head -n 1; }
+first_link() { sed -n 's/^[^[]*\[[^]]*\](\([^)]*\)).*/\1/p' <<< "$1"; }
+report_version() { sed -n 's/^- \*\*Skill:\*\*[^,]*, version \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\),.*/\1/p' "$1" | head -n 1; }
 
-rows="$(awk -F'|' '/^\| *`[a-z0-9-]+` *\|/ { n=$2; gsub(/[ `]/, "", n); v=$5; gsub(/^ +| +$/, "", v); print n "\t" v }' "$catalog")"
+# check_pass <file:line> <skill> <claimed version> <link> <directory the link is relative to>
+check_pass() {
+  local target="${4%%#*}" graded
+  if [ -z "$target" ]; then fail "$1: $2: PASS for $3 has no link to a report"; return; fi
+  if [ ! -f "$5/$target" ]; then fail "$1: $2: PASS for $3 links $4, which does not exist"; return; fi
+  graded="$(report_version "$5/$target")"
+  [ "$graded" = "$3" ] || fail "$1: $2: PASS for $3 links $4, which grades ${graded:-no version}"
+}
+
+# One line per catalog row: name, version, line number, evaluation cell.
+rows="$(awk -F'|' '/^\| *`[a-z0-9-]+` *\|/ { n=$2; gsub(/[ `]/, "", n); v=$5; gsub(/^ +| +$/, "", v); e=$6; gsub(/^ +| +$/, "", e); print n "\t" v "\t" NR "\t" e }' "$catalog")"
 
 checked=0
 for d in "$root"/skills/*/; do
   [ -f "$d/SKILL.md" ] || continue
   name="$(basename "$d")"
-  version="$(sed -n 's/^  version: *"\{0,1\}\([^" ]*\)"\{0,1\}.*/\1/p' "$d/SKILL.md" | head -n 1)"
+  version="$(skill_version "$d/SKILL.md")"
   count="$(printf '%s\n' "$rows" | awk -F'\t' -v n="$name" '$1==n' | wc -l)"
   checked=$((checked + 1))
   if [ "$count" -eq 0 ]; then fail "no row for skill $name"; continue; fi
@@ -29,10 +48,46 @@ for d in "$root"/skills/*/; do
   [ "$row_version" = "$version" ] || fail "$name: catalog says version '$row_version', SKILL.md says '$version'"
 done
 
-while IFS=$'\t' read -r name _; do
+while IFS=$'\t' read -r name row_version line cell; do
   [ -n "$name" ] || continue
   [ -f "$root/skills/$name/SKILL.md" ] || fail "row for $name, but skills/$name/SKILL.md does not exist"
+  case "$cell" in
+    "PASS:"*) claimed="$row_version" ;;
+    "PASS (bản "*"):"*) claimed="${cell#"PASS (bản "}"; claimed="${claimed%%")"*}" ;;
+    *) continue ;;
+  esac
+  check_pass "docs/catalog.md:$line" "$name" "$claimed" "$(first_link "$cell")" "$root/docs"
 done <<< "$rows"
 
+pack_checked=0
+for readme in "$root"/packs/*/README.md; do
+  [ -f "$readme" ] || continue
+  dir="$(dirname "$readme")"; rel="${readme#"$root"/}"; pack="${dir#"$root"/}"
+  # One line per skill row: line number, name, row text.
+  prows="$(grep -nE '^\| \[[a-z0-9-]+\]\([a-z0-9-]+/SKILL\.md\) \|' "$readme" | while IFS= read -r l; do
+    t="${l#*:}"; printf '%s\t%s\t%s\n' "${l%%:*}" "$(sed -n 's/^| \[[^]]*\](\([a-z0-9-]*\)\/SKILL\.md).*/\1/p' <<< "$t")" "$t"
+  done)"
+  for d in "$dir"/*/; do
+    [ -f "$d/SKILL.md" ] || continue
+    name="$(basename "$d")"
+    version="$(skill_version "$d/SKILL.md")"
+    [ -n "$version" ] || continue
+    pack_checked=$((pack_checked + 1))
+    count="$(printf '%s\n' "$prows" | awk -F'\t' -v n="$name" '$2==n' | wc -l)"
+    if [ "$count" -eq 0 ]; then fail "$rel: no row for skill $name"; continue; fi
+    [ "$count" -eq 1 ] || fail "$rel: $count rows for skill $name (want 1)"
+    IFS=$'\t' read -r line _ text < <(printf '%s\n' "$prows" | awk -F'\t' -v n="$name" '$2==n {print; exit}')
+    bold="$(grep -oE '\*\*[0-9]+\.[0-9]+\.[0-9]+\*\*' <<< "$text" | head -n 1 | tr -d '*')"
+    if [ -z "$bold" ]; then fail "$rel:$line: $name: no version in row, SKILL.md says $version"; continue; fi
+    if [ "$bold" != "$version" ]; then fail "$rel:$line: $name: row says $bold, SKILL.md says $version"; continue; fi
+    after="${text#*"**$bold**"}"
+    case "$after" in " [PASS"*) check_pass "$rel:$line" "$name" "$version" "$(first_link "$after")" "$dir" ;; esac
+  done
+  while IFS=$'\t' read -r line name _; do
+    [ -n "$name" ] || continue
+    [ -f "$dir/$name/SKILL.md" ] || fail "$rel:$line: row for $name, but $pack/$name/SKILL.md does not exist"
+  done <<< "$prows"
+done
+
 if [ "$errors" -gt 0 ]; then exit 1; fi
-echo "catalog: $checked skills ok"
+echo "catalog: $checked skills ok, $pack_checked pack skills ok"

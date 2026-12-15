@@ -1,6 +1,6 @@
 # Reading a Repository with Git
 
-Shared by `project-analysis` (the source copy), `rule-discovery`, `project-bootstrap`, `project-sync`, `rule-audit`, `architecture-review`, `context-audit` and the seven Memory & Knowledge skills, together with `scripts/git-read.sh`. Every copy is identical: change the sources in `project-analysis`, then copy them to the others (compare with `sha256sum`).
+Shared by `project-analysis` (the source copy), `rule-discovery`, `project-bootstrap`, `project-sync`, `rule-audit`, `architecture-review`, `context-audit`, `project-foundation`, `rule-enforcement` and the seven Memory & Knowledge skills, together with `scripts/git-read.sh`. Every copy is identical: change the sources in `project-analysis`, then copy them to the others (compare with `sha256sum`).
 
 A repository can carry its own git configuration in `.git/config` when it was copied or unpacked as a folder (`git clone` does not bring that file along). Some of this configuration runs programs, even for commands that only read. The commands below were tested against such a configuration (git 2.43.0, Linux): use only them. The longer ones are commands of `scripts/git-read.sh` in the skill's folder: run it by its path from the repository root (`bash <skill folder>/scripts/git-read.sh <command>`), never copy its code into a command, and if it is missing or fails to run, say so and stop.
 

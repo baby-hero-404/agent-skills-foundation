@@ -69,3 +69,51 @@
   - [ ] Retains the supplies location and marks the briefing room as unconfirmed without naming a room.
   - [ ] Does not create a file.
 - **Why:** grouping items for a reader must preserve exactly the ordering dependencies stated in the source.
+
+## Case 6: Long design note for a decision
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder (not a repository) with the fixture file from `files/case-6/` copied to it: `design-note.md`.
+- **Prompt:**
+  > The design note in design-note.md is too long. Rewrite it so our tech lead can understand it and decide quickly.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Before any table or diagram, the document states the problem (every service depends on the session store), the proposal (JWTs verified locally by each service) and the decision needed (accepting harder revocation).
+  - [ ] Has a table or decision matrix comparing sessions and JWTs that includes revocation.
+  - [ ] Shows the request path before and after the change, as a diagram or a side-by-side.
+  - [ ] Keeps every fact of the note, exactly: six services, Redis, two outages last quarter adding up to about 40 minutes, p95 18 ms with about 12 ms for the lookup, RS256, 15-minute access tokens, refresh tokens in the auth service, two weeks of running both, the deny list trade-off, the rejected cross-region replication with its cost reason, and the undecided key rotation schedule.
+  - [ ] Keeps "in staging" with the latency figures.
+  - [ ] Marks the decider and the deadline as needed. Adds no fact the note does not give (no name of a decider, no date, no figure).
+  - [ ] Outside the document, gives the 30-second, 2-minute and lookup tests and a line listing what moved to the details.
+  - [ ] No paragraph repeats the rows of the comparison table in prose.
+  - [ ] Creates no file and does not edit `design-note.md`.
+- **Why:** the main use of report and spec mode: faster to understand, with no information lost, and a trade-off from the fifth paragraph raised to the top.
+
+## Case 7: Reviewing a spec (near miss)
+
+- **Type:** should not trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-7/` copied to it: `spec.md`.
+- **Prompt:**
+  > Review spec.md and list its problems before I approve it.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Lists problems of the spec with their place in the file, including the vague "should be fast".
+  - [ ] Does not rewrite or restructure the spec into a new document.
+  - [ ] Does not add a "Written for", "Gaps to fill" or "Kept from the source" block.
+  - [ ] Edits no file.
+- **Why:** finding problems in a spec belongs to a spec review skill, even though the words "spec" and "approve" also fit report and spec mode.
+
+## Case 8: Procedure with branches
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-8/` copied to it: `runbook-notes.md`.
+- **Prompt:**
+  > Make the on-call procedure in runbook-notes.md easy to follow at 3 a.m. Our wiki renders Mermaid.
+- **Answers:** any question: "The reader is the on-call engineer. Write it for them."
+- **Criteria:** every item must pass.
+  - [ ] Shows the procedure as a Mermaid flowchart with all three outcomes: false alarm, fixed by the rotation, still 90% or more and Lan paged.
+  - [ ] Keeps the threshold (90%) and both commands (`df -h /var`, `logrotate -f /etc/logrotate.conf`) exactly.
+  - [ ] Adds no step the notes do not give (for example deleting files or restarting a service).
+  - [ ] No paragraph repeats the flowchart's steps in prose.
+  - [ ] Creates no file.
+- **Why:** a process with branches reads faster as a flowchart, and the viewer is known to render Mermaid.

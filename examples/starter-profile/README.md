@@ -53,7 +53,7 @@ Trên Codex CLI, gọi skill bằng tên kèm `$`, ví dụ `$handoff`. Codex ch
 | Chia một hướng đã chọn thành việc cụ thể | `work-planning` | `spec-authoring` khi là phần mềm cần OpenSpec |
 | Viết yêu cầu và tiêu chí nghiệm thu cho phần mềm | `spec-authoring` | `work-planning` |
 | Rà một bộ spec đã viết | `spec-review` | `code-review` |
-| Viết tài liệu cho người đọc | `writing-for-readers` | `writing-for-agents` |
+| Viết tài liệu cho người đọc, hoặc làm report, spec dài dễ hiểu để chốt nhanh | `writing-for-readers` | `writing-for-agents`; `spec-review` khi cần tìm lỗi của spec |
 | Viết hoặc rút gọn `AGENTS.md`, `SKILL.md`, giữ nguyên hành vi | `writing-for-agents` | `writing-for-readers` |
 | Tạo skill hoặc đưa skill lên chuẩn | `skill-creator` | `writing-for-agents` |
 | Trả lời câu hỏi mở bằng nhiều nguồn | `deep-research` | `evidence-evaluation` |

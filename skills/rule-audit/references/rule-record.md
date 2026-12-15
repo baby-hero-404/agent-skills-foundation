@@ -1,6 +1,6 @@
 # Rule Record
 
-A copy of sections R1–R6 of the Foundation rule standard (`core/standards/rule-standard.md`, approved 2026-12-04; R4 changed after the review of 2026-12-04, pending approval), so that the skill works where the standard is not installed. Shared by `rule-discovery`, `project-bootstrap`, `project-sync`, `rule-audit` and `context-audit`; every copy is identical. When the standard changes, copy the sections again.
+A copy of sections R1–R6 of the Foundation rule standard (`core/standards/rule-standard.md`, approved 2026-12-04; R4 changed after the review of 2026-12-04, pending approval), so that the skill works where the standard is not installed. Shared by `rule-discovery`, `project-bootstrap`, `project-sync`, `rule-audit`, `context-audit` and `rule-enforcement`; every copy is identical. When the standard changes, copy the sections again.
 
 A **rule record** describes one rule of one project: what it says, where it applies, what enforces it, and the evidence for it.
 

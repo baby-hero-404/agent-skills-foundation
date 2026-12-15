@@ -36,7 +36,7 @@ pins: ## Pinned published skills match packs/*/pins.md (published-skills D2)
 	@echo "== pins"
 	@bash scripts/check-pins.sh .
 
-catalog: ## docs/catalog.md has one row per skill in skills/, with the version in SKILL.md
+catalog: ## docs/catalog.md and packs/*/README.md: one row per skill with the version in SKILL.md; each PASS links a report of that version
 	@echo "== catalog"
 	@bash scripts/check-catalog.sh .
 
