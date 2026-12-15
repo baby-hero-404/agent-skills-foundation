@@ -114,13 +114,7 @@ Goals, problem, users, scope, non-goals, success criteria. A source for each.
 | Group | Item | Level | Why | Where it is |
 Important rules, each with an id, one checkable sentence, scope and evidence.
 
-## 5. How agents load project knowledge
-Official sources, project context, knowledge store, memory, how they are kept current.
-
-## 6. Quality checks
-Build, lint and test commands; quality gate; definition of done.
-
-## 7. Readiness
+## 5. Readiness
 Repository maturity (actual level, level suggested, out-of-order stages with dates), or "no repository".
 | Gate | Passes / not yet / unclear | Evidence | Blocker |
 Agent understanding check: scenarios and result.

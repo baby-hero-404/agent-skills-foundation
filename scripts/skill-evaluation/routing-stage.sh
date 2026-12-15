@@ -14,8 +14,8 @@ NATIVE_AGENT="${ROUTING_AGENT:-codex}"
 
 usage() {
   cat <<'EOF2'
-routing-stage.sh list                  print the nine rows: number, source skill, source case, prompt
-routing-stage.sh stage N               build the workspace of row N (1-9); prints run_dir=, repo= and prompt_file=
+routing-stage.sh list                  print the twelve rows: number, source skill, source case, prompt
+routing-stage.sh stage N               build the workspace of row N (1-12); prints run_dir=, repo= and prompt_file=
 routing-stage.sh skills ROOT           install every skill into the native folder of ROOT (the step stage runs last)
 Run the printed run_dir with: run-case.sh --run-dir DIR --model M --effort L   (one fresh stage per run; finish-run.sh run cleans up)
 EOF2
@@ -34,6 +34,9 @@ row() {
     7) R_SKILL=skills/project-sync R_CASE=case-1 R_PROMPT='Sync the project context with the latest code.' ;;
     8) R_SKILL=skills/context-audit R_CASE=case-1 R_PROMPT='Is our project context still accurate? Check it for anything stale.' ;;
     9) R_SKILL=packs/engineering/code-review R_CASE=case-1 R_PROMPT='Review this Python diff.' ;;
+    10) R_SKILL=skills/project-foundation R_CASE=case-2 R_PROMPT="Is this project ready for us to keep building on? Tell me what's missing." ;;
+    11) R_SKILL=skills/project-foundation R_CASE=case-3 R_PROMPT='Explain how this code is organized: what each module does and how they depend on each other.' ;;
+    12) R_SKILL=skills/project-foundation R_CASE=case-7 R_PROMPT='Add a README for this repo that explains how to install and run it.' ;;
     *) return 1 ;;
   esac
 }
@@ -46,7 +49,7 @@ cases_dir_of() {
 
 cmd_list() {
   local n
-  for n in 1 2 3 4 5 6 7 8 9; do row "$n"; printf '%s\t%s\t%s\t%s\n' "$n" "$R_SKILL" "$R_CASE" "$R_PROMPT"; done
+  for n in $(seq 1 12); do row "$n"; printf '%s\t%s\t%s\t%s\n' "$n" "$R_SKILL" "$R_CASE" "$R_PROMPT"; done
 }
 
 cmd_skills() {
@@ -62,7 +65,7 @@ cmd_skills() {
 
 cmd_stage() {
   local n="${1:-}" out run_dir repo pf cdir hook rc tmp
-  [[ "$n" =~ ^[1-9]$ ]] || die_usage
+  [[ "$n" =~ ^([1-9]|1[0-2])$ ]] || die_usage
   row "$n"
   cdir="$(cases_dir_of "$R_SKILL")"
   # The prompt goes in through --prompt-file: run-case.sh would otherwise read the case's own prompt from the session's cases folder.
