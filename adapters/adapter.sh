@@ -11,7 +11,7 @@ usage() {
   cat <<'EOF'
 Usage:
   adapter.sh install   --agent <id> [--source <dir>] [--scope project|personal] [--root <dir>] [--skill <name>] [--mode symlink|copy] [--dry-run] [--yes]
-  adapter.sh check     [--root <dir>]
+  adapter.sh check     [--root <dir>] [--measure]
   adapter.sh sync      [--agent <id>] [--root <dir>] [--dry-run] [--yes]
   adapter.sh uninstall --agent <id> [--root <dir>] [--dry-run] [--yes]
 EOF
@@ -28,6 +28,7 @@ scope="project"
 root=""
 mode_override=""
 dry_run=0
+measure=0
 yes_flag=0
 skills=()
 
@@ -40,6 +41,7 @@ while [ $# -gt 0 ]; do
     --mode) [ $# -ge 2 ] || die "--mode requires a value"; mode_override="$2"; shift 2 ;;
     --skill) [ $# -ge 2 ] || die "--skill requires a value"; skills+=("$2"); shift 2 ;;
     --dry-run) dry_run=1; shift ;;
+    --measure) measure=1; shift ;;
     --yes|-y) yes_flag=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown option: $1" ;;
@@ -85,7 +87,9 @@ case "$cmd" in
       "${py_flags[@]+"${py_flags[@]}"}"
     ;;
   check)
-    exec python3 "$MANIFEST_PY" check --root "$root"
+    measure_flag=()
+    [ "$measure" -eq 1 ] && measure_flag=(--measure)
+    exec python3 "$MANIFEST_PY" check --root "$root" "${measure_flag[@]+"${measure_flag[@]}"}"
     ;;
   sync)
     sync_args=(--root "$root")

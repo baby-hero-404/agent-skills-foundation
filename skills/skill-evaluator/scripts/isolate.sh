@@ -16,6 +16,8 @@ isolate.sh <command> [arguments]
   paths --roots                                 print the evaluation root folders (evals, cases, workflows, reports, fixtures)
   baseline <skill-path>                         print commit, "uncommitted changes: yes|no" for the skill, and the snapshot file
   unchanged <skill-path> <commit> [case-N]      has the skill (without evals/), or one case and its fixtures, changed since <commit>?
+                                                both forms also watch the companion skills (see companions); the case form also watches stage.sh
+  companions <skill-path>                       list the skills the cases' stage.sh copies into every run (stage_add_skill, stage_repo_skills)
   run <skill-path> <case-N> fixture [with]      new run folder with a fresh repository of the case's fixture files; "with" adds the skill copy
   run <skill-path> <case-N> project [with]      same, from a detached worktree of HEAD without the committed skill
   run <skill-path> <case-N> plain [with]        same, from a plain copy of the project (no git)
@@ -113,6 +115,32 @@ resolve_evals_dir() {
   fi
 }
 
+# The skills that the cases folder's stage.sh copies into a run (stage_add_skill, stage_repo_skills): inputs of both arms
+# besides the skill under test. A bare name is skills/<name>; a name with a slash is relative to the repository root.
+# Prints "companion <path>" per skill, sorted, and "unresolved <word>" for an argument that is not a plain path
+# (a variable, a quote), which no reader can resolve. Every call is counted, whatever case it is under.
+companion_list() {
+  local f="$1/stage.sh" w
+  [ -f "$f" ] || return 0
+  grep -v '^[[:space:]]*#' "$f" | grep -oE '(stage_add_skill|stage_repo_skills)([[:space:]]+[^;|&)[:space:]]+)+' |
+    while read -r _ rest; do
+      for w in $rest; do
+        case "$w" in \#*) break ;; esac
+        if [[ ! "$w" =~ ^[A-Za-z0-9._/-]+$ ]]; then echo "unresolved $w"
+        elif [[ "$w" == */* ]]; then echo "companion ${w%/}"
+        else echo "companion skills/$w"; fi
+      done
+    done | LC_ALL=C sort -u
+  return 0
+}
+
+cmd_companions() {
+  local skill="${1%/}"
+  [ -d "$skill" ] || { echo "no such skill folder: $skill"; return 1; }
+  companion_list "$(resolve_evals_dir "$skill")" | sed 's/^companion /companion: /; s/^unresolved /unresolved: /'
+  return 0
+}
+
 cmd_unchanged() {
   local skill="${1%/}" commit="$2" case_n="${3:-}" n evals_dir changed="" old new old_pre new_pre ref p
   local -a watch_paths=()
@@ -180,7 +208,15 @@ cmd_unchanged() {
       changed="$changed$(printf '\n'; git diff --name-only "$commit" -- . ":!$skill" ":!$evals_dir" ":!$EVALS_ROOT" ":!$CASES_ROOT" ":!$WORKFLOWS_ROOT" ":!$REPORTS_ROOT"; git ls-files --others --exclude-standard -- . ":!$skill" ":!$evals_dir" ":!$EVALS_ROOT" ":!$CASES_ROOT" ":!$WORKFLOWS_ROOT" ":!$REPORTS_ROOT")"
     fi
   fi
-  changed="$(printf '%s\n' "$changed" | sed '/^$/d')"
+  # Companion skills reach both arms of every case (the copy leaves out their evals/ and tests/); the hook decides each
+  # case's input, so in the case form a change to stage.sh is a change too. A call no reader can resolve counts as a change.
+  local kind c
+  [ -z "$case_n" ] || changed="$changed$(printf '\n'; git diff --name-only "$commit" -- "$evals_dir/stage.sh"; git ls-files --others --exclude-standard -- "$evals_dir/stage.sh")"
+  while read -r kind c; do
+    if [ "$kind" = unresolved ]; then changed="$changed"$'\n'"$evals_dir/stage.sh (companion skill not resolvable: $c)"; continue; fi
+    changed="$changed$(printf '\n'; git diff --name-only "$commit" -- "$c" ":!$c/evals" ":!$c/tests"; git ls-files --others --exclude-standard -- "$c" ":!$c/evals" ":!$c/tests")"
+  done < <(companion_list "$evals_dir")
+  changed="$(printf '%s\n' "$changed" | sed '/^$/d' | awk '!seen[$0]++')"
   if [ -z "$changed" ]; then echo "unchanged"; else echo "changed:"; printf '%s\n' "$changed" | sed 's/^/  /'; return 1; fi
 }
 
@@ -540,6 +576,7 @@ cmd="$1"; shift
 case "$cmd" in
   preflight) [ $# -eq 0 ] || die_usage; cmd_preflight ;;
   unchanged) [ $# -ge 2 ] && [ $# -le 3 ] || die_usage; cmd_unchanged "$@" ;;
+  companions) [ $# -eq 1 ] || die_usage; cmd_companions "$1" ;;
   layout) [ $# -le 1 ] || die_usage; cmd_layout "$@" ;;
   paths) if [ "${1:-}" = "--roots" ]; then [ $# -eq 1 ] || die_usage; elif [ "${1:-}" = "--workflow" ]; then [ $# -eq 2 ] || die_usage; else [ $# -eq 1 ] || die_usage; fi; cmd_paths "$@" ;;
   baseline) [ $# -eq 1 ] || die_usage; cmd_baseline "$@" ;;

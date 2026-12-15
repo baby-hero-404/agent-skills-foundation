@@ -470,6 +470,102 @@ def three_way_diff(src_dir: Path, copy_dir: Path, snap: dict[str, str]) -> dict[
     return result
 
 
+AGENTS_DIR = Path(__file__).resolve().parent.parent / "agents"
+
+
+def read_agent_env(agent_id: str) -> dict[str, str]:
+    """KEY="value" lines of adapters/agents/<agent>.env; a missing file gives {}."""
+    values: dict[str, str] = {}
+    try:
+        lines = (AGENTS_DIR / f"{agent_id}.env").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return values
+    for line in lines:
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip().strip('"')
+    return values
+
+
+def metadata_chars(skill_md: Path) -> int | None:
+    """Characters of `name + " " + description` in the frontmatter, or None when unreadable."""
+    try:
+        lines = skill_md.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not lines or lines[0].strip() != "---":
+        return None
+    fields: dict[str, str] = {}
+    key = None
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if line[:1] in (" ", "\t") and key in ("name", "description"):
+            fields[key] = (fields[key] + " " + line.strip()).strip()
+            continue
+        k, sep, v = line.partition(":")
+        key = k.strip() if sep else None
+        if key in ("name", "description"):
+            v = v.strip()
+            if v in (">", "|", ">-", "|-"):
+                v = ""
+            elif len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                v = v[1:-1]
+            fields[key] = v
+    if not fields.get("name") or not fields.get("description"):
+        return None
+    return len(fields["name"]) + 1 + len(fields["description"])
+
+
+def estimate_tokens(chars: int) -> int:
+    """Characters / 4, rounded to the nearest, half up (docs/research/skill-context-and-routing.md)."""
+    return (chars + 2) // 4
+
+
+def metadata_lines(agent: str, skills: int, chars: int, unreadable: int, env: dict[str, str]) -> list[str]:
+    tokens = estimate_tokens(chars)
+    line = f"INFO {agent}: ~{tokens} metadata tokens estimated from {skills} skills (name + description, characters / 4)"
+    if unreadable:
+        line += f"; {unreadable} SKILL.md unreadable, not counted"
+    budget = env.get("METADATA_BUDGET_TOKENS", "")
+    if not budget.isdigit() or int(budget) == 0:
+        return [line + "; no published budget"]
+    limit = int(budget)
+    line += f"; {tokens * 100 / limit:.1f}% of the {limit}-token budget published at {env.get('METADATA_BUDGET_SOURCE', '?')}"
+    out = [line]
+    if tokens > limit:
+        out.append(f"WARN {agent}: estimated metadata exceeds the published budget ({tokens} > {limit})")
+    return out
+
+
+def report_installed_skills(allowed_root: Path, manifest: dict, home: Path) -> None:
+    """Read-only measurements of the skills the adapter manages here (prompt-base-lessons D22, D29):
+    the same name in the personal scope of the same agent, and estimated metadata tokens per agent."""
+    per_agent: dict[str, list[str]] = {}
+    for rel, entry in sorted(manifest["entries"].items()):
+        if entry.get("kind") in ("symlink", "dir_copy"):
+            for agent in entry.get("adapters", []):
+                per_agent.setdefault(agent, []).append(rel)
+    project_scope = os.path.realpath(allowed_root) != os.path.realpath(home)
+    for agent, rels in sorted(per_agent.items()):
+        env = read_agent_env(agent)
+        personal_dir = env.get("PERSONAL_SKILLS_DIR")
+        chars = unreadable = 0
+        for rel in rels:
+            name = Path(rel).name
+            other = home / personal_dir / name if personal_dir else None
+            if project_scope and other is not None and os.path.lexists(other):
+                print(f"WARN {agent}: skill {name} is installed in the project ({rel}) and in the personal scope ({other})")
+            n = metadata_chars(allowed_root / rel / "SKILL.md")
+            if n is None:
+                unreadable += 1
+            else:
+                chars += n
+        for line in metadata_lines(agent, len(rels) - unreadable, chars, unreadable, env):
+            print(line)
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     allowed_root = Path(os.path.abspath(args.root))
     manifest = load_manifest(allowed_root, require_exists=True)
@@ -509,6 +605,8 @@ def cmd_check(args: argparse.Namespace) -> int:
             else:
                 print(f"FAIL {rel}: {reason}")
                 issues += 1
+    if getattr(args, "measure", False):
+        report_installed_skills(allowed_root, manifest, Path.home())
     return 1 if issues else 0
 
 
@@ -677,6 +775,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_chk = sub.add_parser("check")
     p_chk.add_argument("--root", required=True)
+    p_chk.add_argument("--measure", action="store_true",
+                       help="also report same-name skills in the personal scope and estimated metadata tokens")
 
     p_sync = sub.add_parser("sync")
     p_sync.add_argument("--agent", default="")

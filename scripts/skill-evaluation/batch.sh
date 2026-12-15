@@ -8,6 +8,7 @@ set -u -o pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"
 RUN_CASE="${BATCH_RUN_CASE:-$HERE/run-case.sh}"
+DOCKER="${BATCH_DOCKER:-docker}"
 STAGE_CASE="${BATCH_STAGE_CASE:-$HERE/stage-case.sh}"
 
 usage() {
@@ -20,6 +21,8 @@ batch.sh init --skill-path PATH --model M --effort L [options]   plan a batch: f
   --agent-line TEXT    the Agent line of the evaluator under test; needed when --stage includes case-7
   --timeout D          per turn (default 90m)    --idle-timeout D   (default 20m)    --parallel N   (default 3)
   --name LABEL         added to the folder name
+  --image LABEL=IMAGE  run the cases whose stage.sh calls `stage_environment LABEL` in IMAGE (repeatable). Every label the
+                       hook names needs one; the image ID is recorded now, and a job or reply refuses if it has changed
   A skill with evals/cases/<group>/<skill>/stage.sh needs no --stage: batch.sh runs that hook for every case (see stage-lib.sh)
 batch.sh run BATCH_DIR [JOBS_FILE]     run every job of jobs.txt (or JOBS_FILE inside the batch), PARALLEL at a time
 batch.sh reply BATCH_DIR JOB FILE      send the text in FILE to a run that asked a question (next turn of the same session)
@@ -31,6 +34,19 @@ EOF2
 die_usage() { usage >&2; exit 64; }
 
 ident() { [[ "${1:-}" =~ ^[A-Za-z0-9._:-]+$ ]]; }   # a value that is safe to write into batch.env
+image_id() { "$DOCKER" image inspect --format '{{.Id}}' "$1" 2>/dev/null; }
+# The image of a run: the label its stage.sh wrote (out/environment) looked up in images.tsv, checked against the ID
+# recorded at init. Prints "<image>" or nothing (no label: the default image); exits 2 with the reason when it cannot.
+run_image() { # <run dir>
+  local label img id now
+  label="$(cat "$1/out/environment" 2>/dev/null)"
+  [ -n "$label" ] || return 0
+  IFS=$'\t' read -r _ img id < <(awk -F'\t' -v l="$label" '$1==l' "$B/images.tsv" 2>/dev/null)
+  [ -n "${img:-}" ] || { echo "the case needs the environment '$label' and the batch has no image for it (batch.sh init --image $label=IMAGE)" >&2; return 2; }
+  now="$(image_id "$img")" || { echo "image not found: $img (environment '$label')" >&2; return 2; }
+  [ "$now" = "$id" ] || { echo "image $img (environment '$label') changed since batch init: $id then, $now now" >&2; return 2; }
+  printf '%s\n' "$img"
+}
 batch_dir() { [ -f "${1:-}/batch.env" ] && [ -f "$1/jobs.txt" ] || die "not a batch folder: ${1:-}"; (cd "$1" && pwd); }
 load() { # source batch.env of a batch folder
   B="$(batch_dir "${1:-}")" || exit 2
@@ -47,7 +63,7 @@ need_session() {
 
 cmd_init() {
   local skill_path="" model="" effort="" repeats=1 stage="" agent_line="" timeout=90m idle=20m parallel=3 name=""
-  local session_file="$EVAL_SESSION_FILE" both_arms=0
+  local session_file="$EVAL_SESSION_FILE" both_arms=0 images=()
   while [ $# -gt 0 ]; do
     if [ "$1" = --both-arms ]; then both_arms=1; shift; continue; fi
     [ $# -ge 2 ] || die_usage
@@ -55,7 +71,7 @@ cmd_init() {
       --skill-path) skill_path="${2%/}" ;; --model) model="$2" ;; --effort) effort="$2" ;; --repeats) repeats="$2" ;;
       --stage) stage="${2//,/ }" ;; --agent-line) agent_line="$2" ;; --timeout) timeout="$2" ;;
       --idle-timeout) idle="$2" ;; --parallel) parallel="$2" ;; --name) name="$2" ;;
-      --session-file) session_file="$2" ;; *) die_usage ;;
+      --session-file) session_file="$2" ;; --image) images+=("$2") ;; *) die_usage ;;
     esac
     shift 2
   done
@@ -84,10 +100,25 @@ cmd_init() {
   [ -n "$list" ] || die "no cases found in $cases_dir/cases.md"
   for c in $stage; do grep -q "^$c " <<<"$list" || die "--stage names $c, which is not a case of $skill_path"; done
 
+  # Environments: every label the hook names needs an image, and every image a label the hook names (a typo is caught here).
+  local labels="" m lab img id image_rows=""
+  [ -f "$cases_dir/stage.sh" ] && labels="$(grep -v '^[[:space:]]*#' "$cases_dir/stage.sh" | grep -oE 'stage_environment[[:space:]]+[a-z0-9-]+' | awk '{print $2}' | LC_ALL=C sort -u)"
+  for m in ${images[@]+"${images[@]}"}; do
+    lab="${m%%=*}"; img="${m#*=}"
+    [[ "$m" == *=* ]] && [[ "$lab" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [[ "$img" =~ ^[A-Za-z0-9._:/@-]+$ ]] || die "--image wants LABEL=IMAGE: $m"
+    grep -qx -- "$lab" <<<"$labels" || die "--image names '$lab', which no stage_environment call in $cases_dir/stage.sh uses"
+    grep -q "^$lab"$'\t' <<<"$image_rows" && die "--image names '$lab' twice"
+    id="$(image_id "$img")" || die "image not found: $img (--image $m)"
+    image_rows="$image_rows$lab"$'\t'"$img"$'\t'"$id"$'\n'
+  done
+  for lab in $labels; do
+    grep -q "^$lab"$'\t' <<<"$image_rows" || die "$cases_dir/stage.sh needs the environment '$lab': pass --image $lab=IMAGE"
+  done
+
   local B="$EVAL_TMP_DIR/batch-$(basename "$skill_path")${name:+-$name}-$(date +%F)"
   [ ! -e "$B" ] || die "the batch folder exists: $B (use --name, or remove it)"
   mkdir -p "$B/logs" || die "could not create $B"
-  : > "$B/rundirs.tsv"; : > "$B/jobs.txt"; : > "$B/plan.txt"
+  : > "$B/rundirs.tsv"; : > "$B/jobs.txt"; : > "$B/plan.txt"; printf '%s' "$image_rows" > "$B/images.tsv"
   local n=0 id kind r
   while read -r id kind; do
     for r in $(seq 1 "$repeats"); do
@@ -106,6 +137,7 @@ cmd_init() {
     printf 'SESSION_FILE=%q\n' "$session_file"
   } > "$B/batch.env"
   echo "batch: $B"; echo "jobs: $n ($(wc -l < "$B/jobs.txt" | tr -d ' ') lines in $B/jobs.txt)"; echo "skill: $skill_path"
+  [ -z "$image_rows" ] || printf '%s' "$image_rows" | awk -F'\t' '{ print "environment " $1 ": " $2 " (" $3 ")" }'
 }
 
 cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
@@ -128,7 +160,10 @@ cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
       [ "$case_id" = case-7 ] && extra=(--agent-line "$AGENT_LINE")
       bash "$STAGE_CASE" --skill-path "$SKILL" --run-dir "$rd" --case "$case_id" ${extra[@]+"${extra[@]}"} || { echo "STAGE FAILED"; exit 2; } ;;
   esac
-  bash "$RUN_CASE" --run-dir "$rd" --model "$MODEL" --effort "$EFFORT" "${limits[@]}" --session-file "$SESSION_FILE"
+  local img image_args=()
+  img="$(run_image "$rd")" || { echo "STAGE FAILED (environment)"; exit 2; }
+  [ -z "$img" ] || { image_args=(--image "$img"); echo "environment=$(cat "$rd/out/environment") image=$img"; }
+  bash "$RUN_CASE" --run-dir "$rd" --model "$MODEL" --effort "$EFFORT" "${limits[@]}" ${image_args[@]+"${image_args[@]}"} --session-file "$SESSION_FILE"
 }
 
 cmd_run() {
@@ -152,7 +187,10 @@ cmd_reply() {
   [ -f "$rf" ] && rf="$(cd "$(dirname "$rf")" && pwd)/$(basename "$rf")" || rf="$B/$rf"
   rd="$(awk -F'\t' -v j="$job" '$1==j{print $2}' "$B/rundirs.tsv" | tail -n1)"
   [ -n "$rd" ] || die "no run folder recorded for $job"
-  bash "$RUN_CASE" --run-dir "$rd" --resume --reply-file "$rf" --model "$MODEL" --effort "$EFFORT" --timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT" --session-file "$SESSION_FILE" 2>&1 | tee -a "$B/logs/$job.log"
+  local img image_args=()
+  img="$(run_image "$rd")" || exit 2   # a later turn runs in the image of the first one
+  [ -z "$img" ] || image_args=(--image "$img")
+  bash "$RUN_CASE" --run-dir "$rd" --resume --reply-file "$rf" --model "$MODEL" --effort "$EFFORT" --timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT" ${image_args[@]+"${image_args[@]}"} --session-file "$SESSION_FILE" 2>&1 | tee -a "$B/logs/$job.log"
 }
 
 cmd_status() {

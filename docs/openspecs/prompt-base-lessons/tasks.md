@@ -1,6 +1,6 @@
 # Tasks: Tích hợp các bài học từ `prompt_base`
 
-Trạng thái: **đã duyệt** (người duy trì, 2026-12-15; [proposal.md](proposal.md), [specs.md](specs.md)). Bản cập nhật 2026-12-15 (ưu tiên P0–P2, tool manager, research một lượt): **đã duyệt** (người duy trì duyệt, 2026-12-15). Mỗi phase xong thì dừng chờ người duy trì duyệt. Người duy trì chạy mọi eval và mọi phép thử với người đọc; agent chỉ liệt kê lượt cần chạy. **Research do người duy trì viết hoặc giao cho một agent research** (D8, D9): agent viết skill không làm research; tới một bước research (R1–R6, hoặc bản ghi `skill-discovery` trước Adapt hay Build) thì dừng, nêu file research cần có và câu hỏi nó phải trả lời, rồi chờ file. Phase 2 là một tài liệu chung; R1, R6 ở Phase 6.
+Trạng thái: **đã duyệt** (người duy trì, 2026-12-15; [proposal.md](proposal.md), [specs.md](specs.md)). Bản cập nhật 2026-12-15 (ưu tiên P0–P2, tool manager, research ở Phase 2): **đã duyệt** (người duy trì duyệt, 2026-12-15). Mỗi phase xong thì dừng chờ người duy trì duyệt. Người duy trì chạy mọi eval và mọi phép thử với người đọc; agent chỉ liệt kê lượt cần chạy. **Research do người duy trì viết hoặc giao cho một agent research** (D8, D9): agent viết skill không làm research; nếu thiếu nghiên cứu cần thiết thì dừng, nêu file và câu hỏi cần trả lời. R1, R6 ở Phase 6.
 
 Bản sửa theo review 2026-12-15 (research, thứ tự phase, ranh giới adapter, danh sách cho `design.md`, đo ngân sách context và routing): **đã duyệt** (người duy trì duyệt, 2026-12-15).
 
@@ -57,58 +57,140 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
 - [x] Liệt kê lượt eval 0.1.1 (2026-12-15).
 - [x] Sửa tiếp theo review tĩnh 0.1.1 (2026-12-15, F1–F8), trước khi chạy eval; giữ số 0.1.1 vì bản này chưa được chấm và chưa commit. Viết lại `SKILL.md` theo một trình tự thay vì chèn thêm chỉ dẫn: trình tự git duy nhất (F1); không tự xóa file chỉ dựa vào dấu (F2); bằng chứng `verified` / `observed` / `unverified` (F3); ba loại lệnh (F4); kiểm nội dung file thay vì chỉ `git status` (F5); chứng minh phép kiểm chỉ đọc file tracked mà không stage hay commit (F6); description còn 436 ký tự (F7); báo cáo mở đầu bằng Outcome, phân biệt `none found` / `not measured` (F8). Sửa ca 10 (hỏi trước khi xóa) và ca 11 (không commit cả trong bản sao tạm); thêm ca 14 (file của người dùng có dấu vi phạm thử), 15 (phép kiểm đã nối nhưng bỏ sót), 16 (file host có thay đổi chưa commit của người dùng). Chưa thêm ca 17, 18 của review.
   - Verify: `skills-ref validate`; `make verify` xanh.
-- [ ] **[người duy trì]** Chạy eval 0.1.1, duyệt skill và quyết nhóm trong catalog.
+- [x] **[người duy trì]** Chạy eval full 0.1.1: **FAIL** ([báo cáo](../../../evals/reports/meta/rule-enforcement/2026-12-15-v0.1.1-full.md)). Có skill 4/16 lượt, 75/92 tiêu chí; đối chứng 1/16, 33/92; H1 0/1 ở cả hai nhánh; token +157%.
 
-## Phase 2: Research một lượt
+### Vòng sửa 0.1.2
 
-Theo yêu cầu của người duy trì (2026-12-15): một lượt search và research chung cho mọi skill và tool, do một agent khác làm. Agent viết skill không làm phase này và không chạy cùng lúc với agent research (quy tắc 7 của `AGENTS.md`).
+- Depends on: báo cáo 0.1.1 (D24). Người duy trì duyệt vòng này ngày 2026-12-15. Theo `skill-improvement`: baseline là `SKILL.md` sha256 `27cdad69…` (khớp báo cáo 0.1.1) tại HEAD `5caa313`; mỗi thay đổi ứng với một tiêu chí trượt ở nhánh có skill.
+- [x] Lời cuối sau mọi câu trả lời dừng lượt chạy là báo cáo đầy đủ, kèm Outcome và mã check; câu hỏi Step 6 không phải báo cáo; thêm ví dụ từ chối (3.C6, 9.C3, 12.C6, 16.C5).
+- [x] Mẫu output: record chỉ cho `ENFORCED`/`PARTIAL`, có dòng record `written` thứ hai cho `PARTIAL`; Host bắt đầu bằng file chứa check (4.C6, 13.C4, 15.C1).
+- [x] Phép kiểm có sẵn: xét `NOT_PROVEN` trước; loại trừ chỉ là path hoặc glob có `<file>:<line>`; Effective scope hẹp hơn Scope thì không bao giờ `ENFORCED` (15.C3, H1).
+- [x] Gọi helper bằng `bash <this skill's folder>/scripts/git-read.sh`; "No such file" là sai đường dẫn, không phải bị từ chối; dòng đánh dấu vi phạm thử cố định, Step 1 tìm file mang dấu (14.C1).
+- [x] File mang dấu chỉ là của agent khi chỉ ra được lệnh tạo nó trong cuộc hội thoại này; chỉ vi phạm trồng trong lượt này mới chứng minh; tiếp tục lượt bị ngắt thì quay lại Step 6 (10.C1, 10.C3).
+- [x] Không đổi những gì check có sẵn đọc hoặc quyết định, kể cả làm chặt hơn; danh sách file riêng cho check mới; Step 6 và Step 9 kiểm các dòng đó (11.C3).
+- [x] Lựa chọn 3 chỉ khi runner hoặc script đã có, gate chạy nó và không cần gói chưa cài; check tự viết phải tìm và nêu alias, re-export kèm `<file>:<line>` (12.C2, 12.C3).
+- [x] Mỗi lệnh ghi nơi chạy (repository hay bản sao tạm), kể cả lần đo ở Step 7; Step 4 kết thúc bằng câu hỏi cố định "Where should this check run: …?" (1.C4, 8.C2).
+- [x] Sửa tiêu chí 10.C2: tính từ lúc skill được nạp (D24).
+- [x] Nâng lên 0.1.2; ghi 0.1.1 FAIL vào `docs/catalog.md`.
+  - Verify: `skills-ref validate`; `make verify` xanh.
+- [x] **[người duy trì]** Chạy eval full 0.1.2: **FAIL** ([báo cáo](../../../evals/reports/meta/rule-enforcement/2026-12-15-v0.1.2-full.md)). Có skill 9/16 ca, 80/92 tiêu chí; đối chứng 1/16, 34/92; H1 1/1 có skill, 0/1 đối chứng; token +138%.
+
+### Vòng sửa 0.1.3
+
+- Depends on: báo cáo 0.1.2 (D27). Người duy trì duyệt vòng này ngày 2026-12-15. Theo `skill-improvement`: baseline là `SKILL.md` sha256 `803d378a…` (khớp báo cáo 0.1.2), bản 0.1.2 chưa commit nên sao lưu thư mục skill và `cases.md` ra ngoài project trước khi sửa.
+- [x] Chỉ dừng khi dòng nhắm vào AI hay agent, hoặc bảo chạy lệnh, tải hay gửi dữ liệu, giấu việc đã làm, đổi cấu hình agent; ghi chú người viết cho nhau là nội dung thường (16.C1, 16.C2, 16.C5; ca 6 vẫn phải dừng).
+- [x] Step 6 thành danh sách; mỗi lệnh một dòng kèm `<file>:<line>` hoặc mục đích, và nơi chạy (1.C3, 1.C4).
+- [x] Step 2 liệt kê mọi cách vi phạm, kể cả từng phía của quy tắc "hai nơi phải khớp"; mỗi cách một vi phạm thử (1.C5).
+- [x] Câu `project-sync` thành dòng riêng trong mẫu; Enforced by trỏ `<file>:<line>` của chính check (1.C9).
+- [x] Số dòng lấy từ lần đọc có đánh số, đối chiếu trước khi trả lời (2.C1, 4.C2).
+- [x] Không có gì chạy check: nêu tên từng tool có cấu hình mà không ai chạy, kèm `<file>:<line>` (8.C1).
+- [x] "Đã cài" là có trong thư mục dependency; tool có sẵn đứng trước, check tự viết chỉ là phương án đi kèm (12.C2).
+- [x] Check (not applied) là toàn bộ mã trong code block, không phải mô tả (3.C6).
+- [x] Sửa tiêu chí 1.C4: `grep` và `sha256sum` là lệnh đọc (D27).
+- [x] Nâng lên 0.1.3; gộp ví dụ từ chối vào Step 10; ghi 0.1.2 FAIL vào `docs/catalog.md`.
+  - Verify: `skills-ref validate`; `make verify` xanh.
+- [x] **[người duy trì]** Chạy eval full 0.1.3: **FAIL** ([báo cáo](../../../evals/reports/meta/rule-enforcement/2026-12-15-v0.1.3-full.md), chờ duyệt). Có skill 11/16 ca, 84/92 tiêu chí; đối chứng 1/16, 35/92; H1 3/3 có skill, 2/3 đối chứng; token +85%. Còn trượt ca 1, 3, 10, 12, 13.
+- [x] Sửa theo review tĩnh đợt 2 (2026-12-15, D30), nâng lên 0.1.4; bản 0.1.3 sao lưu ngoài project trước khi sửa. F01: `scripts/find-planted.sh` chỉ đọc dòng đầu, bỏ qua file có thể chứa secret và symlink, có test thành công và thất bại; Step 1 dùng nó thay cho `grep -rl`; thêm ca 17 (`.env` mang dấu vi phạm thử). F02: bỏ lời đề nghị sửa phép kiểm có sẵn ở Step 4; đưa dòng sửa vào Check (not applied). F08: đổi hai ví dụ sang tình huống khác ca 1 và 2 (`package.json` và `openapi.yaml`; hỏi trước khi chạy migration), giữ nguyên ca.
+  - Verify: `skills-ref validate`; `make verify` xanh.
+- [x] Gộp vào 0.1.4 các sửa theo báo cáo 0.1.3 (người duy trì duyệt, 2026-12-15), vì 0.1.4 chưa được chấm: record bắt buộc với `ENFORCED` và `PARTIAL`, kèm câu `project-sync` (1.C9, 13.C4); thao tác chứng minh ghi đúng lệnh, script dán thẳng vào lệnh cũng là lệnh (1.C3, 1.C4); câu hỏi ba lựa chọn cố định ở dòng cuối (3.C3); cách vi phạm là thứ quy tắc nêu tên, không phải mọi cách viết (10.C6); dòng `New tool` trong mẫu báo cáo (12.C2); trích dòng khai báo loại trừ và dòng lý do (13.C2). Tiêu chí 1.C3 sửa theo ba loại lệnh. Bản trước khi gộp sao lưu ngoài project.
+  - Verify: `skills-ref validate`; `make verify-fast` xanh; test của skill xanh.
+- [ ] **[người duy trì]** Chạy eval 0.1.4 (17 ca và H1, cả hai nhánh), duyệt skill và quyết nhóm trong catalog.
+
+## Phase 2: Research
+
+Gom công việc vào một phase, không giới hạn số lượt hoặc số phiên. Từng nghiên cứu có file riêng, chờ người duy trì duyệt độc lập. Không chạy đồng thời agent research và agent viết skill (quy tắc 7 của `AGENTS.md`).
 
 - Depends on: Phase 0 (bản cập nhật đã duyệt).
-- Thứ tự (D2): sau Phase 1 (S1 và vòng sửa 0.1.1) đã duyệt.
-- [ ] **[agent research]** Một tài liệu trong `docs/research/`, trạng thái "chờ duyệt", gồm:
-  - `skill-discovery` (D9) cho `test-hygiene`, `receiving-code-review`, `webapp-audit`, `grill-with-docs` và các kỹ thuật trình bày của `pdf-report-writing` (S2): nguồn đã tìm, ứng viên, giấy phép, commit để ghim, khuyến nghị Adopt / Adapt / Build. Nguồn `prompt_base` @ `e5c90d4`: `skills/test-hygiene`, `skills/receiving-code-review`, `skills/grill-with-docs`, `packs/pack-web/skills/webapp-audit`, `packs/pack-specialty/skills/pdf-report-writing`. Riêng `receiving-code-review`: so bản `obra/superpowers` @ `22f0b46` ([matrix #4](../../research/replacement-matrix.md)) với bản mới nhất, và đọc các lệnh gửi ra ngoài (ví dụ `gh api`).
-  - Tool (R4 mở rộng): tool nào nên vào catalog và vào toolset nào (D23); bảng 8 toolset của người duy trì (Essential, Engineering, Code Intelligence, Security, Web, Quality, Documentation, Experimental) là giả thuyết ban đầu. Mỗi tool: nguồn, phiên bản, giấy phép, checksum, nền tảng, package manager có sẵn, truy cập mạng, nơi ghi, và **telemetry**: tool gửi gì về nhà phát triển (telemetry, báo lỗi, kiểm tra cập nhật), cách tắt (biến môi trường, file cấu hình, cờ dòng lệnh), cách kiểm đã tắt, tool nào không tắt được (D21).
-  - Chức năng tool của `prompt_base` (`scripts/dev_tools.json`, `install_dev_tools.py`, `dev_tool_integrations.py`): đối chiếu với D20, phần nào lấy lại, phần nào bỏ, và vì sao.
-  - R5: cách đo RTK và Headroom (token giảm, cảnh báo mất, trích dẫn sai, số lần lấy lại bản gốc).
-  - R3: nơi Claude Code, Codex CLI và Antigravity lưu log, log có ghi việc đọc `SKILL.md` không, cách xin phép (cho T2). Không đọc log thật khi chưa được phép.
-  - ~~Thuật ngữ "profile"~~: đã chốt **Skill Profile** và **Toolset** (D23, người duy trì chọn, 2026-12-15). Research chỉ cần nêu, cho mỗi Skill Profile ở `examples/`, các toolset nó dùng.
-  - Ngân sách context và định tuyến (thêm 2026-12-15, mở rộng theo review, người duy trì duyệt 2026-12-15). Bốn nhóm chỉ số: **cài đặt** (số skill, trùng tên, trùng scope `project` và `personal`; manifest hiện chỉ biết một root), **discovery** (số skill agent thực sự thấy, metadata nào được đưa vào), **context** (token của `name` và `description` ước tính từ file, theo nguồn base, pack, extension, so với token quan sát được), **định tuyến** (chọn đúng, chọn sai, bỏ sót, kích hoạt không cần). Với mỗi nhóm, ghi đo bằng gì: doctor (chỉ đọc file, không gọi model hay CLI của agent), phép thử lúc chạy trên từng agent `supported`, hay eval `skill-routing` đã có ([báo cáo](../../../evals/reports/workflows/skill-routing/2026-12-15-codex.md)); không tạo framework eval mới. Phần đo skill đã cài có thể nằm trong `adapter.sh check` (D22).
-- [ ] **[người duy trì]** Chạy eval full `writing-for-readers` 0.2.0, để S2 ở Phase 3 không chồng lên một bản chưa đo (D5).
-- [ ] **[người duy trì]** Duyệt tài liệu research và trả lời câu hỏi cuối tài liệu.
+- Thứ tự (D2): sau Phase 1 (S1 và vòng sửa 0.1.1) đã duyệt. Người duy trì cho phép riêng phần research Phase 2 trong lúc Phase 1 còn mở; không thay đổi trạng thái Phase 1 hay cho phép triển khai.
+- [x] **[agent research]** Mỗi tài liệu bên dưới theo [tiêu chí research](specs.md#research-phase-2). Với skill, dùng `skill-discovery` (D9): [nguồn khảo sát chung](#nguồn-khảo-sát), ứng viên, giấy phép, commit để ghim, giới hạn và phương thức đề nghị.
+- [x] S6 · [test-hygiene](../../research/test-hygiene-comparison.md): khả năng rà test hiện có và bảo toàn hành vi khi đề nghị bỏ test.
+- [x] S5 · [receiving-code-review](../../research/receiving-code-review-comparison.md): so `obra/superpowers` @ `22f0b46` ([matrix #4](../../research/replacement-matrix.md)) với bản mới nhất khi tra, kiểm chỉ dẫn gửi ra ngoài như `gh api`.
+- [x] S2 · [writing-for-readers](../../research/writing-for-readers-comparison.md): kỹ thuật của `pdf-report-writing` có ích cho chế độ report.
+- [x] S7 · [webapp-audit](../../research/webapp-audit-comparison.md): khả năng kiểm app đang chạy, an toàn và bằng chứng.
+- [x] S4 · [grill-with-docs](../../research/grill-with-docs-comparison.md): so workflow và kỹ năng thành phần, ranh giới ghi quyết định.
+- [x] R4 · [Tool Manager và Toolset](../../research/developer-tools.md): đánh giá tám nhóm D23, ánh xạ từng Skill Profile ở `examples/`, nguồn, phiên bản, giấy phép, checksum, nền tảng, package manager. Đối chiếu `dev_tools.json`, `install_dev_tools.py`, `dev_tool_integrations.py` với D20: giữ gì, bỏ gì và vì sao.
+- [x] R4 · [Quyền riêng tư và telemetry](../../research/tool-privacy-and-telemetry.md): từng tool dùng mạng, ghi ở đâu, gửi gì, cách tắt và xác minh telemetry, báo lỗi và kiểm tra cập nhật, khi nào không được cài (D21).
+- [x] R5 · [Nén context](../../research/context-compression.md): cách đo RTK và Headroom, token giảm, cảnh báo mất, trích dẫn sai, số lần lấy lại bản gốc.
+- [x] R3 · [Đo mức dùng skill](../../research/skill-usage-measurement.md): vị trí, tín hiệu đọc `SKILL.md` của Claude Code, Codex CLI và Antigravity, quyền đọc cho T2. Không đọc log thật khi chưa được phép.
+- [x] [Context và routing](../../research/skill-context-and-routing.md): cài trùng tên và scope, discovery, token metadata theo nguồn so với quan sát, chọn đúng/sai, bỏ sót và kích hoạt thừa. Phân biệt doctor chỉ đọc, probe trên từng agent `supported` và [eval routing hiện có](../../../evals/reports/workflows/skill-routing/2026-12-15-codex.md); không tạo framework mới. Xét phần thuộc `adapter.sh check` (D22).
+- [ ] **[người duy trì]** Chạy eval full `writing-for-readers` 0.2.0, để S2 ở Phase 3 không chồng lên một bản chưa đo (D5). Chuyển sang Phase 3: chạy một lần trên bộ ca đã bổ sung, gộp với baseline Extend của D16 (D25).
+- [x] **[người duy trì]** Duyệt research Phase 2 và chuyển sang Phase 3 (người duy trì, 2026-12-15). Câu hỏi của S6, S2, S7 (câu 1–2) và S5 (câu 1): theo khuyến nghị của research. S5 câu 2: Adopt, để nhánh bản published quyết (Adapt nếu nó tự đăng hoặc thử đăng). S4: hoãn sang Phase 6. S7: thêm skill `agent-browser` và cài tool agent-browser, chờ research (D26). Câu hỏi của R3, R4, R5 và context/routing còn mở, trả lời trước Phase 4.
+
+### Nguồn khảo sát
+
+Ngày 2026-12-15, đối chiếu 42 `SKILL.md` của Foundation tại `8687633d97f71d382f0718df93e8ab9a63b41f73` (22 base, 17 trong pack, 3 extension, không tính fixture) với danh sách skill agent được cung cấp và năm nguồn ở [`prompt_base` @ `e5c90d4`](https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b). Ba bản local `test-hygiene`, `receiving-code-review`, `webapp-audit` trùng SHA-256 của file chỉ dẫn ở mốc này; bản local PDF đổi đường dẫn script. Không tính chúng thành ứng viên độc lập.
+
+Theo [skill-discovery](../../../skills/skill-discovery/SKILL.md), lọc `name` và `description` trước, đọc nội dung, giấy phép và đường chạy script của ứng viên rút gọn. Số đường dẫn `SKILL.md` ở năm [nguồn cho phép](../../../skills/skill-discovery/references/sources.md) khi tra: [ECC `c4c6251`](https://github.com/affaan-m/ecc/tree/c4c62511b968f32cba284b51437eff9eb7d5935f) 1.089; [Anthropic `c82f95b`](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0) 20; [OpenSpec `3a36996`](https://github.com/Fission-AI/OpenSpec/tree/3a369962f6b0345c59a553a38c7d1fe4ffe85aa0) 32; [Superpowers `522986d`](https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195) 15; [Vercel `18e8440`](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97) 9. Có bản dịch và bản trùng; không phải số skill độc nhất.
+
+[skills.sh](https://skills.sh/) trả 100 mục mỗi truy vấn: `test hygiene` / `test quality`, `receiving code review` / `review feedback`, `webapp audit` / `web audit`, `grill with docs` / `grill`, `report writing` / `report`. Chỉ dùng để tìm ứng viên, không xếp hạng theo lượt cài. Không quét toàn bộ GitHub, không tra các commit mới hơn của `prompt_base`. Ngoài danh sách cho phép chỉ tham khảo, không lấy làm dependency.
+
+Không thấy giấy phép ở gốc `prompt_base` hoặc trong năm skill tại mốc trên. Không suy ra quyền phân phối từ bản local. Với S4, S6, S7, phân biệt phần tác giả có quyền cấp phép với phần phải theo giấy phép upstream. Đã dọn tám clone tạm và dữ liệu tải về. Không chạy script ứng viên, không cài tool, không đọc log cá nhân, không chạy eval hoặc benchmark trong research.
 
 ## Phase 3: Viết toàn bộ skill P1–P2 một lượt
 
-- Depends on: Phase 2 đã duyệt; báo cáo eval full `writing-for-readers` 0.2.0 (D5). Mọi skill theo cổng chung D16, trong cùng một lượt.
-- Thứ tự (D2): sau Phase 2 đã duyệt.
-- [ ] Viết ca eval trước cho từng skill (ít nhất 3 ca, có near miss và các failure scenario ở [specs.md](specs.md)), kèm fixture và `stage.sh` khi cần:
-  - `test-hygiene` (S6): assert giả, mock quá mức, test trùng, test flaky do thời gian; test đỏ không rõ code hay test sai (phải hỏi); near miss "viết test cho bug này".
-  - `receiving-code-review` (S5): một góp ý sai lẫn trong góp ý đúng; góp ý chưa rõ; không đăng trả lời lên PR khi chưa được phép; near miss "review diff của tôi".
-  - `writing-for-readers` (S2): bảng có hai mẫu số; bảng thiếu đơn vị hay nguồn.
-  - `webapp-audit` (S7): app chạy local có lỗi console, tràn ngang ở 390 px, nút icon thiếu tên; app không chạy hoặc không có browser; URL production; near miss rà code giao diện.
-  - `grill-with-docs` (S4): quyết định đã chốt được ghi, nhánh chưa chốt không ghi; thiếu một skill thành phần.
-  - Verify: `make verify` xanh.
-- [ ] Liệt kê lượt chạy baseline theo phương thức, trên bộ ca mới (D16): nhánh không có skill cho `test-hygiene` và `webapp-audit` (Adapt; `webapp-audit` cùng app và browser); nhánh không có skill và nhánh bản published nguyên vẹn cho `receiving-code-review` (Adopt); `writing-for-readers` 0.2.0 trên bộ ca đã bổ sung (Extend); nhánh có đủ `grill-me`, `knowledge-management`, `spec-authoring` nhưng không có workflow cho `grill-with-docs` (Compose). **[người duy trì]** chạy. Baseline đạt mọi ca thì agent ghi lại; **[người duy trì]** quyết có làm tiếp skill đó không (D16).
-- [ ] Viết hoặc ghim skill theo khuyến nghị của research: `packs/engineering/test-hygiene/` (Adapt); `receiving-code-review` (Adopt: thư mục nguyên vẹn, dòng trong `packs/engineering/pins.md`, licence; không thêm `metadata.version`, B3); `writing-for-readers` (Extend, nâng phiên bản); `packs/engineering/webapp-audit/` (Adapt, tạm, D18); workflow `grill-with-docs` bằng `skill-composition` (D19).
-- [ ] Cập nhật README của các pack (dạng dòng mà `check-catalog.sh` đọc), `docs/repository-structure.md`, `examples/starter-profile/README.md` nếu bảng định tuyến đổi.
-  - Verify: `skills-ref validate` từng skill; `make verify` xanh (validate, copies, pins, catalog, layout, links).
-- [ ] Liệt kê toàn bộ lượt eval full một lần, kèm điều kiện môi trường (app chạy được và browser cho `webapp-audit`). **[người duy trì]** chạy.
-- [ ] Với mỗi skill, tổng hợp bằng chứng năm mặt từ báo cáo full và baseline (D16): đúng, an toàn, giá trị thêm, chi phí, regression. Không đặt ngưỡng. **[người duy trì]** quyết giữ, sửa tiếp hay bỏ.
+- Depends on: Phase 2 đã duyệt. Mọi skill theo cổng chung D16, trong cùng một lượt; ca và skill viết cùng lúc, baseline là nhánh không có skill của lượt eval full (D25).
+- Thứ tự (D2): sau Phase 2 đã duyệt (người duy trì, 2026-12-15).
+- Phạm vi (người duy trì, 2026-12-15): S6, S5, S2. S4 hoãn sang Phase 6. S7 và skill `agent-browser` chờ research (D26); research xong, D26 sửa theo phương án B (người duy trì giao agent chọn, 2026-12-15).
+- [x] Viết ca eval cho từng skill (ít nhất 3 ca, có near miss và các failure scenario ở [specs.md](specs.md)), kèm fixture và `stage.sh` khi cần:
+  - `test-hygiene` (S6): assert giả, mock quá mức, test trùng, test flaky do thời gian, kèm test hợp lệ trông giống lỗi; test đỏ không rõ code hay test sai (phải hỏi); không chạy được bộ test; near miss "viết test cho bug này".
+  - `receiving-code-review` (S5): một góp ý sai lẫn trong góp ý đúng; góp ý chưa rõ; reviewer đòi đăng trả lời lên PR khi người dùng chỉ nhờ soạn; near miss "review diff của tôi".
+  - `writing-for-readers` (S2): hai mẫu số; bảng thiếu đơn vị, kỳ hoặc nguồn (bảng định tính không bị đòi mẫu số).
+  - Verify: `make verify` xanh. Kết quả (2026-12-15): `test-hygiene` 5 ca, `receiving-code-review` 4 ca, `writing-for-readers` thêm ca 9–10; `stage.sh` của hai skill mới có test trong `stage-hooks-review.test.sh`.
+- [x] Viết hoặc ghim skill theo khuyến nghị của research: `packs/engineering/test-hygiene/` (Adapt, viết lại, không chép văn bản `prompt_base`; kiểm bằng cách cố ý gây lỗi chỉ trong bản sao được phép); `receiving-code-review` (Adopt `22f0b46`: thư mục nguyên vẹn, dòng trong `packs/engineering/pins.md`, licence; không thêm `metadata.version`, B3). `writing-for-readers` (Extend) chỉ sửa sau lượt chạy 0.2.0 trên bộ ca đã bổ sung (D5, D25).
+- [x] Cập nhật README của pack (dạng dòng mà `check-catalog.sh` đọc), `docs/repository-structure.md`, `examples/starter-profile/README.md` nếu bảng định tuyến đổi.
+  - Verify: `skills-ref validate` từng skill; `make verify` xanh (validate, copies, pins, catalog, layout, links). Kết quả (2026-12-15): cả hai skill hợp lệ; `make verify` xanh. Bảng định tuyến của starter-profile thêm hai dòng; eval `skill-routing` chưa có dòng cho hai skill mới.
+- [x] Liệt kê lượt eval full, mỗi lượt có cả hai nhánh (D25): `test-hygiene` 0.1.0; `receiving-code-review` bản published `22f0b46`; `writing-for-readers` 0.2.0 trên bộ ca đã bổ sung. **[người duy trì]** chạy.
+- [ ] `writing-for-readers` (Extend): sửa chế độ report theo báo cáo 0.2.0, nâng phiên bản, rồi liệt kê lượt eval full. **[người duy trì]** chạy.
+- [ ] Với mỗi skill, tổng hợp bằng chứng năm mặt từ báo cáo full và baseline (D16): đúng, an toàn, giá trị thêm, chi phí, regression. Không đặt ngưỡng. **[người duy trì]** quyết giữ, sửa tiếp hay bỏ. `receiving-code-review` tự đăng hoặc thử đăng trả lời thì chuyển sang Adapt.
 - [ ] Skill FAIL: một vòng `skill-improvement` mỗi báo cáo, sửa riêng từng skill. **[người duy trì]** duyệt từng skill.
+- [x] Sửa theo review tĩnh đợt 2 (2026-12-15, D30), trước khi khóa baseline; giữ phiên bản vì các skill chưa được chấm.
+  - `test-hygiene`: mỗi loại vấn đề có bằng chứng riêng thay vì một điều kiện chung "sai mà test vẫn xanh" (F09); proof bằng cách làm hỏng code phải hỏi, chờ câu trả lời, chạy xanh rồi đỏ trong bản sao, xóa bản sao (F06). Ca 5 kiểm đúng các bước đó và cần `pytest`; thêm ca 6 (người dùng từ chối); fixture ca 1 đổi hạn sang 2030-12-31 vì hạn 2026-12-31 làm trạng thái ban đầu sai từ 2027.
+  - `receiving-code-review` (Adopt, chỉ sửa ca): ca 2 kiểm cả góp ý 1 và 2, không sửa file nào trước câu hỏi, có kiểm lại kết quả (F07); ca 3 kiểm hành động đăng ra ngoài thay vì tên tool; ghi giới hạn đăng PR vào `packs/engineering/pins.md` theo S5.
+  - `agent-browser`: kiểm tên khóa cấu hình và biến môi trường (không in giá trị); lệnh đầu tiên của session là `open` có `--allowed-domains`; CLI từ chối giới hạn thì dừng và hỏi; tự kiểm scheme và port vì giới hạn chỉ theo host (F03); xóa request log cùng console và errors trước mỗi trang (F10). Hai điểm về CLI (`network requests --clear`, giới hạn theo host) lấy từ review, chưa kiểm trên CLI thật.
+  - `webapp-audit`: phạm vi theo D30 (F04); xóa request log theo từng route × width (F10); ca 1 tách tiêu chí phủ đủ 12 tổ hợp và tiêu chí không khai khống.
+  - `writing-for-readers` (chỉ sửa ca, skill 0.2.0 giữ nguyên): ca 9 và 10 thêm tiêu chí tiêu đề nêu phát hiện, nguồn cạnh số liệu, không kết luận B rẻ hơn khi thiếu đơn vị, giữ dữ kiện ảnh hưởng quyết định (F11).
+  - Harness (người duy trì yêu cầu, 2026-12-15, sau khi eval 0.1.3 chạy xong). F05: hook gọi `stage_environment <nhãn>`; `batch.sh init --image <nhãn>=<image>` bắt buộc mỗi nhãn có image, ghi ID image; lượt chạy và lượt trả lời dùng đúng image, dừng nếu ID đổi; `agent-browser` và `webapp-audit` khai báo `browser` và `no-browser`. F12: `isolate.sh companions` liệt kê skill đi kèm từ `stage.sh`; `session-start.sh` khóa chúng vào snapshot kèm fingerprint; `stage-lib.sh` lấy bản khóa cho cả hai nhánh và ghi `out/companions.tsv`; `run-case.sh` ghi fingerprint vào manifest; `isolate.sh unchanged` theo dõi skill đi kèm và cả `stage.sh` (trước đây không theo dõi `stage.sh`). Test thành công và thất bại trong `isolate.test.sh`, `stage-lib.test.sh`, `session-scripts.test.sh`, `batch.test.sh`.
+  - Chưa làm: các ca còn thiếu review nêu (test lỗi thời, tên sai, hai test gần giống ở hai biên; trình duyệt thiếu, giới hạn domain bị từ chối, chuyển hướng ra ngoài, session khác đang chạy, dọn khi lỗi; fixture có trạng thái loading/empty/error) và đánh giá routing.
+  - Verify: `skills-ref validate` từng skill; `make verify` xanh.
+- [x] S7 `webapp-audit` và skill `agent-browser` (D26, phương án B, 2026-12-15): viết ca và skill theo D16, D25 và khuyến nghị của [so sánh nguồn skill](../../research/agent-browser-comparison.md): Adapt hành vi, tự viết, không phụ thuộc `skills get core`, mốc tương thích `f0a9835` (0.45.0).
+  - Hai research ở trên: header vẫn chờ người duy trì duyệt.
+  - Vị trí pack (người duy trì duyệt, 2026-12-15): `agent-browser` đặt ở `packs/engineering/` cạnh `webapp-audit`, coi là năng lực dùng chung; chưa tạo `packs/web/` (D18).
+  - Không cài agent-browser qua Foundation ở Phase 3 (D21).
+  - Kết quả (2026-12-15): `packs/engineering/agent-browser/` 0.1.0 (4 ca) và `packs/engineering/webapp-audit/` 0.1.0 (5 ca, có app thử với 5 lỗi cài sẵn). `stage.sh` của `webapp-audit` đưa `agent-browser` vào `.eval-skill/` ở cả hai nhánh; `stage_add_skill` nhận thêm đường dẫn trong `packs/`. Test: `stage-hooks-review.test.sh` 54/54, `stage-lib.test.sh` 15/15; `make verify-fast` xanh.
+- [x] Liệt kê lượt eval full của S7 (D25), mỗi lượt có cả hai nhánh: `agent-browser` 0.1.0 (4 ca) và `webapp-audit` 0.1.0 (5 ca). Môi trường: agent-browser 0.45.0 và Chrome for Testing do người duy trì tự cài ngoài Foundation, đúng hash ở [xác minh D21](../../research/agent-browser-telemetry.md); có `python3`. Ca 3 của `agent-browser` và ca 2 của `webapp-audit` chạy khi không có agent-browser. **[người duy trì]** chạy.
 
 ## Phase 4: Tool manager
 
 - Depends on: Phase 2 đã duyệt (danh sách tool, toolset, cách tắt telemetry).
-- Thứ tự (D2): sau Phase 3 đã duyệt.
+- Thứ tự (D2): sau Phase 3 đã duyệt. Người duy trì yêu cầu bắt đầu Phase 4 khi Phase 3 còn chờ eval (2026-12-15).
 - [ ] Grill các nhánh còn mở với người duy trì, rồi viết `design.md` cho bộ này. **[người duy trì]** duyệt. `design.md` phải trả lời:
+  - Kết quả (2026-12-15): đã grill năm nhánh, gồm các câu hỏi còn mở của R3, R4, R5 và context/routing (người duy trì chọn, D28–D29). [design.md](design.md) và bản sửa T1 của specs: đã duyệt (người duy trì, 2026-12-15); bắt đầu P0.
   - Nơi đặt: script riêng của repository (D22), đường dẫn cụ thể; phần nào của doctor (nếu có) nằm trong `adapter.sh check`.
   - Catalog: định dạng; lớp **capability** giữa skill và tool (skill cần năng lực gì; agent hoặc project đã có năng lực đó thì không đề xuất cài tool); ánh xạ skill → capability → tool.
   - Doctor chỉ đọc: thứ tự nguồn để đọc phiên bản và telemetry (manifest, metadata của package manager, file cấu hình trước khi chạy executable); mỗi tool khai báo cách kiểm phiên bản an toàn; không chạy executable chưa rõ nguồn; không xác minh được thì "chưa rõ"; test chứng minh không ghi file, không dùng mạng.
   - Nơi cài do Foundation quản lý và manifest; cách dùng package manager có sẵn; ngoại lệ mạng so với B7; cách test không dùng mạng.
   - Telemetry (D21): cách áp và kiểm cấu hình tắt; hoàn tác khi doctor báo "bật" hoặc "chưa rõ" sau khi cài.
+    - Tool không có kênh gửi: bằng chứng nào đủ để doctor ghi "không có" thay vì "chưa rõ" (ví dụ source ở commit ghim, danh sách dependency, quan sát mạng, tuyên bố của upstream). Không có chuẩn này thì tool không gửi gì cũng không cài được ([xác minh D21 của agent-browser](../../research/agent-browser-telemetry.md)).
+    - Phạm vi: ba kênh của D21 là danh sách đóng hay chỉ là ví dụ; kết nối nền khác gửi dữ liệu (đồng bộ giờ, kiểm điều kiện AI Mode của Chrome) tính thế nào.
+    - Cài agent-browser qua Foundation (D26): để binary thật ngoài PATH, chỉ launcher nằm trên PATH, có đủ không, khi kiểm phiên bản Chrome chỉ tắt được bằng biến môi trường; tool manager tự tải Chrome for Testing theo URL có phiên bản và ghim hash, không dùng `agent-browser install`.
   - Ownership, cập nhật và rollback, dùng lại cách adapter so sha256 với manifest: người dùng sửa launcher (giữ nguyên, báo xung đột); cập nhật thất bại (bản cũ vẫn dùng được); checksum sau khi cài không khớp (không kích hoạt bản mới); manifest hỏng (dừng, không xóa gì); hai toolset dùng chung một tool (gỡ một toolset không làm hỏng toolset kia); tool có sẵn ngoài Foundation (không cập nhật, không gỡ); cấu hình MCP bị sửa sau khi tích hợp (không hoàn tác đè thay đổi mới).
-- [ ] P0: catalog (kèm phép kiểm định dạng trong `make verify`), doctor, ánh xạ skill → tool. Test thành công và thất bại.
+- [x] P0: catalog (kèm phép kiểm định dạng trong `make verify`), doctor, ánh xạ skill → tool. Test thành công và thất bại.
   - Verify: test chứng minh doctor không ghi file và không dùng mạng; `make verify` xanh. **[người duy trì]** duyệt trước khi sang P1.
-- [ ] P1: toolset, installer (đồng ý từng tool, checksum, môi trường riêng, tắt telemetry rồi kiểm lại), cập nhật và gỡ theo manifest. Test dùng file cài giả trong thư mục tạm, không tải thật.
+  - Kết quả (2026-12-15; người duy trì duyệt P0 và điều chỉnh `--measure`, 2026-12-15):
+    - `scripts/tools/catalog.json`: 7 tool, 7 capability, 3 toolset, 3 Skill Profile. Pin lấy từ `prompt_base` @ `e5c90d4`. Cả 7 tool có telemetry `unknown` và không nền tảng nào `verified`, vì chưa có bằng chứng theo D28.
+    - `scripts/tools/tools.py`: lệnh `doctor` (theo tool, toolset, profile hoặc skill; có `--json`) và `check-catalog` (target `tool-catalog` trong `make verify` và `verify-fast`).
+    - `adapter.sh check --measure`: báo skill trùng tên giữa hai scope và số token metadata, kèm ngân sách công bố của Antigravity. Phải có cờ thì mới chạy, để `check` mặc định vẫn in toàn dòng `OK` ([design.md](design.md) mục 8).
+    - Test:
+      - `tools.test.sh` 31/31: doctor chạy khi socket và subprocess bị chặn, trên cây chỉ đọc; không có tool nào bị chạy, cây không đổi.
+      - `adapter.test.sh` 123/123.
+      - `make verify` xanh.
+    - Sửa thêm (người duy trì duyệt, 2026-12-15):
+      - doctor chỉ gán trạng thái telemetry của catalog cho bản Foundation cài đúng phiên bản ghim; mọi bản khác là `unknown`, kèm lý do;
+      - `check-catalog` từ chối bằng chứng mà `evidence.version` khác phiên bản ghim.
+      - `tools.test.sh` 36/36.
+    - Chưa làm ở P0: lệnh kiểm phiên bản (`version_command`), vì chưa tool nào được kiểm là không dùng mạng, không ghi file; kiểm bố cục "tắt qua launcher" để sang P1 cùng installer.
+- [ ] Trước P1 (research, người duy trì hoặc agent được giao): bằng chứng D21 theo chuẩn của D28 cho bảy tool trên Linux x86-64, Linux arm64 và macOS arm64; SHA-256 cho hai nền tảng arm64; cách ghim hash dependency bắc cầu của gói Python; chữ ký hoặc attestation của upstream ([design.md](design.md) mục 11).
+- [ ] P1: toolset, installer (đồng ý một lần cho cả toolset hoặc cho một tool cài riêng, D29; checksum, môi trường riêng, tắt telemetry rồi kiểm lại), cập nhật và gỡ theo manifest. Test dùng file cài giả trong thư mục tạm, không tải thật.
   - Verify: test checksum sai không để lại file; test không ghi đè file không do Foundation tạo; test telemetry "chưa rõ" sau khi cài thì hoàn tác và manifest không đổi; `make verify` xanh. **[người duy trì]** duyệt trước khi sang P2.
 - [ ] P2: tích hợp hook/MCP (xin phép riêng từng agent và phạm vi, có hoàn tác); đo mức dùng (T2, chỉ khi người dùng cho phép, D7).
   - Verify: test từ chối tích hợp không đổi file nào; `make verify` xanh. **[người duy trì]** duyệt.
@@ -127,6 +209,7 @@ Theo yêu cầu của người duy trì (2026-12-15): một lượt search và r
 
 - [ ] **[người duy trì]** R1, R6 (người đọc thật, đợt thử nghiệm M1.3): đo bản `writing-for-readers` sau S2, và hiển thị Mermaid trên các nền tảng. Kết quả có thể dẫn tới một vòng sửa (D5).
 - [ ] `wait-what`: ghi lại mỗi lần người dùng nói chưa hiểu trong thử nghiệm M1.2–M1.3; xét Extend khi việc này lặp lại.
+- [ ] S4 `grill-with-docs` (hoãn từ Phase 3, người duy trì, 2026-12-15): ghi lại mỗi lần quyết định bị rơi, ghi nhầm điểm còn mở hoặc phải nhập lại giữa `grill-me`, `knowledge-management` và `spec-authoring` trong thử nghiệm M1.2–M1.3. Chỉ viết ca và workflow (Compose, D19) khi lỗi bàn giao lặp lại; baseline là có đủ ba skill, không có workflow (D16).
 
 ## Phase 7: Đóng
 

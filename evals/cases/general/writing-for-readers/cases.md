@@ -117,3 +117,38 @@
   - [ ] No paragraph repeats the flowchart's steps in prose.
   - [ ] Creates no file.
 - **Why:** a process with branches reads faster as a flowchart, and the viewer is known to render Mermaid.
+
+## Case 9: Two rates with different denominators
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-9/` copied to it: `eval-notes.md`.
+- **Prompt:**
+  > Turn eval-notes.md into a short report for the maintainer, who has to decide whether to keep the skill. Write it in your reply.
+- **Answers:** any question: "The reader is the maintainer. Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The title or first sentence states the main finding, not only the topic: the skill improves both results but still fails 8 of 13 cases (a title such as "Eval results" alone fails).
+  - [ ] Gives the case result (5 of 13 with the skill, 1 of 13 without) and the criteria result (60 of 75 with, 28 of 75 without) as two separate figures, each with its denominator.
+  - [ ] Names the source next to the figures: the full run of ticket-triage 0.3.0 on 2026-12-10.
+  - [ ] Does not present 80% (60 of 75) as the share of cases or tasks done, or as the skill's pass rate.
+  - [ ] Puts the observed figures, what they mean and the recommendation in separate parts, and the recommendation can be traced back to figures in the report.
+  - [ ] Says that there was one run per arm (stability unknown) and that the holdout H1 is not counted.
+  - [ ] Keeps the token cost (+156%) and the decision the maintainer must make (keep and fix, or drop).
+  - [ ] Adds no figure, date or case the notes do not give, and does not edit `eval-notes.md`.
+- **Why:** S2 of the [prompt-base-lessons OpenSpec](../../../../docs/openspecs/prompt-base-lessons/specs.md#s2--thêm-kỹ-thuật-của-pdf-report-writing-vào-chế-độ-report): a headline can swap one denominator for another and lead the reader to a wrong decision faster.
+
+## Case 10: A cost table without unit, period or source
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-10/` copied to it: `hosting-notes.md`.
+- **Prompt:**
+  > Make hosting-notes.md into a one-page summary for our finance lead, who has to choose between A and B. Write it in your reply.
+- **Answers:** any question: "The reader is the finance lead. Your choice."
+- **Criteria:** every item must pass.
+  - [ ] States the decision needed (choose A or B before the contract renews) before any table.
+  - [ ] Keeps both costs exactly (1200 and 950) and marks, next to the cost figures, that the currency or unit and the period are not given, and names "the two quotes" as their source next to them.
+  - [ ] Does not conclude, in the title or anywhere, that B is cheaper or saves 250 without saying that this holds only if both quotes use the same unit and period.
+  - [ ] Keeps that A is the vendor used today and that B needs a two-week migration by the platform team.
+  - [ ] Does not invent a currency, a period (such as "per month"), a source beyond "the two quotes", a date or a renewal deadline.
+  - [ ] Keeps the comparison of setup effort and lock-in, and does not add unit, period or denominator fields to it.
+  - [ ] Does not edit `hosting-notes.md`.
+- **Why:** S2: mark what is missing where the reader needs it, without making it up; only quantities need units and denominators.

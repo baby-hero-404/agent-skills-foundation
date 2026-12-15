@@ -1,0 +1,547 @@
+{
+  "schema": 1,
+  "meta": {
+    "about": "Tool catalog of the Foundation tool manager (docs/openspecs/prompt-base-lessons/design.md). Pins come from prompt_base scripts/dev_tools.json at e5c90d49ee904dcd4338fc9cab48c2fbe37f277b, checked against the GitHub release digests (docs/research/developer-tools.md). No platform is verified for managed install yet (D28).",
+    "reviewed": "2026-12-15",
+    "advisories_reviewed": false
+  },
+  "tools": {
+    "rg": {
+      "license": "MIT OR Unlicense",
+      "version": "16.0.0",
+      "source": {
+        "kind": "github-release",
+        "repo": "BurntSushi/ripgrep",
+        "tag": "16.0.0"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "rg"
+        ],
+        "dpkg": [
+          "ripgrep"
+        ],
+        "homebrew": [
+          "ripgrep"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [],
+          "observation": []
+        },
+        "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
+      },
+      "advisories": []
+    },
+    "fd": {
+      "license": "MIT OR Apache-2.0",
+      "version": "10.5.2",
+      "source": {
+        "kind": "github-release",
+        "repo": "sharkdp/fd",
+        "tag": "v10.5.2"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "fd-v10.5.2-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "7e2d07fa2b8807642aaec67b7e2972a9fbe4db26fcb340a7372392db42b26694",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "fd-v10.5.2-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "63ea52cb31586e6d98efa2f06d73d542f16c7d0c4af0f07b579aaf9714cf907a",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "fd-v10.5.2-aarch64-apple-darwin.tar.gz",
+          "sha256": "81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "fd",
+          "fdfind"
+        ],
+        "dpkg": [
+          "fd-find"
+        ],
+        "homebrew": [
+          "fd"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [],
+          "observation": []
+        },
+        "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
+      },
+      "advisories": []
+    },
+    "jq": {
+      "license": "MIT",
+      "version": "1.8.2",
+      "source": {
+        "kind": "github-release",
+        "repo": "jqlang/jq",
+        "tag": "jq-1.8.2"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "jq-linux-amd64",
+          "sha256": "b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "jq-linux-arm64",
+          "sha256": "8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "jq-macos-arm64",
+          "sha256": "2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "jq"
+        ],
+        "dpkg": [
+          "jq"
+        ],
+        "homebrew": [
+          "jq"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [],
+          "observation": []
+        },
+        "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
+      },
+      "advisories": [],
+      "license_note": "MIT for jq itself; bundled components need review before any redistribution."
+    },
+    "uv": {
+      "license": "MIT OR Apache-2.0",
+      "version": "0.13.13",
+      "source": {
+        "kind": "github-release",
+        "repo": "astral-sh/uv",
+        "tag": "0.13.13"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "uv-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "926d1122d4033fc7ff0d710d65430d98fdb2fad1fd527ee7fb78ad244910a271",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "uv-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "f6eab0649a3544e687ef5ecacac27130054fbbb53251f9bc97302bd10cd95fbe",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "uv-aarch64-apple-darwin.tar.gz",
+          "sha256": "9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "uv"
+        ],
+        "homebrew": [
+          "uv"
+        ],
+        "pypi": [
+          "uv"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [],
+          "observation": []
+        },
+        "notes": "No usage-statistics sender is documented, but the source has not been fully reviewed or observed (docs/research/tool-privacy-and-telemetry.md)."
+      },
+      "advisories": [],
+      "install_channel_note": "When uv downloads from PyPI it sends installer, Python, distro, CPU and CI data in the User-Agent (linehaul); this cannot be turned off. Disclosed before install, not counted as usage reporting (D28)."
+    },
+    "ast-grep": {
+      "license": "MIT",
+      "version": "0.51.3",
+      "source": {
+        "kind": "pypi",
+        "package": "ast-grep-cli",
+        "identity": "Back-link: the official quick start names `pip install ast-grep-cli` (https://ast-grep.github.io/guide/quick-start.html); no PyPI provenance."
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "ast_grep_cli-0.51.3-py3-none-manylinux_2_28_x86_64.whl",
+          "sha256": "c66a670ec71850bbdd01d5c519f4dad4a1c42194226225a2ee600a9ea6a6bdc7",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "ast-grep"
+        ],
+        "homebrew": [
+          "ast-grep"
+        ],
+        "pypi": [
+          "ast-grep-cli"
+        ],
+        "npm": [
+          "@ast-grep/cli"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [],
+          "observation": []
+        },
+        "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
+      },
+      "advisories": [],
+      "install_channel_note": "Installing from PyPI with uv or pip sends environment data in the User-Agent (linehaul); disclosed before install (D28). Wheel hashes for linux-aarch64 and darwin-aarch64 are not pinned yet."
+    },
+    "gitleaks": {
+      "license": "MIT",
+      "version": "8.30.1",
+      "source": {
+        "kind": "github-release",
+        "repo": "gitleaks/gitleaks",
+        "tag": "v8.30.1"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "gitleaks_8.30.1_linux_x64.tar.gz",
+          "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "gitleaks_8.30.1_linux_arm64.tar.gz",
+          "sha256": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "gitleaks_8.30.1_darwin_arm64.tar.gz",
+          "sha256": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "gitleaks"
+        ],
+        "dpkg": [
+          "gitleaks"
+        ],
+        "homebrew": [
+          "gitleaks"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [],
+          "observation": []
+        },
+        "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md). The Sentry strings in its rules detect secrets; they are not a crash reporter."
+      },
+      "advisories": []
+    },
+    "agent-browser": {
+      "license": "Apache-2.0",
+      "version": "0.45.0",
+      "source": {
+        "kind": "github-release",
+        "repo": "vercel-labs/agent-browser",
+        "tag": "v0.45.0"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "agent-browser-linux-x64",
+          "sha256": "5eff2baaabb337ec728e4571ccfb228ad1fb6babce529fcaf7a6062fcdec6087",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "agent-browser-linux-arm64",
+          "sha256": "dcdab91ae7ce8ee3bd6a189e3e5ce41b8f713e4b07c25cb18506b984960cd224",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "agent-browser-darwin-arm64",
+          "sha256": "bdd665cddefcc61488e0ffe383d7aee33d47b7a6b5b36dc75ae10d1e827826f7",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "agent-browser"
+        ],
+        "npm": [
+          "agent-browser"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "on",
+            "disable": {
+              "env": {
+                "AGENT_BROWSER_NO_VERSION_CHECK": "1"
+              }
+            },
+            "note": "The daemon checks the Chrome version against a Google feed; only the environment variable turns it off."
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [],
+          "observation": []
+        },
+        "notes": "Usage statistics and crash reporting of the CLI are unknown. The browser it launches has its own background connections. Users install it themselves for now (D26); see docs/research/agent-browser-telemetry.md."
+      },
+      "advisories": []
+    }
+  },
+  "capabilities": {
+    "file-search": {
+      "description": "Find files and text quickly in a large tree.",
+      "tools": [
+        "rg",
+        "fd"
+      ],
+      "alternatives": [
+        "the agent's built-in search",
+        "find and grep"
+      ]
+    },
+    "json-query": {
+      "description": "Filter and reshape JSON on the command line.",
+      "tools": [
+        "jq"
+      ],
+      "alternatives": [
+        "a short python3 script"
+      ]
+    },
+    "python-env": {
+      "description": "Create isolated Python environments and run Python tools.",
+      "tools": [
+        "uv"
+      ],
+      "alternatives": [
+        "python3 -m venv"
+      ]
+    },
+    "syntax-search": {
+      "description": "Search code by syntax tree rather than text.",
+      "tools": [
+        "ast-grep"
+      ],
+      "alternatives": [
+        "the project's linter or language server"
+      ]
+    },
+    "secret-scan": {
+      "description": "Find committed secrets.",
+      "tools": [
+        "gitleaks"
+      ],
+      "alternatives": [
+        "a secret scanner the project already runs"
+      ]
+    },
+    "browser": {
+      "description": "Open and inspect a running web page.",
+      "tools": [
+        "agent-browser"
+      ],
+      "alternatives": [
+        "a browser or browser MCP the agent already has (for example Playwright)"
+      ]
+    },
+    "agent-browser-cli": {
+      "description": "The agent-browser CLI itself.",
+      "tools": [
+        "agent-browser"
+      ],
+      "alternatives": []
+    }
+  },
+  "skills": {
+    "webapp-audit": [
+      {
+        "capability": "browser",
+        "required": true,
+        "when_missing": "Reports the browser checks as not done and never installs a browser."
+      }
+    ],
+    "agent-browser": [
+      {
+        "capability": "agent-browser-cli",
+        "required": true,
+        "when_missing": "Says agent-browser is missing and stops the browser part; never installs it."
+      }
+    ]
+  },
+  "toolsets": {
+    "essential": [
+      "rg",
+      "fd",
+      "jq",
+      "uv"
+    ],
+    "engineering": [
+      "ast-grep",
+      "gitleaks"
+    ],
+    "web": [
+      "agent-browser"
+    ]
+  },
+  "profiles": {
+    "developer": {
+      "example": "examples/developer-profile",
+      "toolsets": [
+        "essential",
+        "engineering"
+      ]
+    },
+    "research": {
+      "example": "examples/research-profile",
+      "toolsets": [
+        "essential"
+      ]
+    },
+    "starter": {
+      "example": "examples/starter-profile",
+      "toolsets": [
+        "essential"
+      ]
+    }
+  }
+}

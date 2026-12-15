@@ -1,0 +1,87 @@
+# D26 · Có thể cài `agent-browser` 0.45.0 và Chrome for Testing qua Foundation chưa?
+
+**Chờ duyệt · 2026-12-15 · Linux x86-64** · [VISION](../VISION.md) mục 4, 5 và 6: xác minh công cụ trước khi dùng, giữ quyền kiểm soát dữ liệu và bằng chứng có thể kiểm lại. [D20–D21, D26](../openspecs/prompt-base-lessons/proposal.md#decisions) · [R4](tool-privacy-and-telemetry.md) · [Discovery skill](agent-browser-comparison.md).
+
+**Chưa đủ điều kiện cài managed.** Đã xác định được cách tắt kiểm phiên bản Chrome trong daemon và kiểm được cờ ngừng gửi metrics, quyền gửi crash dump cùng cờ tắt cập nhật component của Chrome. Tuy nhiên, cùng binary khi gọi trực tiếp mà không kế thừa biến của launcher **đã thử tra DNS cho feed Google**. Chưa có cơ chế buộc mọi đường gọi dùng cấu hình đã đo, cũng chưa có bằng chứng đủ rộng để xác nhận hai kênh thống kê và báo lỗi của CLI luôn tắt. Theo D21, không cài khi còn ô chưa rõ. S7 vẫn chờ.
+
+## 1. Sáu kết luận, không gộp CLI và browser
+
+“Tắt trong phép thử” chỉ áp dụng cho đúng cặp hash, môi trường và đường gọi ở mục 2–3. “Không thấy” không phải “tắt”. Cột `Chrome` nói về gửi dữ liệu, không cam kết không ghi trên đĩa.
+
+| Kênh D21 | `agent-browser` 0.45.0 native | Chrome for Testing 159.0.8154.59 |
+| --- | --- | --- |
+| Thống kê sử dụng | **Chưa rõ toàn binary.** Không thấy bộ gửi mặc định trong phần source và dependency đã rà, không thấy đích thống kê trong trace. Không có cờ opt-out chung đã xác minh. | **Tắt gửi UMA trong cấu hình đo.** `--metrics-recording-only` vẫn ghi cục bộ nhưng gọi `DisableReporting()`. Không suy ra mọi request nền biến mất. |
+| Báo lỗi | **Chưa rõ toàn binary.** Lỗi điều hướng trả mã 1 cục bộ, không thấy báo lỗi ra ngoài. Không quan sát được một lỗi nội bộ nghiêm trọng của chính CLI. | **Tắt upload Crashpad trong cấu hình đo.** `CHROME_HEADLESS=1`, HOME sạch, không áp policy ép gửi. Bit upload bằng 0 trước lỗi, sau lỗi renderer và sau khi đóng. Có dump cục bộ. |
+| Kiểm tra cập nhật | **Tắt có điều kiện.** `AGENT_BROWSER_NO_VERSION_CHECK=1` trong daemon mới chặn kiểm Chrome; bỏ biến thì thấy thử phân giải `chromereleases.googleblog.com`. `install`, `upgrade` và `doctor` có đường mạng riêng. | **Không tự cập nhật binary CfT; kiểm component tắt trong cấu hình đo.** Đối chiếu `--disable-component-update` trên tiến trình, thêm `--component-updater=disable-pings`. Không phải bằng chứng installer khóa phiên bản. |
+
+## 2. Định danh đúng thứ đã đo
+
+Đích khảo sát là asset `linux-x86_64` trong [catalog `prompt_base` @ `e5c90d4`:18–24](https://github.com/sunshine12396/prompt_base/blob/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b/scripts/dev_tools.json#L18-L24), không phải gói npm hay Chrome của người dùng. [Release native `v0.45.0`](https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.0), source [`f0a98351ec920bd826b22c98dacf8414f04b9832`](https://github.com/vercel-labs/agent-browser/tree/f0a98351ec920bd826b22c98dacf8414f04b9832), Apache-2.0. Phiên thử trả `agent-browser 0.45.0` và `Google Chrome for Testing 159.0.8154.59`.
+
+| Artifact | SHA-256 đo từ tệp |
+| --- | --- |
+| [agent-browser-linux-x64](https://github.com/vercel-labs/agent-browser/releases/download/v0.45.0/agent-browser-linux-x64) | `5eff2baaabb337ec728e4571ccfb228ad1fb6babce529fcaf7a6062fcdec6087` |
+| [Feed CfT](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json), timestamp `2026-12-14T21:13:44.284Z` | `d9e0a345fc06081422c870872ff6d0692b22f2a4c08fb04d47581ab7b9c9b3f9` |
+| [chrome-linux64.zip](https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.59/linux64/chrome-linux64.zip), 208.943.154 byte | `90a50ae501264dcba9ebacf3986475a8ca4fc42c455d06e431da85bea4cca423` |
+| `chrome` giải nén | `e357836ae85a62af3f1c6fcbfaed34d3542b337119ed9d98f8ea060ae14c8636` |
+| `chrome_crashpad_handler` giải nén | `feb1851968831bedfe0615d34d84c498697caf77c5a99b93bdfebfff33cf1487` |
+
+**Mức xác thực khác nhau.** SHA-256 CLI khớp giá trị ghim trước khi tải. GitHub API trả 403 khi hỏi metadata trong lần này; tải release trực tiếp thành công. ZIP Chrome qua kiểm tra toàn vẹn, MD5 `4380465c0721b2d9fb805e79538a9726` khớp metadata Google Storage, generation `1796174843618660`. SHA-256 ZIP do lần khảo sát này tính, không phải chữ ký hay checksum độc lập do Google công bố. `ABOUT` trong ZIP trỏ tới `chrome://terms`; không lấy Apache-2.0 của CLI làm giấy phép Chrome. Chưa quyết định quyền phân phối lại ZIP.
+
+**Ghim CLI không ghim browser.** [Installer:253–298](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/install.rs#L253-L298) chọn `channels.Stable.downloads.chrome` cho `linux64`, không phải `chrome-headless-shell`. Lúc đo: revision `1739869`. [Dòng 513–545](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/install.rs#L513-L545) tra feed trước khi kiểm cache; tải rồi giải nén, không đối chiếu SHA-256 ghim ở đoạn này. Để thử đúng artifact mà không cài, đã tải trực tiếp URL được feed trả và trỏ CLI vào executable đó. Không chạy `agent-browser install`. Nếu lần cài sau lấy Stable khác, kết quả này không áp dụng.
+
+## 3. Đã kiểm thế nào?
+
+**Phạm vi:** host Ubuntu 24.04.5, kernel Linux 6.8 x86-64; container Ubuntu 26.04 LTS, image ID `sha256:3131b4cc82a783df6c9df078f86e01819a13594b865c2cad47bd1bca2b7063bb`, bổ sung bản sao thư viện hệ thống từ host và DejaVu Sans. Đây là phép đo Linux x64 trong container, không phải chứng nhận cài native trên host, runner eval tương lai, macOS hay ARM. [CLI tự thêm `--no-sandbox` trong Docker](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/native/cdp/chrome.rs#L1729-L1761); đã thấy cờ trong argv. Không áp cờ này lên máy người dùng hoặc dùng môi trường thử để mở trang lạ.
+
+- Mỗi lượt dùng container mới, UID 1000, filesystem chỉ đọc ngoài vùng tạm, không capability, không tăng quyền, mạng `none`, resolver loopback `127.0.0.53`. Chỉ mount bản sao công cụ, thư viện và browser để đọc. HOME, socket, profile, dump và NetLog tạm; không dùng tài khoản, secret, proxy, extension hoặc profile thật.
+- Fixture chỉ có title `D26` và nút `Inspect`, không script hay tài nguyên ngoài. Mở loopback cổng 8123, kiểm snapshot thấy nút, thử cổng 8124 không có server, quay lại trang và kiểm title rồi đóng. Cặp đối chứng cùng chờ 5 giây sau lỗi. Thử crash renderer riêng, không dùng lỗi điều hướng thay crash.
+- Kiểm argv bằng `execve`, biến được chọn ở daemon mới và browser chính, `strace -f` theo `connect`, `sendto`, `sendmsg`, `sendmmsg`; NetLog ghi ý định gửi và truy vấn DNS của Chrome. Chrome NetLog không thấy mạng của daemon. Không tính kết nối bị chặn là bằng chứng tự tắt.
+- CLI trỏ rõ `AGENT_BROWSER_EXECUTABLE_PATH` vào binary đã băm. [Nếu để trống](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/native/cdp/chrome.rs#L823-L837), CLI có thể tìm browser khác. Dùng session riêng, `CHROME_HEADLESS=1` và, trừ nhánh đối chứng, `AGENT_BROWSER_NO_VERSION_CHECK=1`. Không giả định `--headless=new` tự đặt biến `CHROME_HEADLESS`.
+- [Cờ mặc định của CLI](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/native/cdp/chrome.rs#L467-L483) gồm `--metrics-recording-only`, `--disable-background-networking`, `--disable-component-update`, `--disable-sync`. Cấu hình giảm kết nối nền bổ sung qua `AGENT_BROWSER_ARGS`: `--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch`, `--component-updater=disable-pings` và trang đầu `about:blank`. Ghi NetLog chỉ phục vụ đo, không đề nghị bật thường xuyên. Đã kiểm argv thực, không quy hiệu quả cho từng cờ trong nhóm.
+
+### Quan sát có đối chứng
+
+| Phiên độc lập | Kết quả trên trang thử | Mạng và trạng thái quan sát được |
+| --- | --- | --- |
+| Cờ mặc định của Chrome do CLI cấp, thêm ghi NetLog, tắt feed CLI | Nút và title đúng, cổng đóng trả `ERR_CONNECTION_REFUSED` | 38 event `DNS_TRANSACTION_QUERY`, hai tên Google. Đây là số event, không phải 38 gói đã gửi thành công. |
+| Cấu hình giảm kết nối nền, không truyền biến tắt feed | Cùng kết quả | Chrome: 0 event DNS. Riêng tiến trình Tokio của CLI thử tra `chromereleases.googleblog.com` qua `sendmmsg`/`sendto`, có truy vấn A và AAAA. |
+| Giữ nguyên, thêm `AGENT_BROWSER_NO_VERSION_CHECK=1` từ lúc tạo daemon | Mở 0, snapshot 0, cổng đóng 1, mở lại 0, title 0, đóng 0 | Chrome: 0 event DNS, URL HTTP chỉ loopback. Không có dấu feed trong syscall. Hai lần `connect` IPv6 không tới được đích, phân loại bên dưới. |
+| Cấu hình trên, gây lỗi renderer bằng trang thử lỗi nội bộ của Chrome | Đã thấy nút; điều hướng thử lỗi trả `ERR_ABORTED`, đóng thành công | Có một `.dmp` trong `pending`, bit upload 0 cả ba lần đọc. NetLog của Chrome chỉ có URL loopback. |
+
+Đã loại các lượt khởi tạo thiếu font hoặc mất kênh CDP, không lấy log bị cắt làm bằng chứng âm. Thử riêng `--disable-crashpad-for-testing` không cho phiên audit sử dụng được: có lần báo `ERR_ABORTED` ngay khi mở app. Không đề xuất cờ đó. Kết luận dưới đây dựa vào bit điều khiển upload của Crashpad đang chạy. Container, dump và dữ liệu thô đã dọn; bảng là quan sát của các phiên trên, không phải bộ trace được lưu để chấm eval.
+
+## 4. Đối chiếu từng kênh với source
+
+### CLI: không dùng `agent-browser doctor` làm doctor của Foundation
+
+1. **Thống kê.** Rà [mã Rust](https://github.com/vercel-labs/agent-browser/tree/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src), [Cargo.toml](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/Cargo.toml) và [Cargo.lock](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/Cargo.lock) theo lời gọi mạng, bộ gửi metrics, analytics, Sentry, panic và crash reporter. Tên [telemetry trong flow](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/native/flow/mod.rs#L41-L101) dùng để lọc request của trang, không phải cổng tắt dữ liệu của CLI. Không thử provider, chat, MCP hay cloud; không suy từ chế độ local sang chúng.
+2. **Báo lỗi.** Không thấy SDK báo lỗi mặc định hay đích upload của CLI trong phạm vi trên. Mã thoát 1 của điều hướng là một lỗi xử lý được, không bao phủ panic hoặc mọi dependency bắc cầu. Không có bằng chứng để đổi trạng thái toàn bộ bản phát hành từ “chưa rõ” thành “tắt”.
+3. **Cập nhật.** [Daemon:3742–3775](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/native/actions.rs#L3742-L3775) bỏ qua kiểm tra nếu biến bằng `1` hoặc `true`. Nếu không, [feed:8–36](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/browser_security.rs#L8-L36) dùng GET URL cố định với User-Agent `agent-browser/0.45.0`; so phiên bản Chrome ở local, không thấy gắn URL của trang thử vào query. Khi tắt, mất cảnh báo Chrome lỗi thời; cần duy trì pin và rà bản vá riêng. Đặt biến ở client sau khi daemon đã tồn tại không chứng minh daemon có biến đó.
+
+Ba đường khác: [`upgrade`](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/upgrade.rs#L6-L35) tra npm `latest`; `install` tra Stable; [`doctor` nếu không offline](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/doctor/mod.rs#L118-L120) [thử CDN, gateway hoặc provider](https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/doctor/network.rs#L58-L95). Đây là thao tác riêng, không phải bằng chứng CLI tự nâng cấp mỗi lần mở trang. Không để skill tự gọi hoặc dùng chúng làm lệnh kiểm tra chỉ đọc.
+
+### Chrome: upload khác với ghi cục bộ
+
+1. **Metrics:** ở tag `159.0.8154.59`, [định nghĩa switch](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/components/metrics/metrics_switches.h#44) → [nhánh recording-only](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/components/metrics_services_manager/metrics_services_manager.cc#271) → [EnableRecording và DisableReporting](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/components/metrics/metrics_service.cc#446). Đây là bằng chứng dừng gửi báo cáo, không phải dừng mọi phép đo.
+2. **Crashpad:** [`CHROME_HEADLESS`](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/chrome/common/env_vars.h#15) đánh dấu [unattended](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/chrome/app/chrome_crash_reporter_client.cc#189). [SetUploadConsent](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/components/crash/core/app/crashpad.cc#247) tách ghi dump khỏi quyền upload; policy có thể đổi kết quả. Trong phép thử, hai tiến trình handler không có `--url`. Quan trọng hơn, [định dạng `settings.dat`](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/third_party/crashpad/crashpad/client/settings.cc#120) dùng bit 0 của `options`. Đọc ba từ 32-bit đầu trên x86-64 được `43506473 00000001 00000000` (magic, phiên bản, options), cả trước lỗi, sau khi phát sinh dump và sau đóng. Không đọc nội dung dump. Không coi `--disable-breakpad` là bằng chứng tắt Crashpad.
+3. **Cập nhật:** [Google xác nhận CfT không tự cập nhật](https://developer.chrome.com/docs/automation-and-testing/chrome-for-testing). [BrowserProcess](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/chrome/browser/browser_process_impl.cc#1522) truyền cờ vào [CrxUpdateService](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/components/component_updater/component_updater_service.cc#180), dừng trước khi lập lịch. [Ping của updater](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/components/component_updater/component_updater_command_line_config_policy.cc#70) là cấu hình riêng. Không áp kết luận này cho Chrome thường, extension của người dùng hay đường chạy browser khác.
+
+### Không gán mọi kết nối Google cho telemetry
+
+- Với cờ Chrome mặc định của CLI, trang local không gọi dịch vụ ngoài nhưng NetLog ghi ý định truy cập `clients2.google.com/time/1/current` ([đồng bộ giờ](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/components/network_time/network_time_tracker.cc#158)), `www.google.com/async/folae` ([điều kiện AI Mode](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/components/omnibox/browser/aim_eligibility_service.cc#103), query có `client_locale=en-US`, `client_country=ZZ`), `/async/ddljson`, `/async/newtab_ogb` và preconnect. Không chứng minh gửi thành công, cũng không phải bằng chứng có thể gọi browser mặc định là hoàn toàn offline.
+- Trong lượt giảm kết nối nền có biến tắt feed, hai `connect` tới `[2001:4860:4860::8888]:443` trả `ENETUNREACH`. NetLog ghi `HOST_RESOLVER_MANAGER_IPV6_REACHABILITY_CHECK`; [địa chỉ probe](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/net/dns/host_resolver_manager.cc#159) và [đường kiểm tra socket datagram](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/net/dns/host_resolver_manager.cc#1616) khớp. Không tính hai lần này là gửi dữ liệu usage, crash hay kiểm phiên bản.
+
+## 5. Điều kiện để xem xét lại quyết định không cài
+
+1. **Không đổi ngầm artifact.** Chọn bản và nền tảng thực sẽ hỗ trợ, đối chiếu hash CLI, ZIP, executable và handler; kiểm điều khoản Chrome. Nếu tag, binary, hệ điều hành, browser hoặc launcher đổi, đo lại trên tổ hợp đó. Không dùng `latest` hay cache chưa rõ chủ.
+2. **Chứng minh đường gọi có hiệu lực.** Cần kiểm launcher thật của T1 so với gọi trực tiếp, daemon có từ trước, biến bị bỏ, profile khác hoặc config ghi đè. Không thể chỉ đặt biến ở wrapper rồi công bố toàn bản cài đạt. Nếu không kiểm soát được đường gọi trực tiếp, giữ trạng thái không đủ điều kiện theo [R4](tool-privacy-and-telemetry.md#điều-gì-đủ-để-thay-đổi-kết-luận).
+3. **Bổ sung chứng cứ CLI.** Cần xác nhận có thể đối chiếu cho bản phát hành về việc không thu/gửi usage và crash mặc định, hoặc cơ chế tắt có hiệu lực cho cả hai, kèm thử lỗi nội bộ và thời gian chờ phù hợp. Không lấy việc thiếu chuỗi `telemetry` hay một phiên ngắn không có mạng làm chứng cứ duy nhất. Phiên này không chứng minh khả năng gửi trễ hoặc hành vi khi mạng ngoài khả dụng.
+4. **Doctor chỉ đọc.** Kiểm trạng thái từ bằng chứng đúng bản, manifest, hash và cấu hình hiệu lực; nếu thiếu, khác chủ hoặc không xác định được, trả `chưa rõ`. Không khởi chạy browser, tạo profile, đọc log thật hay thử mạng. Theo [spec T1](../openspecs/prompt-base-lessons/specs.md#scenario-cài-một-tool-p1), sau cài nếu bật hoặc chưa rõ thì hoàn tác, không ghi thành công vào manifest. Chưa có bản cài Foundation trong nghiên cứu này.
+
+Người dùng có thể tự quản lý bản bên ngoài Foundation, nhưng **không thay điều kiện D26**. Dùng browser do runner cung cấp cũng cần người duy trì đổi D26 trước. Chưa triển khai, chưa cài sớm, chưa chạy eval S7.
+
+## Câu hỏi cho người duy trì
+
+1. Có giữ S7 chờ T1 như D26 và dùng cặp artifact này làm mốc đối chiếu Linux x86-64, thay vì để installer chọn Stable khi chạy?
+2. Nếu upstream không cung cấp đủ bằng chứng cho hai kênh CLI hoặc không thể ràng buộc cách gọi, tiếp tục hoãn hay xem xét sửa D26 để chấp nhận browser do runner quản lý? Không có ngoại lệ D21 cho bản cài do Foundation tạo.

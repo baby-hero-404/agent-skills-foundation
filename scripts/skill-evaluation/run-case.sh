@@ -350,6 +350,10 @@ run_prepared_dir() {
   [ -n "$cid" ] && args+=(--meta "case=$cid")
   [ -n "$b" ] && args+=(--meta "branch=$b")
   args+=(--meta "turn=$turn_num")
+  # The companion skills stage.sh copied into this run, with their fingerprints (stage-lib.sh writes the file).
+  if [ -s "$rd/out/companions.tsv" ]; then
+    args+=(--meta "companions=$(awk -F'\t' '!seen[$1]++ { printf "%s%s@%s:%s", (n++ ? "," : ""), $1, $2, $3 }' "$rd/out/companions.tsv")")
+  fi
   for m in ${meta_extra[@]+"${meta_extra[@]}"}; do
     args+=(--meta "$m")
   done

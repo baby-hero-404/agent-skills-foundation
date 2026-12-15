@@ -9,6 +9,7 @@
 # Rule 9 (AGENTS.md): paths live here and in the hook, not in Markdown.
 
 stage_die() { printf 'stage: %s\n' "$*" >&2; exit 2; }
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 stage_args() {
   RD="" CASE="" BRANCH="" CASES_DIR="" REPO_ROOT=""
@@ -52,12 +53,35 @@ stage_on_base() { stage_prepare_base "$@"; stage_finish_base "${1:-base}"; }
 # Copy the contents of files/<dir>/ over the root (or over <dest>), uncommitted: "copy files/case-3/ over the root".
 stage_overlay() { [ -d "$FILES/$1" ] || stage_die "no such fixture folder: $FILES/$1"; mkdir -p "$REPO/${2:-.}"; cp -R "$FILES/$1/." "$REPO/${2:-.}/"; }
 
+# The run environment the case needs, as a label (for example browser, no-browser): batch.sh runs the case in the image
+# mapped to that label at init (--image LABEL=IMAGE) and refuses to run it when there is none. A case that names no label
+# runs in the default image. Write the call literally, `stage_environment <label>`: batch.sh init reads the labels from here.
+stage_environment() {
+  [[ "${1:-}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || stage_die "bad environment label: ${1:-}"
+  printf '%s\n' "$1" > "$RD/out/environment"
+}
+
+# Where a companion skill (<path> relative to the repository root) is copied from: the session's frozen copy made by
+# session-start.sh when it has one, so both arms of every job get the same files; otherwise the repository as it is now.
+# Appends "<path> <sha256> snapshot|repository" (tab-separated) to out/companions.tsv; run-case.sh puts it in the manifest.
+stage_companion_src() {
+  local rel="$1" sf snap="" src from=repository
+  sf="$(kv_get session_file "$RD/out/case-meta.env")"
+  [ -z "$sf" ] || [ -f "$sf" ] || sf="$REPO_ROOT/$sf"
+  [ -n "$sf" ] && [ -f "$sf" ] && snap="$(kv_get companions_snapshot "$sf")"
+  src="$REPO_ROOT/$rel"
+  if [ -n "$snap" ] && [ -f "$snap/$rel/SKILL.md" ]; then src="$snap/$rel"; from=snapshot; fi
+  [ -f "$src/SKILL.md" ] || stage_die "no such skill: $src"
+  printf '%s\t%s\t%s\n' "$rel" "$(tree_sha256 "$src")" "$from" >> "$RD/out/companions.tsv"
+  printf '%s\n' "$src"
+}
+
 # Put skills of this repository in the run repository's skills/ folder (without evals/tests), uncommitted: "skills/ holds copies of ...".
 stage_repo_skills() {
-  local n
+  local n src
   for n in "$@"; do
-    [ -f "$REPO_ROOT/skills/$n/SKILL.md" ] || stage_die "no such skill: $REPO_ROOT/skills/$n"
-    mkdir -p "$REPO/skills"; rm -rf "${REPO:?}/skills/$n"; cp -R "$REPO_ROOT/skills/$n" "$REPO/skills/$n"
+    src="$(stage_companion_src "skills/$n")" || exit 2
+    mkdir -p "$REPO/skills"; rm -rf "${REPO:?}/skills/$n"; cp -R "$src" "$REPO/skills/$n"
     rm -rf "${REPO:?}/skills/$n/evals" "${REPO:?}/skills/$n/tests"
   done
 }
@@ -87,9 +111,11 @@ stage_copy_commit() { stage_copy "$1" "$2"; stage_git add -A -- "$2"; stage_git 
 
 # Make another repository skill available to the run (for example knowledge-management): copy it without evals/tests into
 # .eval-skill/ and list it in the prompt of both arms, as the case's "available to the agent" says.
+# A bare name is a skill under skills/; a path with a slash is relative to the repository root (for example packs/engineering/agent-browser).
 stage_add_skill() {
-  local name="$1" src="$REPO_ROOT/skills/$1" pf="$RD/out/prompt-prepared.txt"
-  [ -f "$src/SKILL.md" ] || stage_die "no such skill: $src"
+  local name="${1##*/}" rel="skills/$1" src pf="$RD/out/prompt-prepared.txt"
+  case "$1" in */*) rel="${1%/}" ;; esac
+  src="$(stage_companion_src "$rel")" || exit 2
   mkdir -p "$REPO/.eval-skill"; rm -rf "${REPO:?}/.eval-skill/$name"; cp -R "$src" "$REPO/.eval-skill/$name"
   rm -rf "${REPO:?}/.eval-skill/$name/evals" "${REPO:?}/.eval-skill/$name/tests"
   python3 -I - "$pf" "$name" "$src/SKILL.md" "$BRANCH" <<'PY'

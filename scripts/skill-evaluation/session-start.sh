@@ -70,6 +70,21 @@ if [ "$cases_dir" != "$skill_path/evals" ]; then
   fi
 fi
 
+# Companion skills that the cases' stage.sh copies into every run, frozen now with the skill so both arms of every job get
+# the same copy (stage-lib.sh takes them from here), each with its fingerprint.
+companions_root="$snapshot_root/.companions" companions=""
+while IFS= read -r line; do
+  case "$line" in
+    "companion: "*)
+      c="${line#companion: }"
+      [ -f "$c/SKILL.md" ] || die "a companion skill named by the cases' stage.sh is missing: $c"
+      mkdir -p "$companions_root/$(dirname "$c")" && cp -R "$c" "$companions_root/$c" || die "could not copy the companion skill $c"
+      rm -rf "${companions_root:?}/$c/evals" "${companions_root:?}/$c/tests"
+      companions="${companions:+$companions,}$c@$(tree_sha256 "$companions_root/$c")" ;;
+    "unresolved: "*) die "the cases' stage.sh names a companion skill that cannot be resolved: ${line#unresolved: }" ;;
+  esac
+done < <("$ISOLATE" companions "$skill_path")
+
 mkdir -p "$(dirname "$session_file")" || die "could not create the session folder"
 : > "$session_file"
 kv_set skill_path "$skill_path" "$session_file"
@@ -78,6 +93,8 @@ kv_set cases_dir "$cases_dir" "$session_file"
 kv_set reports_dir "$(printf '%s\n' "$paths_out" | sed -n 's/^reports dir: //p')" "$session_file"
 kv_set skill_snapshot "$snapshot_root/$name" "$session_file"
 kv_set repo_snapshot "$repo_snapshot" "$session_file"
+kv_set companions_snapshot "$companions_root" "$session_file"
+kv_set companions "$companions" "$session_file"
 # What a report of this batch may say about the repository, the skill and its cases, locked now (report-header.sh reads these,
 # collect-evidence.sh --check-source compares HEAD with them): not what happens to be checked out when the report is written.
 kv_set head_commit "$(git rev-parse HEAD 2>/dev/null)" "$session_file"
@@ -92,3 +109,4 @@ kv_set harness_sha256 "$(printf '%s\n' "$h_state" | sed -n 's/^harness_sha256=//
 if [ "$want_codex" -eq 1 ]; then kv_set codex_bin "$codex_bin" "$session_file"; kv_set auth_home "$auth_home" "$session_file"; fi
 echo "session file: $session_file"
 echo "skill snapshot: $snapshot_root/$name"
+[ -z "$companions" ] || echo "companion skills: $companions"

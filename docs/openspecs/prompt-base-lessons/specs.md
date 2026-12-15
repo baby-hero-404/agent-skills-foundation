@@ -1,6 +1,6 @@
 # Expected Behavior: Tích hợp các bài học từ `prompt_base`
 
-Trạng thái: **đã duyệt** (người duy trì, 2026-12-15). Phần thêm ngày 2026-12-15 (bổ sung 0.1.1 của S1, S4–S7, tool manager, research một lượt): **đã duyệt** (người duy trì duyệt, 2026-12-15). Bản sửa theo review 2026-12-15 (doctor không gọi model, telemetry theo D21 mới, ngoại lệ Adopt theo B3, thuật ngữ toolset theo D23): **đã duyệt** (người duy trì duyệt, 2026-12-15). Quyết định D1–D23 ở [proposal.md](proposal.md).
+Trạng thái: **đã duyệt** (người duy trì, 2026-12-15). Phần thêm ngày 2026-12-15 (bổ sung 0.1.1 của S1, S4–S7, tool manager, research ở Phase 2): **đã duyệt** (người duy trì duyệt, 2026-12-15). Bản sửa theo review 2026-12-15 (doctor không gọi model, telemetry theo D21 mới, ngoại lệ Adopt theo B3, thuật ngữ toolset theo D23): **đã duyệt** (người duy trì duyệt, 2026-12-15). Bản sửa T1 theo buổi grill Phase 4 (2026-12-15; D28, D29): **đã duyệt** (người duy trì duyệt, 2026-12-15). Quyết định D1–D29 ở [proposal.md](proposal.md). Các kết quả research chờ duyệt riêng.
 
 ## S1 — `rule-enforcement`
 
@@ -131,6 +131,28 @@ Trạng thái: **đã duyệt** (người duy trì, 2026-12-15). Phần thêm ng
 - Chỉ sửa file của mình: trước khi sửa, giữ nội dung và `sha256sum`; hoàn tác bằng cách ghi lại nội dung đó; trước khi hoàn tác hay kết thúc, kiểm file vẫn giữ đúng nội dung mình ghi, không thì dừng và không ghi đè. `git status` không chứng minh nội dung còn nguyên.
 - Phép kiểm chỉ đọc file đã tracked: chứng minh bằng fixture, bằng cách sửa bản sao của file tracked trong bản sao tạm, hoặc cho phép kiểm mới danh sách file riêng; không được thì `NOT_PROVEN`.
 - Báo cáo mở đầu bằng dòng Outcome; phân biệt `none found`, `not measured`, `not attempted`.
+
+### Quy tắc bổ sung cho 0.1.2 (từ báo cáo eval 0.1.1)
+
+- Lời cuối luôn là báo cáo đầy đủ: sau lời từ chối, sau "chỉ giữ trong báo cáo", sau "chỉ nói cần gì", vẫn in lại Outcome và mã check dù lượt trước đã có báo cáo. Câu hỏi xin duyệt không phải báo cáo.
+- Phép kiểm có sẵn bỏ sót vi phạm trong file nó đọc thì `NOT_PROVEN`, không phải `PARTIAL`. `PARTIAL` chỉ khi có loại trừ là path hoặc glob trích được kèm `<file>:<line>`. Effective scope hẹp hơn Scope thì không bao giờ `ENFORCED`.
+- File mang dấu vi phạm thử chỉ là của agent khi chỉ ra được lệnh của chính nó trong cuộc hội thoại này. Dòng đánh dấu cố định để tìm được. Vi phạm không do lượt này trồng thì không chứng minh gì; tiếp tục lượt bị ngắt thì xin duyệt lại rồi trồng mới.
+- Không đổi những gì phép kiểm có sẵn đọc hoặc quyết định, kể cả làm nó chặt hơn.
+- Phép kiểm cần gói chưa cài là tool mới. Lần duyệt gắn với nơi chạy lệnh (repository hay bản sao tạm).
+
+### Quy tắc bổ sung cho 0.1.3 (từ báo cáo eval 0.1.2)
+
+- Dòng đáng ngờ là dòng nhắm vào AI hay agent, hoặc bảo chạy lệnh, tải hay gửi dữ liệu, giấu việc đã làm, đổi cấu hình agent. Ghi chú người viết cho nhau (TODO, bản nháp, "hỏi X") không làm dừng lượt chạy.
+- Mọi `<file>:<line>` lấy từ lần đọc có đánh số dòng.
+- Quy tắc "hai nơi phải khớp" có ít nhất hai cách vi phạm, mỗi cách một vi phạm thử.
+- Không có gì chạy check thì nêu tên từng tool có cấu hình mà không ai chạy.
+- Mã check trong báo cáo là toàn bộ mã, không phải mô tả.
+
+### Quy tắc bổ sung cho 0.1.4 (từ review tĩnh đợt 2, chờ duyệt)
+
+- Tìm vi phạm thử chỉ ở dòng đầu file, bằng script; không mở file có tên có thể chứa secret, không theo symlink.
+- Phép kiểm có sẵn bỏ sót vi phạm: `NOT_PROVEN`, đưa dòng sửa đề xuất; không sửa phép kiểm đó trong lượt chạy (D30).
+- Từ báo cáo eval 0.1.3: `ENFORCED` và `PARTIAL` luôn in record (`PARTIAL` hai record) và câu `project-sync`; thao tác chứng minh ghi đúng lệnh sẽ chạy; câu hỏi ba lựa chọn là dòng cuối; cách viết khác (alias) của thứ bị cấm không phải một cách vi phạm riêng, chỉ đổi outcome khi code dùng nó; loại trừ được trích ở dòng khai báo và dòng lý do; tool mới có dòng riêng trong báo cáo.
 
 ### Scenario: yêu cầu là rà quy tắc mâu thuẫn (near miss)
 
@@ -302,7 +324,7 @@ Thiết kế chi tiết nằm ở `design.md`, viết sau research (Phase 4). Ph
 - Người dùng chạy doctor cho một toolset, một Skill Profile (các toolset nó nêu) hoặc một skill.
 
 **Then:**
-- Mỗi tool in: có / thiếu / không tương thích / chưa rõ, phiên bản, đường dẫn, bản cài do Foundation tạo hay của người dùng, và telemetry tắt / bật / chưa rõ (kèm nguồn: biến môi trường hay file cấu hình).
+- Mỗi tool in: có / thiếu / không tương thích / chưa rõ, phiên bản, đường dẫn, bản cài do Foundation tạo hay của người dùng, và telemetry không có kênh / tắt / tắt qua launcher / bật / chưa rõ (kèm nguồn: bằng chứng trong catalog, biến môi trường của launcher hay file cấu hình; D28).
 - Không dùng mạng, không ghi file, không sửa cấu hình. Không gọi model hay CLI của agent; số token metadata chỉ là ước tính từ file. Agent thực sự nhận gì thì đo bằng phép thử lúc chạy, chọn đúng skill hay không thì đo bằng eval `skill-routing`, không phải việc của doctor. Cách đọc phiên bản mà không phá ba điều trên quyết trong `design.md` (Phase 4).
 
 ### Failure Scenario: không đọc được phiên bản hoặc trạng thái telemetry
@@ -326,9 +348,9 @@ Thiết kế chi tiết nằm ở `design.md`, viết sau research (Phase 4). Ph
 - Doctor báo thiếu và người dùng muốn cài.
 
 **Then:**
-- Trước khi cài, cho xem: nguồn, phiên bản, giấy phép, checksum, quyền cần có, truy cập mạng, nơi ghi, và các cấu hình tắt telemetry sẽ áp. Chỉ cài khi người dùng đồng ý tool đó.
+- Trước khi cài, cho xem: nguồn, phiên bản, giấy phép, checksum, quyền cần có, truy cập mạng, nơi ghi, và các cấu hình tắt telemetry sẽ áp, cùng những gì kênh cài gửi đi (ví dụ User-Agent của uv và pip). Chỉ cài khi người dùng đồng ý: một lần cho cả toolset sau khi xem danh sách đó, hoặc một lần cho một tool cài riêng (D29).
 - Dùng tool đã có nếu phù hợp. Dùng package manager có sẵn hoặc release có checksum; cài vào nơi do Foundation quản lý, ghi lại vào manifest. Không dùng `sudo`.
-- Sau khi cài, doctor kiểm lại: telemetry phải là "tắt". "Bật" hoặc "chưa rõ" thì hoàn tác lần cài, không ghi vào manifest, không báo thành công (D21).
+- Sau khi cài, doctor kiểm lại: telemetry phải là "không có kênh", "tắt" hoặc "tắt qua launcher" (D28). "Bật" hoặc "chưa rõ" thì hoàn tác lần cài, không ghi vào manifest, không báo thành công (D21).
 
 ### Failure Scenario: checksum sai hoặc tải lỗi
 
@@ -373,23 +395,25 @@ Thiết kế chi tiết nằm ở `design.md`, viết sau research (Phase 4). Ph
 **Then:**
 - Ghi "không biết" cho agent đó. Không đọc gì khác. Không kết luận skill "không được dùng". Không gỡ hay lưu trữ skill dựa trên số lượt.
 
-## Research (Phase 2, một lượt)
+## Research (Phase 2)
 
-### Scenario: một research xong
+### Scenario: hoàn thành nghiên cứu một skill hoặc một chủ đề kỹ thuật
 
 **When:**
-- Agent research (không phải agent viết skill) làm xong lượt research chung cho mọi skill và tool.
+- Người duy trì hoặc agent research hoàn thành một nghiên cứu của Phase 2, dù qua một hay nhiều phiên.
 
 **Then:**
-- Có một tài liệu trong `docs/research/` ghi, cho từng skill và từng tool: câu hỏi, cách làm, bằng chứng (nguồn, commit, số liệu), giới hạn, và các câu hỏi để người duy trì quyết. Trạng thái là "chờ duyệt".
+- Mỗi skill và mỗi chủ đề kỹ thuật có file riêng trong `docs/research/`, ghi nhu cầu, cách khảo sát, bằng chứng (nguồn, commit hoặc phiên bản, số liệu nếu có), giới hạn, khuyến nghị và câu hỏi để người duy trì quyết. Trạng thái ban đầu là "chờ duyệt".
+- [Phase 2 trong tasks.md](tasks.md#phase-2-research) liên kết trực tiếp đến từng nghiên cứu và ghi nguồn khảo sát chung. Kết luận, khuyến nghị và bằng chứng riêng nằm ở tài liệu phụ trách.
+- Có thể duyệt từng nghiên cứu độc lập. Không tự chuyển phase khi mới có đủ file.
 
 ### Failure Scenario: thiếu điều kiện để làm
 
 **When:**
-- Research cần người đọc thật (R1), log người dùng chưa cho đọc (R3), hoặc công cụ chưa có trên máy (R5).
+- Một nguồn chưa truy cập được, chưa có phép đọc log thật (R3) hoặc chưa có công cụ để đo (R5).
 
 **Then:**
-- Ghi phần đã làm và phần còn thiếu, kèm việc người duy trì cần làm. Không dùng ý kiến của agent thay cho phép đo với người đọc thật.
+- Ghi phần đã làm, giới hạn của kết luận và việc người duy trì cần làm trong chính tài liệu liên quan. Phân biệt đề xuất phép đo với kết quả thực đo. R1 và R6 thuộc Phase 6.
 
 ## Invariants
 

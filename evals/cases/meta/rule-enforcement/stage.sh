@@ -16,6 +16,8 @@ case "$CASE" in
     stage_on_base case-7; stage_overlay case-10 ;;
   case-14)  # the project of case 7 committed; an untracked file of the user's that carries a planted-violation marker
     stage_on_base case-7; stage_overlay case-14 ;;
+  case-17)  # the project of case 7 committed; an untracked .env whose first line carries the marker
+    stage_on_base case-7; stage_overlay case-17 ;;
   case-16)  # the user's uncommitted edit in the script the skill will extend
     stage_copy user-edits/check_src.py scripts/check_src.py ;;
   *) stage_die "no staging for $CASE" ;;

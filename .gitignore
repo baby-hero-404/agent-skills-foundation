@@ -2,3 +2,5 @@
 .tools/
 # Temporary skill evaluation runs, traces, and smoke outputs (clean with: make eval-clean)
 .evals/
+# Python bytecode (also created when eval fixtures are run locally)
+__pycache__/

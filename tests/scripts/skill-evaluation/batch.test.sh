@@ -176,5 +176,38 @@ BW="$(sed -n 's/^batch: //p' <<<"$out")"
 t "named session: another skill's session is refused before creating a run" '[ $code -eq 0 ] && [ "$(rc b run "$BW")" = 2 ] && [ ! -s "$BW/rundirs.tsv" ]'
 rm -f evals/cases/meta/demo/stage.sh
 
+# --- environments: a case's hook names the environment it needs; init maps each to an image and records its ID
+cat > "$T/docker" <<'EOF2'
+#!/usr/bin/env bash
+# Fake: "image inspect --format '{{.Id}}' IMAGE" prints the ID that $FAKE_IMAGES lists for IMAGE ("IMAGE ID" lines).
+[ "$1 $2" = "image inspect" ] || exit 1
+id="$(awk -v i="${@: -1}" '$1==i{print $2}' "$FAKE_IMAGES")"; [ -n "$id" ] || exit 1; echo "$id"
+EOF2
+chmod +x "$T/docker"; export BATCH_DOCKER="$T/docker" FAKE_IMAGES="$T/images.txt"
+printf 'img-browser sha256:aaa\nimg-plain sha256:bbb\n' > "$FAKE_IMAGES"
+cat > evals/cases/meta/demo/stage.sh <<'EOF2'
+#!/usr/bin/env bash
+rd=""; c=""; while [ $# -gt 0 ]; do case "$1" in --run-dir) rd="$2" ;; --case) c="$2" ;; esac; shift 2; done
+stage_environment() { echo "$1" > "$rd/out/environment"; }
+case "$c" in case-3) stage_environment no-browser ;; *) stage_environment browser ;; esac
+exit 0
+EOF2
+t "environment: init refuses when a label the hook names has no image" 'o="$(b "${INIT[@]}" --name env0 --image browser=img-browser 2>&1)"; [ $? = 2 ] && grep -q "needs the environment .no-browser." <<<"$o"'
+t "environment: init refuses a label no hook uses" '[ "$(rc b "${INIT[@]}" --name env0 --image browser=img-browser --image no-browser=img-plain --image gpu=img-plain)" = 2 ]'
+t "environment: init refuses an image that does not exist" '[ "$(rc b "${INIT[@]}" --name env0 --image browser=img-none --image no-browser=img-plain)" = 2 ]'
+t "environment: init refuses a value that is not LABEL=IMAGE" '[ "$(rc b "${INIT[@]}" --name env0 --image browser)" = 2 ]'
+out="$(b "${INIT[@]}" --name env --image browser=img-browser --image no-browser=img-plain)"; code=$?
+BE="$(sed -n 's/^batch: //p' <<<"$out")"
+t "environment: init records each label, image and ID, and prints them" '[ $code = 0 ] && [ "$(wc -l < "$BE/images.tsv")" = 2 ] && grep -q "^browser	img-browser	sha256:aaa$" "$BE/images.tsv" && grep -q "environment no-browser: img-plain (sha256:bbb)" <<<"$out"'
+: > "$FAKE_LOG"; b run "$BE" >/dev/null 2>&1
+t "environment: each run gets the image of its environment" 'grep -q -- "^--run-dir .*--model .*--image img-plain" <<<"$(grep -- "--run-dir $(awk -F"\t" "\$1==\"case-3-with-r1\"{print \$2}" "$BE/rundirs.tsv") " "$FAKE_LOG")" && grep -- "--run-dir $(awk -F"\t" "\$1==\"case-1-with-r1\"{print \$2}" "$BE/rundirs.tsv") " "$FAKE_LOG" | grep -q -- "--image img-browser"'
+: > "$FAKE_LOG"
+t "environment: a reply runs in the image of the first turn" 'b reply "$BE" case-1-with-r1 "$T/reply.txt" >/dev/null 2>&1 && grep -q -- "--resume .*--image img-browser" "$FAKE_LOG"'
+printf 'img-browser sha256:ccc\nimg-plain sha256:bbb\n' > "$FAKE_IMAGES"
+: > "$FAKE_LOG"; b run "$BE" >/dev/null 2>&1; code=$?
+t "environment: an image changed since init stops the job before the model call" '[ $code = 1 ] && grep -q "changed since batch init" "$BE/logs/case-1-with-r1.log" && grep -q "STAGE FAILED (environment)" "$BE/logs/case-1-with-r1.log" && ! grep -q -- "--image img-browser" "$FAKE_LOG"'
+t "environment: and refuses a reply" '[ "$(rc b reply "$BE" case-1-with-r1 "$T/reply.txt")" = 2 ]'
+rm -f evals/cases/meta/demo/stage.sh
+
 echo "batch.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

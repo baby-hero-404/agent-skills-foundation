@@ -48,5 +48,24 @@ t "refused: a run folder that is not prepared exits 2" 'bash "$HOOK" --run-dir "
 t "refused: a bad branch exits 2" 'prep i case-2; bash "$HOOK" --run-dir "$RD" --case case-2 --branch both --cases-dir "$CASES" --repo-root "$ROOT" >/dev/null 2>&1; [ $? = 2 ]'
 t "refused: a missing option value exits 2" 'bash "$HOOK" --run-dir >/dev/null 2>&1; [ $? = 2 ]'
 
+# ---- companion skills: from the session's frozen copy when there is one (with a fingerprint), else from the repository
+CR="$T/croot"; mkdir -p "$CR/skills/helper/evals" "$CR/cases" "$T/snap/skills/helper"
+printf -- '---\nname: helper\ndescription: live copy\n---\n' > "$CR/skills/helper/SKILL.md"; echo e > "$CR/skills/helper/evals/x.md"
+printf -- '---\nname: helper\ndescription: frozen copy\n---\n' > "$T/snap/skills/helper/SKILL.md"
+printf '# Test Cases: c\n' > "$CR/cases/cases.md"
+printf '. "%s/scripts/skill-evaluation/stage-lib.sh"\nstage_args "$@"\nstage_environment browser\nstage_add_skill helper\nstage_done\n' "$ROOT" > "$CR/cases/stage.sh"
+printf 'companions_snapshot=%s\n' "$T/snap" > "$T/s.env"
+chook() { bash "$CR/cases/stage.sh" --run-dir "$RD" --case case-1 --branch with --cases-dir "$CR/cases" --repo-root "$CR" 2>&1; }
+prep cs case-1; printf 'session_file=%s\n' "$T/s.env" > "$RD/out/case-meta.env"; out="$(chook)"; rc=$?
+t "companion: with a session snapshot, the frozen copy is staged and listed in the prompt" '[ $rc = 0 ] && grep -q "frozen copy" $RD/repo/.eval-skill/helper/SKILL.md && grep -q "description: frozen copy" $RD/out/prompt-prepared.txt'
+t "companion: out/companions.tsv records the path, a sha256 and the source" 'awk -F"\t" "\$1==\"skills/helper\" && \$2 ~ /^[0-9a-f]{64}\$/ && \$3==\"snapshot\"" $RD/out/companions.tsv | grep -q .'
+t "environment: the label is written to out/environment" '[ "$(cat $RD/out/environment)" = browser ]'
+snap_sha="$(cut -f2 $RD/out/companions.tsv)"
+prep cr case-1; out="$(chook)"; rc=$?
+t "companion: without a session, the repository copy is staged, without evals, and recorded as such" '[ $rc = 0 ] && grep -q "live copy" $RD/repo/.eval-skill/helper/SKILL.md && [ ! -e $RD/repo/.eval-skill/helper/evals ] && [ "$(cut -f3 $RD/out/companions.tsv)" = repository ] && [ "$(cut -f2 $RD/out/companions.tsv)" != "$snap_sha" ]'
+printf '. "%s/scripts/skill-evaluation/stage-lib.sh"\nstage_args "$@"\nstage_environment "Bad Label"\nstage_done\n' "$ROOT" > "$CR/cases/stage.sh"
+prep cb case-1; out="$(chook)"; rc=$?
+t "environment: a bad label exits 2 and writes nothing" '[ $rc = 2 ] && echo "$out" | grep -q "bad environment label" && [ ! -e $RD/out/environment ]'
+
 echo "stage-lib.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

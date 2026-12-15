@@ -46,6 +46,9 @@ require_run_dir() { [ -f "$1/.isolate-run-dir" ] && [ -d "$1/repo" ] || die "not
 # Make mktemp (and so isolate.sh run) create run folders under the evaluation temp folder.
 use_runs_tmpdir() { mkdir -p "$EVAL_RUNS_DIR" && TMPDIR="$(cd "$EVAL_RUNS_DIR" && pwd)" && export TMPDIR; }
 
+# sha256 over a skill folder's files (paths and contents), without evals/ and tests/: what a run receives of a companion skill.
+tree_sha256() { (cd "$1" && find . -type f ! -path './evals/*' ! -path './tests/*' -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum | cut -d' ' -f1; }
+
 # Print harness_commit, harness_dirty (yes|no|unknown), and harness_sha256 over scripts/skill-evaluation/.
 harness_state() {
   local dir="$ASF_ROOT/scripts/skill-evaluation" commit="" dirty="unknown" sha="unknown"

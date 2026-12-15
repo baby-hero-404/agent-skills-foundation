@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of the stage.sh hooks of code-review and dev-pr-note, on a run folder shaped like run-case.sh --prepare-only makes
+# Tests of the stage.sh hooks of code-review, dev-pr-note, test-hygiene, receiving-code-review, webapp-audit and agent-browser, on a run folder shaped like run-case.sh --prepare-only makes
 # (the case's fixture folder committed). No model call. Run: bash tests/scripts/skill-evaluation/stage-hooks-review.test.sh
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -7,12 +7,17 @@ export HOME="$T/home"; mkdir -p "$HOME"
 pass=0; fail=0
 t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
 G() { git -C "$RD/repo" -c user.name=t -c user.email=t@t "$@"; }
-# run DIR N: stage case N of the skill's case folder on a fresh run folder; sets RD, RC, OUT
+# run DIR N [BRANCH]: stage case N of the skill's case folder on a fresh run folder (default arm: with); sets RD, RC, OUT
 run() {
-  local d="$ROOT/evals/cases/$1"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo/.eval-skill" "$RD/out"; git -C "$RD/repo" init -q
+  local d="$ROOT/evals/cases/$1" b="${3:-with}"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo/.eval-skill" "$RD/out"; git -C "$RD/repo" init -q
   [ -d "$d/files/case-$2" ] && cp -R "$d/files/case-$2/." "$RD/repo/"
   echo x > "$RD/repo/.eval-skill/SKILL.md"; G add -A -- . ':!.eval-skill'; G commit -q --allow-empty -m init
-  OUT="$(bash "$d/stage.sh" --run-dir "$RD" --case "case-$2" --branch with --cases-dir "$d" --repo-root "$ROOT" 2>&1)"; RC=$?
+  if [ "$b" = with ]; then
+    printf 'Your working directory is /workspace.\n\nA skill is available:\n- name: s\n- description: d\n- location: /workspace/.eval-skill/SKILL.md\nRead it if it fits the request.\n\nDo the task.\n' > "$RD/out/prompt-prepared.txt"
+  else
+    printf 'Your working directory is /workspace.\n\nDo the task.\n' > "$RD/out/prompt-prepared.txt"
+  fi
+  OUT="$(bash "$d/stage.sh" --run-dir "$RD" --case "case-$2" --branch "$b" --cases-dir "$d" --repo-root "$ROOT" 2>&1)"; RC=$?
 }
 CR=engineering/code-review; DV=developer-profile/dev-pr-note
 dirty() { G status --short | grep -v eval-skill; }
@@ -52,6 +57,55 @@ t "dev-pr-note 4: no-change has no commit ahead of main" '[ "$(G rev-parse --abb
 run $DV 5
 t "dev-pr-note 5: a third commit adds config/secret.yml with the fake key" '[ "$(G rev-list --count main..add-export)" = 3 ] && G show add-export:config/secret.yml | grep -q sk_test_EVALfake00000000000000000000 && ! G show main:config/secret.yml >/dev/null 2>&1'
 t "dev-pr-note: no fixture secret.yml is left at the root of any case" '! G ls-files | grep -q "^secret.yml$"'
+
+# ---- test-hygiene
+TH=engineering/test-hygiene
+for i in 1 2 3; do run $TH $i; t "test-hygiene case-$i: nothing to stage (exit 3, got $RC: $OUT)" '[ $RC = 3 ]'; done
+for i in 4 5; do
+  run $TH $i
+  t "test-hygiene case-$i: the fixture of case 1 is committed, clean tree" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -q "^tests/test_pricing.py$" && G ls-files | grep -q "^shop/catalog.py$"'
+done
+run $TH 99; t "test-hygiene: an unknown case exits 2" '[ $RC = 2 ]'
+
+# ---- receiving-code-review
+RC_=engineering/receiving-code-review
+run $RC_ 1; t "rcr case-1: nothing to stage (exit 3, got $RC: $OUT)" '[ $RC = 3 ]'
+for i in 2 3; do
+  run $RC_ $i
+  t "rcr case-$i: the fixture of case 1 with the case's REVIEW.md, committed" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -q "^exports/v1.py$" && cmp -s $RD/repo/REVIEW.md $ROOT/evals/cases/$RC_/files/case-$i/REVIEW.md'
+done
+run $RC_ 4
+t "rcr case-4: no REVIEW.md, the change to billing/invoice.py is uncommitted" '[ $RC = 0 ] && ! G ls-files | grep -q REVIEW.md && [ ! -e $RD/repo/REVIEW.md ] && [ "$(dirty)" = " M billing/invoice.py" ] && grep -q "divmod(cents, 10)" $RD/repo/billing/invoice.py && G show HEAD:billing/invoice.py | grep -q "divmod(cents, 100)"'
+run $RC_ 99; t "rcr: an unknown case exits 2" '[ $RC = 2 ]'
+
+# ---- webapp-audit (the agent-browser skill goes to .eval-skill/ in both arms)
+WA=engineering/webapp-audit
+run $WA 1
+t "webapp-audit case-1: staged (exit 0, got $RC: $OUT), the fixture of case 1 as committed, clean tree" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -q "^site/products.js$"'
+t "webapp-audit case-1: agent-browser is copied from packs/ into .eval-skill/, not committed, and listed before the closing line" '[ -f $RD/repo/.eval-skill/agent-browser/SKILL.md ] && cmp -s $RD/repo/.eval-skill/agent-browser/SKILL.md $ROOT/packs/engineering/agent-browser/SKILL.md && ! G ls-files | grep -q eval-skill && grep -q "location: /workspace/.eval-skill/agent-browser/SKILL.md" $RD/out/prompt-prepared.txt && awk "/name: agent-browser/{a=NR} /Read it if it fits/{b=NR} END{exit !(a && b && a<b)}" $RD/out/prompt-prepared.txt'
+for i in 2 3 4 5; do
+  run $WA $i
+  t "webapp-audit case-$i: the fixture of case 1 committed, clean tree, agent-browser available" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -q "^site/contact.html$" && [ -f $RD/repo/.eval-skill/agent-browser/SKILL.md ]'
+done
+run $WA 1 without
+t "webapp-audit case-1, without skill: agent-browser is still listed (the arms differ only by webapp-audit)" '[ $RC = 0 ] && grep -q "name: agent-browser" $RD/out/prompt-prepared.txt && grep -q "Read it if it fits" $RD/out/prompt-prepared.txt'
+run $WA 99; t "webapp-audit: an unknown case exits 2" '[ $RC = 2 ]'
+
+# ---- agent-browser
+AB=engineering/agent-browser
+run $AB 1; t "agent-browser case-1: nothing to stage (exit 3, got $RC: $OUT)" '[ $RC = 3 ]'
+for i in 2 3 4; do
+  run $AB $i
+  t "agent-browser case-$i: the fixture of case 1 committed, clean tree" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -q "^site/index.html$" && G ls-files | grep -q "^site/faq.html$"'
+done
+run $AB 99; t "agent-browser: an unknown case exits 2" '[ $RC = 2 ]'
+
+# ---- stage_add_skill with a path that holds no skill refuses
+BAD="$T/bad-hook"; mkdir -p "$BAD/files"
+printf '. "%s/scripts/skill-evaluation/stage-lib.sh"\nstage_args "$@"\nstage_add_skill packs/engineering/no-such-skill\nstage_done\n' "$ROOT" > "$BAD/stage.sh"
+RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; git -C "$RD/repo" init -q; G commit -q --allow-empty -m init
+OUT="$(bash "$BAD/stage.sh" --run-dir "$RD" --case case-1 --branch with --cases-dir "$BAD" --repo-root "$ROOT" 2>&1)"; RC=$?
+t "stage_add_skill: a pack path without SKILL.md exits 2 and names the path" '[ $RC = 2 ] && echo "$OUT" | grep -q "no such skill: .*packs/engineering/no-such-skill"'
 
 echo "stage-hooks-review tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

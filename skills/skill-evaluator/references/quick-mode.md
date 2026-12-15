@@ -45,7 +45,7 @@ A failure the skill caused is not a setup failure: it goes in **With skill only*
 
 ## Reusing the without-skill result
 
-The without-skill arm does not contain the skill, so a change to the skill cannot change it. Reuse the previous report's without-skill result for a should-trigger case when `bash <this skill's folder>/scripts/isolate.sh unchanged <skill-path> <previous report's commit> case-<N>` prints `unchanged` (the case text and its fixture files are the same, and so are the initial state and fixtures of any case it names, as in "same as Case 6"; for a case whose initial state is the project itself, the project files outside the skill and its evals too).
+The without-skill arm does not contain the skill, so a change to the skill cannot change it. Reuse the previous report's without-skill result for a should-trigger case when `bash <this skill's folder>/scripts/isolate.sh unchanged <skill-path> <previous report's commit> case-<N>` prints `unchanged` (the case text and its fixture files are the same, and so are the initial state and fixtures of any case it names, as in "same as Case 6"; for a case whose initial state is the project itself, the project files outside the skill and its evals too; and the cases' `stage.sh` and every companion skill it copies into both arms, which `isolate.sh companions <skill-path>` lists).
 
 - **Printed `changed`:** run both arms of that case, as in a full evaluation.
 - **The previous without-skill arm was blocked, could not run, or has no result:** run it, in either scope.

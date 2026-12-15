@@ -293,6 +293,31 @@ printf 'asset v2\n' > "$NEST_SRC/nest/assets/tests/data.txt"
 assert_ok "sync picks up a change under assets/tests/" bash "$ADAPTER_SH" sync --root "$P18" --yes
 assert_eq "sync updated assets/tests/ file" "asset v2" "$(cat "$P18/.claude/skills/nest/assets/tests/data.txt")"
 
+# 19. check --measure also reports, read-only and without changing the exit code: the same skill in the personal scope of the
+#     same agent, and estimated metadata tokens per agent against a published budget (prompt-base-lessons D22, D29)
+SRC19="$TMP_ROOT/src19"; make_skill "$SRC19" "alpha"; make_skill "$SRC19" "omega"
+P19="$TMP_ROOT/p19"; HOME19="$TMP_ROOT/home19"
+mkdir -p "$P19" "$HOME19/.claude/skills/alpha"
+printf '# Project rules\n' > "$P19/AGENTS.md"
+assert_ok "install two skills for claude-code" bash "$ADAPTER_SH" install --agent claude-code --source "$SRC19" --root "$P19" --skill alpha --skill omega --yes
+plain19="$(HOME="$HOME19" bash "$ADAPTER_SH" check --root "$P19" 2>&1)"
+assert_eq "plain check still prints only OK lines" "0" "$(echo "$plain19" | grep -vc "^OK ")"
+rc19=0; out19="$(HOME="$HOME19" bash "$ADAPTER_SH" check --root "$P19" --measure 2>&1)" || rc19=$?
+assert_eq "check exit code unchanged by warnings" "0" "$rc19"
+assert_eq "duplicate in the personal scope is reported" "1" "$(echo "$out19" | grep -c "^WARN claude-code: skill alpha is installed in the project")"
+assert_eq "no duplicate reported for omega" "0" "$(echo "$out19" | grep -c "skill omega is installed")"
+assert_eq "tokens: (23 + 23 + 2) // 4 = 12 for two skills, no published budget" "1" "$(echo "$out19" | grep -c "^INFO claude-code: ~12 metadata tokens estimated from 2 skills .*no published budget$")"
+P20="$TMP_ROOT/p20"; HOME20="$TMP_ROOT/home20"; mkdir -p "$P20" "$HOME20"
+assert_ok "install for antigravity" bash "$ADAPTER_SH" install --agent antigravity --source "$SRC19" --root "$P20" --skill alpha --yes
+out20="$(HOME="$HOME20" bash "$ADAPTER_SH" check --root "$P20" --measure 2>&1)"
+assert_eq "antigravity: percentage of the published 20000-token budget with its source" "1" "$(echo "$out20" | grep -c "% of the 20000-token budget published at https://antigravity.google/docs/skills")"
+assert_eq "antigravity: no warning under the budget" "0" "$(echo "$out20" | grep -c "^WARN")"
+assert_ok "personal install" bash "$ADAPTER_SH" install --agent claude-code --scope personal --source "$SRC19" --root "$HOME19" --skill omega --yes
+out21="$(HOME="$HOME19" bash "$ADAPTER_SH" check --root "$HOME19" --measure 2>&1)"
+assert_eq "personal scope checked on its own: no duplicate warning" "0" "$(echo "$out21" | grep -c "^WARN")"
+over="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import manifest; print("\n".join(manifest.metadata_lines("x", 1, 100, 0, {"METADATA_BUDGET_TOKENS": "10", "METADATA_BUDGET_SOURCE": "s"})))' "$(dirname "$ADAPTER_SH")/lib")"
+assert_eq "over the budget: a warning line" "1" "$(echo "$over" | grep -c "^WARN x: estimated metadata exceeds the published budget (25 > 10)")"
+
 echo "PASSED: $pass, FAILED: $fail"
 [ "$fail" -eq 0 ]
 

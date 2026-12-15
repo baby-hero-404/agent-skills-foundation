@@ -16,6 +16,9 @@ bash adapters/adapter.sh install --agent claude-code --root /path/to/repo --skil
 # Kiểm tra trạng thái manifest và liên kết
 bash adapters/adapter.sh check --root /path/to/repo
 
+# Thêm hai phép đo chỉ đọc: skill trùng tên ở scope personal của cùng agent, và số token metadata ước tính
+bash adapters/adapter.sh check --root /path/to/repo --measure
+
 # Gỡ adapter (giữ nguyên file của người dùng và file đã bị sửa)
 bash adapters/adapter.sh uninstall --agent claude-code --root /path/to/repo --yes
 ```

@@ -189,4 +189,21 @@ printf '# dirty\n' >> "$HR/scripts/skill-evaluation/lib.sh"
 dirty_hdr="$(cd "$HR" && bash scripts/skill-evaluation/report-header.sh --skill-path skills/demo --now 2>/dev/null)"
 dirty_sha="$(sed -n 's/.*sha256 \([0-9a-f]*\).*/\1/p' <<<"$dirty_hdr")"
 t "report-header flags dirty harness and updates sha256" 'grep -q "uncommitted changes: yes, sha256 [0-9a-f]\{64\}" <<<"$dirty_hdr" && [ -n "$clean_sha" ] && [ "$clean_sha" != "$dirty_sha" ]'
+# --- session-start.sh: companion skills that the cases' stage.sh copies are frozen with the skill, each with a fingerprint
+R2="$T/repo2"; mkdir -p "$R2/skills/main" "$R2/skills/helper/evals" "$R2/evals/cases/meta/main"; cd "$R2" && git init -q
+printf -- '---\nname: main\ndescription: d\nmetadata:\n  version: "0.1.0"\n---\n' > skills/main/SKILL.md
+printf -- '---\nname: helper\ndescription: h\n---\n' > skills/helper/SKILL.md; echo e > skills/helper/evals/x.md
+printf '# Test Cases: main\n\n## Case 1: a\n\n- **Type:** should trigger\n- **Initial state:** empty.\n' > evals/cases/meta/main/cases.md
+printf 'stage_add_skill helper\n' > evals/cases/meta/main/stage.sh
+echo '.evals/' > .gitignore; git add -A && git -c user.name=t -c user.email=t@t commit -qm init
+out="$(bash "$D/session-start.sh" --skill-path skills/main --session-file "$R2/.evals/c.env" 2>&1)"; code=$?
+csnap="$(sed -n 's/^companions_snapshot=//p' "$R2/.evals/c.env")"
+t "session-start: a companion skill is frozen without evals, and its fingerprint recorded" '[ $code -eq 0 ] && [ -f "$csnap/skills/helper/SKILL.md" ] && [ ! -e "$csnap/skills/helper/evals" ] && grep -qE "^companions=skills/helper@[0-9a-f]{64}$" "$R2/.evals/c.env" && grep -q "^companion skills: skills/helper@" <<<"$out"'
+bash "$D/finish-run.sh" session --session-file "$R2/.evals/c.env" >/dev/null 2>&1
+printf 'stage_add_skill "$NAME"\n' > evals/cases/meta/main/stage.sh
+t "session-start: a companion that cannot be resolved stops the session" 'o="$(bash "$D/session-start.sh" --skill-path skills/main --session-file "$R2/.evals/u.env" 2>&1)"; [ $? -eq 2 ] && grep -q "cannot be resolved" <<<"$o"'
+printf 'stage_add_skill missing\n' > evals/cases/meta/main/stage.sh
+t "session-start: a companion that is missing stops the session" 'o="$(bash "$D/session-start.sh" --skill-path skills/main --session-file "$R2/.evals/m.env" 2>&1)"; [ $? -eq 2 ] && grep -q "missing: skills/missing" <<<"$o"'
+cd "$R" || exit 1
+
 echo "session scripts tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

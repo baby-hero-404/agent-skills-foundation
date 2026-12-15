@@ -5,7 +5,7 @@ Một profile khởi đầu: hai pack và các skill Base nên dùng cùng nhau.
 | | |
 | --- | --- |
 | Phục vụ | [VISION](../../docs/VISION.md) mục 3 (`examples/`), mục 4 (Adopt → Adapt → Build) và mục 5 (Success Criteria 1). [Shared capability packs](../../docs/openspecs/shared-capability-packs/proposal.md). |
-| Trạng thái | **Chờ duyệt** (cùng Phase A). Cả 17 skill của hai pack có báo cáo PASS (mức `full`, độ tin cậy limited) cho phiên bản hiện tại; xem phần đánh giá ở README của [pack general](../../packs/general/README.md) và [pack engineering](../../packs/engineering/README.md), và [bảng tổng hợp 37 skill](../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md). `verification-before-completion` (Adopt) có Δ = 0, người duy trì giữ (2026-12-13). Ca xuyên suốt của pack general chưa ổn định (2/3 phiên), còn mở ở M1.1. |
+| Trạng thái | **Chờ duyệt** (cùng Phase A). `test-hygiene`, `receiving-code-review`, `agent-browser` và `webapp-audit` (thêm vào pack engineering ngày 2026-12-15) chưa có báo cáo. Cả 17 skill có từ trước của hai pack có báo cáo PASS (mức `full`, độ tin cậy limited) cho phiên bản hiện tại; xem phần đánh giá ở README của [pack general](../../packs/general/README.md) và [pack engineering](../../packs/engineering/README.md), và [bảng tổng hợp 37 skill](../../evals/reports/comparisons/2026-12-13-m1-1-37-skills.md). `verification-before-completion` (Adopt) có Δ = 0, người duy trì giữ (2026-12-13). Ca xuyên suốt của pack general chưa ổn định (2/3 phiên), còn mở ở M1.1. |
 | Nội dung | Danh sách để chọn từ đó. Không phải thiết lập của riêng ai |
 
 ## Chọn pack theo người dùng
@@ -63,3 +63,7 @@ Trên Codex CLI, gọi skill bằng tên kèm `$`, ví dụ `$handoff`. Codex ch
 | Tìm nguyên nhân một lỗi chưa rõ | `systematic-debugging` | `test-driven-development` |
 | Báo "xong" | `verification-before-completion` | |
 | Rà diff trước khi gộp | `code-review` | `spec-review` |
+| Biết test đang có có bắt được lỗi thật không, test nào vô dụng | `test-hygiene` | `test-driven-development` khi cần viết test mới; `code-review` khi rà diff |
+| Xử lý góp ý review nhận được, trước khi sửa theo | `receiving-code-review` | `code-review` khi tự rà diff |
+| Kiểm app web đang chạy trước khi phát hành: route, độ rộng, console, bàn phím | `webapp-audit` | `ux-ui-pro-max` khi chỉ rà code giao diện |
+| Mở và thao tác một trang web đang chạy bằng agent-browser | `agent-browser` | `webapp-audit` khi cần kiểm toàn bộ app |

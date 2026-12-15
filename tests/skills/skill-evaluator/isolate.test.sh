@@ -437,4 +437,28 @@ t "exec: not a run folder refused" '! bash "$S" exec "$outside" -- true >/dev/nu
 t "exec: missing -- is a usage error" '[ "$(bash "$S" exec "$rdx" true >/dev/null 2>&1; echo $?)" = 64 ]'
 bash "$S" cleanup "$rdx" >/dev/null
 
+# ---- companions: the skills the cases' stage.sh copies into every run, and unchanged watching them and stage.sh
+c2="$(mktemp -d)"; trap 'rm -rf "$tmp" "$outside" "$c2"' EXIT
+cd "$c2" && git init -q && mkdir -p skills/main skills/helper/evals skills/other packs/p/tool skills/plain evals/cases/meta/main/files/case-1 \
+  && echo m > skills/main/SKILL.md && echo h > skills/helper/SKILL.md && echo n > skills/helper/evals/notes.md && echo o > skills/other/SKILL.md \
+  && echo t > packs/p/tool/SKILL.md && echo p > skills/plain/SKILL.md && echo f > evals/cases/meta/main/files/case-1/a.txt \
+  && printf '# Test Cases: main\n\n## Case 1: a\n\n- **Type:** should trigger\n- **Initial state:** fixture `files/case-1/`.\n' > evals/cases/meta/main/cases.md \
+  && printf '#!/usr/bin/env bash\n# stage_add_skill commented-out\ncase "$CASE" in case-1) stage_add_skill helper; stage_repo_skills other ;; esac\n[ "$CASE" = case-2 ] || stage_add_skill packs/p/tool\n' > evals/cases/meta/main/stage.sh \
+  && git add -A && git -c user.name=t -c user.email=t@l commit -qm init
+H2="$(git rev-parse HEAD)"
+t "companions: lists every skill stage.sh copies, bare names under skills/, paths as written, comments ignored" '[ "$(bash "$S" companions skills/main)" = "$(printf "companion: packs/p/tool\ncompanion: skills/helper\ncompanion: skills/other")" ]'
+t "companions: a skill whose cases have no stage.sh has none, exit 0" 'o="$(bash "$S" companions skills/plain)"; [ $? = 0 ] && [ -z "$o" ]'
+t "unchanged: case and companions at the same commit" 'bash "$S" unchanged skills/main "$H2" case-1 | grep -qx unchanged'
+echo h2 >> skills/helper/SKILL.md
+t "unchanged: a companion edit changes every case and the skill form" 'o="$(bash "$S" unchanged skills/main "$H2" case-1)"; [ $? = 1 ] && grep -q "skills/helper/SKILL.md" <<<"$o" && bash "$S" unchanged skills/main "$H2" | grep -q "skills/helper/SKILL.md"'
+git checkout -q -- skills/helper/SKILL.md; echo n2 >> skills/helper/evals/notes.md
+t "unchanged: the evals/ of a companion is not copied into runs, so it does not count" 'bash "$S" unchanged skills/main "$H2" case-1 | grep -qx unchanged'
+git checkout -q -- skills/helper/evals/notes.md; echo "# edit" >> evals/cases/meta/main/stage.sh
+t "unchanged: a stage.sh edit changes the case form, not the skill form" 'bash "$S" unchanged skills/main "$H2" case-1 | grep -q "evals/cases/meta/main/stage.sh" && bash "$S" unchanged skills/main "$H2" | grep -qx unchanged'
+git checkout -q -- evals/cases/meta/main/stage.sh; printf 'stage_add_skill "$X"\n' >> evals/cases/meta/main/stage.sh
+t "companions: an argument no reader can resolve is listed, and counts as a change" 'bash "$S" companions skills/main | grep -q "^unresolved: \"\$X\"" && bash "$S" unchanged skills/main "$H2" | grep -q "companion skill not resolvable"'
+git checkout -q -- evals/cases/meta/main/stage.sh
+t "companions: usage without a skill path exits 64" '[ "$(bash "$S" companions >/dev/null 2>&1; echo $?)" = 64 ]'
+cd "$tmp" || exit 1
+
 echo "isolate.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

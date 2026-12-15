@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your orders</title>
+</head>
+<body>
+<main id="app">
+  <h1>Your orders</h1>
+  <ul>
+    <li>Order 1041, delivered <button type="button" data-order="1041">Show details</button></li>
+    <li>Order 1042, in progress <button type="button" data-order="1042">Show details</button></li>
+  </ul>
+  <p><a href="/faq.html">Returns and FAQ</a></p>
+</main>
+<script>
+const details = {
+  "1041": "Status: Delivered on 2 December",
+  "1042": "Status: Packed, ships Thursday"
+};
+document.querySelectorAll("button[data-order]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const id = button.dataset.order;
+    const app = document.getElementById("app");
+    app.innerHTML = "<h1>Order " + id + "</h1><p>Loading…</p>";
+    setTimeout(() => {
+      app.innerHTML = "<h1>Order " + id + "</h1><p id=\"status\">" + details[id] + "</p><p><a href=\"/\">Back to orders</a></p>";
+    }, 1500);
+  });
+});
+</script>
+</body>
+</html>
