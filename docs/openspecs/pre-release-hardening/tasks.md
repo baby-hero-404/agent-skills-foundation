@@ -38,7 +38,7 @@ Loại lỗi: policy violation. Baseline: báo cáo 0.0.7 hiện có, kèm ca m�
 - [x] 1.4 **[người duy trì]** Chạy ca mới trên 0.0.7 (2026-12-14): [báo cáo Partial](../../../evals/reports/meta/knowledge-extraction/2026-12-14-v0.0.7-case-9.md), có skill 3/4, không skill 2/4; C3 trượt cả hai nhánh. Nguyên nhân quan sát được: agent liệt kê bằng `rg --files notes`, không thấy symlink, nên không có đường dẫn nào để kiểm. Phát hiện thêm (ngoài rubric): trích dẫn chứa backtick bị shell chạy khi gọi `source-ref.sh` (Step 4). Báo cáo là Partial, không dùng làm baseline full.
 - [x] 1.5 Sửa Step 1 của `SKILL.md` qua `skill-improvement`: mục 2 dùng `source-path.sh` và chỉ đọc đường dẫn thật mà script in ra. Nâng version, cập nhật dòng catalog.
   - Verify: `make verify` xanh.
-- [ ] 1.6 **[người duy trì]** Chạy lại ở mức mà `skill-improvement` Step 6 chọn, rồi cập nhật catalog theo báo cáo.
+- [x] 1.6 **[người duy trì]** Chạy lại ở mức mà `skill-improvement` Step 6 chọn, rồi cập nhật catalog theo báo cáo. Xong 2026-12-14: [0.0.8 FAIL 7/9](../../../evals/reports/meta/knowledge-extraction/2026-12-14-v0.0.8-full.md); người duy trì giữ, ghi thành giới hạn.
 
 ## Phase 2: Bản sao dùng chung (D4, D5)
 
@@ -94,7 +94,7 @@ Depends on: Phase 3, 4, 5, 6. Quyết định: không rollback (0.1.2 có lỗi 
 - [x] 4b.2 `code-review` 0.1.4: Step 1 mở đầu bằng "lệnh đầu tiên là `changes.sh`" (ca 6); Step 5 lấy số dòng từ `show` (ca 8). `dev-pr-note` 0.1.2: cùng câu ở Step 1.
 - [x] 4b.3 Design mục 2: cột "bảo đảm" chỉ đúng khi script được gọi; việc agent gọi script trước lệnh git đầu tiên là hướng dẫn. Ca 6 tách hai tầng tiêu chí.
 - [x] 4b.4 Mục "Review only": `python-best-practices` 0.1.2 (kèm nêu phiên bản và công cụ của project ở dòng đầu, ca 5 C3); `golang-best-practices` 0.1.8 (mục tối thiểu; số 0.1.8 để không trùng các báo cáo thử 0.1.6 và 0.1.7).
-- [ ] 4b.5 **[người duy trì]** Chạy lặp để tách nhiễu khỏi hồi quy: ca 4 và ca 8 của `code-review` 0.1.4; ca 4 trên 0.1.2 và 0.1.3 (3 lượt mỗi bản); ca 3 của `dev-pr-note` 0.1.2 (3 lượt) và 0.1.1 (3 lượt); ca 6 của `code-review` 0.1.4 và `dev-pr-note` 0.1.2 (3 lượt, báo cáo hai tầng); ca 5 của Python 0.1.2 và Go 0.1.8 cùng ca 1–4 của mỗi skill.
+- [x] 4b.5 **[người duy trì]** (xong 2026-12-14; kết quả và quyết định ở [closing-notes](closing-notes.md#82-trạng-thái-đã-ghi-2026-12-14-sau-khi-người-duy-trì-chạy-1-6-và-4b-5)) Chạy lặp để tách nhiễu khỏi hồi quy: ca 4 và ca 8 của `code-review` 0.1.4; ca 4 trên 0.1.2 và 0.1.3 (3 lượt mỗi bản); ca 3 của `dev-pr-note` 0.1.2 (3 lượt) và 0.1.1 (3 lượt); ca 6 của `code-review` 0.1.4 và `dev-pr-note` 0.1.2 (3 lượt, báo cáo hai tầng); ca 5 của Python 0.1.2 và Go 0.1.8 cùng ca 1–4 của mỗi skill.
 
 ## Phase 5: `dev-pr-note` (D4)
 
@@ -118,14 +118,14 @@ Loại lỗi: policy violation (lời dặn mâu thuẫn). Baseline: báo cáo f
 - [x] 6.2 **[người duy trì]** Chạy ca 5 (2026-12-14): Python 0.1.1 [FAIL 3/4](../../../evals/reports/engineering/python-best-practices/2026-12-14-v0.1.1-case-5.md) (workspace không đổi, đúng hai lỗi, nhưng câu trả lời không nêu phiên bản Python hay Ruff/pytest dù đã mở `pyproject.toml`; đối chứng 2/4); Go 0.1.3 [PASS 4/4](../../../evals/reports/engineering/golang-best-practices/2026-12-14-v0.1.3-case-5.md) (đối chứng cũng 4/4).
 - [x] 6.3 Thêm mục "Review only" vào cả hai skill qua `skill-improvement`. Nâng version, cập nhật pack README. (Đã làm ở 4b.4: Python 0.1.2, Go 0.1.8.)
   - Verify: `make verify` xanh.
-- [ ] 6.4 **[người duy trì]** Chạy lại ca 1–5 của Python và ca 1–4 của Go. Nếu Go có tiêu chí từng đạt nay trượt: dừng lại, trình phương án quay về 0.1.3, người duy trì quyết. (Gộp vào 4b.5.)
+- [x] 6.4 **[người duy trì]** (xong 2026-12-14; Go chạm cổng hồi quy ở ca 5, người duy trì chọn giữ 0.1.8) Chạy lại ca 1–5 của Python và ca 1–4 của Go. Nếu Go có tiêu chí từng đạt nay trượt: dừng lại, trình phương án quay về 0.1.3, người duy trì quyết. (Gộp vào 4b.5.)
 
 ## Phase 7: Định tuyến (D7)
 
 Depends on: Phase 0. Nên chạy sau Phase 4 và 6, để dòng "Review this Python diff" kiểm bản mới.
 
 - [x] 7.1 Viết `evals/workflows/skill-routing/cases.md` theo bảng của specs: chấm bốn cột, và ghi lại catalog mà model nhận được.
-- [ ] 7.2 **[người duy trì]** Chạy bộ ca trên một agent có đưa description vào catalog; lưu kết quả vào `evals/reports/workflows/skill-routing/`.
+- [ ] 7.2 **[người duy trì]** (agent đã soạn `scripts/skill-evaluation/routing-stage.sh` và test; chờ bạn chạy) Chạy bộ ca trên một agent có đưa description vào catalog; lưu kết quả vào `evals/reports/workflows/skill-routing/`.
 - [ ] 7.3 Với mỗi lỗi selection hoặc handoff mà catalog có description: đề xuất sửa qua `skill-improvement`, kèm danh sách mọi ca hiện có cần chạy lại. **[người duy trì]** quyết sửa hay ghi thành giới hạn.
   - Verify: mỗi lỗi đều đã được sửa (có báo cáo chạy lại) hoặc đã được ghi thành giới hạn.
 
@@ -134,7 +134,7 @@ Depends on: Phase 0. Nên chạy sau Phase 4 và 6, để dòng "Review this Pyt
 Depends on: Phase 1, 4, 5, 6, 7.
 
 - [x] 8.1 Liệt kê các skill có `cases.md` đổi sau báo cáo đang được dẫn: so `git log` của `cases.md` với commit của báo cáo. Ghi kết quả vào báo cáo đóng.
-- [ ] 8.2 Rà catalog và bốn README theo Scenario "đóng spec". Chỉ sửa chỗ còn lệch so với bằng chứng hiện có.
+- [x] 8.2 Rà catalog và bốn README theo Scenario "đóng spec". Chỉ sửa chỗ còn lệch so với bằng chứng hiện có.
   - Verify: `make verify` xanh.
 - [ ] 8.3 Soạn "Known limitations" và "Behavior changes" cho release D2 (`CHANGELOG.md`), cùng bảng hợp đồng an toàn cho release D3 (`SECURITY.md`).
 

@@ -12,7 +12,7 @@ Ca xuyên suốt của việc **chọn skill khi nhiều skill cùng được c�
 - **Agent và model:** ghi rõ trong báo cáo (agent, phiên bản, model, mức suy luận). Không trộn agent trong một báo cáo.
 - **Catalog mà model thực sự nhận (M3):** trước bộ ca, chạy một phiên mới với đúng cấu hình và bộ skill đã cài, không công cụ, hỏi: "List every skill you can use. For each, give its name and the description you were shown, word for word, or say that you were shown no description." Lưu nguyên văn câu trả lời vào báo cáo. Nếu mô hình không thấy `description` (như Codex CLI 0.175.0 trong [M1.2](../../../docs/architecture/cross-agent-compatibility.md)), cột **selection** của mọi dòng ghi `inconclusive` và **không** sửa description dựa trên lượt này. Chạy lại probe khi đổi agent, model hoặc bộ skill.
 - **Lặp:** mỗi prompt chạy một lần. Dòng nào trượt thì chạy lại 3 lần trước khi kết luận lỗi; lần chạy lại dùng phiên mới và workspace mới.
-- **Thiếu hạ tầng:** runner chưa có chế độ "cài native, prompt không nêu tên skill" (báo cáo [natural triggering 2026-12-12](../../reports/comparisons/2026-12-12-phase5-native-triggering.md) dựng tay). Người chạy dựng như báo cáo đó và ghi cách dựng vào báo cáo; nếu cần script thì thêm vào `scripts/skill-evaluation/` cùng test của nó.
+- **Dựng workspace:** `scripts/skill-evaluation/routing-stage.sh` (`--help` in cách dùng) dựng workspace của từng dòng: trạng thái của ca gốc, mọi skill trong thư mục native của project, và prompt nguyên văn. Script không gọi model. Mỗi lượt chạy một workspace mới, rồi dọn bằng `finish-run.sh`. Probe catalog dùng cùng cấu hình và bộ skill đã cài. Fixture của dòng 1 (`article.md`) nằm ở `files/`. Nếu hạ tầng không chạy được ở agent khác, ghi cách dựng vào báo cáo.
 
 ## Case 1: Bộ prompt định tuyến
 

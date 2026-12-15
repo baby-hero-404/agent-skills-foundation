@@ -13,15 +13,28 @@ Cách rà: với mỗi thư mục ca trong `evals/cases/`, so thời điểm tha
 | `verification-before-completion`: `cases.md` đổi sau báo cáo full | Ca thêm sau đó có báo cáo bổ sung ([full-check-trap](../../../evals/reports/engineering/verification-before-completion/2026-12-12-phase5-full-check-trap.md)). Không cần làm gì thêm |
 | `code-review`: `cases.md` đổi sau báo cáo 0.1.3 | Chỉ là ghi chú hai tầng ở ca 6 (không đổi tiêu chí). Không cần làm gì thêm |
 | `research-source-note`, `example-status-note`: chưa có báo cáo | Đã ghi ở README của profile và extension |
-| Skill đổi version trong vòng này: `knowledge-extraction` 0.0.8, `code-review` 0.1.4, `dev-pr-note` 0.1.2, `python-best-practices` 0.1.2, `golang-best-practices` 0.1.8 | Báo cáo hiện có gắn bản cũ; đã ghi "chờ chạy lại" ở catalog hoặc README. **[chờ]** cập nhật sau khi chạy lại |
+| Skill đổi version trong vòng này: `knowledge-extraction` 0.0.8, `code-review` 0.1.4, `dev-pr-note` 0.1.2, `python-best-practices` 0.1.2, `golang-best-practices` 0.1.8 | Đã chạy lại (1.6, 4b.5); kết quả ở mục 8.2 |
 
-## 8.2 Trạng thái đã ghi
+## 8.2 Trạng thái đã ghi (2026-12-14, sau khi người duy trì chạy 1.6 và 4b.5)
 
-- `packs/engineering/README.md`: câu "Cả 9 skill có báo cáo PASS … đúng phiên bản hiện tại" đã đổi thành 6 trong 9, và nêu ba skill chờ chạy lại. **[chờ]** viết lại khi có kết quả.
-- `examples/developer-profile/README.md`: ghi `dev-pr-note` chưa có báo cáo PASS (hai báo cáo FAIL) và 0.1.2 chưa chạy. **[chờ]**
+Người duy trì quyết (2026-12-14): giữ cả ba phiên bản, không quay về 0.1.3 ở Go, ghi phần trượt thành giới hạn đã biết.
+
+| Skill, phiên bản | Kết quả | Ghi ở |
+| --- | --- | --- |
+| `knowledge-extraction` 0.0.8 | FAIL 7/9 (đối chứng 1/9): ca 3 và 9 trượt | [catalog](../../catalog.md) |
+| `code-review` 0.1.4 | ca 8 3/3, ca 4 1/3, ca 6 0/3 (đối chứng 0/3 ở cả ba): FAIL | README pack engineering |
+| `dev-pr-note` 0.1.2 | ca 3 PASS 3/3 (partial, không phải baseline); ca 6 chưa có kết quả chính thức | README developer-profile |
+| `python-best-practices` 0.1.2 | FAIL: ca 5 3/4 (số dòng của `except`) | README pack engineering |
+| `golang-best-practices` 0.1.8 | FAIL: ca 4 2/4, ca 5 3/4 (dòng 8 thay vì 9); cổng hồi quy chạm, người duy trì chọn giữ | README pack engineering |
+
+So sánh lặp: `code-review` ca 4 có skill là 1/3 ở 0.1.2, 0/3 ở 0.1.3, 1/3 ở 0.1.4, nên không có hồi quy so với 0.1.2. `dev-pr-note` ca 3 là 3/3 ở cả 0.1.1 và 0.1.2, nên lần trượt tiếng Bồ Đào Nha là nhiễu.
+
+- `packs/engineering/README.md`: headline vẫn "6 trong 9 skill có báo cáo PASS"; ba skill còn lại ghi FAIL ở phiên bản hiện tại kèm liên kết báo cáo và quyết định giữ.
+- `examples/developer-profile/README.md`: `dev-pr-note` chưa có báo cáo full PASS; 0.1.2 có một báo cáo partial (ca 3).
 - `examples/research-profile/README.md` và `extensions/example/README.md`: ghi chưa có báo cáo riêng. Đúng tại thời điểm này.
-- `docs/catalog.md`: dòng `knowledge-extraction` ghi 0.0.8 chờ chạy lại. **[chờ]**
+- `docs/catalog.md`: dòng `knowledge-extraction` ghi FAIL ở 0.0.8; bản 0.0.7 PASS giữ làm tham chiếu.
 - Giới hạn Go (concurrency, 2/4), TDD (existing-red, 1/4) và `writing-for-readers` (onboarding lặp lại, 2/3) đã nằm ở README của pack từ trước. Không đổi.
+- **[chờ]** 7.2 (routing) và 7.3: chưa chạy. Chưa ghi gì về routing.
 
 ## 8.3 Đầu vào cho `CHANGELOG.md` (D2)
 
