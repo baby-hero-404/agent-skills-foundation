@@ -65,7 +65,7 @@ run_dir="$(printf '%s\n' "$setup" | sed -n 's/^run dir: //p')"
 [ -d "$run_dir/repo" ] || die "the run folder has no repo/: $setup"
 if [ "$mode" != fixture ] && [ "$branch" = with ]; then
   name="$(basename "$skill_snapshot")"
-  mkdir -p "$run_dir/skill" && cp -R "$skill_snapshot" "$run_dir/skill/$name" && rm -rf "${run_dir:?}/skill/$name/evals" "${run_dir:?}/skill/$name/tests" \
+  mkdir -p "$run_dir/skill" && copy_skill_tree "$skill_snapshot" "$run_dir/skill/$name" strip \
     || die "could not copy the skill into the run folder"
 fi
 

@@ -46,6 +46,20 @@ require_run_dir() { [ -f "$1/.isolate-run-dir" ] && [ -d "$1/repo" ] || die "not
 # Make mktemp (and so isolate.sh run) create run folders under the evaluation temp folder.
 use_runs_tmpdir() { mkdir -p "$EVAL_RUNS_DIR" && TMPDIR="$(cd "$EVAL_RUNS_DIR" && pwd)" && export TMPDIR; }
 
+# Copy a skill folder to <dest> (which must not exist) without following links; with "strip", drop evals/ and tests/ from
+# the copy. Refuses a source that is a symbolic link: `cp -R` keeps it as a link, and removing evals/ from such a "copy"
+# removes the original's. Removes only inside <dest>, after checking that the copy is a real folder.
+copy_skill_tree() { # <src> <dest> [strip]
+  local src="${1%/}" dest="${2%/}" d
+  [ ! -L "$src" ] || { echo "refused: the skill folder is a symbolic link: $src" >&2; return 1; }
+  [ -d "$src" ] || { echo "no such skill folder: $src" >&2; return 1; }
+  [ ! -e "$dest" ] && [ ! -L "$dest" ] || { echo "refused: the copy target exists: $dest" >&2; return 1; }
+  cp -RP -- "$src" "$dest" || return 1
+  [ -d "$dest" ] && [ ! -L "$dest" ] || { echo "refused: the copy is not a real folder: $dest" >&2; return 1; }
+  [ "${3:-}" = strip ] || return 0
+  for d in evals tests; do rm -rf -- "${dest:?}/$d"; done
+}
+
 # sha256 over a skill folder's files (paths and contents), without evals/ and tests/: what a run receives of a companion skill.
 tree_sha256() { (cd "$1" && find . -type f ! -path './evals/*' ! -path './tests/*' -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum | cut -d' ' -f1; }
 

@@ -62,7 +62,7 @@ cases_dir="$(printf '%s\n' "$paths_out" | sed -n 's/^cases dir: //p')"
 # The skill as it is now, with its cases and fixtures, so every run of the batch starts from the same input.
 name="$(basename "$skill_path")"
 snapshot_root="$(mktemp -d)" || die "could not create the skill snapshot folder"
-cp -R "$skill_path" "$snapshot_root/$name" || die "could not copy the skill"
+copy_skill_tree "$skill_path" "$snapshot_root/$name" || die "could not copy the skill"
 if [ "$cases_dir" != "$skill_path/evals" ]; then
   rm -rf "${snapshot_root:?}/$name/evals"
   if [ -d "$cases_dir" ]; then
@@ -78,8 +78,7 @@ while IFS= read -r line; do
     "companion: "*)
       c="${line#companion: }"
       [ -f "$c/SKILL.md" ] || die "a companion skill named by the cases' stage.sh is missing: $c"
-      mkdir -p "$companions_root/$(dirname "$c")" && cp -R "$c" "$companions_root/$c" || die "could not copy the companion skill $c"
-      rm -rf "${companions_root:?}/$c/evals" "${companions_root:?}/$c/tests"
+      mkdir -p "$companions_root/$(dirname "$c")" && copy_skill_tree "$c" "$companions_root/$c" strip || die "could not copy the companion skill $c"
       companions="${companions:+$companions,}$c@$(tree_sha256 "$companions_root/$c")" ;;
     "unresolved: "*) die "the cases' stage.sh names a companion skill that cannot be resolved: ${line#unresolved: }" ;;
   esac

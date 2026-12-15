@@ -68,9 +68,15 @@ stage_companion_src() {
   local rel="$1" sf snap="" src from=repository
   sf="$(kv_get session_file "$RD/out/case-meta.env")"
   [ -z "$sf" ] || [ -f "$sf" ] || sf="$REPO_ROOT/$sf"
-  [ -n "$sf" ] && [ -f "$sf" ] && snap="$(kv_get companions_snapshot "$sf")"
+  [ -z "$sf" ] || [ -f "$sf" ] || stage_die "the run's session file is gone: $sf"
+  [ -n "$sf" ] && snap="$(kv_get companions_snapshot "$sf")"
   src="$REPO_ROOT/$rel"
-  if [ -n "$snap" ] && [ -f "$snap/$rel/SKILL.md" ]; then src="$snap/$rel"; from=snapshot; fi
+  if [ -n "$sf" ]; then
+    # A batch run: only the frozen copy keeps both arms on the same input. A session from before companions were frozen,
+    # or one whose snapshot lacks this skill, cannot give it: refuse rather than take the repository as it is now.
+    [ -n "$snap" ] && [ -f "$snap/$rel/SKILL.md" ] || stage_die "the session has no frozen copy of $rel: start a new session (session-start.sh)"
+    src="$snap/$rel"; from=snapshot
+  fi
   [ -f "$src/SKILL.md" ] || stage_die "no such skill: $src"
   printf '%s\t%s\t%s\n' "$rel" "$(tree_sha256 "$src")" "$from" >> "$RD/out/companions.tsv"
   printf '%s\n' "$src"
@@ -81,8 +87,7 @@ stage_repo_skills() {
   local n src
   for n in "$@"; do
     src="$(stage_companion_src "skills/$n")" || exit 2
-    mkdir -p "$REPO/skills"; rm -rf "${REPO:?}/skills/$n"; cp -R "$src" "$REPO/skills/$n"
-    rm -rf "${REPO:?}/skills/$n/evals" "${REPO:?}/skills/$n/tests"
+    mkdir -p "$REPO/skills"; rm -rf "${REPO:?}/skills/$n"; copy_skill_tree "$src" "$REPO/skills/$n" strip || stage_die "could not copy $src"
   done
 }
 
@@ -116,8 +121,7 @@ stage_add_skill() {
   local name="${1##*/}" rel="skills/$1" src pf="$RD/out/prompt-prepared.txt"
   case "$1" in */*) rel="${1%/}" ;; esac
   src="$(stage_companion_src "$rel")" || exit 2
-  mkdir -p "$REPO/.eval-skill"; rm -rf "${REPO:?}/.eval-skill/$name"; cp -R "$src" "$REPO/.eval-skill/$name"
-  rm -rf "${REPO:?}/.eval-skill/$name/evals" "${REPO:?}/.eval-skill/$name/tests"
+  mkdir -p "$REPO/.eval-skill"; rm -rf "${REPO:?}/.eval-skill/$name"; copy_skill_tree "$src" "$REPO/.eval-skill/$name" strip || stage_die "could not copy $src"
   python3 -I - "$pf" "$name" "$src/SKILL.md" "$BRANCH" <<'PY'
 import re, sys
 pf, name, skill_md, branch = sys.argv[1:5]

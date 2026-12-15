@@ -43,6 +43,7 @@ if [ "$now" -eq 0 ]; then
   skill_id="$(get skill_id)"; version="$(get skill_version)"; head_commit="$(get head_commit)"; unc="$(get uncommitted_changes)"
   cases_commit="$(get cases_commit)"; cases_tree="$(get cases_tree)"; harness="$(get harness_commit)"
   harness_dirty="$(get harness_dirty)"; harness_sha256="$(get harness_sha256)"; reports_dir="$(get reports_dir)"
+  companions="$(get companions)"
 else
   echo "note: --now: this header reads the current state, not a locked session" >&2
   b="$("$ISOLATE" baseline "$skill_path")" || die "baseline failed: $b"
@@ -55,11 +56,20 @@ else
   harness="$(printf '%s\n' "$h_state" | sed -n 's/^harness_commit=//p' | head -n 1)"
   harness_dirty="$(printf '%s\n' "$h_state" | sed -n 's/^harness_dirty=//p' | head -n 1)"
   harness_sha256="$(printf '%s\n' "$h_state" | sed -n 's/^harness_sha256=//p' | head -n 1)"
+  companions=""
+  while IFS= read -r line; do
+    case "$line" in
+      "companion: "*) c="${line#companion: }"; companions="${companions:+$companions,}$c@$(tree_sha256 "$c")" ;;
+      "unresolved: "*) die "the cases' stage.sh names a companion skill that cannot be resolved: ${line#unresolved: }" ;;
+    esac
+  done < <("$ISOLATE" companions "$skill_path")
 fi
 [ -n "$cases_tree" ] || die "no cases tree recorded (is the skill inside this repository?)"
 [ -n "$reports_dir" ] || die "no reports dir recorded"
 echo "- **Skill:** $skill_id, version ${version:-unknown}, commit $head_commit, uncommitted changes: $unc"
 echo "- **Cases:** commit $cases_commit, tree $cases_tree"
 echo "- **Harness:** commit ${harness:-unknown}, uncommitted changes: ${harness_dirty:-unknown}, sha256 ${harness_sha256:-unknown}"
+# The companion skills both arms ran with (session-start.sh froze them): quick mode compares these, not the commit.
+[ -z "${companions:-}" ] || echo "- **Companion skills:** $(printf '%s' "$companions" | sed 's/@/ sha256 /g; s/,/, /g')"
 echo "- **Date:** $day"
 echo "report path: $reports_dir/$day${label:+-$label}.md"

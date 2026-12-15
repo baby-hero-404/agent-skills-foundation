@@ -134,6 +134,10 @@ companion_list() {
   return 0
 }
 
+# sha256 over a skill folder's files (paths and contents), without evals/ and tests/. The same digest as tree_sha256 in
+# scripts/skill-evaluation/lib.sh, which session-start.sh records and report-header.sh prints (a test keeps them equal).
+tree_digest() { (cd "$1" && find . -type f ! -path './evals/*' ! -path './tests/*' -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum | cut -d' ' -f1; }
+
 cmd_companions() {
   local skill="${1%/}"
   [ -d "$skill" ] || { echo "no such skill folder: $skill"; return 1; }
@@ -193,7 +197,7 @@ cmd_unchanged() {
         [ -n "$k" ] || continue
         case " ${seen_cases[*]} " in *" $k "*) continue ;; esac
         seen_cases+=("$k"); queue+=("$k")
-      done < <(printf '%s\n%s\n' "$old_is" "$new_is" | grep -oE 'Case [0-9]+' | sed 's/^Case //' | LC_ALL=C sort -u)
+      done < <(printf '%s\n%s\n' "$old_is" "$new_is" | grep -oiE '\bcase [0-9]+' | sed 's/^[Cc][Aa][Ss][Ee] //' | LC_ALL=C sort -u)
     done
     # Shared fixtures that existed at the commit but are gone now (or renamed) are not found by looking at the current tree.
     while IFS= read -r p; do
@@ -417,6 +421,17 @@ check_quick_baseline() { # <skill id> <cases dir> <report>
   actual="$(git rev-parse --verify -q "$commit:$cdir" 2>/dev/null)"
   [ "$actual" = "$tree" ] || { echo "baseline: not usable: the cases tree at $commit is ${actual:-missing}, the report says $tree: $rep"; return 1; }
   scommit="$(sed -nE 's/.*commit ([0-9a-f]{7,40}).*/\1/p' <<<"$skill_line")"
+  # Companion skills reach both arms, and a report may have run them uncommitted: compare the fingerprints the report
+  # recorded with the folders now, not the commit.
+  local comp_line kind c want
+  comp_line="$(grep -m1 '^- \*\*Companion skills:\*\*' "$rep" | tr -d '`')"
+  while read -r kind c; do
+    [ "$kind" = companion ] || { echo "baseline: not usable: the cases' stage.sh names a companion skill that cannot be resolved: $c"; return 1; }
+    [ -n "$comp_line" ] || { echo "baseline: not usable: the cases use companion skills and the report records no fingerprints (no Companion skills line): $rep"; return 1; }
+    want="$(sed -nE "s#.*(^|[ ,])${c//./\\.} sha256 ([0-9a-f]{64}).*#\\2#p" <<<"${comp_line#*:\*\* }")"
+    [ -n "$want" ] || { echo "baseline: not usable: the report has no fingerprint for the companion skill $c: $rep"; return 1; }
+    [ -d "$c" ] && [ "$(tree_digest "$c")" = "$want" ] || { echo "baseline: not usable: the companion skill $c differs from the one the report ran: $rep"; return 1; }
+  done < <(companion_list "$cdir")
   echo "baseline: ok $rep"
   echo "skill commit: ${scommit:-unknown}"
   echo "cases commit: $commit"
