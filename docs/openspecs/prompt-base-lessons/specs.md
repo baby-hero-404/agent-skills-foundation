@@ -1,6 +1,6 @@
 # Expected Behavior: Tích hợp các bài học từ `prompt_base`
 
-Trạng thái: **đã duyệt** (người duy trì, 2026-12-15). Phần thêm ngày 2026-12-15 (bổ sung 0.1.1 của S1, S4–S7, tool manager, research một lượt): **đã duyệt** (người duy trì duyệt, 2026-12-15). Bản sửa theo review 2026-12-15 (doctor không gọi model, telemetry theo D21 mới, ngoại lệ Adopt theo B3): **chờ duyệt**. Quyết định D1–D22 ở [proposal.md](proposal.md).
+Trạng thái: **đã duyệt** (người duy trì, 2026-12-15). Phần thêm ngày 2026-12-15 (bổ sung 0.1.1 của S1, S4–S7, tool manager, research một lượt): **đã duyệt** (người duy trì duyệt, 2026-12-15). Bản sửa theo review 2026-12-15 (doctor không gọi model, telemetry theo D21 mới, ngoại lệ Adopt theo B3, thuật ngữ toolset theo D23): **đã duyệt** (người duy trì duyệt, 2026-12-15). Quyết định D1–D23 ở [proposal.md](proposal.md).
 
 ## S1 — `rule-enforcement`
 
@@ -293,13 +293,13 @@ Thiết kế chi tiết nằm ở `design.md`, viết sau research (Phase 4). Ph
 ### Scenario: catalog (P0)
 
 **Then:**
-- Mỗi tool có: tên, nhu cầu và profile, nguồn (release kèm tag, hoặc gói kèm phiên bản ghim), giấy phép, nền tảng hỗ trợ kèm tên file và SHA-256, việc có cần mạng khi chạy không, nơi tool ghi file, và cách tắt telemetry, báo lỗi và kiểm tra cập nhật.
+- Mỗi tool có: tên, nhu cầu và toolset (D23), nguồn (release kèm tag, hoặc gói kèm phiên bản ghim), giấy phép, nền tảng hỗ trợ kèm tên file và SHA-256, việc có cần mạng khi chạy không, nơi tool ghi file, và cách tắt telemetry, báo lỗi và kiểm tra cập nhật.
 - Một phép kiểm trong `make verify` bắt mục catalog thiếu checksum, thiếu giấy phép hoặc thiếu thông tin telemetry.
 
 ### Scenario: doctor (P0)
 
 **When:**
-- Người dùng chạy doctor cho một profile hoặc một skill.
+- Người dùng chạy doctor cho một toolset, một Skill Profile (các toolset nó nêu) hoặc một skill.
 
 **Then:**
 - Mỗi tool in: có / thiếu / không tương thích / chưa rõ, phiên bản, đường dẫn, bản cài do Foundation tạo hay của người dùng, và telemetry tắt / bật / chưa rõ (kèm nguồn: biến môi trường hay file cấu hình).
@@ -315,10 +315,10 @@ Thiết kế chi tiết nằm ở `design.md`, viết sau research (Phase 4). Ph
 **Then:**
 - Biết mỗi skill cần tool nào, bắt buộc hay tùy chọn, và skill làm gì khi thiếu tool tùy chọn. Doctor dùng ánh xạ này khi chạy cho một skill.
 
-### Scenario: profile (P1)
+### Scenario: toolset (P1)
 
 **Then:**
-- Người dùng chọn một hay nhiều profile. Installer chỉ đề xuất các tool còn thiếu của profile đã chọn, không chọn sẵn tất cả. Danh sách profile ban đầu theo bảng của người duy trì; danh sách cuối theo research.
+- Người dùng chọn một hay nhiều toolset. Installer chỉ đề xuất các tool còn thiếu của toolset đã chọn, không chọn sẵn tất cả. Danh sách toolset ban đầu theo bảng của người duy trì; danh sách cuối theo research.
 
 ### Scenario: cài một tool (P1)
 
