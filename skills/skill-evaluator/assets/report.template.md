@@ -35,9 +35,12 @@
 
 These explain the result. They do not change the verdict.
 
+Paste the table that `scripts/isolate.sh diagnostics <plan>` prints (one row per plan row, blocked and reused arms labelled), then replace only its `<…>` placeholders. Run and Questions cells come from the plan; do not retype them.
+
 | Run | Skill loaded | Tokens | Questions | Step-ins |
 | --- | --- | --- | --- | --- |
-| Case 1, with skill | <yes: how you know | no | not measurable> | <number | not available> | <the run's `questions` field from the plan, word for word: `"<question>" — "<reply sent>"` or `"<question>" — run ended`, one per question; `none` only for `no question`> | <none | "Continue." after <what the run had said>> |
+| Case 1, with skill | <yes: evidence, no, or not measurable> | <number or not available> | none | <none or "Continue." after what the run said> |
+| Case 1, without skill | no | <number or not available> | "<question>" — run ended | none |
 
 ### With skill versus without
 

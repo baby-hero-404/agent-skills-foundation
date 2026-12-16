@@ -332,6 +332,42 @@ assert_eq "linked SKILL.md: not read, counted as unreadable" "1" "$(echo "$out23
 over="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import manifest; print("\n".join(manifest.metadata_lines("x", 1, 100, 0, {"METADATA_BUDGET_TOKENS": "10", "METADATA_BUDGET_SOURCE": "s"})))' "$(dirname "$ADAPTER_SH")/lib")"
 assert_eq "over the budget: a warning line" "1" "$(echo "$over" | grep -c "^WARN x: estimated metadata exceeds the published budget (25 > 10)")"
 
+# 24. Multiple --source flags in one command, duplicate rejection across sources, and --scope personal on check/uninstall
+SRC24A="$TMP_ROOT/src24a"; make_skill "$SRC24A" "alpha"
+SRC24B="$TMP_ROOT/src24b"; make_skill "$SRC24B" "beta"
+SRC24_DUP="$TMP_ROOT/src24_dup"; make_skill "$SRC24_DUP" "alpha"
+P24="$TMP_ROOT/p24"; mkdir -p "$P24"
+assert_ok "multi-source dry-run" bash "$ADAPTER_SH" install --agent codex --source "$SRC24A" --source "$SRC24B" --root "$P24" --dry-run
+assert_eq "multi-source dry-run creates nothing" "0" "$([ -e "$P24/.agents" ] && echo 1 || echo 0)"
+assert_ok "multi-source install" bash "$ADAPTER_SH" install --agent codex --source "$SRC24A" --source "$SRC24B" --root "$P24" --yes
+assert_eq "multi-source installed alpha" "1" "$([ -L "$P24/.agents/skills/alpha" ] && echo 1 || echo 0)"
+assert_eq "multi-source installed beta" "1" "$([ -L "$P24/.agents/skills/beta" ] && echo 1 || echo 0)"
+P24_SEL="$TMP_ROOT/p24_sel"; mkdir -p "$P24_SEL"
+assert_ok "multi-source with --skill from second source" bash "$ADAPTER_SH" install --agent codex --source "$SRC24A" --source "$SRC24B" --root "$P24_SEL" --skill beta --yes
+assert_eq "selected skill from second source installed" "1" "$([ -L "$P24_SEL/.agents/skills/beta" ] && [ ! -e "$P24_SEL/.agents/skills/alpha" ] && echo 1 || echo 0)"
+P24_DUP="$TMP_ROOT/p24_dup"; mkdir -p "$P24_DUP"
+assert_fail "multi-source rejects duplicate skill name across sources" bash "$ADAPTER_SH" install --agent codex --source "$SRC24A" --source "$SRC24_DUP" --root "$P24_DUP" --yes
+assert_eq "multi-source duplicate writes nothing" "0" "$([ -e "$P24_DUP/.agents" ] && echo 1 || echo 0)"
+HOME24="$TMP_ROOT/home24"; mkdir -p "$HOME24"
+assert_ok "personal install via HOME without --root" env HOME="$HOME24" bash "$ADAPTER_SH" install --agent codex --source "$SRC24A" --source "$SRC24B" --scope personal --yes
+assert_ok "personal check via --scope personal without --root" env HOME="$HOME24" bash "$ADAPTER_SH" check --scope personal --measure
+assert_ok "personal uninstall via --scope personal without --root" env HOME="$HOME24" bash "$ADAPTER_SH" uninstall --agent codex --scope personal --yes
+assert_eq "home24 clean after personal uninstall" "0" "$([ -e "$HOME24/.agents" ] && echo 1 || echo 0)"
+assert_fail "invalid scope rejected" bash "$ADAPTER_SH" check --scope bogus --root "$P24"
+
+# 25. A skill deleted by hand after install: the skip warning says it is missing, not that it "differs"
+P25="$TMP_ROOT/p25"
+mkdir -p "$P25"
+assert_ok "install p25" bash "$ADAPTER_SH" install --agent claude-code --source "$SRC_DIR" --root "$P25" --skill alpha --yes
+rm "$P25/.claude/skills/alpha"
+out25="$(bash "$ADAPTER_SH" install --agent claude-code --source "$SRC_DIR" --root "$P25" --skill alpha --dry-run 2>&1)"
+assert_eq "missing entry warns it is missing on disk" "1" "$(grep -q 'skip .*alpha: listed in the manifest but missing on disk' <<<"$out25" && echo 1 || echo 0)"
+assert_eq "missing entry is not reported as differing" "0" "$(grep -q 'differs from manifest' <<<"$out25" && echo 1 || echo 0)"
+mkdir -p "$TMP_ROOT/other_target25"
+ln -s "$TMP_ROOT/other_target25" "$P25/.claude/skills/alpha"
+out25="$(bash "$ADAPTER_SH" install --agent claude-code --source "$SRC_DIR" --root "$P25" --skill alpha --dry-run 2>&1)"
+assert_eq "retargeted entry still says it differs" "1" "$(grep -q 'differs from manifest (target changed' <<<"$out25" && echo 1 || echo 0)"
+
 echo "PASSED: $pass, FAILED: $fail"
 [ "$fail" -eq 0 ]
 

@@ -167,7 +167,7 @@ cmd_verify() {
   if [ "$(anchor_of "$f")" = "$(git rev-parse --verify --quiet "$sha^{commit}")" ]; then echo "anchor: holds $sha"; else echo "anchor: does not hold $sha"; out=1; fi
   cmd_sizes "$f" || out=1
   if diff <(outside "$before") <(outside "$f") >/dev/null; then echo "text outside the markers: unchanged"; else echo "text outside the markers: changed"; diff <(outside "$before") <(outside "$f"); out=1; fi
-  left="$(ls -A "$(dirname "$f")" | grep '^\.project-context\.' || true)"
+  left="$(find "$(dirname "$f")" -maxdepth 1 -name '.project-context.*' -printf '%f\n' | sort)"
   if [ -n "$left" ]; then echo "temporary files left: $left"; out=1; else echo "temporary files: none"; fi
   return "$out"
 }

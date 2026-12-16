@@ -80,7 +80,7 @@ fi
 command -v "$aicli_run" >/dev/null 2>&1 || refuse "aicli-run not found: $aicli_run (run make tools in aicli)"
 image_id=$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null) || refuse "image not found: $image (build it with build-image.sh)"
 
-mkdir -p -m 700 "$out" || refuse "cannot create $out"
+(umask 077; mkdir -p "$out") || refuse "cannot create $out"
 cp "$prompt_file" "$out/prompt.txt" && chmod 600 "$out/prompt.txt"
 
 # State of the workspace before the turn (D10). Nothing here changes the workspace.
@@ -98,7 +98,7 @@ done
 # D3: aicli stages the login in $TMPDIR for the run. Give each run a private directory (0700) and
 # remove it afterwards; sweep the ones left by a run that was killed (its pid is gone).
 tmp_root=${ASF_EVAL_TMP_ROOT:-${XDG_RUNTIME_DIR:-/tmp}/asf-eval-$(id -u)}
-mkdir -p -m 700 "$tmp_root" || refuse "cannot create $tmp_root"
+(umask 077; mkdir -p "$tmp_root") || refuse "cannot create $tmp_root"
 for d in "$tmp_root"/run.*; do
   [ -d "$d" ] || continue
   pid=$(cat "$d/pid" 2>/dev/null || true)

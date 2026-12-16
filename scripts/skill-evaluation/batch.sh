@@ -86,7 +86,7 @@ cmd_init() {
   for c in $stage; do [[ "$c" =~ ^case-[0-9]+$ ]] || die "not a case id: $c"; done
   case " $stage " in *" case-7 "*) [ -n "$agent_line" ] || die "--agent-line is needed when --stage includes case-7" ;; esac
 
-  local paths cases_dir skill_id
+  local paths cases_dir
   paths="$("$ISOLATE" paths "$skill_path")" || die "$paths"
   cases_dir="$(printf '%s\n' "$paths" | sed -n 's/^cases dir: //p')"
   [ -f "$cases_dir/cases.md" ] || die "no cases.md for $skill_path in $cases_dir"
@@ -115,7 +115,9 @@ cmd_init() {
     grep -q "^$lab"$'\t' <<<"$image_rows" || die "$cases_dir/stage.sh needs the environment '$lab': pass --image $lab=IMAGE"
   done
 
-  local B="$EVAL_TMP_DIR/batch-$(basename "$skill_path")${name:+-$name}-$(date +%F)"
+  local B today
+  today="$(date +%F)"
+  B="$EVAL_TMP_DIR/batch-$(basename "$skill_path")${name:+-$name}-$today"
   [ ! -e "$B" ] || die "the batch folder exists: $B (use --name, or remove it)"
   mkdir -p "$B/logs" || die "could not create $B"
   : > "$B/rundirs.tsv"; : > "$B/jobs.txt"; : > "$B/plan.txt"; printf '%s' "$image_rows" > "$B/images.tsv"

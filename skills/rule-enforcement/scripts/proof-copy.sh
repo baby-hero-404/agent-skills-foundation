@@ -59,5 +59,6 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     { [ -e "$dest/repo/$f" ] || [ -L "$dest/repo/$f" ]; } && printf '%s\0' "$f"
   done | g add -f --pathspec-from-file=- --pathspec-file-nul || failed "git add failed"
   g commit -q --allow-empty -m "proof copy of the tracked files" || failed "git commit failed"
+  chmod -R u+w "$dest/repo/.git" || failed "cannot make $dest/repo/.git writable"
 fi
 echo "copy: $dest/repo ($(find "$dest/repo" -path "$dest/repo/.git" -prune -o \( -type f -o -type l \) -print | wc -l | tr -d ' ') files)"

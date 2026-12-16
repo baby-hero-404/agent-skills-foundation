@@ -41,7 +41,7 @@ done
 if [ "$live" = 1 ]; then [ -n "$model" ] && [ -n "$effort" ] || die_usage "--live needs --model and --effort (never chosen implicitly)"; fi
 [ -n "$tools_root" ] || tools_root=${AICLI_TOOLS_ROOT:-$HOME/.aicli/tools}
 
-mkdir -p -m 700 "$out" || die_usage "cannot create $out"
+(umask 077; mkdir -p "$out") || die_usage "cannot create $out"
 out=$(cd "$out" && pwd)
 result="$out/smoke.txt"; : > "$result"; chmod 600 "$result"
 nfail=0

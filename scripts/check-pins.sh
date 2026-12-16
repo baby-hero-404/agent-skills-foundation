@@ -49,7 +49,7 @@ fi
 for pfile in "${pins_files[@]}"; do
   pack_dir="$(dirname "$pfile")"
   pack_name="$(basename "$pack_dir")"
-  while IFS=$'\t' read -r skill repo commit license expected_sha; do
+  while IFS=$'\t' read -r skill _ commit license expected_sha; do
     [ -n "$skill" ] || continue
     checked=$((checked + 1))
     skill_dir="$pack_dir/$skill"

@@ -10,10 +10,10 @@ MANIFEST_PY="$ADAPTERS_DIR/lib/manifest.py"
 usage() {
   cat <<'EOF'
 Usage:
-  adapter.sh install   --agent <id> [--source <dir>] [--scope project|personal] [--root <dir>] [--skill <name>] [--mode symlink|copy] [--principles] [--dry-run] [--yes]
-  adapter.sh check     [--root <dir>] [--measure]
-  adapter.sh sync      [--agent <id>] [--root <dir>] [--dry-run] [--yes]
-  adapter.sh uninstall --agent <id> [--root <dir>] [--dry-run] [--yes]
+  adapter.sh install   --agent <id> [--source <dir>]... [--scope project|personal] [--root <dir>] [--skill <name>]... [--mode symlink|copy] [--principles] [--dry-run] [--yes]
+  adapter.sh check     [--scope project|personal] [--root <dir>] [--measure]
+  adapter.sh sync      [--agent <id>] [--scope project|personal] [--root <dir>] [--dry-run] [--yes]
+  adapter.sh uninstall --agent <id> [--scope project|personal] [--root <dir>] [--dry-run] [--yes]
 EOF
 }
 
@@ -23,7 +23,7 @@ die() { echo "error: $*" >&2; exit 2; }
 cmd="$1"; shift
 
 agent=""
-source_dir="$FOUNDATION_ROOT/skills"
+sources=()
 scope="project"
 root=""
 mode_override=""
@@ -36,7 +36,7 @@ skills=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --agent) [ $# -ge 2 ] || die "--agent requires a value"; agent="$2"; shift 2 ;;
-    --source) [ $# -ge 2 ] || die "--source requires a value"; source_dir="$2"; shift 2 ;;
+    --source) [ $# -ge 2 ] || die "--source requires a value"; sources+=("$2"); shift 2 ;;
     --scope) [ $# -ge 2 ] || die "--scope requires a value"; scope="$2"; shift 2 ;;
     --root) [ $# -ge 2 ] || die "--root requires a value"; root="$2"; shift 2 ;;
     --mode) [ $# -ge 2 ] || die "--mode requires a value"; mode_override="$2"; shift 2 ;;
@@ -49,6 +49,15 @@ while [ $# -gt 0 ]; do
     *) die "unknown option: $1" ;;
   esac
 done
+
+case "$scope" in
+  project|personal) ;;
+  *) die "unsupported scope '$scope' (expected project or personal)" ;;
+esac
+
+if [ ${#sources[@]} -eq 0 ]; then
+  sources=("$FOUNDATION_ROOT/skills")
+fi
 
 if [ -z "$root" ]; then
   if [ "$scope" = "personal" ]; then
@@ -73,13 +82,15 @@ case "$cmd" in
     [ "$scope" = "personal" ] && skills_dir="$PERSONAL_SKILLS_DIR"
     mode="${mode_override:-$SKILL_MODE}"
     skill_args=()
+    for s in "${sources[@]}"; do
+      skill_args+=(--source "$s")
+    done
     [ "$principles" -eq 1 ] && skill_args+=(--principles)
     for s in "${skills[@]+"${skills[@]}"}"; do
       skill_args+=(--skill "$s")
     done
     exec python3 "$MANIFEST_PY" install \
       --agent "$AGENT_ID" \
-      --source "$source_dir" \
       --scope "$scope" \
       --root "$root" \
       --skills-dir "$skills_dir" \

@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # Shared by the scripts in this folder. Source it; it defines values and helpers and runs nothing.
 # Spec: AGENTS.md rule 9. Every path or command the evaluation guide used to spell out lives here or in a script
 # next to this file, so a layout change is a change to scripts (and their tests), never to the guide or to new reports.

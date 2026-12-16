@@ -50,7 +50,7 @@ file-size: ## No *.md, *.sh, *.py or *.json over 512 KiB (a block repeated by a 
 
 test: ## Run every *.test.sh
 	@echo "== test"
-	@for t in $(TESTS); do out="$$(bash "$$t" 2>&1)" || { echo "failed: $$t"; echo "$$out"; exit 1; }; echo "$$out" | tail -1; done
+	@for t in $(TESTS); do out="$$(bash "$$t" </dev/null 2>&1)" || { echo "failed: $$t"; echo "$$out"; exit 1; }; echo "$$out" | tail -1; done
 
 eval-smoke: ## Offline Docker smoke test (OUT defaults to <evaluation temp folder>/smoke, auto-detects cached aicli-run; requires IMAGE=<image>)
 	@[ -n "$(IMAGE)" ] || { echo "usage: make eval-smoke IMAGE=<image> [OUT=$(EVAL_TMP)/smoke] [AICLI_RUN=<path>] [SMOKE_ARGS=<extra smoke.sh arguments, e.g. --live ...>]" >&2; exit 64; }

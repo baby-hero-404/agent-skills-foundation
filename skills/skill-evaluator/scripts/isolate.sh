@@ -29,8 +29,9 @@ isolate.sh <command> [arguments]
   quick-plan <skill-path> <report> failures-only|with-skill-only [case-N:with|without ...]
                                                 print the quick-mode run plan: rows to run and rows reused from <report>; the case-N:arm list names arms that were blocked in <report>
   plan <skill-path> [repeats]                   print the full run plan: a with row per case and repeat, a without row per should-trigger case
-  report-check <report> <plan> full|quick       check the report against the template and the plan: header lines, sections, verdict, Mode line
-  plan-check <plan>                             list plan rows not yet ticked with/without + pass|fail|blocked|reused; "plan: complete" when none
+  report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan
+  plan-check <plan>                             list unfinished rows and missing question logs; "plan: complete" when none
+  diagnostics <plan>                            print the Diagnostics table of a complete plan: Run and Questions filled from the plan, placeholders for the rest
   exec <run-dir> -- <command...>                run <command> in <run-dir>/repo with <run-dir>/prompt.md on stdin; save output.md, stderr.txt, exit.txt
 Exit: 0 ok, 1 refused or differs, 64 usage.
 EOF2
@@ -450,7 +451,7 @@ cmd_quick_baseline() {
     [ -f "$rep" ] || { echo "no such report: $rep"; return 1; }
     check_quick_baseline "$id" "$cdir" "$rep"; return
   fi
-  rep="$(ls -1 "$rdir"/*.md 2>/dev/null | grep -v -- '-quick' | sort -r | head -n1)"
+  rep="$(for f in "$rdir"/*.md; do [ -f "$f" ] && case "${f##*/}" in *-quick*) ;; *) printf '%s\n' "$f" ;; esac; done | sort -r | head -n1)"
   [ -n "$rep" ] || { echo "baseline: none: no previous report in $rdir; run a full evaluation"; return 1; }
   check_quick_baseline "$id" "$cdir" "$rep"
 }
@@ -494,7 +495,7 @@ cmd_plan() {
     for r in $(seq 1 "$rep"); do
       if [ "$rep" = 1 ]; then echo "$cid, with | questions: pending"; else echo "$cid, with, repeat $r | questions: pending"; fi
     done
-    [ "$kind" = trigger ] && echo "$cid, without | questions: pending"
+    if [ "$kind" = trigger ]; then echo "$cid, without | questions: pending"; fi
   done < <(case_types "$cdir/cases.md")
 }
 
@@ -574,17 +575,114 @@ cmd_report_check() {
       for cid in $nr; do grep -Eq "(^|[^0-9])${cid#case-}([^0-9]|$)" <<<"$after" || { echo "Mode line: $cid had every arm reused, list it as not run"; bad=1; }; done
     fi
   fi
+  cmd_plan_check "$plan" "$rep" || bad=1
   [ "$bad" = 0 ] && echo "report: ok"
   [ "$bad" = 0 ]
 }
 
-# Same row rule as verdict.sh: a row is done when it starts with the arm and an outcome.
+# Reads one plan row into: ok (0 = not ticked), id, arm, status, rep, hasrep, key, tail (text after the first "|"),
+# and q, the Questions cell the report must hold ("" when the question log is unfinished). Used by plan-check,
+# report-check and diagnostics, so all three read a row the same way.
+PLAN_ROW_AWK='
+  function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+  function parse_row(   meta, lq) {
+    ok = ($1 ~ /^(with|without)$/ && $2 ~ /^(pass|fail|blocked|reused)$/ && $3 ~ /^case-[0-9]+,?$/)
+    if (!ok) return
+    id = $3; sub(/,$/, "", id); arm = $1; status = $2
+    meta = $0; sub(/[|].*/, "", meta)
+    hasrep = match(meta, /, repeat [0-9]+/)
+    rep = hasrep ? substr(meta, RSTART + length(", repeat "), RLENGTH - length(", repeat ")) : 1
+    key = "Case " substr(id, 6) ", " arm " skill · r" rep
+    tail = index($0, "|") ? trim(substr($0, index($0, "|") + 1)) : ""
+    q = match($0, /[|][ \t]*questions:[ \t]*/) ? trim(substr($0, RSTART + RLENGTH)) : ""
+    # A pipe escaped for a table is the same pipe; any spelling of the "no question" sentinel means none.
+    gsub(/\\[|]/, "|", q)
+    lq = tolower(q)
+    if (lq == "pending" || lq == "none") q = ""
+    else if (lq ~ /^no questions?\.?$/) q = "none"
+  }
+'
+
+# The optional report uses the same question log as plan-check. Match repeats by identity, not table order.
 cmd_plan_check() {
   [ -f "$1" ] && [ -r "$1" ] || { echo "cannot read plan: $1"; return 1; }
-  awk '!NF { next } { rows++ }
-       $1 ~ /^(with|without)$/ && $2 ~ /^(pass|fail|blocked|reused)$/ && NF >= 3 { next }
-       { left++; print "pending row " NR ": " $0 }
-       END { if (!rows) { print "plan: no rows"; exit 1 } if (left) { print "plan: " left " of " rows " rows not done; make those runs before the verdict"; exit 1 } print "plan: complete" }' "$1"
+  awk "$PLAN_ROW_AWK"'
+    function problem(msg) { print msg; bad = 1 }
+    FILENAME == ARGV[1] {
+      if (!NF) next
+      rows++
+      parse_row()
+      if (!ok) { left++; print "pending row " NR ": " $0; next }
+      if (key in status_of) { problem("duplicate plan row: " key); next }
+      status_of[key] = status
+      if (status == "blocked" || status == "reused") next
+      if (q == "") { problem("unfinished Questions for " key ": record no question or the questions and replies from the trace"); next }
+      expected[key] = q
+      next
+    }
+    /^## / { diagnostics = ($0 == "## Diagnostics"); next }
+    !diagnostics || !/^[|]/ { next }
+    {
+      # Protect escaped pipes before splitting the Markdown row.
+      gsub(/\\[|]/, SUBSEP)
+      n = split($0, cell, /[|]/)
+      run = trim(cell[2])
+      if (run == "Run") {
+        width = n; questions = loaded = 0
+        for (i = 3; i < n; i++) {
+          if (trim(cell[i]) == "Questions") questions = i
+          if (trim(cell[i]) == "Skill loaded") loaded = i
+        }
+        if (!questions) problem("Diagnostics: missing Questions column")
+        next
+      }
+      if (run !~ /^Case [0-9]+, (with|without) skill/) next
+      skipped = sub(/ \((reused|blocked)\)$/, "", run)
+      if (run !~ /^Case [0-9]+, (with|without) skill$/) {
+        problem("Diagnostics: the Run cell is \"" run "\"; write \"Case N, with skill\" or \"Case N, without skill\" and put a repeat as \" · rN\" at the end of Skill loaded")
+        next
+      }
+      label = trim(cell[loaded])
+      r = match(label, / · r[0-9]+$/) ? substr(label, RSTART + length(" · r")) : 1
+      k = run " · r" r
+      if (!(k in status_of)) { problem("Questions: unplanned run " k); next }
+      if (status_of[k] == "blocked" || status_of[k] == "reused") next
+      if (skipped || label ~ /(^| )\((reused|blocked)\)$/) { problem("Questions: expected a fresh run for " k); next }
+      if (seen[k]++) { problem("duplicate Questions row: " k); next }
+      for (i = 3; i < n; i++) if (i != questions && trim(cell[i]) ~ /^<.*>/) problem("Diagnostics: fill the placeholder in " k ": " trim(cell[i]))
+      actual = trim(cell[questions]); gsub(SUBSEP, "|", actual)
+      if (!questions || n != width) problem("Questions for " k ": the row has a different number of cells than the header; escape a | inside a cell as \\|")
+      else if (actual != expected[k]) problem("Questions for " k ": expected " expected[k] ", found " actual)
+    }
+    END {
+      if (!rows) problem("plan: no rows")
+      if (left) problem("plan: " left " of " rows " rows not done; make those runs before the verdict")
+      if (ARGC == 3)
+        for (k in expected) if (!(k in seen)) problem("missing Questions row: " k)
+      if (bad) exit 1
+      if (ARGC == 2) print "plan: complete"
+    }' "$@"
+}
+
+# Print the Diagnostics table from a complete plan: the Run and Questions cells come from the plan, so they are
+# never typed by hand. The evaluator fills only the placeholders (Skill loaded, keeping its " · rN", Tokens, Step-ins).
+cmd_diagnostics() {
+  local out
+  out="$(cmd_plan_check "$1")" || { printf '%s\n' "$out"; return 1; }
+  awk "$PLAN_ROW_AWK"'
+    function esc(s) { gsub(/[|]/, "\\|", s); return s }
+    BEGIN { print "| Run | Skill loaded | Tokens | Questions | Step-ins |"; print "| --- | --- | --- | --- | --- |" }
+    !NF { next }
+    {
+      parse_row()
+      suffix = hasrep ? " · r" rep : ""
+      run = "Case " substr(id, 6) ", " arm " skill"
+      if (status == "blocked" || status == "reused") {
+        t = tail; sub(/^questions:[ \t]*/, "", t)
+        print "| " run " (" status ") | not measurable" suffix " | not available | " esc(t) " | none |"
+      } else
+        print "| " run " | <yes: evidence, no, or not measurable>" suffix " | <number or not available> | " esc(q) " | <none or \"Continue.\" after what the run said> |"
+    }' "$1"
 }
 
 cmd_exec() {
@@ -619,6 +717,7 @@ case "$cmd" in
   plan) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_plan "$@" ;;
   report-check) [ $# -eq 3 ] || die_usage; cmd_report_check "$@" ;;
   plan-check) [ $# -eq 1 ] || die_usage; cmd_plan_check "$1" ;;
+  diagnostics) [ $# -eq 1 ] || die_usage; cmd_diagnostics "$1" ;;
   exec) [ $# -ge 3 ] && [ "$2" = "--" ] || die_usage; rd="$1"; shift 2; cmd_exec "$rd" "$@" ;;
   *) die_usage ;;
 esac

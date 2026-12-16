@@ -44,6 +44,7 @@ echo original > "$T/outside/o.txt"
 mkdir -p "$P/ro" && echo r > "$P/ro/f.txt" && chmod 555 "$P/ro"
 run "$T/proof-ro"; chmod 755 "$P/ro"
 ok "$([ $rc = 0 ] && [ -f "$T/proof-ro/repo/ro/f.txt" ] && rm -r "$T/proof-ro" && [ ! -e "$T/proof-ro" ]; echo $?)" "a read-only source folder is copied and the copy can be removed"
+ok "$([ -z "$(find "$T/proof-1/repo" ! -type l ! -perm -u+w)" ]; echo $?)" "every file and folder in the copy (including .git) is writable by owner"
 
 # ---- refusals ----
 run "$T/proof-1"

@@ -388,6 +388,7 @@ git add -A && git -c user.name=t -c user.email=t@l commit -qm cases
 out="$(bash "$S" cases skills/demo)"
 t "cases: count and types" 'grep -q "^cases: 2 .*(1 should trigger, 1 should not trigger)" <<<"$out" && grep -q "^case-2 should not trigger$" <<<"$out"'
 t "cases: cases without fields are incomplete" 'bash "$S" cases skills/demo | grep -q "^incomplete: case-1 lacks Initial state Prompt Criteria$"'
+t "plan: a final should-not-trigger case succeeds with only its with-skill run" 'out="$(bash "$S" plan skills/demo)" && [ "$out" = "$(printf "case-1, with | questions: pending\ncase-1, without | questions: pending\ncase-2, with | questions: pending\n")" ]'
 printf '## Case 1: A\n- **Type:** should trigger\n- **Initial state:** x\n- **Prompt:** p\n- **Criteria:** c\n\n## Case 2: B\n- **Type:** should not trigger\n- **Prompt:** p\n- **Criteria:** c\n\n## Case 3: C\n- **Type:** should trigger\n- **Initial state:** x\n- **Prompt:** p\n- **Criteria:** c\n' > cases-tmp.md
 cp skills/demo/evals/cases.md cases-keep.md; cp cases-tmp.md skills/demo/evals/cases.md
 t "cases: a missing field is named" 'bash "$S" cases skills/demo | grep -q "^incomplete: case-2 lacks Initial state$"'
@@ -421,29 +422,109 @@ t "quick-plan: failures-only refused after a skill change" 'bash "$S" quick-plan
 t "quick-plan: bad arm and bad scope refused" '! bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only case-1:both >/dev/null 2>&1 && [ "$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" everything >/dev/null 2>&1; echo $?)" = 64 ]'
 rm -rf evals
 
-# report-check: header, sections, verdict from verdict.sh, Mode line
-rc_hdr() { printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** %s\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n## Diagnostics\n\n## Notes on the criteria\n' "$1" "$2"; }
-printf 'with pass case-1, with | questions: none\nwithout fail case-1, without | questions: none\n' > rc-plan.txt
-rc_hdr full PASS > rc-full.md
+# report-check: the verdict alone cannot catch a wrong or missing Questions cell.
+rc_hdr() {
+  printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** %s\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n## Diagnostics\n\n' "$1" "$2"
+  printf '%s\n' '| Run | Skill loaded | Tokens | Questions | Step-ins |' '| --- | --- | --- | --- | --- |' "${@:3}"
+  printf '\n## Notes on the criteria\n'
+}
+printf 'with pass case-1, with | questions: no question\nwithout fail case-1, without | questions: "What task?" — run ended\n' > rc-plan.txt
+rc_with='| Case 1, with skill | yes | 50 | none | none |'
+rc_without='| Case 1, without skill | no | 40 | "What task?" — run ended | none |'
+rc_hdr full PASS "$rc_with" "$rc_without" > rc-full.md
 t "report-check: a complete full report is ok" 'bash "$S" report-check rc-full.md rc-plan.txt full | grep -q "^report: ok$"'
-rc_hdr full PASS | sed 's/^## Summary$/## Results/' > rc-nosum.md
+sed 's/^## Summary$/## Results/' rc-full.md > rc-nosum.md
 t "report-check: a renamed Summary heading is caught" 'bash "$S" report-check rc-nosum.md rc-plan.txt full | grep -q "missing section heading (exact): ## Summary"'
-rc_hdr full FAIL > rc-wrongv.md
+rc_hdr full FAIL "$rc_with" "$rc_without" > rc-wrongv.md
 t "report-check: a verdict that differs from verdict.sh is caught" '! bash "$S" report-check rc-wrongv.md rc-plan.txt full >/dev/null'
-printf 'with reused case-1 | reused from r\nwithout reused case-1 | reused from r\nwith reused case-2 | reused from r\nwith pass case-3, with | questions: none\nwithout reused case-3 | reused from r\n' > rc-qplan.txt
-rc_hdr "quick: failures only; previous report r; cases not run: none" "PASS (quick)" > rc-x-quick.md
+rc_reject() {
+  rc_hdr full PASS "$@" > rc-bad.md
+  local msg
+  msg="$(bash "$S" report-check rc-bad.md rc-plan.txt full)" && return 1
+  grep -q 'Questions' <<<"$msg"
+}
+t "report-check: rejects the plan sentinel in Diagnostics even with the right verdict" 'rc_reject "${rc_with/none/no question}" "$rc_without"'
+t "report-check: missing row cannot be supplied by another section" 'rc_hdr full PASS "$rc_with" > rc-bad.md && echo "$rc_without" >> rc-bad.md && ! bash "$S" report-check rc-bad.md rc-plan.txt full >/dev/null'
+t "report-check: requires the Questions header and a nonempty cell" 'sed "s/Questions/Notes/" rc-full.md > rc-bad.md && ! bash "$S" report-check rc-bad.md rc-plan.txt full >/dev/null && rc_reject "${rc_with/none/}" "$rc_without"'
+t "report-check: the same question on the wrong arm or case fails" 'rc_reject "${rc_with/with skill/without skill}" "${rc_without/without skill/with skill}" && rc_reject "$rc_with" "${rc_without/Case 1/Case 2}"'
+t "report-check: a reply is not interchangeable with run ended" 'rc_reject "$rc_with" "${rc_without/run ended/\"Your choice.\"}"'
+t "report-check: duplicate row refused" 'rc_reject "$rc_with" "$rc_without" "$rc_with"'
+t "report-check: a row labelled reused cannot stand in for a fresh run" 'rc_reject "${rc_with/with skill/with skill (reused)}" "$rc_without"'
+cat > rc-plan.txt <<'EOF'
+with pass case-2, with, repeat 1 | run_dir: a | questions: "A | B or no question?" — "A | B"; "pending?" — run ended
+with blocked case-2, repeat 2 | questions: blocked: missing tool
+with pass case-2, repeat 3 | questions: no question
+without fail case-2 | questions: no question
+EOF
+first='| Case 2, with skill | yes · r1 | 10 | "A \| B or no question?" — "A \| B"; "pending?" — run ended | none |'
+third='| Case 2, with skill | yes · r3 | 12 | none | none |'
+ctrl='| Case 2, without skill | no | 20 | none | none |'
+rc_hdr full PASS "$third" "$ctrl" "$first" > rc-repeats.md
+t "report-check: match repeats by id, skip blocked, preserve quoted sentinels and escaped pipes" 'bash "$S" report-check rc-repeats.md rc-plan.txt full | grep -q "^report: ok$"'
+t "report-check: swapping repeats is not an equivalent question log" 'rc_reject "${third/r3/r1}" "$ctrl" "${first/r1/r3}"'
+t "report-check: cannot lose a question or its exact wording" 'rc_reject "$third" "$ctrl" "${first/; *run ended/}" && rc_reject "$third" "$ctrl" "${first/no question/none}"'
+t "report-check: a literal pipe must not split a table cell" 'rc_reject "$third" "$ctrl" "${first/\\|/|}"'
+printf 'with reused case-1 | reused from r\nwithout reused case-1 | reused from r\nwith reused case-2 | reused from r\nwith pass case-3, with | questions: no question\nwithout reused case-3 | reused from r\n' > rc-qplan.txt
+rc_quick='| Case 3, with skill | yes | 10 | none | none |'
+rc_hdr "quick: failures only; previous report r; cases not run: none" "PASS (quick)" "$rc_quick" > rc-x-quick.md
 t "report-check: quick Mode must list fully reused cases" 'out="$(bash "$S" report-check rc-x-quick.md rc-qplan.txt quick)"; grep -q "case-1 had every arm reused" <<<"$out" && grep -q "case-2 had every arm reused" <<<"$out"'
-rc_hdr "quick: failures only; previous report r; cases not run: 1 and 2" "PASS (quick)" > rc-y-quick.md
+rc_hdr "quick: failures only; previous report r; cases not run: 1 and 2" "PASS (quick)" "$rc_quick" '| Case 3, without skill (reused) | no | not available | not available | none |' > rc-y-quick.md
 t "report-check: a correct quick report is ok" 'bash "$S" report-check rc-y-quick.md rc-qplan.txt quick | grep -q "^report: ok$"'
+t "report-check: a reused arm cannot cover a missing new run" 'rc_hdr "quick: failures only; previous report r; cases not run: 1 and 2" "PASS (quick)" "${rc_quick/with skill/without skill (reused)}" > rc-x-quick.md && ! bash "$S" report-check rc-x-quick.md rc-qplan.txt quick >/dev/null'
 cp rc-y-quick.md rc-y.md
 t "report-check: quick report name must end in -quick.md" 'bash "$S" report-check rc-y.md rc-qplan.txt quick | grep -q -- "-quick.md"'
 printf 'case-1, with | questions: pending\n' > rc-open.txt
 t "report-check: an open plan is refused" '! bash "$S" report-check rc-full.md rc-open.txt full >/dev/null'
+for field in '' ' | questions: pending' ' | questions: ' ' | questions: none'; do
+  printf 'with pass case-1%s\n' "$field" > rc-open.txt
+  rc_hdr full PASS "$rc_with" > rc-bad.md
+  t "unfinished question log after a pass: $field" '! bash "$S" plan-check rc-open.txt >/dev/null && ! bash "$S" report-check rc-bad.md rc-open.txt full >/dev/null'
+done
+# Sentinel spellings, a pipe escaped in the plan, and messages that say what to change.
+for field in 'no question.' 'No question' 'no questions'; do
+  printf 'with pass case-1 | questions: %s\n' "$field" > rc-v.txt
+  rc_hdr full PASS '| Case 1, with skill | yes | 1 | none | none |' > rc-v.md
+  t "report-check: plan sentinel \"$field\" means none" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "^report: ok$"'
+done
+printf 'with pass case-1 | questions: "A \\| B?" — run ended\n' > rc-v.txt
+rc_hdr full PASS '| Case 1, with skill | yes | 1 | "A \| B?" — run ended | none |' > rc-v.md
+t "report-check: a pipe escaped in the plan matches the escaped cell" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "^report: ok$"'
+printf 'with pass case-1 | questions: no question\n' > rc-v.txt
+rc_hdr full PASS '| Case 1, with skill | yes | 1 | no question | none |' > rc-v.md
+t "report-check: a wrong cell names what it found" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "expected none, found no question$"'
+printf 'with pass case-1, with, repeat 1 | questions: no question\n' > rc-v.txt
+rc_hdr full PASS '| Case 1, with skill, repeat 1 | yes | 1 | none | none |' > rc-v.md
+t "report-check: a repeat in the Run cell says where it goes" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "end of Skill loaded"'
+rc_hdr full PASS '| Case 1, with skill | <yes: evidence, no, or not measurable> · r1 | 1 | none | none |' > rc-v.md
+t "report-check: a placeholder left in a run row is refused" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "fill the placeholder in Case 1, with skill · r1"'
+
+# diagnostics: the table is printed from the plan, so Run and Questions are never typed by hand.
+cat > rc-d.txt <<'EOF'
+with pass case-1, with, repeat 1 | questions: "A | B?" — "A"
+with blocked case-1, repeat 2 | blocked: no awk
+with fail case-1, with, repeat 3 | questions: no question
+without fail case-1, without | questions: "What task?" — run ended
+without reused case-2 | reused from r
+EOF
+out="$(bash "$S" diagnostics rc-d.txt)"; code=$?
+t "diagnostics: prints the header and one row per plan row" '[ $code -eq 0 ] && [ "$(grep -c "^| Case " <<<"$out")" = 5 ] && head -n1 <<<"$out" | grep -qx "| Run | Skill loaded | Tokens | Questions | Step-ins |"'
+t "diagnostics: Questions come from the plan, escaped, with the repeat on Skill loaded" 'grep -qF "| Case 1, with skill | <yes: evidence, no, or not measurable> · r1 | <number or not available> | \"A \| B?\" — \"A\" |" <<<"$out" && grep -qF "· r3 | <number or not available> | none |" <<<"$out" && grep -qF "| Case 1, without skill | <yes: evidence, no, or not measurable> | <number or not available> | \"What task?\" — run ended |" <<<"$out"'
+t "diagnostics: blocked and reused rows are labelled and need no filling" 'grep -qF "| Case 1, with skill (blocked) | not measurable · r2 | not available | blocked: no awk | none |" <<<"$out" && grep -qF "| Case 2, without skill (reused) | not measurable | not available | reused from r | none |" <<<"$out"'
+# A full plan has no reused row: drop it, then build the report from the printed table.
+head -n4 rc-d.txt > rc-df.txt; out="$(bash "$S" diagnostics rc-df.txt)"
+filled="$(printf '%s\n' "$out" | tail -n +3 | sed -e 's/<yes: evidence, no, or not measurable>/yes/' -e 's/<number or not available>/10/' -e 's/<none or "Continue." after what the run said>/none/')"
+{ printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** full\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n## Diagnostics\n\n' "$(bash "$(dirname "$S")/verdict.sh" full rc-df.txt)"; printf '%s\n' "$out" | head -n2; printf '%s\n' "$filled"; printf '\n## Notes on the criteria\n'; } > rc-d.md
+t "diagnostics: its table, once filled, passes report-check" 'bash "$S" report-check rc-d.md rc-df.txt full | grep -q "^report: ok$"'
+sed 's/^| Case 1, with skill | yes · r3 | 10 |/| Case 1, with skill | <yes: evidence, no, or not measurable> · r3 | 10 |/' rc-d.md > rc-d2.md
+t "diagnostics: an unfilled placeholder fails report-check" '! bash "$S" report-check rc-d2.md rc-df.txt full >/dev/null'
+printf 'with pass case-1 | questions: pending\n' > rc-d.txt
+t "diagnostics: an unfinished plan is refused with the plan-check lines" 'o="$(bash "$S" diagnostics rc-d.txt)"; [ $? -eq 1 ] && grep -q "unfinished Questions" <<<"$o"'
+t "diagnostics: usage" '[ "$(bash "$S" diagnostics >/dev/null 2>&1; echo $?)" = 64 ]'
 rm -f rc-*.md rc-*.txt
 
-# plan-check: same row rule as verdict.sh
-printf 'with pass case-1, repeat 1 | questions: none\n\nwithout fail case-1 | questions: none\n' > plan-ok.txt
-printf 'with pass case-1 | questions: none\n02. case-2, with | run_dir: pending | questions: pending\ncase-3, without | questions: pending\n' > plan-left.txt
+# plan-check: an outcome and a completed question log for every actual run.
+printf 'with pass case-1, repeat 1 | questions: no question\n\nwithout fail case-1 | questions: "pending?" — run ended\n' > plan-ok.txt
+printf 'with pass case-1 | questions: no question\n02. case-2, with | run_dir: pending | questions: pending\ncase-3, without | questions: pending\n' > plan-left.txt
 t "plan-check: all rows done" 'bash "$S" plan-check plan-ok.txt | grep -q "^plan: complete$"'
 out="$(bash "$S" plan-check plan-left.txt)"; code=$?
 t "plan-check: pending rows listed, exit 1" '[ $code -eq 1 ] && [ "$(grep -c "^pending row" <<<"$out")" = 2 ] && grep -q "2 of 3 rows not done" <<<"$out"'

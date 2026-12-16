@@ -366,7 +366,7 @@ run_prepared_dir() {
   done
 
   if [ "$turn_out" != "$rd/out" ] && [ ! -d "$rd/out/turn-1" ]; then
-    mkdir -p -m 700 "$rd/out/turn-1"
+    (umask 077; mkdir -p "$rd/out/turn-1")
     for f in git-status-before.txt git-diff-before.txt git-status-after.txt git-diff-after.txt; do
       [ -f "$rd/out/$f" ] && cp "$rd/out/$f" "$rd/out/turn-1/"
     done
@@ -377,7 +377,7 @@ run_prepared_dir() {
     bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase before >/dev/null || exit 2
   fi
   if [ "$turn_out" != "$rd/out" ]; then
-    mkdir -p -m 700 "$turn_out"
+    (umask 077; mkdir -p "$turn_out")
     cp "$rd/out/git-status-before.txt" "$rd/out/git-diff-before.txt" "$turn_out/"
   fi
 
@@ -385,7 +385,7 @@ run_prepared_dir() {
   bash "$HERE/run-turn.sh" "${args[@]}" || run_rc=$?
 
   if [ "$turn_out" != "$rd/out" ] && [ ! -d "$rd/out/turn-1" ]; then
-    mkdir -p -m 700 "$rd/out/turn-1"
+    (umask 077; mkdir -p "$rd/out/turn-1")
     for f in git-status-before.txt git-diff-before.txt git-status-after.txt git-diff-after.txt; do
       [ -f "$rd/out/$f" ] && cp "$rd/out/$f" "$rd/out/turn-1/"
     done
@@ -430,7 +430,7 @@ if [ "$resume_mode" -eq 1 ]; then
   require_run_dir "$run_dir"
   pfile="$prompt_file"
   if [ -z "$pfile" ]; then
-    mkdir -p -m 700 "$run_dir/out"
+    (umask 077; mkdir -p "$run_dir/out")
     pfile="$run_dir/out/reply-next.txt"
     if [ -n "$reply_file" ]; then
       install -m 600 "$reply_file" "$pfile" || refuse "could not copy reply file"

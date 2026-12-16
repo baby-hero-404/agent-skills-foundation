@@ -73,6 +73,20 @@ st 17; t "row 17: needs a browser, and the agent-browser copy its hook adds is g
 st 19; t "row 19: the order demo is committed and needs a browser" '[ -f "$REPO/site/faq.html" ] && [ "$(cat "$RD/out/environment" 2>/dev/null)" = browser ]'
 st 20; t "row 20: the print() fixture of rule-enforcement case 3 is committed" '[ -f "$REPO/src/shop/cart.py" ] && [ -z "$(git -C "$REPO" status --short)" ]'
 
+# The prompt's temporary file is removed on exit even when $TMPDIR holds a single quote (the trap must not expand the path early).
+qd="$(mktemp -d)/it's"; mkdir -p "$qd"
+st_out="$(TMPDIR="$qd" bash "$S" stage 1 2>&1)"; st_rc=$?; RUNS+=("$(sed -n 's/^run_dir=//p' <<<"$st_out")")
+t "stage with a quote in TMPDIR succeeds" '[ "$st_rc" = 0 ]'
+t "stage with a quote in TMPDIR leaves no prompt file behind" '[ -z "$(find "$qd" -maxdepth 1 -type f)" ]'
+rm -rf "$(dirname "$qd")"
+
+# The skills of another agent go in that agent's own folder, and that folder is hidden from git status too.
+ca="$(mktemp -d)"; git -C "$ca" init -q
+t "skills with ROUTING_AGENT=claude-code installs into .claude/skills" '[ "$(ROUTING_AGENT=claude-code rc bash "$S" skills "$ca")" = 0 ] && [ -f "$ca/.claude/skills/memory-management/SKILL.md" ]'
+t "skills with ROUTING_AGENT=claude-code hides .claude and the adapter manifest from git status" '[ -z "$(git -C "$ca" status --short)" ]'
+rm -rf "$ca"
+t "skills with an agent that has no adapter file fails and installs nothing" 'ca="$(mktemp -d)"; git -C "$ca" init -q; [ "$(ROUTING_AGENT=nonexistent rc bash "$S" skills "$ca")" != 0 ] && [ -z "$(ls -A "$ca" | grep -v "^\.git$")" ]; r=$?; rm -rf "$ca"; [ $r = 0 ]'
+
 t "the default session file is not read into or changed" '[ "$(sha256sum .evals/session.env 2>/dev/null)" = "$default_session_before" ]'
 echo "routing-stage.sh tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

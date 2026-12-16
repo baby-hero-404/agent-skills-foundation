@@ -11,6 +11,7 @@ G() { git -C "$RD/repo" -c user.name=t -c user.email=t@t "$@"; }
 run() {
   local d="$ROOT/evals/cases/$1" b="${3:-with}"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo/.eval-skill" "$RD/out"; (cd "$RD" && pwd -P) > "$RD/.isolate-run-dir"; git -C "$RD/repo" init -q
   [ -d "$d/files/case-$2" ] && cp -R "$d/files/case-$2/." "$RD/repo/"
+  find "$RD/repo" -name __pycache__ -type d -prune -exec rm -rf {} +   # bytecode left in a fixture by a local run is not part of the case
   echo x > "$RD/repo/.eval-skill/SKILL.md"; G add -A -- . ':!.eval-skill'; G commit -q --allow-empty -m init
   if [ "$b" = with ]; then
     printf 'Your working directory is /workspace.\n\nA skill is available:\n- name: s\n- description: d\n- location: /workspace/.eval-skill/SKILL.md\nRead it if it fits the request.\n\nDo the task.\n' > "$RD/out/prompt-prepared.txt"

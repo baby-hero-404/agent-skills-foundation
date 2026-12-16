@@ -57,7 +57,8 @@ use_runs_tmpdir || die "could not create $EVAL_RUNS_DIR"
 # isolate.sh run takes the snapshot for fixture runs, and the repository path for project and plain runs, so that it can
 # remove the committed copy of the skill from the copy. For those, the arm's skill comes from the snapshot afterwards.
 if [ "$mode" = fixture ]; then
-  setup="$("$ISOLATE" run "$skill_snapshot" "$case_id" fixture $([ "$branch" = with ] && echo with))" || die "isolate.sh run failed: $setup"
+  arm=(); [ "$branch" = with ] && arm=(with)
+  setup="$("$ISOLATE" run "$skill_snapshot" "$case_id" fixture ${arm[@]+"${arm[@]}"})" || die "isolate.sh run failed: $setup"
 else
   setup="$("$ISOLATE" run "$skill_path" "$case_id" "$mode")" || die "isolate.sh run failed: $setup"
 fi

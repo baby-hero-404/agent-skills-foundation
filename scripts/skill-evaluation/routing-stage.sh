@@ -65,14 +65,17 @@ cmd_list() {
 }
 
 cmd_skills() {
-  local root="${1:-}" src
+  local root="${1:-}" skills_folder
   [ -d "$root/.git" ] || die "not a repository: $root"
   bash "$ADAPTER" install --agent "$NATIVE_AGENT" --root "$root" --mode copy --yes >/dev/null || die "install failed: foundation skills"
-  for src in packs/general packs/engineering examples/research-profile/skills; do
-    bash "$ADAPTER" install --agent "$NATIVE_AGENT" --source "$ASF_ROOT/$src" --root "$root" --mode copy --yes >/dev/null || die "install failed: $src"
-  done
+  bash "$ADAPTER" install --agent "$NATIVE_AGENT" --source "$ASF_ROOT/packs/general" --source "$ASF_ROOT/packs/engineering" \
+    --source "$ASF_ROOT/examples/research-profile/skills" --root "$root" --mode copy --yes >/dev/null || die "install failed: packs"
   # Keep the installed skills out of `git status`, so a review or a "files unchanged" check sees only the case's own state.
-  mkdir -p "$root/.git/info"; printf '%s\n' '.agents/' >> "$root/.git/info/exclude"
+  # Two folders: the agent's own skills folder (.agents for codex, .claude for claude-code, read from its adapter file)
+  # and .agents, where the adapter keeps its manifest for every agent.
+  skills_folder="$(sed -n 's/^PROJECT_SKILLS_DIR="\(.*\)"$/\1/p' "$ASF_ROOT/adapters/agents/$NATIVE_AGENT.env")"
+  [ -n "$skills_folder" ] || die "no PROJECT_SKILLS_DIR for agent $NATIVE_AGENT"
+  mkdir -p "$root/.git/info"; printf '%s/\n' .agents "${skills_folder%%/*}" >> "$root/.git/info/exclude"
 }
 
 # prepare-turn.sh builds fixture mode from the session's skill, not the row's. Rebuild it as isolate.sh run does, from the
@@ -87,13 +90,14 @@ row_fixture() {
 }
 
 cmd_stage() {
-  local n="${1:-}" out run_dir repo pf cdir hook rc tmp
+  local n="${1:-}" out run_dir repo pf cdir hook rc
   [[ "$n" =~ ^[1-9][0-9]*$ ]] && [ "$n" -le "$ROWS" ] || die_usage
   row "$n"
   cdir="$(cases_dir_of "$R_SKILL")"
   # The prompt goes in through --prompt-file: run-case.sh would otherwise read the case's own prompt from the session's cases folder.
   # Row 2 keeps the case's placeholder line, which its stage hook replaces with the transcript.
-  tmp="$(mktemp)"; trap "rm -f '$tmp'" EXIT
+  # tmp is global on purpose: the EXIT trap runs after this function returns.
+  tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
   if [ "$n" = 2 ]; then
     printf '%s Transcript of the session:\n\n(the full content of `%s/transcript.md`)\n' "$R_PROMPT" "$R_CASE" > "$tmp"
   else

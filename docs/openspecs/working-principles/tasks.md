@@ -57,6 +57,15 @@ Lần này agent làm, theo yêu cầu của người duy trì (2026-12-16).
   - Luật khi nào phải chấm lại: ghi ở đầu [catalog](../../catalog.md).
   - Bộ ca: bỏ ca 8, 10, 11, 12 cũ (quick khi không có báo cáo, fixture đổi, header cũ, fixture của ca đã đạt đổi). Các quyết định đó do `isolate.sh quick-baseline`, `unchanged` và `quick-plan` làm và đã có trong `isolate.test.sh`. Ca 9 cũ thành ca 8 (fixture `files/case-8/`). Giữ ca 6 và 7 làm đại diện cho quick mode.
   - Đóng băng: không sửa `SKILL.md`, `references/`, `assets/` hay `cases.md` của `skill-evaluator` cho tới khi chấm xong 0.14.0. Version giữ 0.14.0 vì chưa chấm.
+- [x] Chấm 0.14.0 xong, kết thúc đóng băng: FAIL, 7/8 ca; ca 8 trượt 8.C5 cả 3 lượt vì báo cáo con chép `no question` của plan vào ô `Questions` (50/55 ô) ([báo cáo hiệu chỉnh](../../../evals/reports/meta/skill-evaluator/2026-12-16-v0.14.0-full-corrected.md)).
+- [x] `skill-evaluator` 0.15.0 (người duy trì yêu cầu, 2026-12-16):
+  - `report-check` đối chiếu từng ô `Questions` với plan theo ca, nhánh và lần lặp.
+  - `plan-check` từ chối dòng đã tick mà nhật ký câu hỏi chưa xong (`pending`, `none` hoặc để trống).
+  - `stage-case.sh` chỉ dàn dựng ca 4, 6, 7. Ca 8 dùng fixture riêng của nó.
+  - `isolate.sh plan` không còn trả exit 1 khi ca cuối là should-not-trigger.
+  - Sau review cùng ngày: các cách viết khác của `no question` (`no question.`, `No questions`) đều tính là `none`; `\|` trong plan được hiểu là `|`; thông báo lỗi nêu cả giá trị tìm thấy, chỉ chỗ đặt ` · rN` và báo các placeholder chưa điền.
+  - Lệnh mới `isolate.sh diagnostics <plan>` in sẵn bảng Diagnostics (cột Run, cột Questions và ` · rN` lấy từ plan). Step 6 của `SKILL.md` và template dặn dán nguyên bảng này, chỉ điền placeholder. Test nằm trong `isolate.test.sh`.
+  - Cần chạy eval: `skill-evaluator` 0.15.0, full, ca 1–8, ba lần lặp mỗi ca.
 - [ ] Sau khi eval đạt: chạy `skill-audit` (chỉ đọc) trên `skills/` và các pack, ghi danh sách skill thiếu vào Phase 6.
 
 **Verify:** `make verify` xanh; báo cáo eval của hai skill kết luận đạt.

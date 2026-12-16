@@ -96,19 +96,38 @@ def check_source_skill(source_root: Path, skill_dir: Path) -> tuple[bool, str]:
     return True, ""
 
 
-def discover_skills(source_root: Path, only: list[str] | None) -> list[Path]:
-    if not source_root.is_dir():
-        raise AdapterError(f"source directory not found: {source_root}")
+def discover_skills(source_roots: list[Path], only: list[str] | None) -> list[tuple[Path, Path]]:
+    """Return (source_root, skill_dir) pairs across one or more --source roots."""
+    deduped: list[Path] = []
+    seen_roots: set[str] = set()
+    for sr in source_roots:
+        if not sr.is_dir():
+            raise AdapterError(f"source directory not found: {sr}")
+        real = os.path.realpath(sr)
+        if real not in seen_roots:
+            seen_roots.add(real)
+            deduped.append(sr)
+
     if only:
-        skills = [source_root / name for name in only]
-        for s in skills:
-            if not s.exists() and not s.is_symlink():
-                raise AdapterError(f"requested skill not found in {source_root}: {s.name}")
-        return skills
-    return sorted(
-        d for d in source_root.iterdir()
-        if (d.is_dir() or (d.is_symlink() and d.is_dir())) and (d / "SKILL.md").is_file()
-    )
+        pairs: list[tuple[Path, Path]] = []
+        for name in only:
+            matches = [(sr, sr / name) for sr in deduped if (sr / name).exists() or (sr / name).is_symlink()]
+            if not matches:
+                joined = ", ".join(str(sr) for sr in deduped)
+                raise AdapterError(f"requested skill not found in {joined}: {name}")
+            if len(matches) > 1:
+                raise AdapterError(f"duplicate skill name '{name}': {matches[0][1]} and {matches[1][1]}")
+            pairs.append(matches[0])
+        return pairs
+
+    pairs = []
+    for sr in deduped:
+        for d in sorted(
+            d for d in sr.iterdir()
+            if (d.is_dir() or (d.is_symlink() and d.is_dir())) and (d / "SKILL.md").is_file()
+        ):
+            pairs.append((sr, d))
+    return pairs
 
 
 def load_manifest(allowed_root: Path, require_exists: bool = False) -> dict:
@@ -391,20 +410,22 @@ def plan_principles(args: argparse.Namespace, allowed_root: Path, manifest: dict
 
 def plan_install(args: argparse.Namespace) -> tuple[list[dict], list[str], list[str]]:
     allowed_root = Path(os.path.abspath(args.root))
-    source_root = Path(os.path.abspath(args.source))
+    raw_sources = args.source if isinstance(args.source, list) else [args.source]
+    source_roots = [Path(os.path.abspath(s)) for s in raw_sources]
     if not allowed_root.is_dir():
         raise AdapterError(f"allowed root does not exist: {allowed_root}")
     manifest = load_manifest(allowed_root, require_exists=False)
-    skills = discover_skills(source_root, args.skill)
-    if not skills:
-        raise AdapterError(f"no valid skills (with SKILL.md) found in {source_root}")
+    skill_pairs = discover_skills(source_roots, args.skill)
+    if not skill_pairs:
+        joined = ", ".join(str(sr) for sr in source_roots)
+        raise AdapterError(f"no valid skills (with SKILL.md) found in {joined}")
 
     actions: list[dict] = []
     warnings: list[str] = []
     notes: list[str] = []
 
     seen_names: dict[str, Path] = {}
-    for skill_dir in skills:
+    for source_root, skill_dir in skill_pairs:
         ok, msg = check_source_skill(source_root, skill_dir)
         if not ok:
             raise AdapterError(msg)
@@ -433,7 +454,10 @@ def plan_install(args: argparse.Namespace) -> tuple[list[dict], list[str], list[
                     "owner": existing["owner"],
                 })
             else:
-                warnings.append(f"skip {rel_dest}: exists and differs from manifest ({reason})")
+                if reason == "missing":
+                    warnings.append(f"skip {rel_dest}: listed in the manifest but missing on disk")
+                else:
+                    warnings.append(f"skip {rel_dest}: exists and differs from manifest ({reason})")
             continue
 
         if dest.exists() or dest.is_symlink():
@@ -965,7 +989,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_in = sub.add_parser("install")
     p_in.add_argument("--agent", required=True)
-    p_in.add_argument("--source", required=True)
+    p_in.add_argument("--source", action="append", required=True)
     p_in.add_argument("--scope", choices=["project", "personal"], required=True)
     p_in.add_argument("--root", required=True)
     p_in.add_argument("--skills-dir", required=True)

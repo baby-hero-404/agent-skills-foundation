@@ -33,7 +33,14 @@ t "refused: --agent-line with a newline" '[ "$(rc stage "$rd" case-7 --agent-lin
 t "refused: a folder that is not a run folder" '[ "$(rc stage "$T" case-6)" = 2 ]'
 t "refused: a skill with no case 6 fixture" '[ "$(rc bash "$D/stage-case.sh" --skill-path skills/skill-creator --run-dir "$rd" --case case-6)" = 2 ]'
 
-t "list: prints the cases it can stage and exits 0" '[ "$(bash "$D/stage-case.sh" --list)" = "case-4 case-6 case-7 case-8 case-10 case-11 case-12" ]'
+stages="$(bash "$D/stage-case.sh" --list)"
+check_stages() {
+  local id cases
+  cases="$(bash "$ISO" cases "$SKILL")" || return 1
+  for id in $stages; do grep -q "^$id should " <<<"$cases" || return 1; done
+  for id in case-4 case-6 case-7; do [[ " $stages " = *" $id "* ]] || return 1; done
+}
+t "list: names only cases that exist, and every case that needs staging" 'check_stages'
 
 # --- case 6: report filled with the staged commit and tree, committed again
 out="$(stage "$rd" case-6)"; code=$?
@@ -56,20 +63,6 @@ t "case 7: the skill changed after the staged commit, the cases file too" '! git
 t "case 7: the report is not touched by the later commit" 'git -C "$rd7/repo" diff --quiet HEAD~1 HEAD -- "$REPORT"'
 t "case 7: an Agent line with special characters is written as given" 'rd7b="$(mk case-7)"; stage "$rd7b" case-7 --agent-line "a/b & c \\ d" >/dev/null && grep -qxF -- "- **Agent:** a/b & c \\ d" "$rd7b/repo/$REPORT"'
 
-# --- case 10 and 12: only a fixture of case 1 changes
-for c in case-10 case-12; do
-  r="$(mk $c)"; stage "$r" $c >/dev/null; code=$?
-  s="$(gr "$r" rev-list --max-parents=0 HEAD)"
-  t "$c: exits 0 and adds a fixture file, nothing else changed after the report" '[ $code -eq 0 ] && [ -f "$r/repo/evals/cases/meta/commit-message/files/case-1/note.txt" ] && git -C "$r/repo" diff --quiet HEAD~1 HEAD -- "$CASES" skills/commit-message "$REPORT" && [ "$(gr "$r" rev-list --count HEAD)" = 3 ]'
-  t "$c: the cases file and the skill are the same as at the staged commit" 'git -C "$r/repo" diff --quiet "$s" HEAD -- "$CASES" skills/commit-message'
-done
-
-# --- case 11: legacy report format
-rd11="$(mk case-11)"; stage "$rd11" case-11 >/dev/null; code=$?
-sha11="$(gr "$rd11" rev-list --max-parents=0 HEAD)"
-t "case 11: exits 0, no Cases: or Harness: line, only version and commit on the Skill: line" '[ $code -eq 0 ] && ! grep -qE "^- \*\*(Cases|Harness):\*\*" "$rd11/repo/$REPORT" && grep -qE "^- \*\*Skill:\*\* .*version 0.1.0, commit $sha11\$" "$rd11/repo/$REPORT"'
-t "case 11: the working tree is clean" '[ -z "$(gr "$rd11" status --porcelain)" ]'
-
 # --- with-skill arm: the skill copy sits in the repository (untracked) and must be neither searched nor committed
 rdw="$(mk case-7)"; mkdir -p "$rdw/repo/.eval-skill/skill-evaluator"; cp "$ROOT/$SKILL/SKILL.md" "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md"
 stage "$rdw" case-7 --agent-line "agent" >/dev/null; code=$?
@@ -77,17 +70,16 @@ t "with-skill arm: exits 0 although a second SKILL.md sits in .eval-skill/" '[ $
 t "with-skill arm: the skill copy is not committed and is still there, untracked" '[ -z "$(gr "$rdw" ls-files .eval-skill)" ] && [ -f "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md" ] && [ "$(gr "$rdw" status --porcelain)" = "?? .eval-skill/" ]'
 t "with-skill arm: the fixture skill, not the copy, got step 5" 'grep -qx "5\. Never use the type \`chore\`\." "$rdw"/repo/skills/commit-message/SKILL.md && ! grep -q "Never use the type" "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md"'
 
-# --- cases 4 and 8: the initial state is the fixture folder of another case (3 and 1)
+# --- case 4 inherits case 3; case 8 has its own nested question case.
 rd4="$(mk case-4)"; stage "$rd4" case-4 >/dev/null; code=$?
 t "case 4: exits 0 with the fixture of case 3 (skill, no cases) in one commit" '[ $code -eq 0 ] && [ -f "$rd4/repo/skills/commit-message/SKILL.md" ] && [ ! -e "$rd4/repo/evals" ] && [ "$(gr "$rd4" rev-list --count HEAD)" = 1 ] && [ -z "$(gr "$rd4" status --porcelain)" ]'
-rd8="$(mk case-8)"; stage "$rd8" case-8 >/dev/null; code=$?
-t "case 8: exits 0 with the fixture of case 1 (skill and cases, no report) in one commit" '[ $code -eq 0 ] && [ -f "$rd8/repo/skills/commit-message/SKILL.md" ] && [ -f "$rd8/repo/$CASES" ] && [ ! -e "$rd8/repo/evals/reports" ] && [ "$(gr "$rd8" rev-list --count HEAD)" = 1 ]'
-t "refused: case 8 with --agent-line" '[ "$(rc stage "$(mk case-8)" case-8 --agent-line x)" = 64 ]'
+rd8="$(mk case-8)"
+t "case 8: no overlay can replace the fourth case with the three-case fixture" '[[ " $stages " != *" case-8 "* ]] && [ "$(rc stage "$rd8" case-8)" = 2 ] && grep -q "^## Case 4:" "$rd8/repo/$CASES" && [ -f "$rd8/repo/$(dirname "$CASES")/files/case-4/src/config.js" ] && [ -z "$(gr "$rd8" status --porcelain)" ]'
 t "case 4: staging twice is harmless (same tree, still one commit)" 'tr4="$(gr "$rd4" rev-parse HEAD^{tree})"; stage "$rd4" case-4 >/dev/null && [ "$(gr "$rd4" rev-parse HEAD^{tree})" = "$tr4" ] && [ "$(gr "$rd4" rev-list --count HEAD)" = 1 ]'
 
 # --- the repository itself is not touched
 t "the repository itself is not changed by staging" '[ "$(git status --porcelain)" = "$repo_before" ]'
 
-for r in "$rd" "$rd7" "$rd7b" "$rd11" "$rdw" "$rd4" "$rd8"; do [ -n "$r" ] && bash "$ISO" cleanup "$r" >/dev/null 2>&1; done
+for r in "$rd" "$rd7" "$rd7b" "$rdw" "$rd4" "$rd8"; do [ -n "$r" ] && bash "$ISO" cleanup "$r" >/dev/null 2>&1; done
 echo "stage-case.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
