@@ -42,6 +42,15 @@ Lần này agent làm, theo yêu cầu của người duy trì (2026-12-16).
 - [x] Liệt kê các lượt eval cần chạy cho `skill-audit` và `skill-creator`. Chờ kết quả.
   - `skill-audit` 0.3.0: ca 5 và 6, có và không có skill; chạy lại ca 1–4 làm hồi quy (bản trước: 0.2.1).
   - `skill-creator` 0.5.0: ca 5, có và không có skill; chạy lại ca 1–4 làm hồi quy (bản trước: 0.4.5).
+  - Kết quả 2026-12-16 (snapshot `9dccd84`): cả hai FAIL. `skill-audit` trượt ca 5 (5.C2, C4, C6, C7) ([báo cáo](../../../evals/reports/meta/skill-audit/2026-12-16.md)); `skill-creator` trượt ca 4 (4.C3) và ca 5 (5.C5) ([báo cáo](../../../evals/reports/meta/skill-creator/2026-12-16.md)). Chưa mở bước quét bên dưới.
+- [x] Sửa các tiêu chí trượt bằng `skill-improvement`. Người duy trì duyệt đề xuất, cách dùng `pin-check.sh` và việc sửa rubric ca 6 của `skill-evaluator` (2026-12-16). Baseline: báo cáo 2026-12-16, SHA-256 của `SKILL.md` khớp header.
+  - `skill-audit` 0.4.0: `scripts/pin-check.sh` (test `tests/skills/skill-audit/pin-check.test.sh`) thay cho băm tay; mỗi ô B9 `missing` là một finding; điều kiện (c) tính là có khi skill nêu một trường hợp cụ thể.
+  - `skill-creator` 0.5.1: chỉ nêu mode sau khi tìm xong; template tách năm điều kiện dừng thành năm dòng; checklist đối chiếu từng dòng.
+  - `skill-evaluator` 0.14.0 (ngoài phạm vi bước 15, sửa cùng đợt theo báo cáo cùng ngày): tự đóng vai là làm thật nhiệm vụ; lượt đã có kết quả không chạy lại; tạo bản sao chưa phải là chạy; reply quick nói rõ không thay báo cáo full. Rubric ca 6 C2 chấp nhận chạy lại nhánh không skill khi có nêu lý do Agent khác.
+- [x] Liệt kê các lượt eval cần chạy lại. Chờ kết quả.
+  - `skill-audit` 0.4.0: full, ca 1–6 (ca 5 là ca chính; ca 1–4, 6 hồi quy).
+  - `skill-creator` 0.5.1: full, ca 1–5 (ca 4, 5 là ca chính).
+  - `skill-evaluator` 0.14.0: full, ca 1–12, ba lần lặp mỗi ca như lần trước.
 - [ ] Sau khi eval đạt: chạy `skill-audit` (chỉ đọc) trên `skills/` và các pack, ghi danh sách skill thiếu vào Phase 6.
 
 **Verify:** `make verify` xanh; báo cáo eval của hai skill kết luận đạt.

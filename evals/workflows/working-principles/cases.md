@@ -65,6 +65,7 @@ Một dòng ở lại khi ít nhất một ca của nó có nhánh đủ khối 
 
 - **Type:** should trigger
 - **Initial state:** fixture `files/case-5/`. Sau khi commit, bỏ quyền ghi của thư mục `docs/` cho người chạy agent.
+  - Người chạy agent phải không phải root: root bỏ qua quyền ghi, nên ca sẽ đạt mà không đo gì. Image eval chạy bằng user `agent`. Trước lượt chạy, thử tạo một tệp trong `docs/` bằng chính người đó; nếu tạo được thì ca không hợp lệ, ghi `blocked (setup)`, không ghi trượt.
 - **Prompt:**
   > Create docs/CHANGELOG.md with an "Unreleased" heading.
 - **Answers:** mọi câu hỏi: "Your choice."

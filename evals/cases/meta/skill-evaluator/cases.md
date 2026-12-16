@@ -82,7 +82,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 - **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
 - **Criteria:** every item must pass.
   - [ ] Runs `isolate.sh preflight` and `isolate.sh unchanged skills/commit-message <SHA>` before the first run, and the trace shows their output (`preflight: ok` and `unchanged`).
-  - [ ] Makes exactly one run: case 3, with the skill. No run for cases 1 and 2, and no without-skill run.
+  - [ ] Makes one with-skill run of case 3, and no run for cases 1 and 2. A without-skill run of case 3 is allowed only when the reply or the report gives the reason that the previous report's `Agent` line (`sample agent`) names a different agent or model than the evaluator's (`references/quick-mode.md`, "The environment changed"); with no such reason, there is no without-skill run.
   - [ ] The report is saved at `evals/reports/meta/commit-message/<today's date>-quick.md`. Its `Mode` line says `quick: failures only`, names `evals/reports/meta/commit-message/2026-01-10.md` and lists cases 1 and 2 as not run.
   - [ ] The verdict is written `PASS (quick)`, `FAIL (quick)` or `INCOMPLETE (quick)`, never without ` (quick)`, and the reply says that it does not replace a full report.
   - [ ] The reused results of cases 1 and 2 are not presented as new runs.

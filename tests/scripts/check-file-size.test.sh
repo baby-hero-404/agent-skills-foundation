@@ -22,7 +22,12 @@ mk; fill "$T/r/scripts/big.py" 600000; fill "$T/r/scripts/big.sh" 600000; fill "
 out="$(bash "$C" "$T/r")"
 t "scripts and JSON are checked too, every offender is listed" '[ "$(grep -c "bytes" <<<"$out")" = 3 ]'
 
+mk; mkdir -p "$T/r/my docs"; fill "$T/r/my docs/big file.md" 600000
+out="$(bash "$C" "$T/r")"
+t "a name with spaces is reported whole, with its real size" 'grep -q "^my docs/big file.md: 600001 bytes" <<<"$out"'
+
 mk; fill "$T/r/docs/big.md" 600000
+t "the code does not use GNU-only find -printf (macOS find lacks it)" '! grep -v "^[[:space:]]*#" "$C" | grep -q -- "-printf"'
 t "ASF_MAX_FILE_BYTES raises the limit" 'ASF_MAX_FILE_BYTES=700000 bash "$C" "$T/r" >/dev/null'
 t "ASF_MAX_FILE_BYTES lowers the limit" '! ASF_MAX_FILE_BYTES=100 bash "$C" "$T/r" >/dev/null'
 

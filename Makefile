@@ -15,9 +15,9 @@ AICLI_RUN ?= $(if $(wildcard $(AICLI_CACHED)),$(AICLI_CACHED),)
 help: ## List targets (verify never runs LLM evaluations)
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  %-12s %s\n", $$1, $$2 }'
 
-verify: validate copies pins catalog tool-catalog file-size test ## Everything (no LLM evals): validate skills, shared copies, pack pins, catalogs, all tests
+verify: validate copies pins catalog tool-catalog file-size test ## Everything (no LLM evals): validate skills, shared copies, pack pins, catalogs, file sizes, all tests
 
-verify-fast: validate copies pins catalog tool-catalog file-size ## Only validate, shared copies, pack pins, and catalogs (for Markdown-only changes)
+verify-fast: validate copies pins catalog tool-catalog file-size ## Only validate, shared copies, pack pins, catalogs, and file sizes (for Markdown-only changes)
 
 validate: ## skills-ref validate every skill (skill-standard B6) and check skill layout (B8, E9, E12, E15) and relative Markdown links
 	@echo "== validate"

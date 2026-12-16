@@ -10,11 +10,11 @@ Skill của hai pack (`general`, `engineering`) nằm ở README của từng pa
 
 | Skill | Nhóm | Priority | Phiên bản | Đánh giá |
 | --- | --- | --- | --- | --- |
-| `skill-evaluator` | Skill Engineering | P0 | 0.13.0 | 0.13.0 chưa có báo cáo (`isolate.sh`: lệnh `companions`, `unchanged` theo dõi skill đi kèm và `stage.sh`, khớp "case N" không phân biệt hoa thường, quick-baseline so fingerprint skill đi kèm; [OpenSpec](openspecs/prompt-base-lessons/tasks.md#phase-3-viết-toàn-bộ-skill-p1p2-một-lượt)). 0.12.4 FAIL: [2026-12-13.md](../evals/reports/meta/skill-evaluator/2026-12-13.md) |
-| `skill-creator` | Skill Engineering | P0 | 0.5.0 | PASS (bản 0.4.5): [2026-12-12-v0.4.5-full.md](../evals/reports/meta/skill-creator/2026-12-12-v0.4.5-full.md) |
+| `skill-evaluator` | Skill Engineering | P0 | 0.14.0 | 0.14.0 chưa có báo cáo (sửa theo báo cáo 0.13.0: tự đóng vai là chạy thật, không chạy lại lượt đã có kết quả, câu quick trong reply). 0.13.0 FAIL (4/12 ca đạt cả 3 lượt; 114/150 tiêu chí): [2026-12-16.md](../evals/reports/meta/skill-evaluator/2026-12-16.md). 0.12.4 FAIL: [2026-12-13.md](../evals/reports/meta/skill-evaluator/2026-12-13.md) |
+| `skill-creator` | Skill Engineering | P0 | 0.5.1 | 0.5.1 chưa có báo cáo (sửa 4.C3, 5.C5). 0.5.0 FAIL (3/5 ca, 30/32 tiêu chí; trượt ca 4, 5): [2026-12-16.md](../evals/reports/meta/skill-creator/2026-12-16.md). Bản 0.4.5 PASS: [2026-12-12-v0.4.5-full.md](../evals/reports/meta/skill-creator/2026-12-12-v0.4.5-full.md) |
 | `skill-discovery` | Skill Engineering | P0 | 0.4.2 | PASS (bản 0.4.0): [2026-12-11-phase3-v0.4.0.md](../evals/reports/meta/skill-discovery/2026-12-11-phase3-v0.4.0.md) |
 | `skill-improvement` | Skill Engineering | P1 | 0.4.3 | PASS: [2026-12-12-v0.4.3-full.md](../evals/reports/meta/skill-improvement/2026-12-12-v0.4.3-full.md) |
-| `skill-audit` | Skill Engineering | P1 | 0.3.0 | PASS (bản 0.2.1): [2026-12-11-phase3-v0.2.1.md](../evals/reports/meta/skill-audit/2026-12-11-phase3-v0.2.1.md) |
+| `skill-audit` | Skill Engineering | P1 | 0.4.0 | 0.4.0 chưa có báo cáo (`scripts/pin-check.sh`, mỗi ô B9 `missing` một finding; sửa 5.C2, C4, C6, C7). 0.3.0 FAIL (5/6 ca, 21/25 tiêu chí; trượt ca 5 về B9): [2026-12-16.md](../evals/reports/meta/skill-audit/2026-12-16.md). Bản 0.2.1 PASS: [2026-12-11-phase3-v0.2.1.md](../evals/reports/meta/skill-audit/2026-12-11-phase3-v0.2.1.md) |
 | `skill-composition` | Skill Engineering | P2 | 0.3.8 | PASS: [2026-12-12-v0.3.8-full.md](../evals/reports/meta/skill-composition/2026-12-12-v0.3.8-full.md) |
 | `project-bootstrap` | Project Intelligence | P0 | 0.3.6 | PASS (bản 0.3.5): [2026-12-12.md](../evals/reports/meta/project-bootstrap/2026-12-12.md) |
 | `project-analysis` | Project Intelligence | P0 | 0.4.3 | PASS: [2026-12-11-phase3-v0.4.3.md](../evals/reports/meta/project-analysis/2026-12-11-phase3-v0.4.3.md) |

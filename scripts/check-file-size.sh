@@ -14,14 +14,16 @@ root="${1:-.}"
 limit="${ASF_MAX_FILE_BYTES:-524288}"
 [[ "$limit" =~ ^[1-9][0-9]*$ ]] || { echo "check-file-size.sh: ASF_MAX_FILE_BYTES must be a positive integer, got: $limit" >&2; exit 64; }
 
-over="$(cd "$root" && find . \( -name .git -o -name node_modules -o -name .tools -o -name .evals -o -name .venv -o -name graphify-out \) -prune -o \
-  -type f \( -name '*.md' -o -name '*.sh' -o -name '*.py' -o -name '*.json' \) -size +"${limit}"c -printf '%P %s\n' | LC_ALL=C sort)" || {
+# POSIX find and wc only (no -printf, which BSD find on macOS lacks): find lists the files over the limit, wc gives the size.
+list="$(cd "$root" && find . \( -name .git -o -name node_modules -o -name .tools -o -name .evals -o -name .venv -o -name graphify-out \) -prune -o \
+  -type f \( -name '*.md' -o -name '*.sh' -o -name '*.py' -o -name '*.json' \) -size +"${limit}"c -print | LC_ALL=C sort)" || {
   echo "check-file-size.sh: could not scan $root" >&2; exit 1; }
 
-if [ -n "$over" ]; then
-  while read -r path size; do
-    echo "$path: $size bytes, over the limit of $limit (a block repeated by a scripted edit?)"
-  done <<<"$over"
+if [ -n "$list" ]; then
+  while IFS= read -r path; do
+    size="$(wc -c < "$root/$path" | tr -d ' ')"
+    echo "${path#./}: $size bytes, over the limit of $limit (a block repeated by a scripted edit?)"
+  done <<<"$list"
   exit 1
 fi
 echo "file size: no *.md, *.sh, *.py or *.json over $limit bytes"

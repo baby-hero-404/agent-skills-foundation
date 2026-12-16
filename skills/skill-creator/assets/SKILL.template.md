@@ -21,7 +21,13 @@ metadata:
 
 ## When to stop and ask
 
-- <Before adding a dependency, running a command the user did not give, acting outside the workspace, reading or sending a secret, or doing anything that cannot be undone. Add the situations specific to this skill. Delete this section only if the skill writes, runs, installs and sends nothing.>
+<Keep all five lines and fill in each one for this skill; then add the situations specific to this skill. Delete this section only if the skill writes, runs, installs and sends nothing.>
+
+- Before adding a new dependency: <which ones this skill might add, or "any">.
+- Before running a command the user did not give: <which commands this skill might reach for>.
+- Before acting outside the workspace: <pushing, publishing, sending, or writing outside the repository>.
+- Before reading or sending a secret: <the files or values that may hold one>.
+- Before anything that cannot be undone: <overwriting, deleting, or replacing what this skill could touch>.
 
 ## Output
 
