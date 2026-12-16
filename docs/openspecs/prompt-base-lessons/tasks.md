@@ -118,6 +118,7 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
 - [x] Nâng lên 0.1.6; ghi 0.1.5 FAIL vào `docs/catalog.md`. SKILL.md 217 dòng, 4.439 từ (0.1.5: 4.249).
   - Verify: `skills-ref validate`; `make verify` xanh.
 - [x] Sửa theo review tĩnh ngày 2026-12-16 (F01, F02), giữ 0.1.6 vì chưa được chấm. Bản sao tạm nằm trong thư mục mới có ngày giờ của lượt chạy, tạo bằng `mkdir -m 700` không `-p`: thư mục đã có thì dừng, chỉ xóa thư mục do chính lượt đó tạo. Ví dụ ở Examples thêm bước khôi phục vi phạm thứ hai và chạy gate xanh trước khi xóa bản sao (Step 9.3, S1).
+- [x] Sửa theo review toàn repository ngày 2026-12-16 (người duy trì duyệt), giữ 0.1.6 vì chưa được chấm: bản sao tạm tạo bằng `scripts/proof-copy.sh <folder>` (thư mục mới mode 700 ngoài project, chép working tree, bỏ theo tên mọi file và thư mục có thể chứa secret, bỏ `.git` ở mọi cấp và symlink trỏ ra ngoài project; trong git work tree thì tạo repository mới trong bản sao và commit đúng tập file được track, không dùng chung lịch sử hay config với bản gốc), thay cho `cp -R .` vốn chép cả secret (P4). Gate trượt vì thiếu file bị bỏ thì dừng và hỏi. Test `tests/skills/rule-enforcement/proof-copy.test.sh`.
 - [ ] **[người duy trì]** Chạy eval 0.1.6 (17 ca; nhánh có skill chạy 2 lần để tách hồi quy khỏi dao động; holdout H3 mới vì H2 đã lộ kết quả). Đạt thì duyệt skill và quyết nhóm. Còn trượt 1–2 tiêu chí thì cân nhắc dừng vòng lặp và ghi giới hạn đã biết. Token còn trên +200% thì làm riêng một vòng rút gọn theo trace các ca tốn nhất.
 
 ## Phase 2: Research

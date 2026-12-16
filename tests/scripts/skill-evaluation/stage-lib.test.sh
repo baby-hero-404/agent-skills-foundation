@@ -9,7 +9,7 @@ t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1
 G() { git -C "$1" -c user.name=t -c user.email=t@t "${@:2}"; }
 
 prep() { # prep NAME CASE BRANCH: a run folder as fixture mode builds it (files/<case>/ committed, skill under .eval-skill)
-  local rd="$T/$1"; mkdir -p "$rd/repo" "$rd/out"; git -C "$rd/repo" init -q
+  local rd="$T/$1"; mkdir -p "$rd/repo" "$rd/out"; (cd "$rd" && pwd -P) > "$rd/.isolate-run-dir"; git -C "$rd/repo" init -q
   [ -d "$CASES/files/$2" ] && cp -R "$CASES/files/$2/." "$rd/repo/"
   G "$rd/repo" add -A; G "$rd/repo" commit -q --allow-empty -m "initial state"
   mkdir -p "$rd/repo/.eval-skill/knowledge-extraction"; echo x > "$rd/repo/.eval-skill/knowledge-extraction/SKILL.md"
@@ -17,6 +17,16 @@ prep() { # prep NAME CASE BRANCH: a run folder as fixture mode builds it (files/
   RD="$rd"
 }
 hook() { bash "$HOOK" --run-dir "$RD" --case "$1" --branch "${2:-with}" --cases-dir "$CASES" --repo-root "$ROOT" 2>&1; }
+
+# A wrong --run-dir must never reach an unrelated repository: no marker, a marker naming another folder, or a link.
+prep w1 case-2; rm "$RD/.isolate-run-dir"; G "$RD/repo" config user.keep yes; out="$(hook case-2)"; rc=$?
+t "refused: a folder without the marker exits 2, its .git and config untouched" '[ $rc = 2 ] && echo "$out" | grep -q "no marker" && [ "$(G $RD/repo config user.keep)" = yes ]'
+prep w2 case-2; echo /elsewhere > "$RD/.isolate-run-dir"; out="$(hook case-2)"; rc=$?
+t "refused: a marker that names another folder" '[ $rc = 2 ] && [ -d $RD/repo/.git ] && [ "$(G $RD/repo rev-list --count HEAD)" = 1 ]'
+prep w3 case-2; ln -s "$RD" "$T/w3-link"; RD="$T/w3-link"; out="$(hook case-2)"; rc=$?
+t "refused: a run folder given through a link" '[ $rc = 2 ] && echo "$out" | grep -q "a link"'
+prep w4 case-2; mv "$RD/repo" "$T/w4-real"; ln -s "$T/w4-real" "$RD/repo"; out="$(hook case-2)"; rc=$?
+t "refused: repo/ that is a link to another repository" '[ $rc = 2 ] && [ -d $T/w4-real/.git ] && [ "$(G $T/w4-real rev-list --count HEAD)" = 1 ]'
 
 prep a case-2; out="$(hook case-2)"; rc=$?
 t "case 2: exits 0 and says what it staged" '[ $rc = 0 ] && echo "$out" | grep -q "^staged case-2 with"'

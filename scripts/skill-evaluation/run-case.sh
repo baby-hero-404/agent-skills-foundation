@@ -260,7 +260,14 @@ prepare_branch() {
   : > "$meta_file" && chmod 600 "$meta_file"
   kv_set session_file "$session_file" "$meta_file"
   kv_set skill_path "$skill_path" "$meta_file"
-  kv_set skill_id "$(kv_get skill_id "$session_file")" "$meta_file"
+  # A routing row runs another skill than the session's: record the ID of the skill this run asked for.
+  local run_sid
+  if [ "$skill_path" = "$(kv_get skill_path "$session_file")" ]; then
+    run_sid="$(kv_get skill_id "$session_file")"
+  else
+    run_sid="$("$ISOLATE" paths "$skill_path" | sed -n 's/^skill id: //p')" && [ -n "$run_sid" ] || refuse "could not resolve the skill id of $skill_path"
+  fi
+  kv_set skill_id "$run_sid" "$meta_file"
   kv_set case_id "$case_id" "$meta_file"
   kv_set branch "$b" "$meta_file"
   kv_set mode "$mode" "$meta_file"

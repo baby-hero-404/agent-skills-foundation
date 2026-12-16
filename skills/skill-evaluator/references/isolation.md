@@ -1,8 +1,8 @@
 # Isolating Runs
 
-Every run gets its own clean copy of the workspace, so that no run sees what another run left behind. A git worktree gives that copy without installing anything.
+Every run gets its own clean copy of the workspace, so that no run sees what another run left behind. A new git repository, built by `isolate.sh`, gives that copy without installing anything.
 
-A worktree isolates files only. It does not isolate what the agent has already seen; that depends on fresh contexts (SKILL.md, Step 3).
+A copy isolates files only. It does not isolate what the agent has already seen; that depends on fresh contexts (SKILL.md, Step 3).
 
 ## Contents
 
@@ -46,13 +46,13 @@ It makes a new folder with `repo/` (a new repository holding the case's fixture 
 
 Copy any other file the initial state names (for example other skills) before the commit. Do not start from a copy of the repository that holds the skill: its own files, such as `AGENTS.md`, `CLAUDE.md` or `docs/`, are that project's rules, not the case's, and they change what the run does.
 
-**The initial state is the project itself** (for example "this repository"): use a worktree, then remove the committed copy of the skill so the run cannot find a stale version by accident. Add the fixture files, if any, as above.
+**The initial state is the project itself** (for example "this repository"): use a new repository holding the committed files of HEAD, then remove the committed copy of the skill so the run cannot find a stale version by accident. Add the fixture files, if any, as above.
 
 ```bash
 bash <this skill's folder>/scripts/isolate.sh run <skill-path> case-<N> project [with]
 ```
 
-The script makes a detached worktree (no branch, so git history is untouched), removes the committed copy of the skill, and adds the fixture files.
+The script copies the files committed at HEAD into a new repository with one commit, removes the committed copy of the skill and the `evals/` folders, adds the fixture files, and commits them as "initial state". It does not use a worktree: a worktree shares this repository's history, where a run could read the committed criteria and skill with `git log` or `git show`. Uncommitted and staged changes are not copied.
 
 **With-skill runs only:** copy the working-tree version of the skill next to the repository copy, so that the run can read it but cannot change the user's original. Leave out any `evals/` or `tests/` folder if present.
 

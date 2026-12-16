@@ -142,5 +142,6 @@ Depends on: Phase 1, 4, 5, 6, 7.
 
 Depends on: Phase 1–8.
 
+- [x] 9.0 Theo review toàn repository ngày 2026-12-16 (người duy trì duyệt): trace ca 6 của `code-review` 0.1.4 cho thấy agent gộp `git status`/`git diff` với lệnh đọc `SKILL.md`, tức là chạy git trước khi đọc thân skill. `description` của `code-review` 0.1.5 và `dev-pr-note` 0.1.3 nay nói chạy `scripts/changes.sh` trước mọi lệnh git, riêng một lệnh. Một skill không chặn được lệnh git ở mức công cụ (cần hook trong cấu hình agent của người dùng, R3). **[người duy trì]** Chạy lại ca 6 của `code-review`, ca filter của `dev-pr-note`, và routing của hai skill.
 - [ ] 9.1 `make verify` xanh; `git status` chỉ có các tệp nêu trong Impact của proposal.
 - [ ] 9.2 **[người duy trì]** Duyệt đóng spec. Sau bước này release-v0.1.0 mới bắt đầu.

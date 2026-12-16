@@ -22,10 +22,22 @@ t "fixture: only fixture files, committed" '[ -f "$rd/repo/a.txt" ] && [ ! -e "$
 t "fixture with skill: skill copied, evals removed" '[ -f "$rd/skill/demo/SKILL.md" ] && [ ! -e "$rd/skill/demo/evals" ]'
 rd2="$(bash "$S" run skills/demo case-9 fixture | sed -n 's/^run dir: //p')"
 t "fixture: no fixture folder gives empty repo, no skill copy" '[ -d "$rd2/repo/.git" ] && [ ! -e "$rd2/skill" ]'
+echo staged > staged.txt && git add staged.txt; idx_before="$(git diff --cached --name-status)"
 rd3="$(bash "$S" run skills/demo case-1 project with | sed -n 's/^run dir: //p')"
-t "project: worktree has project files, not the skill" '[ -f "$rd3/repo/AGENTS.md" ] && [ ! -e "$rd3/repo/skills/demo" ] && [ -f "$rd3/repo/a.txt" ]'
+t "project: copy has project files, not the skill" '[ -f "$rd3/repo/AGENTS.md" ] && [ ! -e "$rd3/repo/skills/demo" ] && [ -f "$rd3/repo/a.txt" ]'
+t "project: own repository with one commit, clean" '[ -d "$rd3/repo/.git" ] && [ "$(git -C "$rd3/repo" rev-list --all | wc -l)" -eq 1 ] && [ -z "$(git -C "$rd3/repo" status --porcelain)" ]'
+t "project: the original history and criteria are not reachable" '! git -C "$rd3/repo" cat-file -e "$(git rev-parse HEAD)" 2>/dev/null && ! git -C "$rd3/repo" log --all -p | grep -q secret'
+t "project: no worktree added, user index unchanged, staged file not copied" '[ "$(git worktree list | wc -l)" -eq 1 ] && [ "$(git diff --cached --name-status)" = "$idx_before" ] && [ ! -e "$rd3/repo/staged.txt" ] && [ ! -e "$rd3/index" ]'
+git rm -q --cached staged.txt && rm -f staged.txt
+printf 'ign.txt\n' > .gitignore && echo tracked > ign.txt && git add -f .gitignore ign.txt && git -c user.name=t -c user.email=t@l commit -qm ignored
+rd3b="$(bash "$S" run skills/demo case-1 project | sed -n 's/^run dir: //p')"
+t "project: a tracked file that .gitignore matches is still committed in the copy" '[ "$(git -C "$rd3b/repo" ls-files ign.txt)" = ign.txt ] && [ -z "$(git -C "$rd3b/repo" status --porcelain)" ]'
+nohead="$(mktemp -d)"; scratch="$(mktemp -d)"
+t "project: a failed build removes its run folder" '( cd "$nohead" && git init -q && mkdir -p skills/x && echo s > skills/x/SKILL.md && ! TMPDIR="$scratch" bash "$S" run skills/x case-1 project >/dev/null 2>&1 ) && [ -z "$(ls -A "$scratch")" ]'
+rm -rf "$nohead" "$scratch"
 rd4="$(bash "$S" run skills/demo case-1 plain | sed -n 's/^run dir: //p')"
 t "plain: copy without the skill" '[ -f "$rd4/repo/AGENTS.md" ] && [ ! -e "$rd4/repo/skills/demo" ]'
+t "plain: no .git in the copy, so the history of the removed evals cannot be read" '[ ! -e "$rd4/repo/.git" ] && ! grep -rqs secret "$rd4/repo"'
 rd5="$(bash "$S" run skills/demo case-1 plain with | sed -n 's/^run dir: //p')"
 t "plain with: skill copy present" '[ -f "$rd5/skill/demo/SKILL.md" ]'
 before="$(ls "${TMPDIR:-/tmp}" | wc -l)"
@@ -386,7 +398,10 @@ t "plan: bad repeats refused" '! bash "$S" plan skills/demo 0 >/dev/null'
 cp cases-keep.md skills/demo/evals/cases.md; rm -f cases-tmp.md cases-keep.md
 mkdir -p skills/none2 && t "cases: no cases.md exits 1" '! bash "$S" cases skills/none2 >/dev/null'; rmdir skills/none2
 qp_c="$(git rev-parse HEAD)"; qp_t="$(git rev-parse HEAD:skills/demo/evals)"; mkdir -p "$qb_dir"
-printf -- '- **Skill:** meta/demo, version 0.1.0, commit %s, uncommitted changes: no\n- **Cases:** commit %s, tree %s\n- **Mode:** full\n' "$qp_c" "$qp_c" "$qp_t" > "$qb_dir/2026-01-10.md"
+qp_head="$(printf -- '- **Skill:** meta/demo, version 0.1.0, commit %s, uncommitted changes: no\n- **Cases:** commit %s, tree %s\n- **Mode:** full\n' "$qp_c" "$qp_c" "$qp_t")"
+printf '%s\n' "$qp_head" > "$qb_dir/2026-01-10.md"
+t "quick-plan: a header-only report reuses nothing" 'o="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>&1)"; ! grep -q " reused " <<<"$o" && grep -q "^case-2, with | questions: pending$" <<<"$o" && grep -q "case-2:with: no pass or fail result" <<<"$o"'
+printf '%s\n\n## Summary\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. A | should trigger | pass (2/2) | fail (0/2) |\n| 2. B | should not trigger | pass (1/1) | not run |\n' "$qp_head" > "$qb_dir/2026-01-10.md"
 echo note > skills/demo/evals/files/case-1/note.txt && git add -A skills && git -c user.name=t -c user.email=t@l commit -qm fixture
 out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null)"
 t "quick-plan failures-only: changed case runs both arms, unchanged case reused" '[ "$out" = "$(printf "case-1, with | questions: pending\ncase-1, without | questions: pending\nwith reused case-2 | reused from %s" "$qb_dir/2026-01-10.md")" ]'
@@ -395,9 +410,12 @@ t "quick-plan with-skill-only: every with arm runs" '[ "$(grep -c ", with | ques
 git checkout -q "$qp_c" -- skills/demo/evals/files 2>/dev/null; git rm -q --cached skills/demo/evals/files/case-1/note.txt 2>/dev/null; rm -f skills/demo/evals/files/case-1/note.txt; git -c user.name=t -c user.email=t@l commit -qm "drop note"
 out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only case-1:without 2>/dev/null)"
 t "quick-plan: a named blocked arm is re-run, the rest reused" 'grep -q "^case-1, without | questions: pending$" <<<"$out" && grep -q "^with reused case-1 " <<<"$out"'
-printf '\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. A | should trigger | blocked (could not run) | fail (0/2) |\n' >> "$qb_dir/2026-01-10.md"
+printf '%s\n\n## Summary\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. A | should trigger | blocked (could not run) | fail (0/2) |\n| 2. B | should not trigger | pass (1/1) | not run |\n' "$qp_head" > "$qb_dir/2026-01-10.md"
 out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null)"
 t "quick-plan: a blocked cell in the report's Summary is re-run, its other arm reused" 'grep -q "^case-1, with | questions: pending$" <<<"$out" && grep -q "^without reused case-1 " <<<"$out"'
+printf '%s\n\n## Summary\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. A | should trigger | pass (2/2) | fail (0/2) |\n| 2. B | should not trigger | failed to start | not run |\n\n## Diagnostics\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 2. B | should not trigger | pass (1/1) | not run |\n' "$qp_head" > "$qb_dir/2026-01-10.md"
+out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null)"
+t "quick-plan: \"failed to start\" is no result, and a row outside the Summary table is ignored" 'grep -q "^case-2, with | questions: pending$" <<<"$out" && grep -q "^with reused case-1 " <<<"$out"'
 echo y >> skills/demo/SKILL.md && git -c user.name=t -c user.email=t@l commit -qam skill
 t "quick-plan: failures-only refused after a skill change" 'bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null | grep -q "not allowed"'
 t "quick-plan: bad arm and bad scope refused" '! bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only case-1:both >/dev/null 2>&1 && [ "$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" everything >/dev/null 2>&1; echo $?)" = 64 ]'

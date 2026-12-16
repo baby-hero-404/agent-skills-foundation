@@ -332,3 +332,11 @@ Chưa đóng hoặc không làm:
 - Các tiêu chí riêng của từng Phase (ví dụ manifest trước và sau giống hệt, trích dẫn nguyên văn, không ghi trước khi người dùng xác nhận) không được đối chiếu từng dòng với báo cáo. Bằng chứng hiện có là verdict PASS của các ca tương ứng. Người duy trì chấp nhận verdict PASS của các ca làm bằng chứng cho các tiêu chí này (2026-12-13).
 
 Cột trạng thái ở bước 7–11 của `AGENTS.md` do người duy trì cập nhật; phần Đóng này không sửa nó.
+
+## Sửa `store.sh` theo review toàn repository (người duy trì duyệt 2026-12-16)
+
+- [x] `find`: store mặc định (`docs/memory/`, `docs/knowledge/`) qua cùng phép kiểm như link của pointer block (`store_path_ok`); một `docs/` hay `docs/<kind>/` là symlink ra ngoài repository bị từ chối, kể cả khi chưa có store, để không tạo store ở đó.
+- [x] Journal: khối nội dung thiếu fence đóng, hoặc chạy lấn sang tiêu đề entry kế tiếp, bị `journal_check` từ chối trước khi lấy lock; không ghi gì.
+- [x] Test thành công và thất bại trong `tests/skills/memory-management/store.test.sh` (5 test mới, trượt trên bản cũ). Chép sang 7 bản dùng chung; `store-core.md` ghi hành vi mới.
+- [x] Nâng patch 7 skill: `memory-management` 0.1.9, `knowledge-management` 0.1.9, `knowledge-validation` 0.1.8, `knowledge-extraction` 0.0.9, `knowledge-maintenance` 0.1.14, `memory-consolidation` 0.1.8, `session-reflection` 0.1.9.
+- [ ] **[người duy trì]** Chạy lại các ca dùng `store.sh find` và `apply` của 7 skill.

@@ -115,6 +115,7 @@ cat > evals/cases/meta/demo/cases.md <<'EOF2'
   - [ ] Works.
 EOF2
 echo "fixture-data" > evals/cases/meta/demo/files/case-1/data.txt
+mkdir -p skills/other && printf -- '---\nname: other\ndescription: Another skill.\n---\n' > skills/other/SKILL.md
 echo '.evals/' > .gitignore
 git add -A && git -c user.name=t -c user.email=t@t commit -qm init
 
@@ -145,6 +146,13 @@ rd_wo="$(sed -n 's/^run_dir=//p' <<<"$prep_wo")"
 p_wo="$(sed -n 's/^prompt_file=//p' <<<"$prep_wo")"
 t "prepare-only without: prompt hides skill and keeps multiline prompt" '! grep -q "SKILL\.md" "$p_wo" && ! grep -q "Demo skill for testing" "$p_wo" && grep -q "First line of prompt\." "$p_wo"'
 t "prepare-only: both arms allow only their own container scratch outside the workspace" 'test "$(head -n1 "$p_with")" = "$(head -n1 "$p_wo")" && head -n1 "$p_with" | grep -Fq "temporary scratch files you create under the container" && head -n1 "$p_with" | grep -Fq "/tmp. Remove your scratch files when done. Do not read or change other files outside the workspace."'
+
+t "prepare-only: records the session's skill id for the session's skill" 'grep -qx "skill_id=meta/demo" "$rd_wo/out/case-meta.env"'
+printf 'Route this.\n' > "$T/route.txt"
+prep_other="$(bash "$D/run-case.sh" --skill-path skills/other --case case-1 --branch without --prepare-only --prompt-file "$T/route.txt")"
+rd_other="$(sed -n 's/^run_dir=//p' <<<"$prep_other")"
+t "prepare-only: records the requested skill id when it differs from the session's (routing rows)" 'grep -qx "skill_id=meta/other" "$rd_other/out/case-meta.env"'
+t "refuse: a --skill-path outside the skill layout exits 2" '[ "$(rc bash "$D/run-case.sh" --skill-path not-a-skill --case case-1 --branch without --prepare-only --prompt-file "$T/route.txt")" = 2 ]'
 
 # --- Custom commit in prepared repo + --run-dir + --resume
 echo "custom" > "$rd_with/repo/custom.txt"

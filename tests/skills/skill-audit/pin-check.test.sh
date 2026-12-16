@@ -54,6 +54,8 @@ run "$T/f/pins.md"; ok "$([ $rc = 1 ] && has 'unverified (skill name is not a fo
 mkdir -p "$T/g/linked"; printf 'x\n' > "$T/g/linked/SKILL.md"; ln -s /etc/hostname "$T/g/linked/host"
 pins "$T/g/pins.md" linked "$k"
 run "$T/g/pins.md"; ok "$([ $rc = 1 ] && has 'unverified (folder holds a link or special file)'; echo $?)" "symlink in the folder is unverified"
+mkdir -p "$T/i"; ln -s "$T/a/kept" "$T/i/kept"; pins "$T/i/pins.md" kept "$k"
+run "$T/i/pins.md"; ok "$([ $rc = 1 ] && has 'unverified (skill folder is a link)' && ! has $'\tmatch\t'; echo $?)" "a linked skill folder is never followed"
 mkdir -p "$T/h/empty"; pins "$T/h/pins.md" empty "$k"
 run "$T/h/pins.md"; ok "$([ $rc = 1 ] && has 'unverified (could not hash the folder)'; echo $?)" "empty folder is unverified"
 

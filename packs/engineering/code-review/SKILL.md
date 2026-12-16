@@ -1,9 +1,9 @@
 ---
 name: code-review
-description: Reviews a code change by reading the real diff and reporting behavior bugs, regressions, missing tests, leftovers such as unused imports, and orphans such as helpers that lost their last caller, with file, line and evidence, ranked by severity. Read-only. Use for "review my changes", "check this diff", "self-review". Not for explaining code or reviewing a spec.
+description: Reviews the real diff of a code change for bugs, regressions, missing tests, unused imports and helpers that lost their last caller, with file, line and evidence, by severity. Read-only. Run its scripts/changes.sh before any git command, alone; git diff can run programs the repository configures. Use for "review my changes", "check this diff", "self-review". Not for explaining code or a spec.
 license: MIT
 metadata:
-  version: "0.1.4"
+  version: "0.1.5"
   origin: "Adapted from the reviewer criteria in https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/requesting-code-review/code-reviewer.md (MIT); the leftover and orphan checks are original to this project"
 ---
 

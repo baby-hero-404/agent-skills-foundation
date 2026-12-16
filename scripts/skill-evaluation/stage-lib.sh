@@ -20,6 +20,7 @@ stage_args() {
       --cases-dir) CASES_DIR="${2%/}" ;; --repo-root) REPO_ROOT="${2%/}" ;; *) stage_die "unknown option $1" ;;
     esac; shift 2
   done
+  local m; m="$(run_dir_ok "$RD")" || stage_die "$m"
   [ -d "$RD/repo/.git" ] || stage_die "not a prepared run folder: $RD"
   [[ "$CASE" =~ ^case-[0-9]+$ ]] || stage_die "bad case id: $CASE"
   case "$BRANCH" in with|without) ;; *) stage_die "bad branch: $BRANCH" ;; esac

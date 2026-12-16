@@ -149,6 +149,10 @@ mut ok 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="ab
 t "status none with both kinds of evidence: a verified platform is accepted" '[ $RC = 0 ]'
 mut okrt 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":"1.8.2"}; cat["tools"]["jq"]["platforms"]["linux-x86_64"]["verified"]=True; cat["tools"]["jq"]["runtime"]={"network":"unknown","writes":["unknown"],"evidence":[]}'; chk "$T/okrt.json"
 t "accepted privacy with runtime network and writes unknown: rejected (T1 P0)" '[ $RC = 1 ] && echo "$OUT" | grep -q "tool jq: a tool whose privacy is accepted or verified needs its runtime network and writes known"'
+mut halfrt 'cat["tools"]["rg"]["runtime"]={"network":"none","writes":["unknown"],"evidence":[]}'; chk "$T/halfrt.json"
+t "runtime network known, writes unknown, no evidence: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "tool rg: runtime.network and runtime.writes need evidence when they are known"'
+mut halfrt2 'cat["tools"]["rg"]["runtime"]={"network":"unknown","writes":["none"],"evidence":[]}'; chk "$T/halfrt2.json"
+t "runtime writes known, network unknown, no evidence: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "need evidence when they are known"'
 mut nort 'del cat["tools"]["rg"]["runtime"]'; chk "$T/nort.json"
 t "a tool without runtime: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "tool rg: missing runtime"'
 mut badrt 'cat["tools"]["rg"]["runtime"]={"network":"sometimes","writes":[],"evidence":[]}'; chk "$T/badrt.json"

@@ -57,6 +57,14 @@ ok "$([ $rc = 1 ] && has 'unsafe'; echo $?)" "find: a link leaving the repositor
 rm "$R/AGENTS.md"
 ( cd "$R" && bash "$S" find knowledge ) > "$T/o" 2>&1; rc=$?; out="$(cat "$T/o")"
 ok "$([ $rc = 1 ] && has 'none'; echo $?)" "find: no knowledge store"
+mkdir -p "$T/outside/memory" "$T/linked1" && echo '# idx' > "$T/outside/memory/INDEX.md" && git -C "$T/linked1" init -q && ln -s ../outside "$T/linked1/docs"
+( cd "$T/linked1" && bash "$S" find memory ) > "$T/o" 2>&1; rc=$?; out="$(cat "$T/o")"
+ok "$([ $rc = 1 ] && has 'unsafe default store location' && has 'outside the repository' && ! has 'store: docs/memory'; echo $?)" "find: a linked docs/ leading outside is refused"
+( cd "$T/linked1" && bash "$S" find knowledge ) > "$T/o" 2>&1; rc=$?; out="$(cat "$T/o")"
+ok "$([ $rc = 1 ] && has 'unsafe default store location' && ! has 'none:'; echo $?)" "find: no store yet, but the default location leads outside: do not create it"
+mkdir -p "$T/linked2/docs" && git -C "$T/linked2" init -q && ln -s "$T/outside/memory" "$T/linked2/docs/memory"
+( cd "$T/linked2" && bash "$S" find memory ) > "$T/o" 2>&1; rc=$?; out="$(cat "$T/o")"
+ok "$([ $rc = 1 ] && has 'unsafe default store location'; echo $?)" "find: a linked docs/memory/ is refused"
 run personal-ok relative/path; ok "$([ $rc = 1 ] && has 'not absolute'; echo $?)" "personal-ok refuses a relative path"
 run personal-ok "$R/docs/memory"; ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "personal-ok refuses a path in a repository"
 run personal-ok "$T/home/agent-store"; ok "$([ $rc = 0 ] && has "$T/home/agent-store"; echo $?)" "personal-ok accepts a path outside any repository"
@@ -87,6 +95,9 @@ mkdir "$M/.lock"; printf 'skill: other\nmode: write\n' > "$M/.lock/owner.md"
 run snapshot "$M" test-skill "$T/snap3"
 ok "$([ $rc = 2 ] && has 'skill: other' && [ ! -e "$T/snap3/a.md" ] && [ -f "$M/.lock/owner.md" ]; echo $?)" "snapshot: busy shows owner.md, copies nothing, leaves the lock"
 rm -rf "$M/.lock"
+chmod 555 "$M"
+run snapshot "$M" test-skill "$T/snap4"; chmod 755 "$M"
+ok "$([ -f "$T/snap4/a.md" ] && has 'reading without the lock' && has 'lock: not taken' && ! has 'lock: taken and released'; echo $?)" "snapshot without the lock never claims it took one"
 
 # ---- base ----
 run base "$M" a.md new.md
@@ -124,6 +135,10 @@ run apply "$M" "$T/j3d"; ok "$([ $rc = 64 ] && has 'entry 1 has no content block
 journal "$T/j3c"; touch "$M/.write-journal.md"
 run apply "$M" "$T/j3c"; ok "$([ $rc = 3 ] && has 'interrupted write' && [ ! -e "$M/.lock" ] && [ ! -e "$M/c.md" ]; echo $?)" "apply: a journal left behind means recovery first"
 rm "$M/.write-journal.md"
+journal "$T/j3e"; awk '!d && $0 == "~~~~" { d = 1; next } { print }' "$T/j3e" > "$T/j3e2"; cp -a "$M" "$T/before3e"
+run apply "$M" "$T/j3e2"; ok "$([ $rc = 64 ] && has "entry 1: content block runs into another entry's heading" && [ ! -e "$M/.lock" ] && diff -r "$M" "$T/before3e" >/dev/null; echo $?)" "apply refuses a block that swallows the next entry, writes nothing"
+journal "$T/j3f"; sed -i '/^## 4\./,$d' "$T/j3f"; tac "$T/j3f" | awk '!d && $0 == "~~~~" { d = 1; next } { print }' | tac > "$T/j3f2"
+run apply "$M" "$T/j3f2"; ok "$([ $rc = 64 ] && has 'entry 3: content block has no closing fence' && [ ! -e "$M/.lock" ] && diff -r "$M" "$T/before3e" >/dev/null; echo $?)" "apply refuses a last block without a closing fence, writes nothing"
 rmdir "$M" 2>/dev/null; run apply "$T/no-store" "$T/j3c"; ok "$([ $rc = 1 ] && has 'no store folder' && [ ! -e "$T/no-store" ]; echo $?)" "apply never creates the store"
 
 # ---- recover ----

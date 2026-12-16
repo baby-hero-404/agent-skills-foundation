@@ -78,7 +78,8 @@ cmd_skills() {
 # prepare-turn.sh builds fixture mode from the session's skill, not the row's. Rebuild it as isolate.sh run does, from the
 # row's own case: a fresh repository holding files/<case>/ of the row's skill, committed as "initial state".
 row_fixture() {
-  local repo="$1" src="$2"
+  local repo="$1" src="$2" m
+  m="$(run_dir_ok "$(dirname "$repo")")" && [ "$(basename "$repo")" = repo ] || { echo "${m:-not the repo/ of a run folder: $repo}" >&2; return 1; }
   find "$repo" -mindepth 1 -maxdepth 1 -exec rm -rf {} + || return 1
   git -C "$repo" init -q || return 1
   if [ -d "$src" ]; then cp -R "$src/." "$repo/" || return 1; fi

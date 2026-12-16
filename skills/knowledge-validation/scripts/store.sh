@@ -153,7 +153,12 @@ cmd_find() {
       return 0
     fi
   fi
-  if [ -f "docs/$kind/INDEX.md" ] && [ ! -L "docs/$kind/INDEX.md" ]; then
+  # The default location passes the same checks as a pointer link: a linked docs/ or docs/<kind>/ may lead outside.
+  if ! folder="$(store_path_ok "docs/$kind/INDEX.md")"; then
+    echo "unsafe default store location: $folder; do not read or create a store there"
+    return 1
+  fi
+  if [ -f "docs/$kind/INDEX.md" ]; then
     echo "store: docs/$kind"
     echo "note: no $kind-store pointer block in AGENTS.md (S2)"
     return 0
@@ -288,8 +293,7 @@ cmd_snapshot() {
   for f in "$s"/*.md; do [ -e "$f" ] && [ ! -L "$f" ] && cp -p "$f" "$dest/"; done
   health_aux "$s" 1 > "$dest/.aux" || out=1
   [ "$project" = --project ] && { health_tracked "$s" >> "$dest/.aux" || out=1; }
-  [ "$rc" = 0 ] && store_unlock "$s"
-  echo "lock: taken and released"
+  if [ "$rc" = 0 ]; then store_unlock "$s"; echo "lock: taken and released"; else echo "lock: not taken; this snapshot may mix states of a concurrent write"; fi
   echo "snapshot: $dest"
   if [ -f "$dest/INDEX.md" ]; then echo "--- INDEX.md (masked) ---"; mask < "$dest/INDEX.md"; echo "---"; fi
   cat "$dest/.aux"; rm -f "$dest/.aux"
@@ -318,13 +322,16 @@ cmd_fingerprint() {
 
 # ---------- journal ----------
 
+# Prints the content block of entry $2. Exit 2: the block has no closing fence. Exit 3: it runs into another entry's heading.
 journal_block() {
   awk -v n="$2" '
     !inb && index($0, "## " n ". ") == 1 { inb = 1; next }
     inb && !f && /^~~~~+markdown$/ { f = $0; sub(/markdown$/, "", f); next }
-    inb && f && $0 == f { exit }
+    inb && f && $0 == f { closed = 1; exit }
+    inb && f && /^## [0-9]+\. (write|delete) `[^`]+`$/ { bad = 3; exit }
     inb && f { print; next }
     inb && /^## [0-9]+\. / { exit }
+    END { if (bad) exit bad; if (f && !closed) exit 2 }
   ' "$1"
 }
 
@@ -343,7 +350,7 @@ journal_entries() {
 
 # Checks the entries of journal $1; prints them; returns 1 on a problem.
 journal_check() {
-  local j="$1" e n op f last=0 seen_delete=0 index_written=0 ok=0
+  local j="$1" e n op f blk brc last=0 seen_delete=0 index_written=0 ok=0
   e="$(journal_entries "$j")" || { echo "malformed journal entry: $(printf '%s\n' "$e" | grep '^bad' | head -1 | cut -c5-)"; return 1; }
   [ -n "$e" ] || { echo "journal has no entries"; return 1; }
   while read -r n op f; do
@@ -357,7 +364,13 @@ journal_check() {
       [ "$f" = INDEX.md ] && index_written=1
     fi
     [ -n "$(journal_before "$j" "$n")" ] || { echo "entry $n has no Before line"; ok=1; }
-    [ "$op" = write ] && [ -z "$(journal_block "$j" "$n")" ] && { echo "entry $n has no content block: fence the new content with four or more ~ (~~~~markdown ... ~~~~)"; ok=1; }
+    if [ "$op" = write ]; then
+      blk="$(journal_block "$j" "$n")"; brc=$?
+      if [ "$brc" = 2 ]; then echo "entry $n: content block has no closing fence"; ok=1
+      elif [ "$brc" = 3 ]; then echo "entry $n: content block runs into another entry's heading; close it with the same fence"; ok=1
+      elif [ -z "$blk" ]; then echo "entry $n has no content block: fence the new content with four or more ~ (~~~~markdown ... ~~~~)"; ok=1
+      fi
+    fi
     [ "$op" = delete ] && [ "$f" = INDEX.md ] && { echo "entry $n deletes INDEX.md"; ok=1; }
   done <<EOF
 $e

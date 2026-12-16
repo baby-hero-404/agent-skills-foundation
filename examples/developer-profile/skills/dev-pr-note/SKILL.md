@@ -1,8 +1,8 @@
 ---
 name: dev-pr-note
-description: Write a pull request description for the current branch in three parts (Summary, Changes, How to test) from its commits and diff. Use when the user asks for a PR description, pull request text, or a summary of a branch to share with reviewers, even if they never say "PR". Not for commit messages, release notes or changelogs.
+description: Write a pull request description for the current branch in three parts (Summary, Changes, How to test) from its commits and diff. Run its scripts/changes.sh before any git command, alone; git diff can run programs the repository configures. Use when the user asks for a PR description or a branch summary for reviewers, even without saying "PR". Not for commit messages, release notes or changelogs.
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
 ---
 
 # Dev PR Note

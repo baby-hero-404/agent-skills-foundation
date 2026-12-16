@@ -2,7 +2,7 @@
 # Work with the project context file (C1-C4) without editing it in place.
 # The source copy is in skills/project-bootstrap/scripts/; every other copy is identical.
 # Usage and exit codes: references/context-file.md. Run from the repository root.
-# Writes only through `replace` and `splice`, never uses the network. Needs bash, coreutils, awk, sed, grep, diff and git.
+# Writes only through `replace` and `splice`, never uses the network. Needs bash, coreutils (truncate), awk, sed, grep, diff and git.
 
 set -o pipefail
 
@@ -100,6 +100,10 @@ cmd_sizes() {
   return "$out"
 }
 
+# Exit 0 when file $1 is empty or ends in a newline. awk writes a newline after every line, so the text it rebuilds
+# would gain one where the file had none (C3: text outside the markers keeps its bytes).
+ends_in_newline() { [ ! -s "$1" ] || [ -z "$(tail -c 1 "$1")" ]; }
+
 cmd_splice() {
   local draft="$1" key="$2" src="$3"
   case " $KEYS " in *" $key "*) ;; *) echo "unknown key: $key"; return 64;; esac
@@ -108,7 +112,9 @@ cmd_splice() {
   awk -v k="$key" -v src="$src" '
     $0 == "<!-- context:" k " begin -->" {print; while ((getline line < src) > 0) print line; skip=1; next}
     $0 == "<!-- context:" k " end -->" {skip=0}
-    !skip' "$draft" > "$draft.tmp" && mv "$draft.tmp" "$draft" && echo "spliced: $key"
+    !skip' "$draft" > "$draft.tmp" || return 1
+  if ! ends_in_newline "$draft" && ends_in_newline "$draft.tmp"; then truncate -s -1 "$draft.tmp" || return 1; fi
+  mv "$draft.tmp" "$draft" && echo "spliced: $key"
 }
 
 cmd_check_draft() {
@@ -119,6 +125,8 @@ cmd_check_draft() {
     if [ -z "$d" ]; then echo "$k: unchanged"; else printf '%s\n' "$d"; fi
   done
   o="$(diff <(outside "$before") <(outside "$draft"))"
+  if ends_in_newline "$before" && ! ends_in_newline "$draft"; then o="${o:+$o$'\n'}the draft lost the newline at the end of the file"
+  elif ! ends_in_newline "$before" && ends_in_newline "$draft"; then o="${o:+$o$'\n'}the draft added a newline at the end of the file"; fi
   if [ -z "$o" ]; then echo "text outside the markers: unchanged"; return 0; fi
   echo "text outside the markers: CHANGED; do not show the draft as ready and do not write it:"
   printf '%s\n' "$o"

@@ -43,6 +43,7 @@ for pins in "$@"; do
     rows=$((rows + 1))
     folder="$dir/$skill"; actual="-"
     if ! [[ "$skill" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then folder=""; status="unverified (skill name is not a folder name)"
+    elif [ -L "$folder" ]; then status="unverified (skill folder is a link)"
     elif [ ! -d "$folder" ]; then status="missing"
     elif ! [[ "$pin" =~ ^[0-9a-f]{64}$ ]]; then status="unverified (pin is not a sha256)"
     elif [ -n "$(find "$folder" -mindepth 1 ! -type f ! -type d -print -quit)" ]; then status="unverified (folder holds a link or special file)"

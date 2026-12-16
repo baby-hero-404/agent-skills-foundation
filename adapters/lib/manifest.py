@@ -640,6 +640,17 @@ def read_agent_env(agent_id: str) -> dict[str, str]:
     return values
 
 
+def skill_md_leaf_ok(skill_dir: Path) -> bool:
+    """True when <skill_dir>/SKILL.md is a regular file in that folder, not a link that may lead anywhere.
+
+    check accepts a copied folder even when its files were edited, so the leaf itself must be checked before --measure reads it.
+    """
+    leaf = skill_dir / "SKILL.md"
+    if leaf.is_symlink() or not leaf.is_file():
+        return False
+    return os.path.realpath(leaf.parent) == os.path.realpath(skill_dir)
+
+
 def metadata_chars(skill_md: Path) -> int | None:
     """Characters of `name + " " + description` in the frontmatter, or None when unreadable."""
     try:
@@ -710,7 +721,7 @@ def report_installed_skills(allowed_root: Path, manifest: dict, home: Path, chec
             other = home / personal_dir / name if personal_dir else None
             if project_scope and other is not None and os.path.lexists(other):
                 print(f"WARN {agent}: skill {name} is installed in the project ({rel}) and in the personal scope ({other})")
-            n = metadata_chars(allowed_root / rel / "SKILL.md")
+            n = metadata_chars(allowed_root / rel / "SKILL.md") if skill_md_leaf_ok(allowed_root / rel) else None
             if n is None:
                 unreadable += 1
             else:

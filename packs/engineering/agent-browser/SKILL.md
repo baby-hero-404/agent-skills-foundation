@@ -45,7 +45,7 @@ The CLI drives a real browser. Every command names your own session, and everyth
 ## Evidence
 
 - **Text and structure:** quote the snapshot line with its role and name.
-- **One page, one set of entries.** Before you open or reload a page, at any width, clear the console, page errors and the request log: `console --clear`, `errors --clear`, `network requests --clear`. Otherwise entries from the previous page are reported as this one's.
+- **One page, one set of entries.** Before you open or reload a page, at any width, clear the console, page errors and the request log (except before the first `open` of a session, which must be its first command and starts with empty logs): `console --clear`, `errors --clear`, `network requests --clear`. Otherwise entries from the previous page are reported as this one's.
 - **Console and page errors:** run `console` and `errors` after the page settles.
 - **Requests:** run `network requests` and look for failed requests or an HTTP status of 400 or above. Record the method, path and status.
 - **Size:** after the first `open`, run `set viewport <width> <height>`, then clear the entries and `reload`. Record the width with every observation.

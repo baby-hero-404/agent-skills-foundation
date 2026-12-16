@@ -40,8 +40,17 @@ kv_set() {
   cat "$tmp" > "$file"; rm -f "$tmp"
 }
 
-# A `run` folder made by isolate.sh holds its marker; refuse any other folder before touching it.
-require_run_dir() { [ -f "$1/.isolate-run-dir" ] && [ -d "$1/repo" ] || die "not a run folder made by prepare-turn.sh: $1"; }
+# A `run` folder made by isolate.sh holds its marker, which names the folder's real path. Refuse any other folder, a link,
+# or a repo/ that is a link or lies elsewhere, before deleting or rewriting anything in it: a wrong --run-dir must never
+# reach an unrelated repository. run_dir_ok prints the reason and returns 1; require_run_dir dies with it.
+run_dir_ok() {
+  local real
+  { [ -L "${1%/}" ] || [ -L "${1%/}/repo" ] || [ -L "${1%/}/repo/.git" ]; } && { echo "not a run folder (a link): $1"; return 1; }
+  real="$(cd "$1" 2>/dev/null && pwd -P)" || { echo "not a run folder: $1"; return 1; }
+  [ -f "$real/.isolate-run-dir" ] && [ "$(cat "$real/.isolate-run-dir")" = "$real" ] || { echo "not a run folder made by isolate.sh run (no marker naming it): $1"; return 1; }
+  [ -d "$real/repo" ] && [ "$(cd "$real/repo" && pwd -P)" = "$real/repo" ] || { echo "not a run folder (no repo/ inside it): $1"; return 1; }
+}
+require_run_dir() { local m; m="$(run_dir_ok "$1")" || die "$m"; }
 
 # Make mktemp (and so isolate.sh run) create run folders under the evaluation temp folder.
 use_runs_tmpdir() { mkdir -p "$EVAL_RUNS_DIR" && TMPDIR="$(cd "$EVAL_RUNS_DIR" && pwd)" && export TMPDIR; }

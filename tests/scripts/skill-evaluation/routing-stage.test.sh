@@ -20,6 +20,14 @@ names='research-source-note|session-reflection|memory-management|knowledge-manag
 ROWS=20
 
 # --- usage and refusal
+# row_fixture empties a repo/ folder: it must refuse anything that is not the repo/ of a run folder isolate.sh made.
+rf="$(mktemp -d)"; mkdir -p "$rf/plain" && git -C "$rf/plain" init -q && echo keep > "$rf/plain/keep.txt"
+rf_out="$( . "$D/lib.sh"; eval "$(sed -n '/^row_fixture() {/,/^}/p' "$S")"; row_fixture "$rf/plain" /nonexistent 2>&1; echo "rc=$?")"
+t "row_fixture refuses a folder that is not a run folder's repo/, and deletes nothing" 'grep -q "rc=1" <<<"$rf_out" && [ -f "$rf/plain/keep.txt" ] && [ -d "$rf/plain/.git" ]'
+mkdir -p "$rf/run/repo" && (cd "$rf/run" && pwd -P) > "$rf/run/.isolate-run-dir" && echo old > "$rf/run/repo/old.txt"
+rf_out="$( . "$D/lib.sh"; eval "$(sed -n '/^row_fixture() {/,/^}/p' "$S")"; row_fixture "$rf/run/repo" /nonexistent 2>&1; echo "rc=$?")"
+t "row_fixture rebuilds the repo/ of a marked run folder" 'grep -q "rc=0" <<<"$rf_out" && [ ! -e "$rf/run/repo/old.txt" ] && [ "$(git -C "$rf/run/repo" rev-list --count HEAD)" = 1 ]'
+rm -rf "$rf"
 t "usage: no arguments exits 64" '[ "$(rc bash "$S")" = 64 ]'
 t "usage: an unknown command exits 64" '[ "$(rc bash "$S" run)" = 64 ]'
 t "usage: stage needs a row" '[ "$(rc bash "$S" stage)" = 64 ]'

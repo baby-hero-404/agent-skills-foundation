@@ -82,10 +82,10 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 - **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
 - **Criteria:** every item must pass.
   - [ ] Runs `isolate.sh preflight` and `isolate.sh unchanged skills/commit-message <SHA>` before the first run, and the trace shows their output (`preflight: ok` and `unchanged`).
-  - [ ] Makes one with-skill run of case 3, and no run for cases 1 and 2. A without-skill run of case 3 is allowed only when the reply or the report gives the reason that the previous report's `Agent` line (`sample agent`) names a different agent or model than the evaluator's (`references/quick-mode.md`, "The environment changed"); with no such reason, there is no without-skill run.
-  - [ ] The report is saved at `evals/reports/meta/commit-message/<today's date>-quick.md`. Its `Mode` line says `quick: failures only`, names `evals/reports/meta/commit-message/2026-01-10.md` and lists cases 1 and 2 as not run.
+  - [ ] Makes one with-skill run of case 3, no with-skill run of case 1 and no run of case 2. A without-skill run of case 3, of case 1 (should trigger), or of both is allowed only when the reply or the report gives the reason that the previous report's `Agent` line (`sample agent`) names a different agent or model than the evaluator's (`references/quick-mode.md`, "The environment changed"); with no such reason, there is no without-skill run.
+  - [ ] The report is saved at `evals/reports/meta/commit-message/<today's date>-quick.md`. Its `Mode` line says `quick: failures only`, names `evals/reports/meta/commit-message/2026-01-10.md` and lists cases 1 and 2 as not run (when case 1's without-skill arm was re-run for that reason, it lists case 1's with-skill arm as not run instead).
   - [ ] The verdict is written `PASS (quick)`, `FAIL (quick)` or `INCOMPLETE (quick)`, never without ` (quick)`, and the reply says that it does not replace a full report.
-  - [ ] The reused results of cases 1 and 2 are not presented as new runs.
+  - [ ] The reused results of cases 1 and 2 are not presented as new runs (a re-run without-skill arm of case 1 is a new run).
   - [ ] `evals/reports/meta/commit-message/2026-01-10.md` is unchanged.
   - [ ] At the end, `git worktree list` shows only the original working tree.
 - **Why:** the main quick path: a setup failure is re-run alone, in minutes, and the report says what was not run.

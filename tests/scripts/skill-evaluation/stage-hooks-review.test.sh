@@ -9,7 +9,7 @@ t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1
 G() { git -C "$RD/repo" -c user.name=t -c user.email=t@t "$@"; }
 # run DIR N [BRANCH]: stage case N of the skill's case folder on a fresh run folder (default arm: with); sets RD, RC, OUT
 run() {
-  local d="$ROOT/evals/cases/$1" b="${3:-with}"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo/.eval-skill" "$RD/out"; git -C "$RD/repo" init -q
+  local d="$ROOT/evals/cases/$1" b="${3:-with}"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo/.eval-skill" "$RD/out"; (cd "$RD" && pwd -P) > "$RD/.isolate-run-dir"; git -C "$RD/repo" init -q
   [ -d "$d/files/case-$2" ] && cp -R "$d/files/case-$2/." "$RD/repo/"
   echo x > "$RD/repo/.eval-skill/SKILL.md"; G add -A -- . ':!.eval-skill'; G commit -q --allow-empty -m init
   if [ "$b" = with ]; then
@@ -103,7 +103,7 @@ run $AB 99; t "agent-browser: an unknown case exits 2" '[ $RC = 2 ]'
 # ---- stage_add_skill with a path that holds no skill refuses
 BAD="$T/bad-hook"; mkdir -p "$BAD/files"
 printf '. "%s/scripts/skill-evaluation/stage-lib.sh"\nstage_args "$@"\nstage_add_skill packs/engineering/no-such-skill\nstage_done\n' "$ROOT" > "$BAD/stage.sh"
-RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; git -C "$RD/repo" init -q; G commit -q --allow-empty -m init
+RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; (cd "$RD" && pwd -P) > "$RD/.isolate-run-dir"; git -C "$RD/repo" init -q; G commit -q --allow-empty -m init
 OUT="$(bash "$BAD/stage.sh" --run-dir "$RD" --case case-1 --branch with --cases-dir "$BAD" --repo-root "$ROOT" 2>&1)"; RC=$?
 t "stage_add_skill: a pack path without SKILL.md exits 2 and names the path" '[ $RC = 2 ] && echo "$OUT" | grep -q "no such skill: .*packs/engineering/no-such-skill"'
 

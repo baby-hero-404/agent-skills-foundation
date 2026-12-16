@@ -10,9 +10,9 @@ check() { # name expected_exit actual_exit [grep-pattern output]
   if [ "$2" = "$3" ] && { [ -z "${5:-}" ] || printf '%s' "$4" | grep -q -- "$5"; }; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: $1 (exit $3, want $2)"; printf '%s\n' "$4" | head -3; fi
 }
 
-report() { # path version: a saved report whose header grades that version
+report() { # path version [verdict]: a saved report of the skill named by its folder, grading that version
   mkdir -p "$(dirname "$1")"
-  printf '# Report\n\n- **Skill:** x/y, version %s, commit abc, uncommitted changes: no\n' "$2" > "$1"
+  printf '# Report\n\n- **Skill:** `x/%s`, version %s, commit abc, uncommitted changes: no\n- **Verdict:** %s\n' "$(basename "$(dirname "$1")")" "$2" "${3:-PASS}" > "$1"
 }
 
 mk() { # a fresh root: skills alpha 0.1.0 and beta 0.2.0 with a matching catalog; pack p with gamma 0.3.0 and an Adopt skill
@@ -45,6 +45,9 @@ mk; rm "$tmp/r/docs/catalog.md"; run; check "missing catalog" 1 $code "$out" "mi
 mk; report "$tmp/r/evals/reports/meta/alpha/a.md" 0.0.9; run; check "catalog PASS links an older report" 1 $code "$out" "docs/catalog.md:3: alpha: PASS for 0.1.0 links ../evals/reports/meta/alpha/a.md, which grades 0.0.9"
 mk; report "$tmp/r/evals/reports/meta/beta/old.md" 0.1.8; run; check "catalog 'PASS (bản X)' links another version" 1 $code "$out" "beta: PASS for 0.1.9 links .*, which grades 0.1.8"
 mk; rm "$tmp/r/evals/reports/meta/alpha/a.md"; run; check "catalog PASS links a missing report" 1 $code "$out" "alpha: PASS for 0.1.0 links .*, which does not exist"
+mk; report "$tmp/r/evals/reports/meta/alpha/a.md" 0.1.0 FAIL; run; check "catalog PASS links a FAIL report" 1 $code "$out" "alpha: PASS links .*, whose Verdict line is not PASS"
+mk; report "$tmp/r/evals/reports/meta/alpha/a.md" 0.1.0 "PASS (quick)"; run; check "catalog PASS links a quick PASS" 1 $code "$out" "whose Verdict line is not PASS"
+mk; mkdir -p "$tmp/r/evals/reports/meta/other"; report "$tmp/r/evals/reports/meta/other/a.md" 0.1.0; sed -i 's#meta/alpha/a.md#meta/other/a.md#' "$tmp/r/docs/catalog.md"; run; check "catalog PASS links another skill's report" 1 $code "$out" "whose Skill line names another skill"
 mk; printf '# No header\n' > "$tmp/r/evals/reports/meta/alpha/a.md"; run; check "catalog PASS links a report without version" 1 $code "$out" "which grades no version"
 mk; sed -i 's/| PASS: \[a.md\]/| FAIL: [a.md]/' "$tmp/r/docs/catalog.md"; report "$tmp/r/evals/reports/meta/alpha/a.md" 0.0.9; run; check "catalog FAIL cell is not checked" 0 $code "$out" "skills ok"
 

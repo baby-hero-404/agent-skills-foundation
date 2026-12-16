@@ -322,6 +322,13 @@ rc22=0; out22="$(HOME="$HOME19" bash "$ADAPTER_SH" check --root "$P19" --measure
 assert_eq "moved link: check fails" "1" "$rc22"
 assert_eq "moved link: reported FAIL" "1" "$(echo "$out22" | grep -c "^FAIL .claude/skills/omega")"
 assert_eq "moved link: not measured, only the accepted skill is counted" "1" "$(echo "$out22" | grep -c "^INFO claude-code: .* estimated from 1 skills")"
+# 23. --measure never reads a SKILL.md that was replaced by a link, even in a copied folder check reports as edited
+P23="$TMP_ROOT/p23"; mkdir -p "$P23"; printf '# Project rules\n' > "$P23/AGENTS.md"
+assert_ok "install a copy for claude-code" bash "$ADAPTER_SH" install --agent claude-code --source "$SRC19" --root "$P23" --skill alpha --mode copy --yes
+OUT23="$TMP_ROOT/outside23"; mkdir -p "$OUT23"; printf -- '---\nname: %s\ndescription: %s\n---\n' "$(head -c 400 /dev/zero | tr '\0' x)" "outside" > "$OUT23/SKILL.md"
+rm "$P23/.claude/skills/alpha/SKILL.md"; ln -s "$OUT23/SKILL.md" "$P23/.claude/skills/alpha/SKILL.md"
+out23="$(HOME="$TMP_ROOT/home23" bash "$ADAPTER_SH" check --root "$P23" --measure 2>&1)" || true
+assert_eq "linked SKILL.md: not read, counted as unreadable" "1" "$(echo "$out23" | grep -c "^INFO claude-code: .* estimated from 0 skills")"
 over="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import manifest; print("\n".join(manifest.metadata_lines("x", 1, 100, 0, {"METADATA_BUDGET_TOKENS": "10", "METADATA_BUDGET_SOURCE": "s"})))' "$(dirname "$ADAPTER_SH")/lib")"
 assert_eq "over the budget: a warning line" "1" "$(echo "$over" | grep -c "^WARN x: estimated metadata exceeds the published budget (25 > 10)")"
 

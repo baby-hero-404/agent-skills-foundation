@@ -64,6 +64,13 @@ sed -i 's/Human footer./Changed footer./' "$T/draft.md"
 run check-draft "$T/before.md" "$T/draft.md"; ok "$([ $rc = 1 ] && has 'CHANGED'; echo $?)" "check-draft: text outside the markers changed"
 sed -i 's/Changed footer./Human footer./' "$T/draft.md"
 run splice "$T/draft.md" nope "$T/stack.txt"; ok "$([ $rc = 64 ]; echo $?)" "splice refuses an unknown key"
+ctx "$T/nonl.md" "$A1" 2; printf '%s' "$(cat "$T/nonl.md")" > "$T/nonl2.md"; cp "$T/nonl2.md" "$T/nonl-draft.md"
+run splice "$T/nonl-draft.md" stack "$T/stack.txt"
+ok "$([ $rc = 0 ] && [ -n "$(tail -c 1 "$T/nonl-draft.md")" ]; echo $?)" "splice keeps a file without a final newline without one"
+run check-draft "$T/nonl2.md" "$T/nonl-draft.md"; ok "$([ $rc = 0 ] && has 'text outside the markers: unchanged'; echo $?)" "check-draft: same final byte is unchanged"
+printf '\n' >> "$T/nonl-draft.md"
+run check-draft "$T/nonl2.md" "$T/nonl-draft.md"; ok "$([ $rc = 1 ] && has 'added a newline at the end'; echo $?)" "check-draft: an added final newline is a change"
+run check-draft "$T/nonl-draft.md" "$T/nonl2.md"; ok "$([ $rc = 1 ] && has 'lost the newline at the end'; echo $?)" "check-draft: a lost final newline is a change"
 
 # ---- replace, changed, verify ----
 run replace "$F" "$T/draft.md" "$T/before.md"

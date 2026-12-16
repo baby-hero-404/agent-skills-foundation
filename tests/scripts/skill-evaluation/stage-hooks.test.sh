@@ -8,7 +8,7 @@ t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1
 G() { git -C "$RD/repo" -c user.name=t -c user.email=t@t "$@"; }
 # run SKILL N [BRANCH]: stage case N on a fresh folder; sets RD, RC, OUT
 run() {
-  local s="$1" i="$2" d="$C/$1"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; git -C "$RD/repo" init -q
+  local s="$1" i="$2" d="$C/$1"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; (cd "$RD" && pwd -P) > "$RD/.isolate-run-dir"; git -C "$RD/repo" init -q
   [ -d "$d/files/case-$i" ] && cp -R "$d/files/case-$i/." "$RD/repo/"
   G add -A; G commit -q --allow-empty -m init
   { printf 'Your working directory is /workspace.\n\nRead it if it fits the request.\n\n'

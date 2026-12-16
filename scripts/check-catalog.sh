@@ -21,6 +21,9 @@ errors=0
 fail() { echo "catalog: $*" >&2; errors=$((errors + 1)); }
 skill_version() { sed -n 's/^  version: *"\{0,1\}\([^" ]*\)"\{0,1\}.*/\1/p' "$1" | head -n 1; }
 first_link() { sed -n 's/^[^[]*\[[^]]*\](\([^)]*\)).*/\1/p' <<< "$1"; }
+# The Skill line names <namespace>/<skill> (backticks allowed); the Verdict line is PASS, not a quick or partial verdict.
+report_skill() { grep -m1 '^- \*\*Skill:\*\*' "$1" | tr -d '`' | grep -q -E "^- \*\*Skill:\*\* *([a-z0-9-]+/)+$2,"; }
+report_pass() { grep -m1 '^- \*\*Verdict:\*\*' "$1" | grep -q -E '^- \*\*Verdict:\*\* *PASS *($|[.,;])'; }
 report_version() { sed -n 's/^- \*\*Skill:\*\*[^,]*, version \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\),.*/\1/p' "$1" | head -n 1; }
 
 # check_pass <file:line> <skill> <claimed version> <link> <directory the link is relative to>
@@ -30,6 +33,8 @@ check_pass() {
   if [ ! -f "$5/$target" ]; then fail "$1: $2: PASS for $3 links $4, which does not exist"; return; fi
   graded="$(report_version "$5/$target")"
   [ "$graded" = "$3" ] || fail "$1: $2: PASS for $3 links $4, which grades ${graded:-no version}"
+  report_skill "$5/$target" "$2" || fail "$1: $2: PASS links $4, whose Skill line names another skill"
+  report_pass "$5/$target" || fail "$1: $2: PASS links $4, whose Verdict line is not PASS"
 }
 
 # One line per catalog row: name, version, line number, evaluation cell.

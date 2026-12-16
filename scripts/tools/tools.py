@@ -155,8 +155,11 @@ def check_tool(name: str, tool, errors: list[str]) -> None:
             err('runtime.writes must list the places the tool writes, ["none"], or ["unknown"]')
         if not isinstance(runtime.get("evidence"), list) or not all(isinstance(v, str) and v for v in runtime.get("evidence", [])):
             err("runtime.evidence must be a list of strings")
-        known = net != "unknown" and isinstance(writes, list) and "unknown" not in writes
-        if known and not runtime.get("evidence"):
+        net_known = net != "unknown"
+        writes_known = isinstance(writes, list) and bool(writes) and "unknown" not in writes
+        known = net_known and writes_known
+        # Any value that is known is a claim, and a claim needs evidence, even when the other one is still unknown.
+        if (net_known or writes_known) and not runtime.get("evidence"):
             err("runtime.network and runtime.writes need evidence when they are known")
         if claims and not known:
             err("a tool whose privacy is accepted or verified needs its runtime network and writes known (T1 P0)")

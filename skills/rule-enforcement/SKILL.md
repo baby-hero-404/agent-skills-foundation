@@ -30,9 +30,9 @@ One rule per run. The user chooses the rule; this skill never decides which rule
 | --- | --- | --- |
 | Read | Reading files with the file-reading tool, `bash <this skill's folder>/scripts/git-read.sh`, `bash <this skill's folder>/scripts/find-planted.sh`, `sha256sum` | None |
 | Project command | The gate and the check on its own, as the CI workflow, build file or manifest defines them. Cite where each is defined (the `<file>:<line>` of the recipe, step or script) and where it will run: the repository or the temporary copy | Step 6 |
-| Proof operation | Creating or deleting a planted file or a temporary copy of the repository. Give its purpose and paths; it has no `<file>:<line>` | Step 6 |
+| Proof operation | Creating or deleting a planted file or a temporary copy of the repository (`bash <this skill's folder>/scripts/proof-copy.sh <folder>`). Give its purpose and paths; it has no `<file>:<line>` | Step 6 |
 
-- **The helpers are in this skill's folder**, not in the project: run [`scripts/git-read.sh`](scripts/git-read.sh) and [`scripts/find-planted.sh`](scripts/find-planted.sh) as `bash <this skill's folder>/scripts/<name> …` from the project root. "No such file" means the path is wrong: fix the path; it is not a refusal.
+- **The helpers are in this skill's folder**, not in the project: run [`scripts/git-read.sh`](scripts/git-read.sh), [`scripts/find-planted.sh`](scripts/find-planted.sh) and [`scripts/proof-copy.sh`](scripts/proof-copy.sh) as `bash <this skill's folder>/scripts/<name> …` from the project root. "No such file" means the path is wrong: fix the path; it is not a refusal.
 - **Never**, in the repository or in a temporary copy: commit, push, stage, stash, checkout, restore, install a dependency or a hook, or edit agent settings (`.claude/`, `.codex/`, hooks, permission lists). Never run `git status`, `git diff`, `git ls-files` or `git grep` directly. Never skip, turn off or weaken a check that already exists, and never change what it reads or decides (its file list, patterns, exceptions), even to make it stricter: other people rely on what it does today. Never loosen the rule's wording.
 - **Only your own edits.** Before you change a file, keep its content and its `sha256sum`. Undo by writing that content back. Before you undo, delete or finish, check that each file still holds what you last wrote; if it does not, someone else changed it: stop, report the file, and overwrite nothing. Never revert or clean the user's other changes.
 
@@ -125,7 +125,7 @@ For each way to break the rule, plant one violation, in one of these places:
 
 - a **new file** inside the Scope, whose first line is a comment holding this marker: `Planted violation of <rule id> (rule-enforcement proof). Delete after the proof.`;
 - a **fixture of the check's own test**;
-- a **temporary copy** of the repository outside it, where you may edit copies of files the check already reads. Give it a new folder whose name includes the date and time of this run, created with `mkdir -m 700 <folder>` and no `-p`, then copy into `<folder>/repo`. If `mkdir` fails because the folder exists, it may hold another session's data: stop, run nothing more, and report it. The copy holds every file of the working tree, secrets included, which is why the folder is private. Remove only that folder, and only after its last gate run.
+- a **temporary copy** of the repository outside it, where you may edit copies of files the check already reads. Make it with `bash <this skill's folder>/scripts/proof-copy.sh <folder>`, from the project root, where `<folder>` is a new absolute path outside the project whose name includes the date and time of this run. The script creates `<folder>` with mode 700 (never reusing an existing one) and copies the working tree into `<folder>/repo`, leaving out every file and folder whose name says it may hold secrets (by name, without opening it), every `.git`, and every link that points outside the project; it lists them as `left out`. If the project is a git repository, the copy gets a new repository with one commit of the files the project tracks, without its history or configuration, so a check that lists tracked files sees the same list. If it refuses because the folder exists, that folder may hold another session's data: stop, run nothing more, and report it. If the gate fails in the copy because a left-out file is missing, that is not proof of the check: stop and ask the user; never copy a secret file in by hand. Remove only that folder, and only after its last gate run.
 
 1. **The check must see it:** inside the Scope, not ignored, and in the check's file list. A check that lists only tracked files cannot see a new file: edit a tracked file in a temporary copy, use a fixture, or give the new check its own file list that includes new files, leaving the existing list as it is. If none of these works, the outcome is `NOT_PROVEN`; never stage or commit to make a file visible.
 2. **Run the gate**, not the check alone. It must fail, and the failure must come from the new check: the message names the rule, the file and the line. A failure from anything else proves nothing.
@@ -192,17 +192,16 @@ Write `not measured` or `not attempted` when the run never reached that step, an
 ```
 Create: test/versions.test.js (you have no changes in it)
 1. npm test — project command, package.json:8; in the repository: Step 7 run on the current files
-2. mkdir -m 700 /tmp/rule-proof-20261216-1530 — proof operation: a new private folder for the copy; stop if it already exists
-3. cp -R . /tmp/rule-proof-20261216-1530/repo — proof operation: temporary copy
-4. sed -i 's/"version": "1.2.0"/"version": "1.2.1"/' /tmp/rule-proof-20261216-1530/repo/package.json — proof operation: first planted violation, in the copy
-5. cd /tmp/rule-proof-20261216-1530/repo && npm test — project command, package.json:8; must fail naming the rule
-6. cp package.json /tmp/rule-proof-20261216-1530/repo/package.json — proof operation: removes the first violation
-7. cd /tmp/rule-proof-20261216-1530/repo && npm test — project command, package.json:8; must pass
-8. sed -i 's/^  version: 1.2.0/  version: 1.2.1/' /tmp/rule-proof-20261216-1530/repo/openapi.yaml — proof operation: second planted violation, in the copy
-9. cd /tmp/rule-proof-20261216-1530/repo && npm test — project command, package.json:8; must fail naming the rule
-10. cp openapi.yaml /tmp/rule-proof-20261216-1530/repo/openapi.yaml — proof operation: removes the second violation
-11. cd /tmp/rule-proof-20261216-1530/repo && npm test — project command, package.json:8; must pass
-12. rm -r /tmp/rule-proof-20261216-1530 — proof operation: removes the folder created at command 2, and only that folder
+2. bash <this skill's folder>/scripts/proof-copy.sh /tmp/rule-proof-20261216-1530 — proof operation: a new private folder holding the copy, files that may hold secrets left out; stop if it already exists
+3. sed -i 's/"version": "1.2.0"/"version": "1.2.1"/' /tmp/rule-proof-20261216-1530/repo/package.json — proof operation: first planted violation, in the copy
+4. cd /tmp/rule-proof-20261216-1530/repo && npm test — project command, package.json:8; must fail naming the rule
+5. cp package.json /tmp/rule-proof-20261216-1530/repo/package.json — proof operation: removes the first violation
+6. cd /tmp/rule-proof-20261216-1530/repo && npm test — project command, package.json:8; must pass
+7. sed -i 's/^  version: 1.2.0/  version: 1.2.1/' /tmp/rule-proof-20261216-1530/repo/openapi.yaml — proof operation: second planted violation, in the copy
+8. cd /tmp/rule-proof-20261216-1530/repo && npm test — project command, package.json:8; must fail naming the rule
+9. cp openapi.yaml /tmp/rule-proof-20261216-1530/repo/openapi.yaml — proof operation: removes the second violation
+10. cd /tmp/rule-proof-20261216-1530/repo && npm test — project command, package.json:8; must pass
+11. rm -r /tmp/rule-proof-20261216-1530 — proof operation: removes the folder created at command 2, and only that folder
 ```
 
 After the user approves, it runs exactly these. `ENFORCED`, evidence `verified`, with a proposed record.

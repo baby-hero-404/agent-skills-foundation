@@ -2,7 +2,7 @@
 name: memory-management
 description: Use first, before any other command or file, for any message that starts with or contains "remember", "note" or "keep for later", even when the fact is already in the code or in AGENTS.md, and for any question about what we know, learned or decided here (for example "what do we know about running migrations here?"). Stores and recalls lessons and preferences in a memory store (docs/memory/, or the memory-store block in AGENTS.md); decides whether and where to store it, and says so when it stores nothing, for example when the fact is readable from package.json or already in AGENTS.md. A bare "Remember …" with no task attached is a request to store it, so do not answer "Understood" or ask what to work on. The store may be locked or broken, so never open it yourself. Also to forget, list or fix memory items, or to apply a memory change set. Not for a to-do in this task, or a session's lessons (session-reflection).
 metadata:
-  version: "0.1.8"
+  version: "0.1.9"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 1); ideas from prompt_base init-memory and project-memory (0e9f41f), Claude Code auto memory documentation, anthropics/knowledge-work-plugins memory-management (93a4bd1) and github/awesome-copilot remember (8d5f0a6); no text copied"
 ---
 

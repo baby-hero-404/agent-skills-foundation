@@ -19,7 +19,7 @@ isolate.sh <command> [arguments]
                                                 both forms also watch the companion skills (see companions); the case form also watches stage.sh
   companions <skill-path>                       list the skills the cases' stage.sh copies into every run (stage_add_skill, stage_repo_skills)
   run <skill-path> <case-N> fixture [with]      new run folder with a fresh repository of the case's fixture files; "with" adds the skill copy
-  run <skill-path> <case-N> project [with]      same, from a detached worktree of HEAD without the committed skill
+  run <skill-path> <case-N> project [with]      same, from a new repository of HEAD's files (no history) without the committed skill
   run <skill-path> <case-N> plain [with]        same, from a plain copy of the project (no git)
   check <snapshot>                              compare the working tree (status and file contents) with the snapshot
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree); refuses any other folder
@@ -363,22 +363,26 @@ cmd_run() {
       && rm_inside "$run_dir" "repo/$legacy_pack_evals" \
       && { [ -z "$evals_rel" ] || rm_inside "$run_dir" "repo/$evals_rel"; }
   }
+  # Each arm is one && chain: a failing step falls through to the cleanup below (a `return` here would skip it).
+  # `add -A -f`: a file tracked at HEAD stays in the copy even when the source's .gitignore matches it.
   case "$mode" in
     fixture)
-      mkdir "$run_dir/repo" && git -C "$run_dir/repo" init -q || return 1
-      add_fixtures
-      git -C "$run_dir/repo" add -A
-      git_eval -C "$run_dir/repo" commit -q --allow-empty -m "initial state" ;;
+      mkdir "$run_dir/repo" && git -C "$run_dir/repo" init -q && add_fixtures && git -C "$run_dir/repo" add -A -f \
+        && git_eval -C "$run_dir/repo" commit -q --allow-empty -m "initial state" ;;
     project)
-      git worktree add --detach "$run_dir/repo" HEAD >/dev/null 2>&1 || { echo "git worktree failed"; rm -rf "$run_dir"; return 1; }
-      strip_evals && add_fixtures ;;
+      # The committed files of HEAD in a new repository with one commit: a worktree would share this repository's history,
+      # where the run could read the committed criteria and skill (git log, git show). A private index leaves the user's alone.
+      mkdir "$run_dir/repo" && GIT_INDEX_FILE="$run_dir/index" git read-tree HEAD \
+        && GIT_INDEX_FILE="$run_dir/index" git checkout-index -a -f --prefix="$run_dir/repo/" && rm -f "$run_dir/index" \
+        && strip_evals && add_fixtures && git -C "$run_dir/repo" init -q && git -C "$run_dir/repo" add -A -f \
+        && git_eval -C "$run_dir/repo" commit -q --allow-empty -m "initial state" ;;
     plain)
       # The run folder may sit inside the project (a temp folder under the repository): copying it into itself fails, so
       # the top-level entry that holds it is left out. It holds only run folders and scratch files, which the run never needs.
-      mkdir "$run_dir/repo" || return 1
       plain_skip="$(pwd -P)"; plain_skip="${run_dir#"$plain_skip"/}"; [ "$plain_skip" = "$run_dir" ] && plain_skip="" || plain_skip="${plain_skip%%/*}"
-      find . -mindepth 1 -maxdepth 1 ${plain_skip:+! -name "$plain_skip"} -exec cp -R {} "$run_dir/repo/" \; || return 1
-      strip_evals && add_fixtures ;;
+      # .git is left out: its history still holds the evals/ that strip_evals removes from the copy.
+      mkdir "$run_dir/repo" && find . -mindepth 1 -maxdepth 1 ! -name .git ${plain_skip:+! -name "$plain_skip"} -exec cp -R {} "$run_dir/repo/" \; \
+        && strip_evals && add_fixtures ;;
   esac || { echo "could not build the run folder"; cmd_cleanup "$run_dir" >/dev/null; return 1; }
   if [ "$with" = with ]; then
     mkdir -p "$run_dir/skill" && cp -R "$skill" "$run_dir/skill/" && rm_inside "$run_dir" "skill/$name/evals" && rm_inside "$run_dir" "skill/$name/tests" \
@@ -451,6 +455,9 @@ cmd_quick_baseline() {
   check_quick_baseline "$id" "$cdir" "$rep"
 }
 
+# The case rows ("| N. title | ...") of the Summary table of report $1.
+summary_rows() { awk '/^## / { on = ($0 ~ /^## Summary *$/); next } on && /^\| *[0-9]+\. /' "$1"; }
+
 # Print "case-N trigger|no-trigger" for each case of a cases.md, in file order.
 case_types() {
   awk '/^## Case [0-9]+:/ { id = "case-" $3; sub(/:$/, "", id); next }
@@ -504,10 +511,16 @@ cmd_quick_plan() {
   if [ "$scope" = failures-only ] && ! cmd_unchanged "$skill" "$scommit" >/dev/null 2>&1; then
     echo "scope: failures-only is not allowed, the skill changed since $scommit; use with-skill-only"; return 1
   fi
-  local blocked; blocked="$(awk -F'|' '/^\| *[0-9]+\. / { n = $2; sub(/^ */, "", n); sub(/\..*/, "", n)
+  # Both lists come from the Summary table only (from "## Summary" to the next "## " heading), never from other tables.
+  local blocked; blocked="$(summary_rows "$rep" | awk -F'|' '{ n = $2; sub(/^ */, "", n); sub(/\..*/, "", n)
       if ($4 ~ /^ *(blocked|could not run)/) print "case-" n ":with"
-      if ($5 ~ /^ *(blocked|could not run)/) print "case-" n ":without" }' "$rep" | tr '\n' ' ')"
+      if ($5 ~ /^ *(blocked|could not run)/) print "case-" n ":without" }' | tr '\n' ' ')"
   set -- "$@" $blocked
+  # Only an arm whose Summary cell holds a result (pass or fail) can be reused; any other arm is run.
+  # A reusable result is exactly `pass` or `fail`, then a space, "(" or the cell's end: not "failed to start", "passing".
+  local results; results="$(summary_rows "$rep" | awk -F'|' '{ n = $2; sub(/^ */, "", n); sub(/\..*/, "", n)
+      if ($4 ~ /^ *(pass|fail)( |\(|$)/) print "case-" n ":with"
+      if ($5 ~ /^ *(pass|fail)( |\(|$)/) print "case-" n ":without" }' | tr '\n' ' ')"
   echo "# quick: ${scope//-/ } against $rep (skill commit $scommit)" >&2
   echo "# blocked in the report (re-run): ${blocked:-none}" >&2
   local tmp_rows; tmp_rows="$(mktemp)" || return 1
@@ -520,6 +533,7 @@ cmd_quick_plan() {
       [ "$st" = changed ] && rerun=1
       [ "$arm" = with ] && [ "$scope" = with-skill-only ] && rerun=1
       case " $* " in *" $cid:$arm "*) rerun=1 ;; esac
+      if [ "$rerun" = 0 ]; then case " $results " in *" $cid:$arm "*) ;; *) rerun=1; echo "# $cid:$arm: no pass or fail result in the report's Summary, run it" >&2 ;; esac; fi
       if [ "$rerun" = 1 ]; then echo "$cid, $arm | questions: pending"
       else echo "$arm reused $cid | reused from $rep"; fi
     done

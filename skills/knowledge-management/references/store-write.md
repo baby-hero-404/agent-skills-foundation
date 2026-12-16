@@ -31,7 +31,7 @@ Only the writing skill of the store writes: `memory-management` for memory, `kno
    Before: sha256:<hex>
    ````
 
-   `Before` is the checksum in the Base. Use a fence of four or more `~` longer than any run of `~` in the content: three `~` is refused by `apply` (exit 64) and writes nothing.
+   `Before` is the checksum in the Base. Use a fence of four or more `~` longer than any run of `~` in the content: three `~` is refused by `apply` (exit 64) and writes nothing. Close every block with the same fence: a block with no closing fence, or one that runs into the next entry's heading, is refused the same way. The content must not hold a line in the form of an entry heading (`` ## <N>. write `<file>` ``): `apply` reads such a line as a heading, inside a fence or not.
 2. A new store: `mkdir -p <store>` only if the user approved creating it.
 3. `store.sh apply <store> <journal draft>`. It takes the write lock, checks the state, writes the journal into the store, writes the files in journal order, deletes the journal, releases the lock, lists what it wrote and runs the health check. Its exit status:
    - 0: written, or "already applied" (nothing written). Report which.

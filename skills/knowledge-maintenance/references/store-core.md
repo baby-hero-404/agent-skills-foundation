@@ -21,7 +21,7 @@ This file holds what every skill needs: the store script, finding and reading a 
 
 | Command | Does | Exit status |
 | --- | --- | --- |
-| `find memory`, `find knowledge` | [Finding the stores](#project-stores) for a project: prints `store: <folder>` and `note:` lines, or `none`, or a broken or unsafe pointer block | 0 found, 1 not |
+| `find memory`, `find knowledge` | [Finding the stores](#project-stores) for a project: prints `store: <folder>` and `note:` lines, or `none`, or a broken or unsafe pointer block, or an unsafe default store location | 0 found, 1 not |
 | `personal-ok <root>` | Checks a personal root (S2); prints its real path, or the reason | 0 ok, 1 refused |
 | `snapshot <store> <skill> <new folder> [--project]` | [Reading a store](#reading-a-store) in one call: read lock, journal check, copy of `INDEX.md` and every item file, lock released, index printed, health check | 0 read, 2 busy, 3 interrupted write |
 | `health <store> [--project]` | The [health check](#health-check) | 0 ok, 1 findings |
@@ -40,7 +40,7 @@ This file holds what every skill needs: the store script, finding and reading a 
 
 ### Project stores
 
-From the repository root (`git rev-parse --show-toplevel`, after the first checks of `git-reading.md`), run `store.sh find memory` (or `knowledge`). It does not read `AGENTS.md` if it is a link; it reads the pointer block (markers must be exact lines; a missing, duplicated or reversed marker is a broken block: use no link from it and write nothing to it) and checks its link (S2); with no block, it uses the default folder (`docs/memory/` or `docs/knowledge/`) when it holds `INDEX.md`. Report every `note:` line and every refusal; do not use a refused store. `none`: the project has no store of that kind.
+From the repository root (`git rev-parse --show-toplevel`, after the first checks of `git-reading.md`), run `store.sh find memory` (or `knowledge`). It does not read `AGENTS.md` if it is a link; it reads the pointer block (markers must be exact lines; a missing, duplicated or reversed marker is a broken block: use no link from it and write nothing to it) and checks its link (S2); with no block, it uses the default folder (`docs/memory/` or `docs/knowledge/`) when it holds `INDEX.md`, after the same path checks as a link: a default location that is a link or leads outside the repository is refused, whether or not it holds a store, and nothing is created there. Report every `note:` line and every refusal; do not use a refused store. `none`: the project has no store of that kind.
 
 Before creating a project store under `docs/`: if `find` printed a docs site note, say items may be published on that site and offer another path.
 
