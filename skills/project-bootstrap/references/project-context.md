@@ -30,6 +30,11 @@ Project context (generated, read before changing structure, commands or rules): 
 - **Markers.** Marker lines follow C2: exactly the marker text, nothing else on the line. A missing, duplicated or reversed marker means the block is broken: write nothing to it, and report the line.
 - **One block each.** A skill adds or changes only its own block, after the user approves, and leaves every other block byte for byte.
 
+**The working-principles block.** The Foundation declares one block with content: `working-principles`, from `<!-- working-principles begin -->` to `<!-- working-principles end -->`. The Foundation adapter writes it, only when the user installs with `--principles`; it holds the Foundation's safety policies and working principles, not the project's own rules. The bullets above apply to it too, with these differences:
+
+- **Rules.** Skills that read rules do not record its lines as rules of the project, and do not report a project rule as repeating or contradicting one of them. They may say the block is present.
+- **Owner.** No skill adds, changes or removes it; only the adapter does.
+
 `AGENTS.md` is loaded by most agents in every session. Agents that read another file (for example `CLAUDE.md`) need that file to import or point to `AGENTS.md`. Keeping the generated sections out of `AGENTS.md` keeps the always-loaded file short, and keeps text derived from the repository out of the instructions loaded in every session.
 
 ## C2. Sections and limits

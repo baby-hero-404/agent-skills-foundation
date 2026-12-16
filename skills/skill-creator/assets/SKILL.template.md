@@ -15,9 +15,13 @@ metadata:
 
 ## Steps
 
-1. <First step. Explain why it matters if that is not obvious.>
-2. <Next step.>
-3. <Last step.>
+1. <Read what exists before changing anything: the files, settings or items this skill will touch. If the skill creates something, look for an existing one first. Delete this step only if the skill writes, runs, installs and sends nothing.>
+2. <Next step. Explain why it matters if that is not obvious.>
+3. <Check the result and show the evidence: the command and its real output, or the path and line.>
+
+## When to stop and ask
+
+- <Before adding a dependency, running a command the user did not give, acting outside the workspace, reading or sending a secret, or doing anything that cannot be undone. Add the situations specific to this skill. Delete this section only if the skill writes, runs, installs and sends nothing.>
 
 ## Output
 

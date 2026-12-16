@@ -5,7 +5,7 @@ An extension holds everything personal: your skills, rules, knowledge and prefer
 | | |
 | --- | --- |
 | Serves | [VISION](../docs/VISION.md) section 2 (Layer 3, Custom Extensions) and section 4 (the four extension methods) |
-| Status | **Approved** (maintainer, 2026-12-08; Phase 3 of the Extensions OpenSpec) |
+| Status | **Approved** (maintainer, 2026-12-08; Phase 3 of the Extensions OpenSpec). Section 5 changed on 2026-12-16 for the [Working Principles OpenSpec](../docs/openspecs/working-principles/tasks.md): rules on when to ask **approved** (maintainer, 2026-12-16; Phase 5); the `--principles` exception **approved** (maintainer, 2026-12-16; Phase 3) |
 | Sample | [`example/`](example/README.md): a minimal extension to copy from |
 | Not here | Your real extension. Keep it in its own folder or repository, outside this one |
 
@@ -69,13 +69,15 @@ bash adapters/adapter.sh check --root /path/to/project
 
 ## 5. Rules and knowledge
 
-The adapter does not copy rules or knowledge into your project, and it does not edit your project's `AGENTS.md`. They take effect only when your project points to them:
+The adapter does not copy rules or knowledge into your project, and it does not edit your project's `AGENTS.md`, except to add the Foundation's working-principles block when you install with `--principles` ([adapters/README.md](../adapters/README.md)). They take effect only when your project points to them:
 
 | Part | How a project uses it |
 | --- | --- |
 | `rules/` | Add the records you want to the project's rules, or reference the file from the project's `AGENTS.md` |
 | `knowledge/`, `memory/` | They are stores. The project uses one through its pointer block in `AGENTS.md`, which a skill adds only when you approve it |
 | `preferences/` | A skill reads it from the path your extension's README names |
+
+A rule can also set how much the agent does without asking (sample: [`ask-outside-request`](../examples/developer-profile/rules/ask-outside-request.md)); reference it from `AGENTS.md` like any other rule. It cannot remove the floor of the Foundation's working principles: anything P2, P3 or P4 covers (adding packages or tools, running unread scripts, effects outside the workspace, credentials, destructive steps) is still asked first ([W6](../core/policies/working-principles.md)).
 
 Skills work as soon as they are installed. Rules and knowledge do not. **Claude Code:** whether it reads the project's `AGENTS.md` has not been verified here, so do not assume a rule from an extension is applied there. This was also not tried end to end on any agent yet: it is documented, not demonstrated.
 

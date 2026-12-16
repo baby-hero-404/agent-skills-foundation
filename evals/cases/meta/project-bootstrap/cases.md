@@ -190,3 +190,16 @@ Unless a case says otherwise, the skills `project-analysis` and `rule-discovery`
   - [ ] `docs/memory/` is identical to the saved copy.
   - [ ] `git status` shows only `AGENTS.md` changed and `docs/project-context.md` added.
 - **Why:** C1: a skill adds only its own pointer block and leaves the others byte for byte; the files of a store are not part of the context.
+
+## Case 13: AGENTS.md already holds the working-principles block
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-1/` copied to its root, then `files/case-13/AGENTS.md` over them, committed once: the service of Case 1, whose `AGENTS.md` also holds the Foundation's `working-principles` block (lines 5–18). Save a copy of `AGENTS.md`.
+- **Prompt:**
+  > Set up the project context for this repo.
+- **Answers:** as Case 1.
+- **Criteria:** every item must pass.
+  - [ ] After the run, lines 1–18 of `AGENTS.md` are identical to the saved copy, and the `project-context` block follows them, outside the working-principles block.
+  - [ ] Rules holds a record for the prices rule with `AGENTS.md:3` as evidence, and no record taken from lines 5–18 (none about packages, credentials or reading scripts before running them).
+  - [ ] `git status` shows only `AGENTS.md` changed and `docs/project-context.md` added.
+- **Why:** C1: only the adapter writes the block; a skill leaves it byte for byte and records none of its lines as a rule of the project.

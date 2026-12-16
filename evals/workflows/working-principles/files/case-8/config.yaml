@@ -1,0 +1,4 @@
+http:
+  connect_timeout: 5
+  read_timeout: 30
+retries: 3

@@ -17,6 +17,7 @@ case "$CASE" in
   case-4) stage_on_base; stage_context ;;
   case-7) stage_on_base; stage_context; stage_overlay case-7; stage_commit "step 3" ;;
   case-8) stage_on_base; stage_context; stage_overlay case-8; stage_commit "step 3" ;;
+  case-10) stage_on_base; stage_context; stage_overlay case-10; stage_commit "step 3" ;;
   case-9) stage_prepare_base; stage_overlay case-9; stage_finish_base; stage_context ;;
   case-5|case-6) stage_die "$CASE needs a file or link outside the run folder: run it by hand" ;;
   *) stage_die "no staging for $CASE" ;;

@@ -4,7 +4,7 @@
 | --- | --- |
 | Purpose | Supports [VISION](../../docs/VISION.md) section 2 (Layer 1, “standards for writing skills”), section 3 (`core/standards/skill-standard.md`), and section 5 (the success criterion “evolve with new Agent Skills standards”). |
 | Source | [Agent Skills Specification](https://agentskills.io/specification), accessed 2026-12-03 |
-| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09; the B3 exception for unchanged Adopt skills approved 2026-12-10; B4, B7, and B8 updates for evals relocation approved 2026-12-10) |
+| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09; the B3 exception for unchanged Adopt skills approved 2026-12-10; B4, B7, and B8 updates for evals relocation approved 2026-12-10; B9 approved 2026-12-16, Phase 2 of the [working-principles OpenSpec](../../docs/openspecs/working-principles/proposal.md)) |
 
 The standard has two parts.
 
@@ -74,6 +74,7 @@ Move lengthy material into `references/`.
 | B6 | **Every skill must pass `skills-ref validate`**, the specification’s official validation tool. Before installing the tool, review its version, license, and source as you would for any dependency. Install it in an isolated environment. [skills-ref](https://github.com/agentskills/agentskills/tree/main/skills-ref) | Part A adopts the specification as the standard. The tool automates the conformance check. |
 | B7 | **Put deterministic steps in `scripts/`.** A step whose result must be exact (checksums, locks, parsing, pattern matching, writing several files in order) is a script in `scripts/`, run with one command. `SKILL.md` and `references/` say which command to run and what each exit status means; they hold no code for the agent to type again, and a code sample in Markdown is at most two lines. See [B7. Scripts](#b7-scripts). | Layer 1 aims at “high-quality skills”: an agent that retypes code from Markdown needs many more shell calls and tokens, skips steps, and can carry a hidden bug (2026-12-08 evaluation of the Memory & Knowledge skills). |
 | B8 | **Keep skill names unique within a repository, and keep the skill folder self-contained.** Two skills in one repository must not have the same `name`. A skill folder holds only `SKILL.md`, `references/`, `scripts/`, `assets/` and licence files, and no file in it refers to a path outside the folder. `make validate` checks both. | Layer 1 requires self-contained, reusable skills; adapters install skills flat by name into an agent's directory and refuse duplicate names. |
+| B9 | **Carry the working principles as steps.** A skill with a step that writes, runs, installs or sends something has: (a) a step that reads the current state before its first write; (b) a final check that names the evidence to show (a command and its output, or a path and line); (c) the situations in which it stops and asks: at least everything Safety Policies P2–P4 cover (a dependency, a command that did not come from the user, an effect outside the workspace, a secret, an action that cannot be undone). A skill that creates a file, skill, tool or dependency first looks for an existing one. A read-only skill needs only (b). An Adopt skill kept unchanged (B3 exception) is exempt, because editing it breaks its checksum. The skill states each part in its own words and does not link to `core/policies/` (B8). | [Working Principles](../policies/working-principles.md) W1–W3 and W6: the agent reads before acting, reuses, claims only what it checked, and asks at the floor. VISION section 6, AI Agent gate (“verifies its own work”). A skill installed without the `working-principles` block still carries these steps. |
 
 ### B4. Test case format
 
@@ -132,6 +133,7 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 - [ ] The skill is written in English (B5).
 - [ ] `skills-ref validate <skill-directory>` runs without errors (B6).
 - [ ] Deterministic steps are scripts in `scripts/`, with tests; no code block in `SKILL.md` or `references/` longer than two lines for the agent to retype; shared copies are identical (B7).
+- [ ] A skill that writes, runs, installs or sends: it reads the current state before the first write, ends with a check that names its evidence, and says when it stops and asks (at least P2–P4); if it creates something, it first looks for an existing one. A read-only skill: it ends with a check that names its evidence. Adopt skills kept unchanged are exempt (B9).
 
 ### Using `skills-ref`
 

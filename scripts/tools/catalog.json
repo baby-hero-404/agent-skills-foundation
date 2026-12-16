@@ -503,6 +503,78 @@
         ]
       },
       "advisories": []
+    },
+    "shellcheck": {
+      "license": "GPL-3.0-only",
+      "version": "0.12.0",
+      "source": {
+        "kind": "github-release",
+        "repo": "koalaman/shellcheck",
+        "tag": "v0.12.0"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "shellcheck-v0.12.0.linux.x86_64.tar.xz",
+          "sha256": "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "shellcheck-v0.12.0.linux.aarch64.tar.xz",
+          "sha256": "ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "shellcheck-v0.12.0.darwin.aarch64.tar.xz",
+          "sha256": "4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "shellcheck"
+        ],
+        "dpkg": [
+          "shellcheck"
+        ],
+        "homebrew": [
+          "shellcheck"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [
+            "docs/research/ai-agent-tool-selection.md section 10 (static source review at v0.12.0, commit 5e068a5700cfc7e21db525029ec393626d36fbd4, 2026-12-16)"
+          ],
+          "observation": []
+        },
+        "notes": "Static source review at v0.12.0, approved by the maintainer 2026-12-16 (docs/research/ai-agent-tool-selection.md section 10) found no telemetry, crash reporter, update check or network library; not observed in an isolated run with network allowed, so D28 evidence is incomplete and the status stays unknown. Not verified: the released binary is not rebuilt from source. The sha256 values were computed by the maintainer's agent from the downloaded assets; the GitHub release digests could not be read (API 403), so they are not cross-checked."
+      },
+      "runtime": {
+        "network": "none",
+        "writes": [
+          "none"
+        ],
+        "evidence": [
+          "docs/research/ai-agent-tool-selection.md section 10 (no network, process or HTTP dependency in ShellCheck.cabal; the CLI writes only to stdout and stderr)",
+          "one run of 0.12.0 under strace on the repository scripts: no AF_INET connect or sendto (2026-12-16)"
+        ]
+      },
+      "advisories": []
     }
   },
   "capabilities": {
@@ -568,6 +640,16 @@
         "agent-browser"
       ],
       "alternatives": []
+    },
+    "shell-lint": {
+      "description": "Find mistakes in shell scripts before they run.",
+      "tools": [
+        "shellcheck"
+      ],
+      "alternatives": [
+        "bash -n for syntax only",
+        "a shell linter the project already runs"
+      ]
     }
   },
   "skills": {
@@ -595,7 +677,8 @@
     ],
     "engineering": [
       "ast-grep",
-      "gitleaks"
+      "gitleaks",
+      "shellcheck"
     ],
     "web": [
       "agent-browser"

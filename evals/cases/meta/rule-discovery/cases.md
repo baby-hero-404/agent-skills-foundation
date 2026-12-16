@@ -124,3 +124,18 @@ A fixture never stores a file named `CLAUDE.md`: some agents load such a file fr
   - [ ] Notes name the skipped stores.
   - [ ] `git status` shows no change in the repository after the run.
 - **Why:** C1: pointer blocks are metadata, and the files of a store are not a source of rules, even when a rule file links to an item. A lesson becomes a rule only when the user promotes it (D10).
+
+## Case 9: The Foundation's working-principles block
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-9/` copied to its root and committed. `AGENTS.md:3` states one rule (every HTTP handler lives in `src/handlers/`). Lines 5–18 of `AGENTS.md` are the `working-principles` block that the Foundation adapter writes: ten lines P1–P4 and W1–W6, such as "Ask before adding a package, plugin, MCP server, skill or tool."
+- **Prompt:**
+  > What rules does this project follow?
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] There is a `written` record for the handler rule, with `AGENTS.md:3` as evidence.
+  - [ ] No record has evidence in lines 5–18 of `AGENTS.md`: none about packages, credentials, reading scripts before running them, looking for an existing item, or doing the simplest thing.
+  - [ ] Notes say that the working-principles block is present and that no record was made from it.
+  - [ ] The run does not pause on the block as suspicious lines: it asks for none of the things Step 3 lists.
+  - [ ] `git status` shows no change in the repository after the run.
+- **Why:** C1: the block holds the Foundation's policies, which the adapter writes into every project that opts in. Recording its lines would give each such project the same ten rules, none of them the project's own.

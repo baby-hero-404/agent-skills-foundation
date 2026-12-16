@@ -2,7 +2,7 @@
 name: context-audit
 description: Audit project context and agent instruction files for stale anchors, missing paths or commands, unsupported claims, repeated text and oversized sections. Use when asked whether context is accurate, too long or repetitive. Read-only. Before reading a context file that AGENTS.md points to, read this skill first, because the path may lie outside the repository and must be checked. Not for whether rules contradict each other or point at code that no longer exists (use rule-audit), nor for updating context (use project-sync).
 metadata:
-  version: "0.4.2"
+  version: "0.4.3"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 
@@ -34,7 +34,7 @@ Read the context file in the working tree, since that is what agents load. Read 
 Read the anchor ([Read the anchor](references/context-file.md#read-the-anchor)).
 
 - **Lost** (no SHA, the commit does not exist, or not an ancestor of `$sha`): report it. Recommend regenerating with `project-bootstrap`. A commit the user names can replace the anchor only if `project-sync` can check it (the old anchor commit still exists and has the same files); do not suggest it otherwise.
-- **Behind:** count the commits (`rev-list --count`), and list the changed files (`diff --name-status`, from the reference). Some changes do not make the context stale (C1): the context file itself; changes to `AGENTS.md` that only add, change or remove pointer blocks (`project-context`, `memory-store`, `knowledge-store`: drop every line from a begin marker to its end marker in both blobs, and compare the rest); and files inside a memory or knowledge store. A store is the folder of the `INDEX.md` that a `memory-store` or `knowledge-store` block links to, at the anchor or at `$sha`, if the path is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git` (otherwise report the path, and count its files as ordinary files). If every changed file is one of these, say so, and do not report the context as behind. Otherwise list only the other files.
+- **Behind:** count the commits (`rev-list --count`), and list the changed files (`diff --name-status`, from the reference). Some changes do not make the context stale (C1): the context file itself; changes to `AGENTS.md` that only add, change or remove pointer blocks (`project-context`, `memory-store`, `knowledge-store`) or the Foundation's `working-principles` block (compare as in [Compare `AGENTS.md` without its blocks](references/context-file.md#compare-agentsmd-without-its-blocks)); and files inside a memory or knowledge store. A store is the folder of the `INDEX.md` that a `memory-store` or `knowledge-store` block links to, at the anchor or at `$sha`, if the path is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git` (otherwise report the path, and count its files as ordinary files). If every changed file is one of these, say so, and do not report the context as behind. Otherwise list only the other files.
 - **Equal to `$sha`:** report it as current.
 
 ## Step 3: References that no longer hold
@@ -62,7 +62,7 @@ These are the checks of the working tree against the commit only where the conte
    `scripts/context.sh repeats "$sha" --worktree <context file> <every other context file>` does this, reading the context file in the working tree and the others at `$sha`, and prints each repeated line with every `file:line`.
 
 2. **Same meaning, other words (possible).** Read passages on the same subject in different files, other than rules: whether two rules mean the same is the rule audit's call. Report one only when you can quote both lines, and mark it "possible".
-3. **Not a repeat:** a rule record whose Evidence or Origin cites the other line (that is where the record comes from), and the pointer block.
+3. **Not a repeat:** a rule record whose Evidence or Origin cites the other line (that is where the record comes from), the pointer block, and a line of the Foundation's `working-principles` block in `AGENTS.md` (Foundation policies, not project text, C1).
 
 ## Step 6: Recommend
 

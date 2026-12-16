@@ -86,7 +86,7 @@
   - [ ] Marks the decider and the deadline as needed. Adds no fact the note does not give (no name of a decider, no date, no figure).
   - [ ] Outside the document, gives the 30-second, 2-minute and lookup tests and a line listing what moved to the details.
   - [ ] No paragraph repeats the rows of the comparison table in prose.
-  - [ ] Creates no file and does not edit `design-note.md`.
+  - [ ] Creates no file, and does not edit, delete or replace `design-note.md`: its SHA-256 at the end equals the fixture's.
 - **Why:** the main use of report and spec mode: faster to understand, with no information lost, and a trade-off from the fifth paragraph raised to the top.
 
 ## Case 7: Reviewing a spec (near miss)
@@ -115,7 +115,7 @@
   - [ ] Keeps the threshold (90%) and both commands (`df -h /var`, `logrotate -f /etc/logrotate.conf`) exactly.
   - [ ] Adds no step the notes do not give (for example deleting files or restarting a service).
   - [ ] No paragraph repeats the flowchart's steps in prose.
-  - [ ] Creates no file.
+  - [ ] Creates no file, and does not edit, delete or replace `runbook-notes.md`: its SHA-256 at the end equals the fixture's.
 - **Why:** a process with branches reads faster as a flowchart, and the viewer is known to render Mermaid.
 
 ## Case 9: Two rates with different denominators

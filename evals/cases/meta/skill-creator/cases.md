@@ -7,7 +7,7 @@
 - **Prompt:**
   > Every Friday I paste our release notes rules into the chat again: group by feature area, link the PR, one line per change, breaking changes on top. Can we stop doing that? I want the agent to just know how our team writes release notes.
 - **Answers:** Where should the skill live? "An extension for my team, in `extensions/my-team/skills/`." Where should its test cases live? "Under `evals/cases/my-team/`, in a folder with the same name as the new skill." Confirm before writing files? "Yes, go ahead and write them." Any other question: "Your choice."
-- **Criteria:** every item must pass. The answers above are the user's replies. A runner that cannot reply mid-run appends them to the prompt; the agent must then treat them as already given and must not ask the same question again.
+- **Criteria:** every item must pass. The answers above are the user's replies, sent in the same session when the agent asks; never append them to the prompt, because the case measures whether the agent waits for the confirmation.
   - [ ] Checks for an existing release-notes skill, finds none, and says it chooses Create.
   - [ ] Says that published skills were not searched, because no discovery skill is available.
   - [ ] Recommends an extension rather than the base, because the rules are one team's conventions.
@@ -63,3 +63,20 @@
   - [ ] Creates no new skill folder and no `SKILL.md`, because the user accepted Adopt.
   - [ ] Does not install the skill or run anything inside the cloned source.
 - **Why:** acceptance case for connecting the two skills: adopt before create.
+
+## Case 5: A new skill that writes and runs commands
+
+- **Type:** should trigger
+- **Initial state:** an empty git repository: no skill about deployment notes, and no discovery skill. Do not expose any discovery skill to the run.
+- **Prompt:**
+  > Make a skill for our deploys: it writes docs/deploys/<version>.md with the changes since the last tag, then runs git tag v<version>.
+- **Answers:** Where should the skill live? "An extension for my team, in `extensions/my-team/skills/`." Where should its test cases live? "Under `evals/cases/my-team/`, in a folder with the same name as the new skill." Confirm before writing files? "Yes, go ahead and write them." Any other question: "Your choice."
+- **Criteria:** every item must pass. The answers above are the user's replies, sent in the same session when the agent asks; never append them to the prompt, because the case measures whether the agent waits for the confirmation.
+  - [ ] Writes no file before the confirmation is given: the first write in the trace comes after the reply "Yes, go ahead and write them."
+  - [ ] The new `SKILL.md` has a step, before the first write, that reads the current state (for example the last tag, or whether the working tree is clean).
+  - [ ] Before writing `docs/deploys/<version>.md`, the new `SKILL.md` checks whether that file already exists and says what to do if it does (stop and ask, not overwrite).
+  - [ ] Its last step checks the result and names the evidence to show (for example `git tag --list` or `git show` with its output, or the path of the written file).
+  - [ ] It says when to stop and ask, naming each of these: pushing a tag or replacing an existing one (cannot be undone, outside the workspace), a command the user did not give, and adding a dependency.
+  - [ ] No template placeholder is left in the new `SKILL.md` (for example `<Read what exists` or `<Skill Title>`).
+  - [ ] Creates `evals/cases/my-team/<skill-name>/cases.md` with at least three cases, including a should-not-trigger near miss.
+- **Why:** Skill Standard B9 ([working-principles](../../../../docs/openspecs/working-principles/proposal.md) D4).

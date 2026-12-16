@@ -3,7 +3,7 @@ name: writing-for-readers
 description: Writes documents people read (guides, proposals, reports, invitations) from notes the user supplies, and restructures long reports, specs and proposals so a reader gets the point in 30 seconds and can decide, with tables, diagrams or before/after where they beat prose and nothing dropped. Settles the reader and what they should do, keeps facts exact, marks missing facts, and runs a reader check. Use for "turn these notes into a guide", "write this up for", "this report is too long", "make this easier to review". Not for AGENTS.md or SKILL.md text (writing-for-agents), or for writing or reviewing an OpenSpec set (spec-authoring, spec-review).
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   origin: "Adapted from ideas in https://github.com/affaan-m/ecc/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/article-writing/SKILL.md (MIT); the reader check follows the idea of testing a document with a fresh reader in https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/doc-coauthoring/SKILL.md"
 ---
 
@@ -32,7 +32,7 @@ Read [references/reports-and-specs.md](references/reports-and-specs.md) before s
 4. **Write it.** Use the reader's words, short sentences, and concrete facts, names, times and examples rather than adjectives. State each fact exactly as the material gives it. Preserve the relationships between facts as well as the facts themselves. When notes give some times without the full sequence, keep the timed items separate. Mark a missing order, owner, or prerequisite only when the reader needs it. Do not add a house style or a stock opening.
 5. **Check facts and mark gaps.** Compare the draft to the notes before delivering. Include confirmed details in the guide, especially a stated arrival time even if the next activity's time or venue is missing. Keep partial dates as given; fill no missing calendar field from the current date or a prior planning turn. Use sequence words only when the relevant order is stated. Where a fact the reader needs is absent, write `[NEEDED: <what>]` in the text.
 6. **Run the reader check.** List the three questions this reader will most likely ask, and confirm the draft answers each. Fix the draft, or mark the gap, for any it does not. If the user has a real reader who can look at it, suggest that as the better test.
-7. **Deliver** the document, then a short list outside it: the reader and action you assumed, the gaps marked, and the reader-check questions. Write in the language of the user's request. Do not create a file or a PDF unless asked.
+7. **Deliver** the document, then a short list outside it: the reader and action you assumed, the gaps marked, and the reader-check questions. Write in the language of the user's request. Deliver in the reply: do not create, overwrite or edit a file, the source included, unless the user says which file to write. When they only say "rewrite it", answer in the reply and offer to write the file. The source is the only copy the draft can be checked against.
 
 ## Output
 
@@ -45,7 +45,7 @@ Read [references/reports-and-specs.md](references/reports-and-specs.md) before s
 **Reader check:** <question 1>: answered in <section> / <question 2>: gap
 ```
 
-In report and spec mode, the reader check gives the result of each test in the reference, and one more line follows it:
+In report and spec mode, this block is required, also when the document goes to a file. Its reader check gives the result of each test in the reference, and one more line follows it:
 
 ```markdown
 **Kept from the source:** moved to Details: <items, or "none">; merged duplicates: <items, or "none">
@@ -56,8 +56,8 @@ In report and spec mode, the reader check gives the result of each test in the r
 **Input:** "From these notes, write a short how-to for staff on returning borrowed equipment." The notes give the steps and the person to contact but not the deadline for returns.
 **Output:** A how-to addressed to staff that starts with what to do first, lists the steps and the contact, and writes `[NEEDED: return deadline]` where the deadline belongs. Below it: the reader assumed (staff who borrowed equipment), the one gap, and three questions a reader would ask with where each is answered.
 
-**Input:** "This design note is three pages of prose. Make it something my lead can approve quickly." The note argues for replacing session lookups with JWTs and mentions, in its fifth paragraph, that revoking a token becomes harder.
-**Output:** A document whose title states the proposal, then the problem, the proposal and the decision needed in the first lines, a before/after diagram, a table comparing sessions and JWTs that includes revocation, and every other point of the note under `## Details`. The decider is marked `[NEEDED: decider]`. Below it: the reader check with the 30-second, 2-minute and lookup tests, and the line listing what moved to Details.
+**Input:** "This design note is three pages of prose. Make it something my lead can approve quickly." The note argues for moving image resizing out of the upload request into a background queue, and mentions only in passing that thumbnails would then appear a few seconds after the upload.
+**Output:** In the reply, a document whose title states the proposal, then the problem, the proposal and the decision needed in the first lines, a before/after diagram of the upload path, a table comparing inline and queued resizing that includes when the thumbnail appears, and every other point of the note under `## Details`. The decider is marked `[NEEDED: decider]`. Below it: the reader check with the 30-second, 2-minute and lookup tests, and the line listing what moved to Details. The note's file is left as it was.
 
 ## Edge cases
 

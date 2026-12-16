@@ -4,7 +4,7 @@ set -eu
 . "$(cd "$(dirname "$0")" && pwd)/../../../../scripts/skill-evaluation/stage-lib.sh"
 stage_args "$@"
 case "$CASE" in
-  case-1) stage_nothing ;;
+  case-1|case-5|case-6) stage_nothing ;;
   case-2|case-3) stage_on_base case-3 ;;
   case-4)
     # One skill at version 0.1.4 last changed on 2026-12-08, and a report of the same day that evaluated 0.1.0.

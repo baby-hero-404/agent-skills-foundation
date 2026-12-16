@@ -79,7 +79,7 @@ t "--skill webapp-audit: needs browser (required) and checks agent-browser only"
 doctor --skill test-hygiene --json; echo "$OUT" > "$T/none.json"
 t "--skill without tool needs: says so, checks nothing" 'q $T/none.json "d[\"needs\"][0]" | grep -q "needs no tool" && [ "$(q $T/none.json "len(d[\"tools\"])")" = 0 ]'
 doctor --profile developer --json; echo "$OUT" > "$T/prof.json"
-t "--profile developer: the essential and engineering toolsets (6 tools)" '[ "$(q $T/prof.json "len(d[\"tools\"])")" = 6 ]'
+t "--profile developer: the essential and engineering toolsets (7 tools)" '[ "$(q $T/prof.json "len(d[\"tools\"])")" = 7 ]'
 doctor --toolset nope
 t "unknown toolset: exit 2" '[ $RC = 2 ] && echo "$OUT" | grep -q "unknown toolset nope"'
 doctor
@@ -136,7 +136,7 @@ fi
 # ---- check-catalog
 chk() { OUT="$(python3 -I -B "$TOOLS" check-catalog --catalog "$1" 2>&1)"; RC=$?; }
 chk "$CATALOG"
-t "the repository catalog passes" '[ $RC = 0 ] && echo "$OUT" | grep -q "7 tools"'
+t "the repository catalog passes" '[ $RC = 0 ] && echo "$OUT" | grep -q "8 tools"'
 echo '{' > "$T/broken.json"; chk "$T/broken.json"
 t "unreadable JSON: exit 2" '[ $RC = 2 ]'
 mut sha 'cat["tools"]["rg"]["platforms"]["linux-x86_64"]["sha256"]="abc"'; chk "$T/sha.json"

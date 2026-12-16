@@ -138,5 +138,18 @@ t "refused: unknown case exits 2" 'bash $d/stage.sh --run-dir $RD --case case-99
 PROMPT_TEXT="Apply it." run knowledge-management 1
 t "refused: a prompt without the include line exits 2" '[ $RC = 2 ] && echo "$OUT" | grep -q "no line for"'
 
+# A case that replaces the fixture with a base starts a new history (stage_prepare_base): no commit before the base holds the
+# case's later files, and the run folder must be at fixture mode's single commit.
+marked() { for c in $(G rev-list HEAD); do G show "$c:AGENTS.md" 2>/dev/null | grep -q "working-principles begin" && echo "$c"; done; }
+run project-bootstrap 13
+t "project-bootstrap 13: one commit, holding AGENTS.md with the working-principles block" '[ $RC = 0 ] && [ "$(G rev-list --count HEAD)" = 1 ] && G show HEAD:AGENTS.md | grep -q "working-principles begin" && clean'
+run context-audit 10
+t "context-audit 10: the base is the root commit, and only HEAD has the later AGENTS.md" '[ $RC = 0 ] && G log --format=%s "$(G rev-list --max-parents=0 HEAD)" | grep -q "^base" && [ "$(marked)" = "$(G rev-parse HEAD)" ]'
+run project-sync 26
+t "project-sync 26: the base is the root commit, and only HEAD has the later AGENTS.md" '[ $RC = 0 ] && G log --format=%s "$(G rev-list --max-parents=0 HEAD)" | grep -q "^base" && [ "$(marked)" = "$(G rev-parse HEAD)" ]'
+run project-bootstrap 13; G commit -q --allow-empty -m extra; d="$C/project-bootstrap"
+OUT="$(bash $d/stage.sh --run-dir $RD --case case-13 --branch with --cases-dir $d --repo-root $ROOT 2>&1)"; RC=$?
+t "refused: a run folder past fixture mode's single commit exits 2" '[ $RC = 2 ] && echo "$OUT" | grep -q "single commit"'
+
 echo "stage-hooks tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

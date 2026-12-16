@@ -16,13 +16,13 @@ The times are targets to test the draft against, not limits. A short note may on
 
 | Information | Preferred form |
 | --- | --- |
-| Conclusion, recommendation | Answer first: state it in the first lines, reasons after. |
+| Conclusion, recommendation | Answer first: state it in the first lines, reasons after. The figures it rests on and what they mean go in their own blocks (section 4, Numbers). |
 | Comparison of options | Comparison table: one row per criterion, one column per option. |
 | Process, workflow | Flowchart when there are branches; numbered steps when there are none. |
 | System structure | Architecture diagram: boxes for components, arrows for calls or data. |
 | Interaction between components over time | Sequence diagram. |
 | Change in behavior | Before / after. |
-| Numbers, trends | Table; a chart only when the reader's viewer can render it. |
+| Numbers, trends | Table, with unit, period and source next to the figures (section 4, Numbers); a chart only when the reader's viewer can render it. |
 | Risks and trade-offs | Decision matrix: options against criteria, showing the cost each option accepts. |
 | Implementation detail | The details layer. |
 
@@ -48,6 +48,19 @@ The times are targets to test the draft against, not limits. A short note may on
 - Bring risks and trade-offs that the source mentions in passing up into the body: the decision often turns on them.
 - When the reader needs something to decide that the material lacks (the decider, a deadline, the cost of an option, the alternatives considered), write `[NEEDED: <what>]` instead of inventing it.
 - Before delivering, compare the draft with the source point by point. In the notes outside the document, list what moved to the details and which duplicates were merged.
+- In the same pass, check each table and diagram: delete any list or paragraph that retells its rows or steps.
+
+### Numbers
+
+A figure without its denominator, unit, period or source can lead the reader to a wrong decision even when the document reads quickly.
+
+- Keep each count with its denominator ("12 of 40 tickets"). Two rates with different denominators stay two figures, each saying what it counts; one does not stand for the other.
+- A percentage says what it is a share of ("30% of tickets"), next to the count it comes from.
+- Put the source (the run, document or survey, and its date) next to the main figures where they first appear, not only in the details.
+- In a table of figures, give the unit or currency, the period and the source next to the figures. When the material does not give them, keep the number exactly and write `[NEEDED: unit]` or `[NEEDED: period]` next to it.
+- A comparison of figures whose unit or period is missing holds only if both use the same one. Say so wherever the comparison appears, the title included ("plan B costs 40 less, if both prices cover the same period").
+- Keep the observed figures, what they mean, and the recommendation in separate blocks. The recommendation names the figures it rests on.
+- A table of qualities (effort, lock-in, risk) needs none of these fields.
 
 ## 5. Existing formats
 
@@ -83,27 +96,27 @@ Fix the draft, or mark the gap, for each test that fails.
 
 ## Example
 
-A long note argues for replacing session lookups with JWTs. The output begins:
+A long note argues for moving image resizing out of the upload request. The output begins:
 
 ````markdown
-# Proposal: move service authentication from sessions to JWT
+# Proposal: resize uploaded images in a background queue
 
-**Problem:** every service depends on the central session store to authenticate a request.
-**Proposal:** issue JWTs so each service verifies requests locally.
-**Decision needed:** do we accept a more complex token revocation mechanism? Decider: [NEEDED: decider].
+**Problem:** large uploads time out, because images are resized inside the upload request.
+**Proposal:** store the original, answer the upload at once, and resize in a background worker.
+**Decision needed:** do we accept thumbnails that appear a few seconds after the upload? Decider: [NEEDED: decider].
 
 ## Before / after
 
 ```text
-Before:  Client ──► Service ──► Session store (lookup on every request)
-After:   Client + JWT ──► Service (verifies the signature locally)
+Before:  Client ──► Upload API ──► Resize ──► Storage   (the upload waits for the resize)
+After:   Client ──► Upload API ──► Storage ──► Queue ──► Resize worker
 ```
 
 ## Trade-offs
 
-| Criterion | Sessions (now) | JWT (proposed) |
+| Criterion | Inline (now) | Queue (proposed) |
 | --- | --- | --- |
-| Authentication | Session lookup | Signature check |
-| Immediate revocation | Simple | Needs an extra mechanism |
-| Depends on the session store | Yes | No, when verifying locally |
+| Upload waits for the resize | Yes | No |
+| Thumbnail ready when the upload returns | Yes | No, a few seconds later |
+| New parts to run | None | A queue and a worker |
 ````

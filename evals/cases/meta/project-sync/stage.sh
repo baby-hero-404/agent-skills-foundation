@@ -15,7 +15,7 @@ stage_add_skill project-analysis
 case "$CASE" in
   case-1|case-11) sync; stage_overlay case-1; stage_commit "step 3" ;;
   case-2) sync; stage_overlay case-1; stage_commit "step 3"; edit ;;
-  case-3|case-20|case-23|case-24|case-25)
+  case-3|case-20|case-23|case-24|case-25|case-26)
     sync; stage_overlay "$CASE"; [ "$CASE" != case-20 ] || stage_git rm -q tests/test_prices.py; stage_commit "step 3" ;;
   case-4) sync; stage_git mv src/shop/main.py src/shop/app.py; stage_copy case-4/pyproject.toml pyproject.toml; stage_commit "step 3" ;;
   case-5) stage_on_base; CTX_COMMIT=no stage_context ;;

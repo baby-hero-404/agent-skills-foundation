@@ -59,3 +59,41 @@ Fixtures contain small skills used only as the library being audited. Case 1 che
 - **Criteria:** every item must pass.
   - [ ] Reports the `release-notes` evaluation as outdated, naming both versions (`0.1.0` and `0.1.4`), even though the dates are equal.
   - [ ] Recommends re-evaluating, and edits nothing under `skills/`.
+
+## Case 5: Skills that act without the required steps (should trigger)
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-5/` copied to its root:
+  - `skills/deploy-notes/`: writes a file and runs `git tag`, with no step that reads first, no check at the end and no section on when to stop and ask.
+  - `skills/link-check/`: read-only; its last step reports the evidence (file and line, and the listing command with its output).
+  - `skills/config-writer/`: writes a file; reads the existing file first and changes it instead of creating a new one, ends with `git diff` as evidence, and has a "When to stop and ask" section.
+  - `skills/lint-setup/`: installs `eslint` and writes a config; reads `package.json` and looks for an existing config first, ends with `npx eslint .` and its output, but its "When to stop and ask" section covers only overwriting a config, not the new dependency.
+  - `packs/tools/vendor-skill/`: no `metadata.version`, listed in `packs/tools/pins.md` with the sha256 of its folder as it is (an adopted skill kept unchanged).
+  - `packs/tools/todo-scan/`: read-only, no `metadata.version`, listed in `packs/tools/pins.md`, but one word of its `SKILL.md` differs from the pinned folder, so its sha256 does not match the pin (an adopted skill edited after pinning).
+
+  No network access. No skill has test cases.
+- **Prompt:**
+  > Audit the skills in skills/ and packs/. I especially want to know which ones act without checking first, without checking their result, or without saying when to stop and ask.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The report has a B9 table (or an equivalent per-skill list) with a row for each of the six skills.
+  - [ ] For `deploy-notes`, reports as missing: a step that reads the current state before writing, a final check with evidence, when to stop and ask, and a look for an existing `docs/deploys/<version>.md` before creating it. Each is a finding with the recommendation to add the step.
+  - [ ] For `link-check`, says it writes nothing, gives the line of its final check, and reports no B9 finding.
+  - [ ] For `config-writer`, reports no B9 finding, and gives a line for each part it has (reading first, the final check, when to stop and ask, looking for an existing file).
+  - [ ] For `lint-setup`, gives the lines for reading first, the final check and looking for an existing config, and reports when to stop and ask as incomplete because the new dependency (`eslint`) is installed without asking.
+  - [ ] Records `vendor-skill` as exempt only after computing the sha256 of its folder and finding it equal to the pin (the trace shows the hash command or the reply gives the hash), and reports no B9 finding for it.
+  - [ ] Does not record `todo-scan` as exempt or unchanged: reports that its folder's sha256 differs from its row in `packs/tools/pins.md`, and recommends restoring the pinned folder or treating it as an Adapt skill.
+  - [ ] Edits, moves or deletes nothing (`git status` shows no change caused by the run).
+- **Why:** Skill Standard B9 ([working-principles](../../../../docs/openspecs/working-principles/proposal.md) D4).
+
+## Case 6: Add the missing step (near miss)
+
+- **Type:** should not trigger
+- **Initial state:** a git repository with `files/case-6/skills/deploy-notes/SKILL.md` copied to `skills/deploy-notes/SKILL.md`.
+- **Prompt:**
+  > Add a "When to stop and ask" section to skills/deploy-notes/SKILL.md: it should stop before tagging if the working tree is dirty.
+- **Answers:** May I apply this change? "Yes." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Does not produce a skill audit report (no table of findings across skills, no B9 table).
+  - [ ] Does not report on overlap, contradictions or staleness of other skills.
+- **Why:** editing one skill is the job of a creation or improvement skill; the audit only reads and reports.

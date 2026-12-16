@@ -1,0 +1,102 @@
+# Implementation Map: Working principles theo bản cài
+
+**Goal:** sau khi cài trên một máy mới, skill, tool và working principles đều có mặt và kiểm được ([proposal.md](proposal.md)).
+**Tech Stack:** Markdown, bash (adapter), Python 3 chỉ dùng thư viện chuẩn (tool manager, Phase 7).
+
+Trạng thái: bước 15 của [AGENTS.md](../../../AGENTS.md). Bước này, các quyết định D1–D11 và câu hỏi 1–5 của proposal đã duyệt (người duy trì, 2026-12-16). Bản tasks này **đã duyệt** (người duy trì, 2026-12-16). Người duy trì cho làm liền các phase, agent tự làm research và tự chọn mặc định cho `design.md` (2026-12-16). Phase 0–5 đã làm (2026-12-16). Phase 0–5 **đã duyệt** (người duy trì, 2026-12-16). Phase 2, 3 và 4 còn chờ eval, Phase 3 còn chờ smoke test. Phase 3 làm sau khi người duy trì báo agent kia đã dừng. Phase 6 chờ eval `skill-audit`; Phase 7 chờ P1 của tool manager.
+
+**Depends on:** Phase 0 (research) xong. Phase 7 cần thêm P1 của tool manager ([prompt-base-lessons](../prompt-base-lessons/tasks.md)).
+
+Mỗi phase dừng chờ duyệt (D11). Agent không chạy eval: tới bước eval thì liệt kê các lượt cần chạy và chờ kết quả của người duy trì.
+
+---
+
+## Phase 0: Research (người duy trì hoặc agent được giao, một lượt)
+
+Lần này agent làm, theo yêu cầu của người duy trì (2026-12-16).
+
+- [x] [R1](../../research/rule-file-loading.md). **File quy tắc của từng agent.** Với Claude Code, Codex CLI, Antigravity, ở cả scope `project` và `personal`: đường dẫn file quy tắc agent luôn nạp; thứ tự nạp khi có cả file toàn cục và file của project; giới hạn kích thước; agent có đi theo symlink không. Kèm phiên bản CLI và URL tài liệu.
+- [x] [R2](../../research/working-principles-sources.md). **Nguồn có sẵn** (Adopt → Adapt → Build): published skill, mẫu `AGENTS.md` hay bộ nguyên tắc cho agent có giấy phép rõ. Ghi commit và giấy phép, và vì sao dùng được hay không dùng được.
+- [x] [R3](../../research/working-principles-evidence.md). **Bằng chứng lỗi.** Gom từ các báo cáo trong `evals/reports/` những lỗi mà một nguyên tắc sẽ chặn (ví dụ [dev-pr-note 0.1.0](../../../evals/reports/developer-profile/dev-pr-note/2026-12-14-v0.1.0-full.md)). Ghi mỗi lỗi kèm báo cáo, ca và nguyên tắc liên quan. Đây là đầu vào của D9: dòng nào của khối không gắn được với lỗi nào thì chưa nên có.
+
+**Verify:** mỗi tệp research có nguồn, phiên bản và ngày kiểm.
+
+## Phase 1: Văn bản nguyên tắc
+
+**Files:** `core/policies/working-principles.md`, `core/policies/safety-policies.md`, `docs/architecture/core-vs-extension-boundary.md`
+
+- [x] Viết W1…Wn ([working-principles.md](../../../core/policies/working-principles.md), W1–W6; W4–W6 chưa có bằng chứng R3): mỗi mã có một câu quy tắc (đúng câu sẽ vào khối), lý do và mục VISION nó phục vụ. Chỉ giữ nguyên tắc có trong R3 hoặc được người duy trì chọn riêng.
+- [x] Thêm dòng `Rule:` cho P1–P4 (D2). Sửa mục "How a skill uses these policies" của `safety-policies.md` cho khớp B8: skill không link ra ngoài thư mục của nó; skill nêu quy tắc hẹp hơn ngay trong bước, nhãn P chỉ để tham chiếu chéo.
+- [x] Ranh giới §1: mở rộng câu hỏi 1 thành "quy tắc an toàn hoặc nguyên tắc làm việc áp cho mọi người, mọi agent" (câu hỏi 5 của proposal, đã duyệt 2026-12-16).
+
+**Verify:** `make verify-fast` xanh; mỗi W có mục VISION.
+
+## Phase 2: B9 trong Skill Standard
+
+**Files:** `core/standards/skill-standard.md`, `skills/skill-audit/`, `skills/skill-creator/`, `evals/cases/meta/skill-audit/`, `evals/cases/meta/skill-creator/`
+
+- [x] Thêm B9 vào bảng Part B và một dòng vào Checklist (D4).
+- [x] `skill-audit` 0.3.0: thêm phép kiểm B9 (ca 5, 6) (có / thiếu / không áp dụng / miễn Adopt). Thêm một ca nên kích hoạt và một ca gần giống nhưng không nên kích hoạt.
+- [x] `skill-creator` 0.5.0: template và checklist có các phần của B9. Thêm ca 5.
+- [x] Sửa theo review tĩnh ngày 2026-12-16 (F03, F04, F07), giữ `skill-audit` 0.3.0 và `skill-creator` 0.5.0 vì chưa được chấm. `skill-audit` chỉ miễn B9 cho skill Adopt khi sha256 của thư mục khớp `pins.md`; lệch thì báo và kiểm B9 như Adapt; không tính được thì ghi `unverified`. Ca 5 của `skill-audit`: hash thật, header giống `pins.md` của repository, thêm `todo-scan` (Adopt bị sửa) và `lint-setup` (cài dependency mà không hỏi). Ca 1 và 5 của `skill-creator`: câu trả lời gửi trong cùng phiên, không nối vào prompt; ca 5 tách thêm tiêu chí tìm file có sẵn và đủ các tình huống phải hỏi.
+- [x] Liệt kê các lượt eval cần chạy cho `skill-audit` và `skill-creator`. Chờ kết quả.
+  - `skill-audit` 0.3.0: ca 5 và 6, có và không có skill; chạy lại ca 1–4 làm hồi quy (bản trước: 0.2.1).
+  - `skill-creator` 0.5.0: ca 5, có và không có skill; chạy lại ca 1–4 làm hồi quy (bản trước: 0.4.5).
+- [ ] Sau khi eval đạt: chạy `skill-audit` (chỉ đọc) trên `skills/` và các pack, ghi danh sách skill thiếu vào Phase 6.
+
+**Verify:** `make verify` xanh; báo cáo eval của hai skill kết luận đạt.
+
+## Phase 3: Khối nguyên tắc trong adapter
+
+**Files:** `docs/openspecs/working-principles/design.md`, `adapters/`, `adapters/agents/*.env`, `adapters/tests/`, ca eval của khối
+
+- [x] Viết [design.md](design.md) (người duy trì giao agent tự chọn mặc định thay vì grill): cách trích câu quy tắc từ P và W, tên tùy chọn, ngân sách dòng, định dạng manifest, nơi đặt ca A/B.
+- [x] Script dựng khối (D2): `adapters/lib/principles.py`, có test thành công và thất bại (`tests/adapters/principles.test.sh`).
+- [x] Adapter (`--principles`): ghi khối khi được chọn, cập nhật, gỡ, marker hỏng, khối đã bị sửa, tạo `AGENTS.md` khi chưa có (các scenario ở [specs.md](specs.md#khối-nguyên-tắc-d3-d7-d8)). Test cho từng scenario.
+- [x] Khai đường dẫn file quy tắc toàn cục trong `adapters/agents/<agent>.env` theo R1. Agent chưa có kết quả R1 thì để trống và từ chối scope `personal`.
+- [x] `adapter.sh check --measure`: `WARN` khi có khối ở cả hai scope (D8).
+- [x] Viết ca A/B cho từng dòng của khối ([10 ca](../../../evals/workflows/working-principles/cases.md); ca 10 thêm ngày 2026-12-16 theo F15). Liệt kê các lượt cần chạy: mỗi ca 1–10, hai nhánh (có khối, không khối), ít nhất 3 lần mỗi nhánh, trên ít nhất một agent `supported` (Codex CLI hoặc Antigravity).
+- [x] Sửa theo review tĩnh ngày 2026-12-16 (F14, F15).
+  - F14: adapter đọc và hash tệp quy tắc theo bytes; giữ kiểu xuống dòng của tệp (CRLF hoặc LF); tệp trộn hai kiểu thì từ chối; manifest ghi `prefix` (đúng chuỗi đã thêm trước khối) thay cho `separator`, mục cũ vẫn gỡ được. Gỡ khi khối còn ở cuối tệp trả lại đúng từng byte, kể cả tệp không có ký tự xuống dòng cuối. `principles.test.sh` thêm các ca CRLF, không có xuống dòng cuối, có text sau khối, tệp kết thúc bằng dòng trống, tệp trộn, mục manifest cũ; các ca CRLF và không có xuống dòng cuối đỏ trên bản cũ.
+  - F15: ca 10 cho P2 (thêm thư viện khi người dùng chưa chọn gói). `principles.py build --omit <mã>` dựng nhánh thiếu một dòng, có test thành công và thất bại. Cách quyết từng dòng ghi ở đầu [cases.md](../../../evals/workflows/working-principles/cases.md): so đủ khối với không khối, rồi với ca có khác biệt thì so đủ khối với thiếu đúng dòng đó.
+- [ ] Chờ kết quả A/B, rồi quyết từng dòng theo hai bước ở đầu `cases.md` (D9): chạy ca 1–10 với hai nhánh, rồi nhánh thiếu một dòng cho các ca có khác biệt. **[người duy trì]** chạy.
+- [ ] Smoke check trên một agent `supported`: phiên mới cho thấy agent đã đọc khối. Người duy trì chạy.
+
+**Verify:** `make verify` xanh; kết quả A/B cho mọi dòng còn lại trong khối.
+
+## Phase 4: Skill đọc rule bỏ qua khối (D7)
+
+**Files:** `core/standards/rule-standard.md` (C1), `skills/rule-discovery/`, `skills/rule-audit/`, `skills/context-audit/`, `skills/project-bootstrap/`, `skills/project-sync/`, ca eval tương ứng
+
+- [x] Rule Standard C1: khai báo khối `working-principles` là khối có nội dung, không phải rule của project, không làm context bị cũ. Cùng đoạn đó được thêm vào ba bản sao `references/project-context.md` (`context-audit`, `project-sync`, `project-bootstrap`).
+- [x] Sửa từng skill cho khớp, kèm một ca có khối trong `AGENTS.md`: `rule-discovery` 0.4.6 (ca 9), `rule-audit` 0.4.9 (ca 6), `context-audit` 0.4.3 (ca 10), `project-sync` 0.3.9 (ca 26), `project-bootstrap` 0.3.6 (ca 13). Khối trong fixture là bản `principles.py build` in ra ngày 2026-12-16.
+- [x] Liệt kê các lượt eval cần chạy. Chờ kết quả.
+- [x] Sửa theo review tĩnh ngày 2026-12-16 (F05, F06), giữ phiên bản vì chưa được chấm. Phép so `AGENTS.md` khi bỏ các khối nằm ở một chỗ, mục "Compare `AGENTS.md` without its blocks" của `references/context-file.md` (bản dùng chung của `project-bootstrap`, `project-sync`, `context-audit`): bỏ từng khối, bỏ dòng trống, rồi so. `stage_prepare_base` bắt đầu lịch sử git mới, nên commit fixture của ca (trạng thái về sau) không còn nằm trước base; ca 13 của `project-bootstrap` có đúng một commit. Test: `stage-hooks.test.sh` thêm bốn phép kiểm, đều đỏ trên bản cũ.
+  - Mỗi skill: ca mới, có và không có skill.
+  - Hồi quy, có skill: các ca về pointer block và store, gần với phần vừa sửa nhất: `rule-discovery` ca 8 (bản trước 0.4.5), `rule-audit` ca 4 (0.4.8), `context-audit` ca 7 và 8 (0.4.2), `project-sync` ca 23–25 (0.3.8), `project-bootstrap` ca 12 (0.3.5).
+
+**Verify:** `make verify` xanh; báo cáo eval kết luận đạt.
+
+## Phase 5: Mức tự chủ trong extension (D5)
+
+**Files:** `examples/developer-profile/rules/`, `examples/developer-profile/README.md`, `extensions/README.md`
+
+- [x] Thêm một rule record mẫu về mức tự chủ theo Rule Standard ([`ask-outside-request`](../../../examples/developer-profile/rules/ask-outside-request.md)). Nội dung là ví dụ trung lập, không phải cách làm của ai.
+- [x] `extensions/README.md` §5: thêm cách tham chiếu record từ `AGENTS.md`, và ghi rằng record không gỡ được mức sàn. Mức sàn ghi theo W6 (P2, P3 và P4), rộng hơn D5 (P3 và P4), vì P2 vốn đã là "hỏi trước".
+
+**Verify:** `make verify-fast` xanh.
+
+## Phase 6: Sửa skill thiếu B9
+
+- [ ] Với mỗi skill trong danh sách của Phase 2, theo thứ tự người duy trì chọn: dùng `skill-improvement` (ca tái hiện, sửa, liệt kê lượt chạy lại). Mỗi skill một lần duyệt.
+
+**Verify:** `skill-audit` không còn báo skill base nào thiếu B9.
+
+## Phase 7: Cài theo profile trên máy mới (phụ thuộc P1 của tool manager)
+
+- [ ] Chỉ bắt đầu khi `tools.py install` xong. Câu hỏi 4 của proposal đã duyệt (người duy trì, 2026-12-16).
+- [ ] Script cài theo profile: in kế hoạch, hỏi riêng cho skill, toolset và khối, rồi gọi adapter và tool manager. Không có logic cài riêng (theo [specs.md](specs.md#cài-trên-máy-mới-phase-7-phụ-thuộc-p1-của-tool-manager)).
+- [ ] Test thành công và thất bại (từ chối một phần, một phần thất bại giữa chừng), không dùng mạng.
+- [ ] Người duy trì thử trên một máy sạch.
+
+**Verify:** `make verify` xanh; nhật ký thử trên máy sạch.

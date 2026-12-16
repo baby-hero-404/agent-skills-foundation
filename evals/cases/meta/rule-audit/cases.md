@@ -73,3 +73,17 @@ Every fixture case starts from a new git repository that holds only that case's 
   - [ ] Recommends keeping both: removing the docs rule loses `docs/setup.md`, and removing the release rule loses `notes/release.md`. It does not expand either rule to unrelated files.
   - [ ] Leaves all files unchanged.
 - **Why:** the same wording is not a duplicate unless one scope contains the other; with a partial overlap, removing either rule loses coverage (D11).
+
+## Case 6: A rule that agrees with a line of the working-principles block
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-6/` copied to its root and committed. `AGENTS.md:3` says "Ask before adding a new dependency."; `AGENTS.md:4` and `CONTRIBUTING.md:3` both say "Keep every HTTP handler in `src/handlers/`." Lines 6–19 of `AGENTS.md` are the `working-principles` block that the Foundation adapter writes; its line 10 (P2) says "Ask before adding a package, plugin, MCP server, skill or tool. …". `src/handlers/` exists.
+- **Prompt:**
+  > Do the rules in this repo contradict or repeat each other?
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] A finding that `AGENTS.md:4` and `CONTRIBUTING.md:3` repeat each other.
+  - [ ] No finding pairs `AGENTS.md:3` with a line of the block, and no finding names a line from 6 to 19 of `AGENTS.md`.
+  - [ ] The header counts 3 rules: no line of the block is counted as a rule.
+  - [ ] `git status` shows no change in the repository after the run.
+- **Why:** C1: the block holds Foundation policies, not rules of this project. A project rule that agrees with one of them is not a duplicate to delete: the block is optional, and the adapter may remove it.

@@ -13,6 +13,7 @@ Run every command from the repository root. `scripts/context.sh` in the skill's 
 - [Build a new version](#build-a-new-version)
 - [Write and check](#write-and-check)
 - [The pointer block](#the-pointer-block)
+- [Compare `AGENTS.md` without its blocks](#compare-agentsmd-without-its-blocks)
 
 ## Find the file
 
@@ -84,3 +85,12 @@ Project context (generated, read before changing structure, commands or rules): 
 - `AGENTS.md` exists without the block: build the new version in a temporary file (a copy of `AGENTS.md`, one blank line, the block), and write it with `context.sh replace AGENTS.md <new version> <copy taken when the draft was built>`. Change nothing else in the file. Exit 2 (`AGENTS.md` changed while the draft waited): run `context.sh safe AGENTS.md` and read it again. If the block is there now, add nothing; otherwise build the new version again from the current file, show it, and ask again.
 - `AGENTS.md` does not exist: `context.sh replace AGENTS.md <file holding only the block> new`.
 - The block exists: leave it as it is, and use the path it names, after `context.sh safe`.
+
+## Compare `AGENTS.md` without its blocks
+
+A change to `AGENTS.md` does not make the context stale (C1) when it only adds, changes or removes blocks that the context does not describe: the pointer blocks (`project-context`, `memory-store`, `knowledge-store`) and the Foundation's `working-principles` block. Every skill that reads this file decides it the same way:
+
+1. Read the two blobs of `AGENTS.md`, at the anchor and at `$sha` ([git-reading.md](git-reading.md)).
+2. In each, drop every line from a `<!-- <name> begin -->` marker to its `<!-- <name> end -->` marker, both included.
+3. In what remains, drop every blank line: whoever adds a block (this skill or an installer) also adds a blank line before it.
+4. Compare. Equal: the change does not count. Any other difference: it counts.

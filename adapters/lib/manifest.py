@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -11,6 +12,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+import principles
 
 MANIFEST_REL = Path(".agents/.foundation-adapter-manifest.json")
 LOCK_REL = Path(".agents/.foundation-adapter-manifest.lock")
@@ -248,6 +251,18 @@ def entry_matches_disk(allowed_root: Path, rel_path: str, entry: dict) -> tuple[
         if actual_hash != entry.get("sha256"):
             return False, f"sha256 changed: {actual_hash} (manifest: {entry.get('sha256')})"
         return True, "ok"
+    if kind == "block":
+        if dest.is_symlink() or not dest.is_file():
+            return False, "not a regular file" if dest.exists() or dest.is_symlink() else "missing"
+        try:
+            current = principles.block_text(dest.read_bytes().decode("utf-8"))
+        except (principles.PrinciplesError, UnicodeDecodeError, OSError) as err:
+            return False, f"block unreadable ({err})"
+        if current is None:
+            return False, "block missing"
+        if sha256_bytes(current.encode("utf-8")) != entry.get("sha256"):
+            return False, "block edited since install"
+        return True, "ok"
     if kind == "dir_copy":
         if dest.is_symlink() or not dest.is_dir():
             return False, "not a directory" if dest.exists() or dest.is_symlink() else "missing"
@@ -271,6 +286,107 @@ def copy_skill_tree(src: Path, dest: Path) -> dict[str, str]:
 
     shutil.copytree(src, dest, ignore=ignore)
     return tree_hashes(dest)
+
+
+def atomic_write_text(dest: Path, text: str) -> None:
+    """Write a temporary file in the same folder and rename it over `dest`, so a failure leaves the old file whole."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        if dest.exists():
+            shutil.copymode(dest, tmp_name)
+        os.replace(tmp_name, dest)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+
+
+def plan_principles(args: argparse.Namespace, allowed_root: Path, manifest: dict,
+                    warnings: list[str]) -> dict | None:
+    """The working-principles block action for this install (working-principles D3, design.md section 3), or None."""
+    env = read_agent_env(args.agent)
+    if args.scope == "project":
+        rel = env.get("PRINCIPLES_PROJECT_FILE", "")
+        shadow = env.get("PRINCIPLES_SHADOW_PROJECT", "")
+    else:
+        rel = env.get("PRINCIPLES_PERSONAL_FILE", "")
+        shadow = env.get("PRINCIPLES_SHADOW_PERSONAL", "")
+        home_var = env.get("PRINCIPLES_PERSONAL_HOME_VAR", "")
+        if home_var and os.environ.get(home_var):
+            default_home = allowed_root / env.get("PRINCIPLES_PERSONAL_HOME_DIR", "")
+            if os.path.realpath(os.environ[home_var]) != os.path.realpath(default_home):
+                raise AdapterError(
+                    f"{home_var} is set to {os.environ[home_var]}: the working-principles block for {args.agent} "
+                    f"supports only the default {default_home}"
+                )
+    if not rel:
+        raise AdapterError(f"working-principles block: no rule file declared for {args.agent} in the {args.scope} scope")
+    dest = allowed_root / rel
+    ok, msg = check_dest_in_root(allowed_root, dest)
+    if not ok:
+        raise AdapterError(msg)
+    if dest.is_symlink():
+        raise AdapterError(f"{dest} is a symlink: the working-principles block is never written through a link")
+    if shadow and os.path.lexists(allowed_root / shadow):
+        raise AdapterError(
+            f"{allowed_root / shadow} exists, so {args.agent} ignores {dest}: the working-principles block would have no effect"
+        )
+    try:
+        block = principles.build_block(Path(args.policies_dir))
+    except principles.PrinciplesError as err:
+        raise AdapterError(f"working-principles block: {err}") from err
+    block_sha = sha256_bytes(block.encode("utf-8"))
+
+    # Read bytes, not text: text mode turns CRLF into LF, so the file's hash and its line breaks would not survive (F14).
+    text = None
+    raw = None
+    if dest.exists():
+        if not dest.is_file():
+            raise AdapterError(f"{dest} is not a regular file")
+        raw = dest.read_bytes()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as err:
+            raise AdapterError(f"{dest} is not UTF-8 text: {err}") from err
+    try:
+        current = principles.block_text(text) if text is not None else None
+    except principles.PrinciplesError as err:
+        raise AdapterError(f"{dest}: {err}; nothing written") from err
+    base_sha = sha256_bytes(raw) if raw is not None else None
+    action = {"rel": rel, "kind": "block", "sha256": block_sha, "base_sha": base_sha, "block": block,
+              "owner": "adapter", "created_file": False, "prefix": ""}
+
+    entry = manifest["entries"].get(rel)
+    if entry and entry.get("kind") != "block":
+        raise AdapterError(f"{rel} is in the manifest as {entry.get('kind')}, not as a working-principles block")
+    if entry:
+        if current is None or sha256_bytes(current.encode("utf-8")) != entry.get("sha256"):
+            state = "missing" if current is None else "edited since install"
+            warnings.append(f"skip working-principles block in {rel}: {state}; left as it is")
+            return None
+        action.update(owner=entry["owner"], created_file=entry.get("created_file", False),
+                      prefix=principles.entry_prefix(entry))
+        if entry.get("sha256") == block_sha:
+            action["op"] = "reuse"
+        else:
+            action.update(op="update", new_text=principles.replace_block(text, block))
+    elif current is not None:
+        if sha256_bytes(current.encode("utf-8")) != block_sha:
+            warnings.append(f"skip working-principles block in {rel}: a block the adapter did not install is there; left as it is")
+            return None
+        action.update(op="adopt_user", owner="user")
+    elif text is None:
+        action.update(op="create", new_text=block, created_file=True)
+    else:
+        new_text, prefix = principles.insert_block(text, block)
+        action.update(op="insert", new_text=new_text, prefix=prefix)
+    if "new_text" in action:
+        action["diff"] = "".join(difflib.unified_diff(
+            (text or "").splitlines(keepends=True), action["new_text"].splitlines(keepends=True),
+            fromfile=f"a/{rel}", tofile=f"b/{rel}"))
+    return action
 
 
 def plan_install(args: argparse.Namespace) -> tuple[list[dict], list[str], list[str]]:
@@ -346,9 +462,18 @@ def plan_install(args: argparse.Namespace) -> tuple[list[dict], list[str], list[
             "owner": "adapter",
         })
 
+    agents_md_planned = False
+    if args.principles:
+        block_action = plan_principles(args, allowed_root, manifest, warnings)
+        if block_action:
+            actions.append(block_action)
+            agents_md_planned = block_action["rel"] == "AGENTS.md" and block_action["op"] == "create"
+    elif not any(e.get("kind") == "block" and args.agent in e.get("adapters", []) for e in manifest["entries"].values()):
+        notes.append("working-principles block not installed; add --principles to install it (adapters/README.md)")
+
     if args.scope == "project" and args.rule_file:
         agents_md = allowed_root / "AGENTS.md"
-        if not agents_md.is_file():
+        if not agents_md.is_file() and not agents_md_planned:
             notes.append("no AGENTS.md at repository root: installed skills only, skipped rule wiring")
         else:
             rule_dest = allowed_root / args.rule_file
@@ -404,6 +529,12 @@ def cmd_install(args: argparse.Namespace) -> int:
         dest = allowed_root / act["rel"]
         extra = f" -> {act['target']}" if act.get("target") else ""
         print(f"  [{act['op']}] {dest} ({act['kind']}){extra}")
+    for act in actions:
+        if act["kind"] == "block" and act.get("diff"):
+            print(f"working-principles block for {allowed_root / act['rel']}:")
+            print(act["block"], end="")
+            print("diff:")
+            print(act["diff"], end="" if act["diff"].endswith("\n") else "\n")
 
     if args.dry_run:
         print("dry-run: no changes written")
@@ -422,10 +553,31 @@ def cmd_install(args: argparse.Namespace) -> int:
     with ManifestLock(allowed_root):
         manifest = load_manifest(allowed_root, require_exists=False)
         for act in actions:
+            if act["kind"] == "block" and "new_text" in act:
+                dest = allowed_root / act["rel"]
+                now = sha256_file(dest) if dest.is_file() and not dest.is_symlink() else None
+                if dest.is_symlink() or now != act["base_sha"]:
+                    raise AdapterError(f"{dest} changed since the plan was shown; nothing written. Run install again")
+        for act in actions:
             dest = allowed_root / act["rel"]
             ok, msg = check_dest_in_root(allowed_root, dest)
             if not ok:
                 raise AdapterError(msg)
+            if act["kind"] == "block":
+                if "new_text" in act:
+                    atomic_write_text(dest, act["new_text"])
+                entry = manifest["entries"].get(act["rel"])
+                if entry:
+                    entry["sha256"] = act["sha256"]
+                    if args.agent not in entry["adapters"]:
+                        entry["adapters"].append(args.agent)
+                else:
+                    manifest["entries"][act["rel"]] = {
+                        "kind": "block", "target": None, "sha256": act["sha256"], "owner": act["owner"],
+                        "adapters": [args.agent], "source_dir": None,
+                        "created_file": act["created_file"], "prefix": act["prefix"],
+                    }
+                continue
             if act["op"] == "create":
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 if act["kind"] == "symlink":
@@ -567,6 +719,26 @@ def report_installed_skills(allowed_root: Path, manifest: dict, home: Path, chec
             print(line)
 
 
+def report_principles_scopes(allowed_root: Path, manifest: dict, home: Path, checked: set[str]) -> None:
+    """WARN when an agent has the working-principles block in this project and in its personal scope (D8)."""
+    if os.path.realpath(allowed_root) == os.path.realpath(home):
+        return
+    for rel, entry in sorted(manifest["entries"].items()):
+        if rel not in checked or entry.get("kind") != "block":
+            continue
+        for agent in entry.get("adapters", []):
+            personal = read_agent_env(agent).get("PRINCIPLES_PERSONAL_FILE", "")
+            other = home / personal if personal else None
+            if other is None or other.is_symlink() or not other.is_file():
+                continue
+            try:
+                lines = other.read_text(encoding="utf-8").split("\n")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if principles.BEGIN in lines:
+                print(f"WARN {agent}: the working-principles block is in the project ({rel}) and in the personal scope ({other}); the agent loads it twice")
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     allowed_root = Path(os.path.abspath(args.root))
     manifest = load_manifest(allowed_root, require_exists=True)
@@ -611,6 +783,7 @@ def cmd_check(args: argparse.Namespace) -> int:
                 issues += 1
     if getattr(args, "measure", False):
         report_installed_skills(allowed_root, manifest, Path.home(), checked)
+        report_principles_scopes(allowed_root, manifest, Path.home(), checked)
     return 1 if issues else 0
 
 
@@ -745,6 +918,21 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
                     print(f"refused {dest}: {msg}", file=sys.stderr)
                     had_warning = True
                     continue
+                if entry["kind"] == "block":
+                    matched, reason = entry_matches_disk(allowed_root, rel, entry)
+                    if not matched:
+                        print(f"kept modified target {dest}: {reason}", file=sys.stderr)
+                        had_warning = True
+                        continue
+                    remaining_text = principles.remove_block(dest.read_bytes().decode("utf-8"), principles.entry_prefix(entry))
+                    if entry.get("created_file") and not remaining_text.strip():
+                        dest.unlink()
+                        prune_empty_parents(dest.parent, allowed_root)
+                        removed_paths.append(dest)
+                    else:
+                        atomic_write_text(dest, remaining_text)
+                    manifest["entries"].pop(rel, None)
+                    continue
                 if dest.is_symlink() or dest.is_file():
                     dest.unlink()
                 elif dest.is_dir():
@@ -776,6 +964,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_in.add_argument("--skill", action="append", default=[])
     p_in.add_argument("--dry-run", action="store_true")
     p_in.add_argument("--yes", action="store_true")
+    p_in.add_argument("--principles", action="store_true",
+                      help="also write the working-principles block into the agent's rule file")
+    p_in.add_argument("--policies-dir", default=str(principles.DEFAULT_POLICIES), help=argparse.SUPPRESS)
 
     p_chk = sub.add_parser("check")
     p_chk.add_argument("--root", required=True)

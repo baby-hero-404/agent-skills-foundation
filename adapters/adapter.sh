@@ -10,7 +10,7 @@ MANIFEST_PY="$ADAPTERS_DIR/lib/manifest.py"
 usage() {
   cat <<'EOF'
 Usage:
-  adapter.sh install   --agent <id> [--source <dir>] [--scope project|personal] [--root <dir>] [--skill <name>] [--mode symlink|copy] [--dry-run] [--yes]
+  adapter.sh install   --agent <id> [--source <dir>] [--scope project|personal] [--root <dir>] [--skill <name>] [--mode symlink|copy] [--principles] [--dry-run] [--yes]
   adapter.sh check     [--root <dir>] [--measure]
   adapter.sh sync      [--agent <id>] [--root <dir>] [--dry-run] [--yes]
   adapter.sh uninstall --agent <id> [--root <dir>] [--dry-run] [--yes]
@@ -30,6 +30,7 @@ mode_override=""
 dry_run=0
 measure=0
 yes_flag=0
+principles=0
 skills=()
 
 while [ $# -gt 0 ]; do
@@ -42,6 +43,7 @@ while [ $# -gt 0 ]; do
     --skill) [ $# -ge 2 ] || die "--skill requires a value"; skills+=("$2"); shift 2 ;;
     --dry-run) dry_run=1; shift ;;
     --measure) measure=1; shift ;;
+    --principles) principles=1; shift ;;
     --yes|-y) yes_flag=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown option: $1" ;;
@@ -71,6 +73,7 @@ case "$cmd" in
     [ "$scope" = "personal" ] && skills_dir="$PERSONAL_SKILLS_DIR"
     mode="${mode_override:-$SKILL_MODE}"
     skill_args=()
+    [ "$principles" -eq 1 ] && skill_args+=(--principles)
     for s in "${skills[@]+"${skills[@]}"}"; do
       skill_args+=(--skill "$s")
     done

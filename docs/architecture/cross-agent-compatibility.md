@@ -21,6 +21,7 @@
 - **Không đụng điều khiển của agent (D2):** Không tạo, sửa hoặc đồng bộ hooks, `settings.json`, quyền (permissions), MCP servers hay memory riêng của agent.
 - **Không sửa `AGENTS.md` của project đích (D10):** Project không có `AGENTS.md` thì chỉ cài skill và báo; không tự tạo `AGENTS.md` và không chép `AGENTS.md` của Foundation sang.
 - **Phạm vi mặc định là `project` (D6):** Cài ở phạm vi `personal` (`$HOME`) chỉ thực hiện khi người dùng yêu cầu rõ, báo trước toàn bộ đường dẫn sẽ ghi, và **chỉ cài skill** (không nối file quy tắc toàn cục).
+- **Ngoại lệ cho hai ý trên (người duy trì duyệt 2026-12-16; đã implement, có test, chưa smoke test):** khi người dùng chọn rõ, adapter ghi khối `working-principles` vào `AGENTS.md` của project hoặc file quy tắc toàn cục của agent, theo D3 của [working-principles](../openspecs/working-principles/proposal.md). Cài mặc định không đổi.
 - **Quyền sở hữu và gỡ an toàn (D11):** Mọi gốc được phép dùng chung một manifest để theo dõi mục nào do adapter tạo và nhiều adapter cùng dùng chung (như `.agents/skills/`). Mục `"của người dùng"` hoặc mục đã bị sửa đổi ngoài manifest không bao giờ bị xóa khi gỡ.
 
 ### 1.3. Skill trung lập với agent (D7)

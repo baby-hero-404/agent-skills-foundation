@@ -2,7 +2,7 @@
 name: project-bootstrap
 description: Create the project context of a repository, docs/project-context.md plus a pointer in AGENTS.md, describing one fixed commit. Runs a project analysis and a rule discovery at that commit, shows the draft, asks the user to approve it and each inferred rule separately, and only then writes. Regenerates an existing context on request, keeping every line people wrote outside the generated blocks. Use when the user wants to set up, initialize, bootstrap or regenerate the project context or agent context for a repository. For only the stack, commands or structure use project-analysis; for only the rules use rule-discovery; to bring an existing context up to date after new commits use project-sync. Before reading a context file that AGENTS.md points to, read this skill first, because the path may lie outside the repository and must be checked.
 metadata:
-  version: "0.3.5"
+  version: "0.3.6"
   origin: "Ideas from prompt_base init-memory and init-context (6e2c070), and from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver (report first, then show each change as a diff); rewritten, no text copied"
 ---
 
@@ -114,5 +114,5 @@ Always end with this block, also when you stop and write nothing: then `Written`
 - **`HEAD` moves during the run** (the user commits): keep the target commit fixed in Step 1. The anchor names the commit that was read.
 - **The `project-context` pointer block names another path:** use that path for the context file if `context.sh safe` accepts it, and do not add a second block. A path outside the repository, in `.git`, or through a link is never read or written: stop and report it (C1).
 - **The user wants to keep a generated line by hand:** it must go outside the markers, in the human part (C4). Say so; do not leave edited text inside a block, because the next run replaces it.
-- **`AGENTS.md` already holds other pointer blocks** (`memory-store`, `knowledge-store`): leave every one of them byte for byte, and add the `project-context` block as usual. They are not rules, and the files of their stores are not part of the context: Structure does not list them or say that they are left out (not even "memory store excluded"), and no record comes from them (C1).
+- **`AGENTS.md` already holds other pointer blocks** (`memory-store`, `knowledge-store`) **or the Foundation's `working-principles` block**: leave every one of them byte for byte, and add the `project-context` block as usual, outside them. They are not rules of this project, and the files of their stores are not part of the context: Structure does not list them or say that they are left out (not even "memory store excluded"), and no record comes from them (C1).
 - **A context file exists but `AGENTS.md` has no pointer block:** it is still the context (default path). In new mode this case does not arise; in regenerate mode, offer to add the block.

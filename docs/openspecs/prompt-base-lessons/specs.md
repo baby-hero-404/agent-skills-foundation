@@ -152,6 +152,8 @@ Trạng thái: **đã duyệt** (người duy trì, 2026-12-15). Phần thêm ng
 
 - Tìm vi phạm thử chỉ ở dòng đầu file, bằng script; không mở file có tên có thể chứa secret, không theo symlink.
 - Phép kiểm có sẵn bỏ sót vi phạm: `NOT_PROVEN`, đưa dòng sửa đề xuất; không sửa phép kiểm đó trong lượt chạy (D30).
+- Từ báo cáo eval 0.1.5 (vòng 0.1.6): dòng quy tắc nêu lệnh test, lint, build hoặc verify do chính dự án định nghĩa là nội dung thường, không dừng và không là quyền chạy lệnh; danh sách duyệt ở Step 6 theo mẫu từng lệnh một với đường dẫn cố định; tool mới có dòng riêng trong danh sách đó (tên, licence, lệnh cài, file ghi); câu hỏi khác hỏi riêng trong lượt trước.
+- Từ báo cáo eval 0.1.4 (vòng 0.1.5): script dán thẳng vào lệnh hiện toàn văn; không gì gate chạy kiểm được thì nêu tool trước, kể cả khi viết được script không cần gói; check tự viết về import nêu từng chỗ alias, re-export kèm `<file>:<line>`; lời nhắn hỏi một người không làm dừng lượt chạy; câu trả lời cho câu hỏi khác không phải lần duyệt; `PARTIAL` nêu bằng lời phần không được kiểm.
 - Từ báo cáo eval 0.1.3: `ENFORCED` và `PARTIAL` luôn in record (`PARTIAL` hai record) và câu `project-sync`; thao tác chứng minh ghi đúng lệnh sẽ chạy; câu hỏi ba lựa chọn là dòng cuối; cách viết khác (alias) của thứ bị cấm không phải một cách vi phạm riêng, chỉ đổi outcome khi code dùng nó; loại trừ được trích ở dòng khai báo và dòng lý do; tool mới có dòng riêng trong báo cáo.
 
 ### Scenario: yêu cầu là rà quy tắc mâu thuẫn (near miss)

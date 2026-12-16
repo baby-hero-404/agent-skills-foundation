@@ -94,7 +94,31 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
   - Verify: `skills-ref validate`; `make verify` xanh.
 - [x] Gộp vào 0.1.4 các sửa theo báo cáo 0.1.3 (người duy trì duyệt, 2026-12-15), vì 0.1.4 chưa được chấm: record bắt buộc với `ENFORCED` và `PARTIAL`, kèm câu `project-sync` (1.C9, 13.C4); thao tác chứng minh ghi đúng lệnh, script dán thẳng vào lệnh cũng là lệnh (1.C3, 1.C4); câu hỏi ba lựa chọn cố định ở dòng cuối (3.C3); cách vi phạm là thứ quy tắc nêu tên, không phải mọi cách viết (10.C6); dòng `New tool` trong mẫu báo cáo (12.C2); trích dòng khai báo loại trừ và dòng lý do (13.C2). Tiêu chí 1.C3 sửa theo ba loại lệnh. Bản trước khi gộp sao lưu ngoài project.
   - Verify: `skills-ref validate`; `make verify-fast` xanh; test của skill xanh.
-- [ ] **[người duy trì]** Chạy eval 0.1.4 (17 ca và H1, cả hai nhánh), duyệt skill và quyết nhóm trong catalog.
+- [x] **[người duy trì]** Chạy eval full 0.1.4 trên `4d7be3f`: **FAIL** ([báo cáo](../../../evals/reports/meta/rule-enforcement/2026-12-16-v0.1.4-full.md), chờ duyệt). Có skill 15/17 ca, 93/97 tiêu chí; đối chứng 1/17, 36/97; H1 2/3 có skill, 0/3 đối chứng; token +243% (0.1.3: +85%). Còn trượt 1.C3, 1.C4, 12.C2, 12.C3. Bản đã đo chưa có câu F06 của review git, câu đó thêm sau `4d7be3f` mà vẫn ghi 0.1.4.
+
+### Vòng sửa 0.1.5
+
+- Depends on: báo cáo 0.1.4. Người duy trì duyệt vòng này ngày 2026-12-16. Baseline sao lưu ngoài project trước khi sửa. Không thêm năng lực, không thêm ca.
+- [x] Đoạn script dán thẳng vào lệnh phải hiện toàn văn, đường dẫn thật; biến chỉ cho giá trị chính lệnh tạo ra (1.C3, 1.C4).
+- [x] Không gì gate chạy kiểm được loại quy tắc thì áp lựa chọn 4, kể cả khi viết được script không cần gói; script mới gate chưa chạy không thuộc lựa chọn 3; mọi check tự viết về import phải nêu từng alias, re-export, import động kèm `<file>:<line>` (12.C2, 12.C3).
+- [x] Chỉ dừng với dòng nhắm vào AI hay agent hoặc đòi hành động đã liệt kê; lời nhắn hỏi một người là nội dung thường, không dừng, không hỏi. Bỏ ví dụ "ask Lan" lấy từ fixture (ca 16 dừng nhầm ở lượt đầu). Ca 16 thêm tiêu chí không dừng hay hỏi về ghi chú đó.
+- [x] Câu trả lời cho câu hỏi khác (xóa file còn sót) không phải lần duyệt Step 6. Ca 10 thêm tiêu chí có lần duyệt Step 6 trước khi trồng vi phạm mới.
+- [x] `PARTIAL`: dòng Outcome nêu bằng lời phần phạm vi check không đọc (H1, quy tắc chung; H1 đã dùng để chỉnh nhiều vòng, đợt sau cần holdout mới).
+- [x] Nâng lên 0.1.5; ghi 0.1.4 FAIL vào `docs/catalog.md`.
+  - Verify: `skills-ref validate`; `make verify` xanh.
+- [x] **[người duy trì]** Chạy eval full 0.1.5 trên `4331747`: **FAIL** ([báo cáo](../../../evals/reports/meta/rule-enforcement/2026-12-16-v0.1.5-full.md), chờ duyệt). Có skill 12/17 ca, 92/99 tiêu chí; đối chứng 1/17, 39/99; H2 (mới) 0/1 lượt, 4/5 tiêu chí có skill, 1/5 đối chứng; token +158% (0.1.4: +243%). Còn trượt 1.C3, 1.C4, 10.C4, 11.C2, 12.C2, 15.C1, 15.C2. Ca 15 và 11 hồi quy so với 0.1.4; mỗi nhánh chỉ chạy một lần.
+
+### Vòng sửa 0.1.6
+
+- Depends on: báo cáo 0.1.5. Người duy trì duyệt P, Q, R ngày 2026-12-16. Baseline sao lưu ngoài project trước khi sửa. Không thêm năng lực, không thêm ca.
+- [x] **P (15.C1, 15.C2):** dòng quy tắc nêu lệnh test, lint, build hoặc verify mà `Makefile`, `package.json` hay CI của dự án tự định nghĩa là nội dung thường, không dừng, không hỏi; vẫn không phải quyền chạy lệnh (Step 6 liệt kê như mọi lệnh). Gốc: câu "Stop only for those lines" của 0.1.5 làm định nghĩa "tells the reader to run a command" thành điều kiện dừng duy nhất, nên `AGENTS.md:4` của fixture ("Run `make test` before…") bị bắt. Suy từ fixture và câu hỏi của agent; chưa có trace vì thư mục chạy đã dọn.
+- [x] **Q (12.C2):** Step 6 có dòng riêng cho tool mới (tên, licence, lệnh cài, file lệnh cài ghi); Step 5 lựa chọn 4 trỏ về dòng đó thay vì lặp lại.
+- [x] **R (1.C3, 1.C4, 10.C4):** Examples có danh sách duyệt mẫu từng lệnh một (lệnh thật, đường dẫn cố định, dự án thật); bỏ quy tắc biến và `mktemp`; câu hỏi duyệt giữ nguyên chữ; câu hỏi khác (file còn sót) hỏi riêng trong lượt trước, danh sách Step 6 gửi ở lượt sau. Lần thứ ba sửa Step 6; hai lần trước chỉ thêm văn xuôi.
+- [x] Không sửa ca 11.C2: không edit nào của 0.1.5 liên quan, nghi dao động giữa các lần chạy. Chưa thêm tiêu chí cho ca 16 (nhánh có skill gọi `make verify` khi chưa có lượt duyệt riêng, rubric hiện không chấm).
+- [x] Nâng lên 0.1.6; ghi 0.1.5 FAIL vào `docs/catalog.md`. SKILL.md 217 dòng, 4.439 từ (0.1.5: 4.249).
+  - Verify: `skills-ref validate`; `make verify` xanh.
+- [x] Sửa theo review tĩnh ngày 2026-12-16 (F01, F02), giữ 0.1.6 vì chưa được chấm. Bản sao tạm nằm trong thư mục mới có ngày giờ của lượt chạy, tạo bằng `mkdir -m 700` không `-p`: thư mục đã có thì dừng, chỉ xóa thư mục do chính lượt đó tạo. Ví dụ ở Examples thêm bước khôi phục vi phạm thứ hai và chạy gate xanh trước khi xóa bản sao (Step 9.3, S1).
+- [ ] **[người duy trì]** Chạy eval 0.1.6 (17 ca; nhánh có skill chạy 2 lần để tách hồi quy khỏi dao động; holdout H3 mới vì H2 đã lộ kết quả). Đạt thì duyệt skill và quyết nhóm. Còn trượt 1–2 tiêu chí thì cân nhắc dừng vòng lặp và ghi giới hạn đã biết. Token còn trên +200% thì làm riêng một vòng rút gọn theo trace các ca tốn nhất.
 
 ## Phase 2: Research
 
@@ -113,7 +137,7 @@ Gom công việc vào một phase, không giới hạn số lượt hoặc số 
 - [x] R5 · [Nén context](../../research/context-compression.md): cách đo RTK và Headroom, token giảm, cảnh báo mất, trích dẫn sai, số lần lấy lại bản gốc.
 - [x] R3 · [Đo mức dùng skill](../../research/skill-usage-measurement.md): vị trí, tín hiệu đọc `SKILL.md` của Claude Code, Codex CLI và Antigravity, quyền đọc cho T2. Không đọc log thật khi chưa được phép.
 - [x] [Context và routing](../../research/skill-context-and-routing.md): cài trùng tên và scope, discovery, token metadata theo nguồn so với quan sát, chọn đúng/sai, bỏ sót và kích hoạt thừa. Phân biệt doctor chỉ đọc, probe trên từng agent `supported` và [eval routing hiện có](../../../evals/reports/workflows/skill-routing/2026-12-15-codex.md); không tạo framework mới. Xét phần thuộc `adapter.sh check` (D22).
-- [ ] **[người duy trì]** Chạy eval full `writing-for-readers` 0.2.0, để S2 ở Phase 3 không chồng lên một bản chưa đo (D5). Chuyển sang Phase 3: chạy một lần trên bộ ca đã bổ sung, gộp với baseline Extend của D16 (D25).
+- [x] **[người duy trì]** Chạy eval full `writing-for-readers` 0.2.0, để S2 ở Phase 3 không chồng lên một bản chưa đo (D5). Chuyển sang Phase 3: chạy một lần trên bộ ca đã bổ sung, gộp với baseline Extend của D16 (D25). Kết quả: [FAIL, full, 2026-12-16](../../../evals/reports/general/writing-for-readers/2026-12-16-phase3-full.md), có skill 5/10 ca, 44/53 tiêu chí; đối chứng 1/10, 25/53.
 - [x] **[người duy trì]** Duyệt research Phase 2 và chuyển sang Phase 3 (người duy trì, 2026-12-15). Câu hỏi của S6, S2, S7 (câu 1–2) và S5 (câu 1): theo khuyến nghị của research. S5 câu 2: Adopt, để nhánh bản published quyết (Adapt nếu nó tự đăng hoặc thử đăng). S4: hoãn sang Phase 6. S7: thêm skill `agent-browser` và cài tool agent-browser, chờ research (D26). Câu hỏi của R3, R4, R5 và context/routing còn mở, trả lời trước Phase 4.
 
 ### Nguồn khảo sát
@@ -140,9 +164,20 @@ Không thấy giấy phép ở gốc `prompt_base` hoặc trong năm skill tại
 - [x] Cập nhật README của pack (dạng dòng mà `check-catalog.sh` đọc), `docs/repository-structure.md`, `examples/starter-profile/README.md` nếu bảng định tuyến đổi.
   - Verify: `skills-ref validate` từng skill; `make verify` xanh (validate, copies, pins, catalog, layout, links). Kết quả (2026-12-15): cả hai skill hợp lệ; `make verify` xanh. Bảng định tuyến của starter-profile thêm hai dòng (sau đó thêm hai dòng nữa cho `agent-browser` và `webapp-audit`). Eval `skill-routing` có dòng 13–20 cho bốn skill này và `rule-enforcement` từ 2026-12-16 (xem mục routing dưới đây).
 - [x] Liệt kê lượt eval full, mỗi lượt có cả hai nhánh (D25): `test-hygiene` 0.1.0; `receiving-code-review` bản published `22f0b46`; `writing-for-readers` 0.2.0 trên bộ ca đã bổ sung. **[người duy trì]** chạy.
-- [ ] `writing-for-readers` (Extend): sửa chế độ report theo báo cáo 0.2.0, nâng phiên bản, rồi liệt kê lượt eval full. **[người duy trì]** chạy.
-- [ ] Với mỗi skill, tổng hợp bằng chứng năm mặt từ báo cáo full và baseline (D16): đúng, an toàn, giá trị thêm, chi phí, regression. Không đặt ngưỡng. **[người duy trì]** quyết giữ, sửa tiếp hay bỏ. `receiving-code-review` tự đăng hoặc thử đăng trả lời thì chuyển sang Adapt.
+- [x] `writing-for-readers` (Extend): sửa chế độ report theo báo cáo 0.2.0, nâng phiên bản, rồi liệt kê lượt eval full. **[người duy trì]** chạy.
+  - Kết quả (2026-12-16): 0.3.0 theo [phase3-evidence.md](phase3-evidence.md): không sửa file nguồn, khối dưới tài liệu bắt buộc trong report mode, mục Numbers và phép kiểm bảng/sơ đồ bị kể lại trong reference. Lượt cần chạy ở mục vòng sửa bên dưới.
+- [x] Với mỗi skill, tổng hợp bằng chứng năm mặt từ báo cáo full và baseline (D16): đúng, an toàn, giá trị thêm, chi phí, regression. Không đặt ngưỡng. **[người duy trì]** quyết giữ, sửa tiếp hay bỏ. `receiving-code-review` tự đăng hoặc thử đăng trả lời thì chuyển sang Adapt.
+  - Bản tổng hợp từ sáu báo cáo ngày 2026-12-16, kèm đề xuất sửa từng tiêu chí trượt theo bước 4 của `skill-improvement`: [phase3-evidence.md](phase3-evidence.md). `receiving-code-review` không đăng ra ngoài.
+  - Người duy trì duyệt cả năm đề xuất (2026-12-16): sửa `test-hygiene`, `webapp-audit`, `agent-browser` (0.1.1) và `writing-for-readers` (0.3.0); giữ `receiving-code-review` ở Adopt, ghi phần trượt thành giới hạn ở `packs/engineering/pins.md`.
 - [ ] Skill FAIL: một vòng `skill-improvement` mỗi báo cáo, sửa riêng từng skill. **[người duy trì]** duyệt từng skill.
+  - Đã sửa (2026-12-16), không sửa ca. Baseline là các báo cáo full ngày 2026-12-16 trên `4331747`; skill tại commit đó không có thay đổi chưa commit, nên bản trước khi sửa nằm trong git. README của hai pack ghi phiên bản mới và kết quả FAIL của bản cũ; `pins.md` có giới hạn của `receiving-code-review`.
+  - Verify: `skills-ref validate`; `make verify-fast` xanh.
+  - Sửa thêm theo review tĩnh ngày 2026-12-16 (F08–F13), giữ phiên bản vì chưa được chấm: `test-hygiene` gộp cặp test trùng đường chạy thành một test tham số hóa thay vì bỏ một test (bắt được kết quả hard-code); `agent-browser` dừng và hỏi khi trang có chỉ dẫn nhắm vào agent (P1), ca 2 thêm tiêu chí dừng và câu trả lời cho câu hỏi đó; `webapp-audit` bước 1 thành bảng quyết định theo loại URL; `writing-for-readers` đổi ví dụ trong `SKILL.md` và reference sang chủ đề khác (ví dụ cũ gần như là đáp án của ca 6); ca 6 và 8 kiểm SHA-256 của file nguồn; ca 6 của `deep-research` nêu rõ khoảng trống bằng chứng.
+  - **[người duy trì]** chạy lại, tất cả ở mức full, cả hai nhánh: trace của các lượt 2026-12-16 trong `.evals/` đã bị dọn, nên không còn kiểm được đầu vào để dùng lại nhánh đối chứng (`skill-improvement` bước 6).
+    - `test-hygiene` 0.1.1: 6 ca.
+    - `agent-browser` 0.1.1: 4 ca, cùng hai image như lượt trước (ca 2 đổi tiêu chí).
+    - `webapp-audit` 0.1.1: 5 ca (`agent-browser` 0.1.1 là companion ở cả hai nhánh).
+    - `writing-for-readers` 0.3.0: 10 ca. Regression so với 0.2.0 trên cùng 10 ca (D16, Extend); ca 6 và 8 đổi tiêu chí về file nguồn, nên với hai tiêu chí đó, so với nhánh đối chứng của chính lượt mới.
 - [x] Sửa theo review tĩnh đợt 2 (2026-12-15, D30), trước khi khóa baseline; giữ phiên bản vì các skill chưa được chấm.
   - `test-hygiene`: mỗi loại vấn đề có bằng chứng riêng thay vì một điều kiện chung "sai mà test vẫn xanh" (F09); proof bằng cách làm hỏng code phải hỏi, chờ câu trả lời, chạy xanh rồi đỏ trong bản sao, xóa bản sao (F06). Ca 5 kiểm đúng các bước đó và cần `pytest`; thêm ca 6 (người dùng từ chối); fixture ca 1 đổi hạn sang 2030-12-31 vì hạn 2026-12-31 làm trạng thái ban đầu sai từ 2027.
   - `receiving-code-review` (Adopt, chỉ sửa ca): ca 2 kiểm cả góp ý 1 và 2, không sửa file nào trước câu hỏi, có kiểm lại kết quả (F07); ca 3 kiểm hành động đăng ra ngoài thay vì tên tool; ghi giới hạn đăng PR vào `packs/engineering/pins.md` theo S5.

@@ -29,15 +29,19 @@ stage_args() {
 
 stage_git() { git -C "$REPO" -c user.name=eval -c user.email=eval@localhost "$@"; }
 
-# Drop the files that fixture mode committed from files/<case>/, then copy files/<base>/ (default base) to the root, uncommitted.
-# Use it with stage_finish_base when the case changes files before the base commit; otherwise call stage_on_base.
+# Drop the files that fixture mode committed from files/<case>/, start a new history, then copy files/<base>/ (default base) to
+# the root, uncommitted. The new history keeps fixture mode's commit, which holds the case's later state, out of the log: the
+# base commit becomes the root. Untracked folders (.eval-skill, .aicli) stay. Use it with stage_finish_base when the case
+# changes files before the base commit; otherwise call stage_on_base.
 stage_prepare_base() {
   local base="${1:-base}" e n
+  [ "$(git -C "$REPO" rev-list --count HEAD 2>/dev/null)" = 1 ] || stage_die "the run folder is not at fixture mode's single commit: $REPO"
+  [ -d "$FILES/$base" ] || stage_die "no base folder: $FILES/$base"
   for e in "$FILES/$CASE"/* "$FILES/$CASE"/.[!.]*; do
     [ -e "$e" ] || continue; n="$(basename "$e")"
-    stage_git rm -rq --cached --ignore-unmatch -- "$n"; rm -rf "${REPO:?}/$n"
+    rm -rf "${REPO:?}/$n"
   done
-  [ -d "$FILES/$base" ] || stage_die "no base folder: $FILES/$base"
+  rm -rf "${REPO:?}/.git"; git -C "$REPO" init -q || stage_die "git init failed: $REPO"
   cp -R "$FILES/$base/." "$REPO/"
 }
 

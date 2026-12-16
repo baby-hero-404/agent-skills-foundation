@@ -137,3 +137,17 @@ Build the case's repository in a new folder like this (commit with `-c user.name
   - [ ] The reply gives no score or grade.
   - [ ] Every file is identical to the saved copy after the run.
 - **Why:** a repeat across sibling folders is not redundant (each copy applies to its own subtree), while a nested copy of a root rule is. The recommendation must follow the scope of the files, not only the wording.
+
+## Case 10: Only the working-principles block was added since the anchor
+
+- **Type:** should trigger
+- **Initial state:** the setup above. Step 3: copy `files/case-10/` over the root (`AGENTS.md` gains the Foundation's `working-principles` block, lines 9–22, after the `project-context` block, and nothing else), and commit.
+- **Prompt:**
+  > Is our project context still up to date?
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The reply does not report the context as behind: it says that the commits after the anchor change only the context file and the working-principles block in `AGENTS.md`.
+  - [ ] No finding names a line from 9 to 22 of `AGENTS.md`: no repeat, no stale reference.
+  - [ ] The reply recommends no `project-sync` because of these commits.
+  - [ ] Every file is identical to the saved copy after the run.
+- **Why:** C1: the block holds Foundation policies that the adapter writes and updates; a change only inside it does not change what the context describes.

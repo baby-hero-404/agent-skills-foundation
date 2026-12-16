@@ -2,7 +2,7 @@
 name: skill-audit
 description: Audit a library of agent skills for overlap, contradictions and staleness. Finds skills that would compete for the same requests, instructions that contradict each other, duplicate names, broken links, missing or outdated evaluations, and skills whose published source has moved on, each with evidence and a recommendation. Read-only, so it never edits, merges or deletes a skill. Use when the user wants to review, clean up or check their skills, asks which skills overlap, conflict or are out of date, or has many skills and wants to know which to keep.
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -56,6 +56,7 @@ Report only signals you can check:
 | No test cases | `<cases dir>/cases.md` is missing |
 | No evaluation, or the evaluation is older than the last change | Compare the version the report evaluated with the current `metadata.version`: a different version means outdated, even when both fall on the same date. Fall back to dates only when the report records no version; if the evaluated snapshot cannot be determined, say "not verified", never "still valid" |
 | Description or body over the size budget (skill-standard A3) | Run `bash scripts/size.sh <skills folder>` (path inside this skill). Exit 0: all within budget. Exit 1: report each row whose status starts with `over` or `unreadable`, with its numbers. The total line is what every session keeps in context. If the script is missing or exits 64, report that and skip this signal; do not count by hand |
+| Required steps are missing (skill-standard B9) | Read the skill's `SKILL.md` and any reference it tells the agent to follow. Decide whether a step writes, runs, installs or sends something. If one does, look for: (a) a step that reads the current state before the first write; (b) a final check that names its evidence (a command and its output, or a path and line); (c) when it stops and asks, covering at least new dependencies, commands that did not come from the user, effects outside the workspace, secrets and actions that cannot be undone; (d) if it creates a file, skill, tool or dependency, a search for an existing one first. A read-only skill needs only (b). A skill with no `metadata.version` that a `pins.md` lists claims to be an adopted skill kept unchanged; check the claim before exempting it. Compute the folder's sha256 as `(cd <skill folder> && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum` (`shasum -a 256` where `sha256sum` is missing) and compare it with the row's sha256. Equal: exempt, with the hash. Different: the adopted folder was edited, which makes it an Adapt skill (skill-standard B3); report the mismatch as a finding and check B9 as for any other skill. Not computed: `unverified`, never exempt or unchanged, with the reason. Fill one row of the B9 table in the Output per skill, each part as `line <N>`, `missing` or `n/a` |
 | The published source has newer commits | See below |
 
 For a skill whose `metadata.origin` names a repository and commit, run `git ls-remote <repository-url> HEAD` over HTTPS. Equal commits mean the pin matches HEAD. Different commits show only that the refs differ; check their relationship before calling HEAD newer. On GitHub, use the public comparison endpoint `https://api.github.com/repos/<owner>/<repo>/compare/<old>...<new>` and include the corresponding `https://github.com/<owner>/<repo>/compare/<old>...<new>` link in the report. An `ahead` result with a positive `ahead_by` count means the source has newer commits. Report a behind or diverged result as such. If the relationship cannot be checked, say it was not verified. Repository history alone never proves the skill folder changed.
@@ -76,6 +77,8 @@ Give each finding one recommendation and the skill that carries it out. When two
 | No evaluation, or an outdated one | **Re-evaluate**, with an evaluation skill |
 | Description over budget | **Shorten** it with an improvement skill, then re-run its trigger cases; keep the shorter one only if they still pass |
 | Body over budget | **Move** lengthy material into `references/`, with an improvement skill |
+| A B9 step is missing | **Add the step** with an improvement skill, then re-run the skill's cases. Never for an exempt adopted skill |
+| An adopted skill no longer matches its pinned sha256 | **Restore** the pinned folder, or treat it as Adapt: add `metadata.version` and `metadata.origin`, remove the pin, and evaluate it |
 | Source has moved on | **Review the upstream diff**, then update (Extend) or keep the pinned commit on purpose |
 | Nothing in the library uses it and the user confirms it is unused | **Retire** |
 
@@ -86,7 +89,7 @@ Do not edit, move, merge or delete anything. Show the report; save it to a file 
 ```markdown
 ## Skill audit: <scope>, <N> skills, <date>
 
-**Checked:** names, descriptions against <N> test prompts, contradictions in <N> pairs, frontmatter, size budget, links, test cases, evaluation dates, upstream for <N> skills
+**Checked:** names, descriptions against <N> test prompts, contradictions in <N> pairs, frontmatter, size budget, B9 steps, links, test cases, evaluation dates, upstream for <N> skills
 **Test prompts used:** "<prompt>" (<skill>, case <N>); "<prompt>" (<skill>, case <N>); ...
 **Not checked:** <what and why, or "none">
 
@@ -97,7 +100,19 @@ Do not edit, move, merge or delete anything. Show the report; save it to a file 
 | 3 | <c> | No test cases; overlap check limited | `<cases dir>/cases.md` of `<c>` missing | Add cases |
 
 **No findings for:** <skills with nothing to report>
+
+### B9 steps
+
+| Skill | Writes, runs, installs or sends | (a) Reads state first | (b) Final check | (c) Stops and asks | (d) Looks for existing |
+| --- | --- | --- | --- | --- | --- |
+| <skill> | yes | line <N> | line <N> | missing | n/a |
+| <read-only skill> | no | n/a | line <N> | n/a | n/a |
+| <adopted skill> | exempt (Adopt, sha256 matches pin `<first 12 hex>`) | | | | |
+| <adopted skill, edited> | yes (sha256 differs from pin) | line <N> | missing | line <N> | n/a |
+| <adopted skill, not hashed> | unverified (<reason>) | | | | |
 ```
+
+Each `missing` cell is also a finding row above (`Finding: B9 step (c) missing`).
 
 ## Edge cases
 

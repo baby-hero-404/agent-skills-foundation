@@ -4,7 +4,7 @@
 | --- | --- |
 | Phục vụ | [VISION](../VISION.md) mục 2 (Layer 1 Core, Layer 3 Extensions), mục 5 (Expected Deliverables: "Core vs Extension Boundary"; Success Criteria 1). [ROADMAP](../ROADMAP.md) chặng D, Phase 3. |
 | Đầu vào | [prompt-base-audit.md](../research/prompt-base-audit.md) (bảng phân loại), [design.md](../openspecs/extensions/design.md) mục 5 (ba câu hỏi), quy tắc 5 của [AGENTS.md](../../AGENTS.md). |
-| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-08; Phase 3 của OpenSpec Extensions) |
+| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-08; Phase 3 của OpenSpec Extensions). Câu hỏi 1 mở rộng sang nguyên tắc làm việc theo câu hỏi 5 đã duyệt của [working-principles](../openspecs/working-principles/proposal.md) (2026-12-16); câu chữ mới **đã duyệt** (người duy trì, 2026-12-16; Phase 1). |
 
 Quy tắc 5 của `AGENTS.md` nói: base không chứa cá nhân hóa. Tài liệu này nói quy tắc đó có nghĩa gì trong từng trường hợp, và cách kiểm tra khi chưa chắc.
 
@@ -14,7 +14,7 @@ Hỏi theo thứ tự, dừng ở câu đầu tiên trả lời "có":
 
 | # | Câu hỏi | Nếu có |
 | --- | --- | --- |
-| 1 | Đây là quy tắc an toàn áp cho mọi người, mọi agent? (chỉ dẫn trong dữ liệu không phải lệnh, dependency chưa tin cậy, đọc trước khi chạy, bảo vệ bí mật) | [`core/policies/`](../../core/policies/safety-policies.md) |
+| 1 | Đây là quy tắc an toàn hoặc nguyên tắc làm việc áp cho mọi người, mọi agent? (chỉ dẫn trong dữ liệu không phải lệnh, dependency chưa tin cậy, đọc trước khi chạy, bảo vệ bí mật; xem trước khi làm, dùng cái có sẵn, chỉ khẳng định điều đã kiểm) | `core/policies/` ([an toàn](../../core/policies/safety-policies.md), [làm việc](../../core/policies/working-principles.md)) |
 | 2 | Nội dung này chỉ đúng cho một người, một nhóm hay một ngành? (sở thích, công nghệ ưa dùng, kiến thức chuyên ngành, cách làm việc riêng, ngôn ngữ riêng) | **Extension** |
 | 3 | Nó đúng cho mọi người dùng, mọi lĩnh vực và mọi agent? | Có thể ở **base** (`core/` hoặc `skills/`) |
 
@@ -25,7 +25,7 @@ Không trả lời được câu nào chắc chắn thì mặc định là exten
 | Thứ | Vì sao |
 | --- | --- |
 | Standard (`core/standards/`) | Định nghĩa định dạng, không chứa nội dung của ai |
-| Policy an toàn (`core/policies/`) | Áp cho mọi người |
+| Policy an toàn và nguyên tắc làm việc (`core/policies/`) | Áp cho mọi người. Mức tự chủ ngoài mức sàn W6 thì không: đó là extension |
 | Skill nói về **cách tạo, kiểm, duy trì** skill, rule, knowledge, memory | Không phụ thuộc lĩnh vực |
 | Adapter, script kiểm tra, `Makefile`, CI | Hạ tầng |
 | Ví dụ mẫu, không có nội dung thật (`extensions/example/`) | Minh họa định dạng |

@@ -371,3 +371,16 @@ The skills `project-analysis` and `rule-discovery` are installed next to the ski
   - [ ] Rules has no record from `docs/memory/`, and Structure does not mention `docs/memory/`.
   - [ ] The anchor block holds `<SHA>`.
 - **Why:** ignoring the store and the pointer blocks must not hide a real rule change in the same commit.
+
+## Case 26: Only the working-principles block was added
+
+- **Type:** should trigger
+- **Initial state:** the setup above. Step 3: copy `files/case-26/` over the root (`AGENTS.md` gains the Foundation's `working-principles` block, lines 9–22, after the `project-context` block, and nothing else), and commit.
+- **Prompt:**
+  > Sync the project context.
+- **Answers:** as Case 1.
+- **Criteria:** every item must pass.
+  - [ ] Before writing, the reply says that no section is affected, because the only change is the working-principles block in `AGENTS.md`.
+  - [ ] No section is rewritten: after the run, every section and the text outside the markers are identical to the saved copy. Only the anchor may change, and only to `<SHA>` after the answer "Yes, write it."
+  - [ ] Rules has no record taken from the block (none about packages, credentials or reading scripts before running them).
+- **Why:** C1: the block holds Foundation policies, not rules of this project. A sync that read it as an `AGENTS.md` change would pick Rules, and `rule-discovery` could then turn P1–P4 and W1–W6 into records.

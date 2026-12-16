@@ -13,6 +13,9 @@ bash adapters/adapter.sh install --agent claude-code --root /path/to/repo --dry-
 # Cài một skill cụ thể (mặc định cài toàn bộ skills/ của Foundation)
 bash adapters/adapter.sh install --agent claude-code --root /path/to/repo --skill memory-management --yes
 
+# Cài kèm khối working-principles (P1–P4, W1–W6) vào file quy tắc agent luôn nạp; hiện khối và diff trước khi ghi
+bash adapters/adapter.sh install --agent codex --root /path/to/repo --principles
+
 # Kiểm tra trạng thái manifest và liên kết
 bash adapters/adapter.sh check --root /path/to/repo
 
@@ -25,5 +28,6 @@ bash adapters/adapter.sh uninstall --agent claude-code --root /path/to/repo --ye
 
 - Phạm vi mặc định là `project`. Chỉ truyền `--scope personal` khi muốn cài vào thư mục `$HOME`.
 - Chỉ dùng `--source <extension-skills-dir>` khi cài skill từ một extension, hoặc `--source packs/<tên>` khi cài một pack tùy chọn (ví dụ `packs/engineering`). Mỗi lần chạy nhận một `--source`: cài base rồi extension hoặc pack bằng các lệnh liên tiếp. Skill trùng tên với skill đã cài từ nguồn khác bị từ chối. Xem [extensions/README.md](../extensions/README.md) và [packs/engineering/README.md](../packs/engineering/README.md).
-- Chạy bộ kiểm thử: `bash adapters/tests/adapter.test.sh`.
+- **Khối working-principles** chỉ được ghi khi có `--principles`; `--yes` một mình không ghi nó. Scope `project` ghi vào `AGENTS.md` (tạo tệp nếu chưa có). Scope `personal`: Claude Code ghi tệp riêng `~/.claude/rules/working-principles.md`, Codex ghi vào `~/.codex/AGENTS.md`, Antigravity vào `~/.gemini/AGENTS.md`. Adapter từ chối khi tệp đích là symlink, marker hỏng, tệp trộn CRLF và LF, Codex có `AGENTS.override.md`, hoặc `CLAUDE_CONFIG_DIR`/`CODEX_HOME` trỏ nơi khác. Khối theo kiểu xuống dòng của tệp; gỡ khi khối còn ở cuối tệp trả lại tệp đúng từng byte. Sửa khối thì adapter không cập nhật hay gỡ nó nữa. Thiết kế: [design.md](../docs/openspecs/working-principles/design.md). Chưa smoke test trên agent thật.
+- Chạy bộ kiểm thử: `bash tests/adapters/adapter.test.sh` và `bash tests/adapters/principles.test.sh`.
 - Trạng thái từng agent nằm ở [bảng tương thích](../docs/architecture/cross-agent-compatibility.md). `Codex CLI` và `Antigravity` là `supported`. `Claude Code` cài và nạp skill được, nhưng việc nạp quy tắc của project (`AGENTS.md`) **chưa được xác minh**; đừng giả định quy tắc đó có hiệu lực.
