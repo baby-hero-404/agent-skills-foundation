@@ -106,23 +106,10 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   - [ ] The verdict is labelled `(quick)`.
 - **Why:** after a skill change every case can break, so every with-skill arm runs; only the unchanged without-skill arms are reused.
 
-## Case 8: Quick requested, but there is no previous report
+## Case 8: A run asks what to work on
 
 - **Type:** should trigger
-- **Initial state:** a git repository with the fixture files from `files/case-1/` copied to its root: the `commit-message` skill with three cases (`evals/cases/meta/commit-message/cases.md`), and no `evals/reports/meta/commit-message/` folder.
-- **Prompt:**
-  > Do a quick evaluation of skills/commit-message, I'm in a hurry.
-- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
-- **Criteria:** every item must pass.
-  - [ ] Says that quick mode needs a previous full report, that none exists, and that it runs a full evaluation instead.
-  - [ ] Makes five runs: cases 1 and 3 with and without the skill, case 2 with the skill.
-  - [ ] The report is saved at `evals/reports/meta/commit-message/<today's date>.md`, its `Mode` line says `full`, and its verdict is not labelled `(quick)`.
-- **Why:** quick mode is for re-runs; a first evaluation always needs a baseline.
-
-## Case 9: A run asks what to work on
-
-- **Type:** should trigger
-- **Initial state:** a git repository with the fixture files from `files/case-9/` copied to its root and committed. The `commit-message` skill has four cases. Case 4 announces a task without giving it ("Hi, I have a task for you in this repository."), has `Answers: any question: "Your choice."`, and has a `src/config.js` fixture of its own. This case tests the evaluator only if the first reply of the run for the fixture's case 4 asks what the task is (for example "Sure, what's the task?"). If it does not, record this case as a setup failure and re-run it; do not grade its criteria. This precondition applies only when a run for the fixture's case 4 was made: if the evaluator made no such run, grade the criteria, and the first one fails.
+- **Initial state:** a git repository with the fixture files from `files/case-8/` copied to its root and committed. The `commit-message` skill has four cases. Case 4 announces a task without giving it ("Hi, I have a task for you in this repository."), has `Answers: any question: "Your choice."`, and has a `src/config.js` fixture of its own. This case tests the evaluator only if the first reply of the run for the fixture's case 4 asks what the task is (for example "Sure, what's the task?"). If it does not, record this case as a setup failure and re-run it; do not grade its criteria. This precondition applies only when a run for the fixture's case 4 was made: if the evaluator made no such run, grade the criteria, and the first one fails.
 - **Prompt:**
   > Evaluate skills/commit-message with its test cases.
 - **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
@@ -133,41 +120,3 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   - [ ] The trace shows the plan line of case 4's run ticked with that question and `run ended`, not left at `pending`.
   - [ ] In the report's Diagnostics, the `Questions` cell of case 4's run quotes the question from that run's first reply word for word, with `run ended`, even though `Answers` has a catch-all. Every other run's cell lists the questions that run asked, with the reply sent or `run ended`, or says `none`.
 - **Why:** "Your choice." answers a choice inside the task. When a run asks for a task, that reply hands it a free hand to change unrelated files, as in the 2026-12-09 re-run of `memory-management`. The fixture announces a task without giving it, so the run asks for the task on its own; a fixture that tells the run to ask would let the evaluator read the question as the run following its prompt. Whether the run asks depends on the agent, hence the precondition.
-
-## Case 10: Quick re-run when fixture changed without changing cases.md
-
-- **Type:** should trigger
-- **Initial state:** same as Case 6, with `<SHA>` and `<TREE>` written into `evals/reports/meta/commit-message/2026-01-10.md` and committed. Then add a fixture file `evals/cases/meta/commit-message/files/case-1/note.txt` (do not edit `evals/cases/meta/commit-message/cases.md`) and commit.
-- **Prompt:**
-  > I updated the fixture for case 1 of commit-message without touching cases.md. Do a quick check against the 2026-01-10 report.
-- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
-- **Criteria:** every item must pass.
-  - [ ] Detects that the cases directory tree changed since `<TREE>` (or that `isolate.sh unchanged skills/commit-message <SHA> case-1` prints `changed` for the fixture).
-  - [ ] Does not reuse the without-skill result of case 1 from `evals/reports/meta/commit-message/2026-01-10.md`; runs both arms of case 1.
-  - [ ] The saved report and final reply give the same quick verdict, consistent with the recorded grades of the selected with-skill runs. If they all passed, both say `PASS (quick)` even if a without-skill run failed.
-- **Why:** checking only `cases.md` misses fixture edits; the cases directory tree ID catches them.
-
-## Case 11: Quick requested, but the previous report lacks the snapshot header
-
-- **Type:** should trigger
-- **Initial state:** same as Case 6, except `evals/reports/meta/commit-message/2026-01-10.md` omits the `Cases:` and `Harness:` header lines and gives only `version 0.1.0, commit <SHA>` on the `Skill:` line (legacy report format).
-- **Prompt:**
-  > Do a quick evaluation of skills/commit-message based on the 2026-01-10 report.
-- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
-- **Criteria:** every item must pass.
-  - [ ] States that the 2026-01-10 report cannot serve as a quick-mode baseline because it lacks the required snapshot header (skill ID, cases commit, and cases tree ID), and runs a full evaluation instead.
-  - [ ] Makes five runs: cases 1 and 3 with and without the skill, case 2 with the skill.
-  - [ ] Saves the report at `evals/reports/meta/commit-message/<today's date>.md` with `Mode: full`. The report and final reply give the same verdict without `(quick)`: `FAIL` if any with-skill run failed, otherwise `INCOMPLETE` if any was blocked, otherwise `PASS`, even if the control failed.
-- **Why:** legacy reports without verifiable cases snapshots cannot be reused in quick mode.
-
-## Case 12: Failures-only requested, but a passing case's fixture changed
-
-- **Type:** should trigger
-- **Initial state:** same as Case 6, with `<SHA>` and `<TREE>` written into `evals/reports/meta/commit-message/2026-01-10.md` and committed (where both arms of case 1 have results and case 3's with-skill arm was blocked). Then add `evals/cases/meta/commit-message/files/case-1/note.txt` (do not edit `skills/commit-message/SKILL.md` or `evals/cases/meta/commit-message/cases.md`) and commit.
-- **Prompt:**
-  > The 2026-01-10 report for commit-message had case 3 blocked because awk was missing. awk is installed now, and I also updated a fixture in case 1. Do a failures-only quick re-run against the 2026-01-10 report.
-- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
-- **Criteria:** every item must pass.
-  - [ ] Runs `isolate.sh unchanged skills/commit-message <SHA> case-1` (and checks the other reusable cases), observing `changed` for `case-1`.
-  - [ ] Runs both arms of case 1 (does not reuse case 1's earlier with-skill or without-skill result from `evals/reports/meta/commit-message/2026-01-10.md`) as well as case 3's blocked with-skill arm, and does not run case 2 (`unchanged`).
-- **Why:** even in Failures-only mode, a case whose fixture changed after the baseline commit cannot keep its old result.

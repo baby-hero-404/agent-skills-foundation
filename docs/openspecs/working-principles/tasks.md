@@ -51,7 +51,12 @@ Lần này agent làm, theo yêu cầu của người duy trì (2026-12-16).
 - [x] Liệt kê các lượt eval cần chạy lại. Chờ kết quả.
   - `skill-audit` 0.4.0: full, ca 1–6 (ca 5 là ca chính; ca 1–4, 6 hồi quy).
   - `skill-creator` 0.5.1: full, ca 1–5 (ca 4, 5 là ca chính).
-  - `skill-evaluator` 0.14.0: full, ca 1–12, ba lần lặp mỗi ca như lần trước.
+  - `skill-evaluator` 0.14.0: full, ca 1–8, ba lần lặp mỗi ca như lần trước.
+- [x] Dừng vòng sửa `skill-evaluator` (người duy trì duyệt cả bốn mục, 2026-12-16). Bảy báo cáo liền (0.10.1–0.13.0) đều FAIL vì luật đòi mọi lượt có skill đều đạt (36 lượt, 150 tiêu chí), không phải vì skill không tiến bộ.
+  - Luật verdict (`verdict.sh`, Step 3 và Step 6 của `SKILL.md`): ca should-trigger đạt khi ít nhất 2/3 lượt có skill đạt. Ca should-not-trigger vẫn cần mọi lượt đạt. Lượt blocked tính là chưa biết. FAIL nếu tỉ lệ đạt có skill của các ca should-trigger thấp hơn tỉ lệ không skill. Test `tests/skills/skill-evaluator/verdict.test.sh`. Luật này áp dụng cho mọi skill; với một lần chạy mỗi ca thì kết quả như cũ.
+  - Luật khi nào phải chấm lại: ghi ở đầu [catalog](../../catalog.md).
+  - Bộ ca: bỏ ca 8, 10, 11, 12 cũ (quick khi không có báo cáo, fixture đổi, header cũ, fixture của ca đã đạt đổi). Các quyết định đó do `isolate.sh quick-baseline`, `unchanged` và `quick-plan` làm và đã có trong `isolate.test.sh`. Ca 9 cũ thành ca 8 (fixture `files/case-8/`). Giữ ca 6 và 7 làm đại diện cho quick mode.
+  - Đóng băng: không sửa `SKILL.md`, `references/`, `assets/` hay `cases.md` của `skill-evaluator` cho tới khi chấm xong 0.14.0. Version giữ 0.14.0 vì chưa chấm.
 - [ ] Sau khi eval đạt: chạy `skill-audit` (chỉ đọc) trên `skills/` và các pack, ghi danh sách skill thiếu vào Phase 6.
 
 **Verify:** `make verify` xanh; báo cáo eval của hai skill kết luận đạt.

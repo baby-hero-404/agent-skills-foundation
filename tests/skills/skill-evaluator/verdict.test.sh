@@ -22,6 +22,22 @@ check quick 'FAIL (quick)' 'with pass case-1 repeat 1' 'with fail case-1 repeat 
 check quick 'INCOMPLETE (quick)' 'with blocked case-1' 'without reused case-1'
 check full INCOMPLETE 'with pass case-1 | questions: no question' 'with blocked case-3 | blocked: no awk'
 check quick 'PASS (quick)' 'without reused case-1 | reused from evals/reports/x.md' 'with pass case-3 | questions: no question'
+# Repeats: a should-trigger case (it has a without line) passes on two thirds of its with-skill runs.
+check full PASS 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with pass case-1, repeat 3' 'without fail case-1'
+check full FAIL 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with fail case-1, repeat 3' 'without fail case-1'
+check full PASS 'with pass case-1, repeat 1' 'with blocked case-1, repeat 2' 'with pass case-1, repeat 3' 'without fail case-1'
+check full INCOMPLETE 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with blocked case-1, repeat 3' 'without fail case-1'
+check full INCOMPLETE 'with pass case-1, repeat 1' 'with blocked case-1, repeat 2' 'with blocked case-1, repeat 3' 'without fail case-1'
+# A should-not-trigger case (no without line) still needs every with-skill run.
+check full FAIL 'with pass case-2, repeat 1' 'with fail case-2, repeat 2' 'with pass case-2, repeat 3'
+check full PASS 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with pass case-1, repeat 3' 'without fail case-1' 'with pass case-2, repeat 1' 'with pass case-2, repeat 2' 'with pass case-2, repeat 3'
+# The skill must not do worse than no skill: a with-skill pass rate below the without-skill rate fails.
+check full FAIL 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with pass case-1, repeat 3' 'without pass case-1'
+check full PASS 'with pass case-1' 'without pass case-1' 'with pass case-3' 'without fail case-3'
+check full PASS 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with pass case-1, repeat 3' 'without pass case-1' 'with pass case-3, repeat 1' 'with pass case-3, repeat 2' 'with pass case-3, repeat 3' 'without fail case-3'
+# Quick: a reused without line marks the case should-trigger but adds no rate.
+check quick 'PASS (quick)' 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with pass case-1, repeat 3' 'without reused case-1'
+check full refused 'with pass no case id'
 check full refused 'case-3, with | blocked: no awk'
 check full refused 'with pass case-1' 'without pending case-1'
 check full refused 'without fail case-1'
