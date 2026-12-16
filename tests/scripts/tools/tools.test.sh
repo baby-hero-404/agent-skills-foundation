@@ -69,7 +69,8 @@ t "broken link: gitleaks state unknown, and the run goes on" '[ "$(q $T/all.json
 t "missing: uv" '[ "$(q $T/all.json "by[\"uv\"][\"state\"]")" = missing ]'
 t "privacy of each found install is unknown, and the catalog status is shown apart" '[ "$(q $T/all.json "sorted(set(r[\"privacy\"] for r in d[\"tools\"] if r[\"state\"] != \"missing\"))")" = "['"'"'unknown'"'"']" ] && [ "$(q $T/all.json "by[\"uv\"][\"privacy\"], by[\"uv\"][\"catalog_privacy\"]")" = "(None, '"'"'unknown'"'"')" ]'
 # a catalog whose evidence says rg and jq send nothing, for the pinned versions
-mut good 'for n in ("rg","jq"): p=cat["tools"][n]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":cat["tools"][n]["version"]}'
+PLAT="$(python3 -I -c 'import platform; s=platform.system().lower(); m=platform.machine().lower(); m={"amd64":"x86_64","arm64":"aarch64"}.get(m,m); print(f"{s}-{m}")')"
+mut good 'for n in ("rg","jq"): p=cat["tools"][n]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":cat["tools"][n]["version"]}; cat["tools"][n]["runtime"]={"network":"none","writes":["none"],"evidence":["reviewed"]}'
 doctor --catalog "$T/good.json" --json; echo "$OUT" > "$T/good-out.json"
 t "user install of a tool whose pinned release has evidence: still unknown, and says why" '[ "$(q $T/good-out.json "by[\"rg\"][\"privacy\"], by[\"rg\"][\"catalog_privacy\"]")" = "('"'"'unknown'"'"', '"'"'none'"'"')" ] && q $T/good-out.json "by[\"rg\"][\"notes\"]" | grep -q "covers only the pinned release 16.0.0"'
 
@@ -92,11 +93,26 @@ t "advisory matches the upstream part of the dpkg version" 'q $T/adv-out.json "b
 
 # ---- the Foundation manifest
 mkdir -p "$W/xdg/agent-skills-foundation"
-printf '{"tools": {"jq": {"version": "1.8.2", "launcher": "%s", "files": {"%s": "%s"}}}}\n' "$W/plain/jq" "$W/plain/jq" "$(sha256sum "$W/plain/jq" | cut -d" " -f1)" > "$W/xdg/agent-skills-foundation/tools-manifest.json"
+JQ_FILE_SHA="$(sha256sum "$W/plain/jq" | cut -d" " -f1)"
+JQ_ART="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["tools"]["jq"]["platforms"].get(sys.argv[2],{}).get("sha256",""))' "$CATALOG" "$PLAT")"
+# man VERSION PLATFORM ARTIFACT FILE: a manifest entry for jq whose launcher is $W/plain/jq, hashing FILE
+man() { printf '{"tools": {"jq": {"version": "%s", "platform": "%s", "artifact_sha256": "%s", "launcher": "%s", "files": {"%s": "%s"}}}}\n' "$1" "$2" "$3" "$W/plain/jq" "$4" "$(sha256sum "$4" | cut -d" " -f1)" > "$W/xdg/agent-skills-foundation/tools-manifest.json"; }
+# the good catalog, with every platform of jq verified
+python3 -I "$T/mutate.py" "$T/good.json" "$T/goodv.json" '[e.update(verified=True) for e in cat["tools"]["jq"]["platforms"].values()]'
+man 1.8.2 "$PLAT" "$JQ_ART" "$W/plain/jq"
 before="$(snap)"; doctor --tool jq --json; echo "$OUT" > "$T/man.json"
 t "manifest: jq owned by the Foundation, version from the manifest, nothing written" '[ "$(q $T/man.json "by[\"jq\"][\"owner\"], by[\"jq\"][\"version\"]")" = "('"'"'foundation'"'"', '"'"'1.8.2'"'"')" ] && [ "$(snap)" = "$before" ]'
-doctor --catalog "$T/good.json" --tool jq --json; echo "$OUT" > "$T/man-good.json"
-t "Foundation install of the pinned version: inherits the catalog status" '[ "$(q $T/man-good.json "by[\"jq\"][\"privacy\"]")" = none ]'
+doctor --catalog "$T/goodv.json" --tool jq --json; echo "$OUT" > "$T/man-good.json"
+t "Foundation install of the pinned artifact on a verified platform, launcher hashed: inherits the catalog status" '[ -n "$JQ_ART" ] && [ "$(q $T/man-good.json "by[\"jq\"][\"privacy\"]")" = none ]'
+doctor --catalog "$T/good.json" --tool jq --json; echo "$OUT" > "$T/man-unver.json"
+t "platform not verified in the catalog: privacy unknown, and says why" '[ "$(q $T/man-unver.json "by[\"jq\"][\"privacy\"]")" = unknown ] && q $T/man-unver.json "by[\"jq\"][\"notes\"]" | grep -q "has not verified the pinned release on $PLAT"'
+man 1.8.2 "" "$JQ_ART" "$W/plain/jq"; doctor --catalog "$T/goodv.json" --tool jq --json; echo "$OUT" > "$T/man-noplat.json"
+t "manifest without the platform: privacy unknown" '[ "$(q $T/man-noplat.json "by[\"jq\"][\"privacy\"]")" = unknown ] && q $T/man-noplat.json "by[\"jq\"][\"notes\"]" | grep -q "does not record this install as built for"'
+man 1.8.2 "$PLAT" "$(printf '%064d' 1)" "$W/plain/jq"; doctor --catalog "$T/goodv.json" --tool jq --json; echo "$OUT" > "$T/man-art.json"
+t "manifest artifact is not the pinned one: privacy unknown" '[ "$(q $T/man-art.json "by[\"jq\"][\"privacy\"]")" = unknown ] && q $T/man-art.json "by[\"jq\"][\"notes\"]" | grep -q "artifact SHA-256 is not the pinned"'
+printf 'other\n' > "$W/xdg/real-jq"; man 1.8.2 "$PLAT" "$JQ_ART" "$W/xdg/real-jq"; doctor --catalog "$T/goodv.json" --tool jq --json; echo "$OUT" > "$T/man-launch.json"
+t "launcher not among the hashed files: privacy unknown" '[ "$(q $T/man-launch.json "by[\"jq\"][\"privacy\"]")" = unknown ] && q $T/man-launch.json "by[\"jq\"][\"notes\"]" | grep -q "launcher is not among the files"'
+rm -f "$W/xdg/real-jq"; man 1.8.2 "$PLAT" "$JQ_ART" "$W/plain/jq"
 printf '{"tools": {"jq": {"version": "1.8.1", "launcher": "%s", "files": {"%s": "%s"}}}}\n' "$W/plain/jq" "$W/plain/jq" "$(sha256sum "$W/plain/jq" | cut -d" " -f1)" > "$W/xdg/agent-skills-foundation/tools-manifest.json"
 doctor --catalog "$T/good.json" --tool jq --json; echo "$OUT" > "$T/man-old.json"
 t "Foundation install of an older version: unknown, and asks for an update" '[ "$(q $T/man-old.json "by[\"jq\"][\"privacy\"]")" = unknown ] && q $T/man-old.json "by[\"jq\"][\"notes\"]" | grep -q "not the pin 1.8.2"'
@@ -106,6 +122,16 @@ t "manifest hash differs: owner conflict, file untouched" '[ "$(q $T/conf.json "
 echo '{broken' > "$W/xdg/agent-skills-foundation/tools-manifest.json"
 before="$(snap)"; doctor --tool jq --json; echo "$OUT" > "$T/bad.json"
 t "corrupt manifest: reported, exit 0, nothing deleted or rewritten" '[ $RC = 0 ] && q $T/bad.json "d[\"manifest_note\"]" | grep -q unreadable && [ "$(snap)" = "$before" ]'
+if [ "$(id -u)" != 0 ]; then
+  mkdir -p "$W/venv/lib/python3.12/site-packages/aaa_other-1.0.dist-info"; printf 'Name: aaa-other\nVersion: 1.0\n\n' > "$W/venv/lib/python3.12/site-packages/aaa_other-1.0.dist-info/METADATA"
+  chmod 000 "$W/venv/lib/python3.12/site-packages/aaa_other-1.0.dist-info/METADATA"
+  printf 'x\n' > "$W/xdg/extra"; sha_extra="$(sha256sum "$W/xdg/extra" | cut -d" " -f1)"; chmod 000 "$W/xdg/extra"
+  printf '{"tools": {"jq": {"version": "1.8.2", "launcher": "%s", "files": {"%s": "%s", "%s": "%s"}}}}\n' "$W/plain/jq" "$W/plain/jq" "$JQ_FILE_SHA" "$W/xdg/extra" "$sha_extra" > "$W/xdg/agent-skills-foundation/tools-manifest.json"
+  OUT="$(cd "$W/cwd" && env -i PATH="$FPATH" HOME="$W/home" XDG_DATA_HOME="$W/xdg" ASF_TOOLS_SYSROOT="$W/sysroot" PYTHONDONTWRITEBYTECODE=1 "$PY" -I -B "$T/guard.py" "$TOOLS" doctor --json 2>&1)"; RC=$?; echo "$OUT" > "$T/unread.json"
+  t "unreadable package metadata: doctor goes on, exit 0, and still reads the wanted package" '[ $RC = 0 ] && [ "$(q $T/unread.json "by[\"ast-grep\"][\"version\"]")" = 0.51.3 ]'
+  t "a file doctor cannot read makes only that tool unknown, with a note, and the others are reported" '[ "$(q $T/unread.json "by[\"jq\"][\"state\"], by[\"jq\"][\"privacy\"]")" = "('"'"'unknown'"'"', '"'"'unknown'"'"')" ] && q $T/unread.json "by[\"jq\"][\"notes\"]" | grep -q "could not read" && [ "$(q $T/unread.json "by[\"fd\"][\"version\"]")" = 10.5.2 ]'
+  chmod 644 "$W/xdg/extra"; rm -f "$W/xdg/extra"; rm -rf "$W/venv/lib/python3.12/site-packages/aaa_other-1.0.dist-info"
+fi
 
 # ---- check-catalog
 chk() { OUT="$(python3 -I -B "$TOOLS" check-catalog --catalog "$1" 2>&1)"; RC=$?; }
@@ -119,8 +145,16 @@ mut ver 'cat["tools"]["fd"]["platforms"]["linux-x86_64"]["verified"]=True'; chk 
 t "verified platform without privacy evidence: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "verified without privacy evidence"'
 mut none 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":[]}'; chk "$T/none.json"
 t "status none without an observation: rejected (D28)" '[ $RC = 1 ] && echo "$OUT" | grep -q "needs both source and observation"'
-mut ok 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":"1.8.2"}; cat["tools"]["jq"]["platforms"]["linux-x86_64"]["verified"]=True'; chk "$T/ok.json"
+mut ok 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":"1.8.2"}; cat["tools"]["jq"]["platforms"]["linux-x86_64"]["verified"]=True; cat["tools"]["jq"]["runtime"]={"network":"none","writes":["none"],"evidence":["reviewed"]}'; chk "$T/ok.json"
 t "status none with both kinds of evidence: a verified platform is accepted" '[ $RC = 0 ]'
+mut okrt 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":"1.8.2"}; cat["tools"]["jq"]["platforms"]["linux-x86_64"]["verified"]=True; cat["tools"]["jq"]["runtime"]={"network":"unknown","writes":["unknown"],"evidence":[]}'; chk "$T/okrt.json"
+t "accepted privacy with runtime network and writes unknown: rejected (T1 P0)" '[ $RC = 1 ] && echo "$OUT" | grep -q "tool jq: a tool whose privacy is accepted or verified needs its runtime network and writes known"'
+mut nort 'del cat["tools"]["rg"]["runtime"]'; chk "$T/nort.json"
+t "a tool without runtime: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "tool rg: missing runtime"'
+mut badrt 'cat["tools"]["rg"]["runtime"]={"network":"sometimes","writes":[],"evidence":[]}'; chk "$T/badrt.json"
+t "runtime with a bad network value and no writes: both rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "runtime.network must be one of" && echo "$OUT" | grep -q "runtime.writes must list"'
+mut noev 'cat["tools"]["rg"]["runtime"]={"network":"none","writes":["~/.cache/rg"],"evidence":[]}'; chk "$T/noev.json"
+t "runtime known without evidence: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "need evidence when they are known"'
 mut stale 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":"1.8.1"}; cat["tools"]["jq"]["platforms"]["linux-x86_64"]["verified"]=True'; chk "$T/stale.json"
 t "evidence for an older version after a version bump: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "evidence.version is .1.8.1. but the tool is pinned at .1.8.2."'
 mut nover 'cat["tools"]["fd"]["platforms"]["linux-x86_64"]["verified"]=True; p=cat["tools"]["fd"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["r"],"observation":["o"]}'; chk "$T/nover.json"

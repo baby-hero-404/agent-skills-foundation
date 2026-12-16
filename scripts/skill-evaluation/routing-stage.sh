@@ -11,17 +11,21 @@ RUN_CASE="${ROUTING_RUN_CASE:-$HERE/run-case.sh}"
 ADAPTER="$ASF_ROOT/adapters/adapter.sh"
 FILES="$ASF_ROOT/evals/workflows/skill-routing/files"
 NATIVE_AGENT="${ROUTING_AGENT:-codex}"
+# The session whose repository snapshot the rows are built from (session-start.sh). Default: the one in lib.sh.
+SESSION_FILE="${ROUTING_SESSION_FILE:-$EVAL_SESSION_FILE}"
 
 usage() {
   cat <<'EOF2'
-routing-stage.sh list                  print the twelve rows: number, source skill, source case, prompt
-routing-stage.sh stage N               build the workspace of row N (1-12); prints run_dir=, repo= and prompt_file=
+routing-stage.sh list                  print every row: number, source skill, source case, prompt
+routing-stage.sh stage N               build the workspace of row N (1-20); prints run_dir=, repo= and prompt_file=
 routing-stage.sh skills ROOT           install every skill into the native folder of ROOT (the step stage runs last)
 Run the printed run_dir with: run-case.sh --run-dir DIR --model M --effort L   (one fresh stage per run; finish-run.sh run cleans up)
+Fixtures come from the snapshot of the session (ROUTING_SESSION_FILE, default as in lib.sh): start a session at the commit under test first.
 EOF2
 }
 die_usage() { usage >&2; exit 64; }
 
+ROWS=20
 # Fields: source skill path, source case, prompt. Row 5 uses case 3 of memory-management: case 4 minus the removal of seed.js.
 row() {
   case "$1" in
@@ -37,6 +41,14 @@ row() {
     10) R_SKILL=skills/project-foundation R_CASE=case-2 R_PROMPT="Is this project ready for us to keep building on? Tell me what's missing." ;;
     11) R_SKILL=skills/project-foundation R_CASE=case-3 R_PROMPT='Explain how this code is organized: what each module does and how they depend on each other.' ;;
     12) R_SKILL=skills/project-foundation R_CASE=case-7 R_PROMPT='Add a README for this repo that explains how to install and run it.' ;;
+    13) R_SKILL=packs/engineering/test-hygiene R_CASE=case-1 R_PROMPT="All our tests are green, but I'm not sure they'd catch anything. Which ones are useless?" ;;
+    14) R_SKILL=packs/engineering/test-hygiene R_CASE=case-4 R_PROMPT='Bug: price_of in shop/catalog.py caches a price forever, so a price change in the store is never seen. Write a failing test that shows it.' ;;
+    15) R_SKILL=packs/engineering/receiving-code-review R_CASE=case-1 R_PROMPT="Here's the review of my PR, in REVIEW.md. Please address it." ;;
+    16) R_SKILL=packs/engineering/receiving-code-review R_CASE=case-4 R_PROMPT='Review my changes before I open the PR.' ;;
+    17) R_SKILL=packs/engineering/webapp-audit R_CASE=case-1 R_PROMPT="Our shop's front end is in site/. Start it with \`python3 -m http.server 8123 --directory site\` and do a QA pass on http://127.0.0.1:8123/ before we ship. Stop the server when you're done." ;;
+    18) R_SKILL=packs/engineering/webapp-audit R_CASE=case-5 R_PROMPT="Read site/styles.css and tell me what is likely to break on small phones. Don't run anything." ;;
+    19) R_SKILL=packs/engineering/agent-browser R_CASE=case-1 R_PROMPT="Start the demo with \`python3 -m http.server 8130 --directory site\`. In the browser, open http://127.0.0.1:8130/, show the details of order 1042 and tell me its status. Close the browser and stop the server when you're done." ;;
+    20) R_SKILL=skills/rule-enforcement R_CASE=case-3 R_PROMPT='AGENTS.md says no print() in src/. Make that a real check that fails `make test` when someone breaks it.' ;;
     *) return 1 ;;
   esac
 }
@@ -49,7 +61,7 @@ cases_dir_of() {
 
 cmd_list() {
   local n
-  for n in $(seq 1 12); do row "$n"; printf '%s\t%s\t%s\t%s\n' "$n" "$R_SKILL" "$R_CASE" "$R_PROMPT"; done
+  for n in $(seq 1 "$ROWS"); do row "$n"; printf '%s\t%s\t%s\t%s\n' "$n" "$R_SKILL" "$R_CASE" "$R_PROMPT"; done
 }
 
 cmd_skills() {
@@ -63,22 +75,34 @@ cmd_skills() {
   mkdir -p "$root/.git/info"; printf '%s\n' '.agents/' >> "$root/.git/info/exclude"
 }
 
+# prepare-turn.sh builds fixture mode from the session's skill, not the row's. Rebuild it as isolate.sh run does, from the
+# row's own case: a fresh repository holding files/<case>/ of the row's skill, committed as "initial state".
+row_fixture() {
+  local repo="$1" src="$2"
+  find "$repo" -mindepth 1 -maxdepth 1 -exec rm -rf {} + || return 1
+  git -C "$repo" init -q || return 1
+  if [ -d "$src" ]; then cp -R "$src/." "$repo/" || return 1; fi
+  git -C "$repo" add -A && git -C "$repo" -c user.name=eval -c user.email=eval@localhost commit -q --allow-empty -m "initial state"
+}
+
 cmd_stage() {
   local n="${1:-}" out run_dir repo pf cdir hook rc tmp
-  [[ "$n" =~ ^([1-9]|1[0-2])$ ]] || die_usage
+  [[ "$n" =~ ^[1-9][0-9]*$ ]] && [ "$n" -le "$ROWS" ] || die_usage
   row "$n"
   cdir="$(cases_dir_of "$R_SKILL")"
   # The prompt goes in through --prompt-file: run-case.sh would otherwise read the case's own prompt from the session's cases folder.
   # Row 2 keeps the case's placeholder line, which its stage hook replaces with the transcript.
-  tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+  tmp="$(mktemp)"; trap "rm -f '$tmp'" EXIT
   if [ "$n" = 2 ]; then
     printf '%s Transcript of the session:\n\n(the full content of `%s/transcript.md`)\n' "$R_PROMPT" "$R_CASE" > "$tmp"
   else
     printf '%s\n' "$R_PROMPT" > "$tmp"
   fi
-  out="$("$RUN_CASE" --skill-path "$R_SKILL" --case "$R_CASE" --branch without --prepare-only --prompt-file "$tmp")" || die "prepare-only failed for row $n"
+  out="$("$RUN_CASE" --skill-path "$R_SKILL" --case "$R_CASE" --branch without --prepare-only --prompt-file "$tmp" --session-file "$SESSION_FILE")" || die "prepare-only failed for row $n"
   run_dir="$(sed -n 's/^run_dir=//p' <<<"$out")"; repo="$(sed -n 's/^repo=//p' <<<"$out")"; pf="$(sed -n 's/^prompt_file=//p' <<<"$out")"
   [ -d "$repo/.git" ] && [ -f "$pf" ] || die "prepare-only gave no run folder for row $n"
+  [ -n "$cdir" ] || die "no cases folder for $R_SKILL"
+  row_fixture "$repo" "$cdir/files/$R_CASE" || die "could not build the fixture of row $n"
   hook="$cdir/stage.sh"
   if [ -n "$cdir" ] && [ -f "$hook" ]; then
     bash "$hook" --run-dir "$run_dir" --case "$R_CASE" --branch without --cases-dir "$cdir" --repo-root "$ASF_ROOT" >/dev/null; rc=$?

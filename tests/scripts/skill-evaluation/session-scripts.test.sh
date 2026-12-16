@@ -199,7 +199,13 @@ echo '.evals/' > .gitignore; git add -A && git -c user.name=t -c user.email=t@t 
 out="$(bash "$D/session-start.sh" --skill-path skills/main --session-file "$R2/.evals/c.env" 2>&1)"; code=$?
 csnap="$(sed -n 's/^companions_snapshot=//p' "$R2/.evals/c.env")"
 t "session-start: a companion skill is frozen without evals, and its fingerprint recorded" '[ $code -eq 0 ] && [ -f "$csnap/skills/helper/SKILL.md" ] && [ ! -e "$csnap/skills/helper/evals" ] && grep -qE "^companions=skills/helper@[0-9a-f]{64}$" "$R2/.evals/c.env" && grep -q "^companion skills: skills/helper@" <<<"$out"'
+hdr="$(bash "$D/report-header.sh" --skill-path skills/main --session-file "$R2/.evals/c.env" 2>/dev/null)"
+t "report-header: prints the companion fingerprints the session froze" 'grep -qE "^- \*\*Companion skills:\*\* skills/helper sha256 [0-9a-f]{64}$" <<<"$hdr" && [ "$(sed -n "s/^companions=skills\/helper@//p" "$R2/.evals/c.env")" = "$(sed -n "s/.*sha256 //p" <<<"$(grep Companion <<<"$hdr")")" ]'
 bash "$D/finish-run.sh" session --session-file "$R2/.evals/c.env" >/dev/null 2>&1
+mkdir -p "$T/real-helper/evals"; printf -- '---\nname: rh\n---\n' > "$T/real-helper/SKILL.md"; echo keep > "$T/real-helper/evals/keep.md"
+ln -s "$T/real-helper" skills/linked; printf 'stage_add_skill linked\n' > evals/cases/meta/main/stage.sh
+t "session-start: a companion that is a symbolic link stops the session and the original keeps its evals/" 'o="$(bash "$D/session-start.sh" --skill-path skills/main --session-file "$R2/.evals/l.env" 2>&1)"; [ $? -eq 2 ] && grep -q "symbolic link" <<<"$o" && [ -f "$T/real-helper/evals/keep.md" ]'
+rm skills/linked
 printf 'stage_add_skill "$NAME"\n' > evals/cases/meta/main/stage.sh
 t "session-start: a companion that cannot be resolved stops the session" 'o="$(bash "$D/session-start.sh" --skill-path skills/main --session-file "$R2/.evals/u.env" 2>&1)"; [ $? -eq 2 ] && grep -q "cannot be resolved" <<<"$o"'
 printf 'stage_add_skill missing\n' > evals/cases/meta/main/stage.sh

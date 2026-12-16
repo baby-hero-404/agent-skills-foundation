@@ -14,14 +14,17 @@ mkdir -p "$T/bin"
 # "build" records the Dockerfile (stdin) and the build context listing.
 cat > "$T/bin/docker" <<'EOF2'
 #!/usr/bin/env bash
+if [[ $1 == run && $* == *image-tools.py* && ${FAIL_BROWSER:-} == 1 ]]; then exit 1; fi
 echo "$*" >> "$FAKE_LOG"
 case "$1 $2" in
   "image inspect")
+    if [[ $* == *Architecture* ]]; then echo "${FAKE_PLATFORM:-linux/amd64}"; exit 0; fi
     case " $* " in *" --format "*) echo sha256:builtimage; exit 0 ;; esac
     [ -n "${NO_BASE:-}" ] && exit 1; exit 0 ;;
 esac
 if [ "$1" = build ]; then
   ctx="${@: -1}"; cat > "$FAKE_LOG.dockerfile"; ls "$ctx" > "$FAKE_LOG.context"; ls "$ctx/validator" > "$FAKE_LOG.validator"
+  while (( $# )); do if [[ $1 == --iidfile ]]; then echo sha256:builtimage > "$2"; break; fi; shift; done
 fi
 exit 0
 EOF2
@@ -39,6 +42,11 @@ if [ -x "$PIN" ]; then
   out="$(bash "$S" "$PIN" asf-eval:test custom/base:1 2>&1)"; rc=$?
   t "build succeeds with the pinned validator" '[ $rc -eq 0 ]'
   t "the image ID is the last line" '[ "$(tail -n1 <<<"$out")" = sha256:builtimage ]'
+  t "unknown image variant is refused" 'bash "$S" "$PIN" asf-eval:bad custom/base:1 --other 2>/dev/null; [ $? -eq 64 ]'
+  t "missing platform pins stop the build" 'FAKE_PLATFORM=linux/arm64 bash "$S" "$PIN" asf-eval:browser custom/base:1 --with-eval-tools >"$T/browser" 2>&1; [ $? -eq 1 ] && grep -q "linux/amd64" "$T/browser"'
+  t "browser image fails if its offline runtime probe fails" 'FAIL_BROWSER=1 bash "$S" "$PIN" asf-eval:browser custom/base:1 --with-eval-tools >"$T/browser" 2>&1; [ $? -eq 1 ] && ! grep -q "^sha256:builtimage" "$T/browser"'
+  t "a failed browser check leaves the old tag alone" '! grep -q "^image tag" "$T/log"'
+  t "browser build reports its ID after offline validation" 'bash "$S" "$PIN" asf-eval:browser custom/base:1 --with-eval-tools >"$T/browser" 2>&1 && [ "$(tail -n1 "$T/browser")" = sha256:builtimage ]'
   t "Dockerfile starts from the given base and installs only tools" 'grep -q "^ARG BASE" "$T/log.dockerfile" && grep -q "^FROM \${BASE}" "$T/log.dockerfile" && grep -q "ripgrep" "$T/log.dockerfile" && grep -q "python3" "$T/log.dockerfile"'
   t "base image reaches the build as a build argument" 'grep -q "build-arg BASE=custom/base:1" "$T/log"'
   t "the image holds no agent CLI and no credential" '! grep -qiE "codex|claude|auth\.json|credential" "$T/log.dockerfile"'

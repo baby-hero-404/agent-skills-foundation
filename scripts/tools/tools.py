@@ -35,6 +35,7 @@ STATUSES = ("none", "off", "off-via-launcher", "on", "unknown")
 ACCEPTED = {"none", "off", "off-via-launcher"}
 SOURCE_KINDS = {"github-release": ("repo", "tag"), "pypi": ("package", "identity"), "npm": ("package", "identity")}
 DETECT_KEYS = {"commands", "dpkg", "homebrew", "pypi", "npm"}
+NETWORK_STATES = {"none", "optional", "required", "unknown"}   # does the tool use the network when it runs (T1 P0)
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -143,6 +144,22 @@ def check_tool(name: str, tool, errors: list[str]) -> None:
             isinstance(i, dict) and i.get("state") == "off-via-launcher" and isinstance(i.get("disable", {}).get("env"), dict)
             for i in channels.values()):
         err("privacy.status off-via-launcher needs a channel turned off by an environment variable")
+    runtime = tool.get("runtime")
+    if not isinstance(runtime, dict):
+        err("missing runtime (network and writes)")
+    else:
+        net, writes = runtime.get("network"), runtime.get("writes")
+        if net not in NETWORK_STATES:
+            err(f"runtime.network must be one of {', '.join(sorted(NETWORK_STATES))}")
+        if not _strs(writes) or not writes:
+            err('runtime.writes must list the places the tool writes, ["none"], or ["unknown"]')
+        if not isinstance(runtime.get("evidence"), list) or not all(isinstance(v, str) and v for v in runtime.get("evidence", [])):
+            err("runtime.evidence must be a list of strings")
+        known = net != "unknown" and isinstance(writes, list) and "unknown" not in writes
+        if known and not runtime.get("evidence"):
+            err("runtime.network and runtime.writes need evidence when they are known")
+        if claims and not known:
+            err("a tool whose privacy is accepted or verified needs its runtime network and writes known (T1 P0)")
     adv = tool.get("advisories")
     if not isinstance(adv, list) or not all(isinstance(a, dict) and isinstance(a.get("id"), str) and a.get("id")
                                             and _strs(a.get("versions")) for a in adv):
@@ -333,7 +350,11 @@ def from_pypi(real: Path, dists: list[str]):
             continue
         for meta in sorted(env.glob("lib/python*/site-packages/*.dist-info/METADATA")):
             name = version = None
-            for line in meta.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                text = meta.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue   # another package's metadata; the wanted one may still be readable
+            for line in text.splitlines():
                 if line.startswith("Name: "):
                     name = line[6:].strip()
                 elif line.startswith("Version: "):
@@ -360,6 +381,36 @@ def from_npm(real: Path, packages: list[str]):
     except (OSError, ValueError):
         version = None
     return version, f"npm:{pkg}"
+
+
+def foundation_privacy_gaps(tool: dict, entry, launcher: Path, plat: str) -> list[str]:
+    """What keeps a Foundation install of the pinned version from inheriting the catalog's privacy status (D21, D28):
+    the evidence covers one artifact on verified platforms, and the launcher that turns channels off must be hashed."""
+    gaps = []
+    pinned = tool["platforms"].get(plat)
+    if not isinstance(pinned, dict):
+        gaps.append(f"the catalog pins no artifact for {plat}")
+    elif pinned.get("verified") is not True:
+        gaps.append(f"the catalog has not verified the pinned release on {plat}")
+    entry = entry if isinstance(entry, dict) else {}
+    if entry.get("platform") != plat:
+        gaps.append(f"the manifest does not record this install as built for {plat}")
+    elif not isinstance(pinned, dict) or entry.get("artifact_sha256") != pinned.get("sha256"):
+        gaps.append("the manifest's artifact SHA-256 is not the pinned artifact's")
+    files = entry.get("files") if isinstance(entry.get("files"), dict) else {}
+    if os.path.abspath(launcher) not in {os.path.abspath(p) for p in files}:
+        gaps.append("the launcher is not among the files the manifest hashes")
+    return gaps
+
+
+def inspect_one(name: str, tool: dict, manifest: dict | None, path_env: str) -> dict:
+    """inspect_tool, but a file doctor cannot read makes only this tool unknown; the others are still reported (T1)."""
+    try:
+        return inspect_tool(name, tool, manifest, path_env)
+    except OSError as error:
+        return {"tool": name, "state": "unknown", "command": None, "path": None, "version": None, "source": None,
+                "owner": None, "pinned": tool["version"], "privacy": "unknown", "catalog_privacy": tool["privacy"]["status"],
+                "advisories": [], "notes": [f"could not read what doctor needs for this tool ({error}); nothing changed"]}
 
 
 def inspect_tool(name: str, tool: dict, manifest: dict | None, path_env: str) -> dict:
@@ -398,8 +449,13 @@ def inspect_tool(name: str, tool: dict, manifest: dict | None, path_env: str) ->
     # The catalog's evidence covers the pinned release artifact only (D28), so only the Foundation's intact install of
     # that version inherits it. Any other build or version is unknown, whatever the catalog says.
     cat_status = tool["privacy"]["status"]
-    if report["owner"] == "foundation" and report["version"] == tool["version"]:
+    gaps = foundation_privacy_gaps(tool, (manifest or {}).get("tools", {}).get(name), path, current_platform()) \
+        if report["owner"] == "foundation" and report["version"] == tool["version"] else None
+    if gaps == []:
         report["privacy"] = cat_status
+    elif gaps:
+        report["privacy"] = "unknown"
+        report["notes"] += [f"privacy unknown: {g}" for g in gaps]
     else:
         report["privacy"] = "unknown"
         if cat_status != "unknown":
@@ -462,7 +518,7 @@ def cmd_doctor(args) -> int:
     manifest, manifest_note = read_manifest()
     plat = current_platform()
     path_env = os.environ.get("PATH", "")
-    reports = [inspect_tool(n, cat["tools"][n], manifest, path_env) for n in names]
+    reports = [inspect_one(n, cat["tools"][n], manifest, path_env) for n in names]
     if args.json:
         print(json.dumps({"platform": plat, "manifest_note": manifest_note, "needs": needs_lines,
                           "advisories_reviewed": cat.get("meta", {}).get("advisories_reviewed", False),

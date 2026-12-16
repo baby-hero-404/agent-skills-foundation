@@ -539,12 +539,13 @@ def metadata_lines(agent: str, skills: int, chars: int, unreadable: int, env: di
     return out
 
 
-def report_installed_skills(allowed_root: Path, manifest: dict, home: Path) -> None:
+def report_installed_skills(allowed_root: Path, manifest: dict, home: Path, checked: set[str]) -> None:
     """Read-only measurements of the skills the adapter manages here (prompt-base-lessons D22, D29):
-    the same name in the personal scope of the same agent, and estimated metadata tokens per agent."""
+    the same name in the personal scope of the same agent, and estimated metadata tokens per agent.
+    Reads only the entries in `checked`: those cmd_check found inside the root and as recorded, never one it rejected."""
     per_agent: dict[str, list[str]] = {}
     for rel, entry in sorted(manifest["entries"].items()):
-        if entry.get("kind") in ("symlink", "dir_copy"):
+        if rel in checked and entry.get("kind") in ("symlink", "dir_copy"):
             for agent in entry.get("adapters", []):
                 per_agent.setdefault(agent, []).append(rel)
     project_scope = os.path.realpath(allowed_root) != os.path.realpath(home)
@@ -570,6 +571,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     allowed_root = Path(os.path.abspath(args.root))
     manifest = load_manifest(allowed_root, require_exists=True)
     issues = 0
+    checked: set[str] = set()   # entries inside the root whose files are the recorded ones: the only ones --measure reads
     for rel, entry in sorted(manifest["entries"].items()):
         dest = allowed_root / rel
         ok, msg = check_dest_in_root(allowed_root, dest)
@@ -588,6 +590,7 @@ def cmd_check(args: argparse.Namespace) -> int:
                 issues += 1
                 continue
             diff = three_way_diff(src_dir, dest, entry.get("sha256") or {})
+            checked.add(rel)   # a real folder inside the root; a sync or local edit does not move it elsewhere
             if not any(diff.values()):
                 print(f"OK   {rel} (dir_copy, adapters={','.join(entry['adapters'])})")
             else:
@@ -601,12 +604,13 @@ def cmd_check(args: argparse.Namespace) -> int:
         else:
             matched, reason = entry_matches_disk(allowed_root, rel, entry)
             if matched:
+                checked.add(rel)
                 print(f"OK   {rel} ({entry['kind']}, owner={entry['owner']}, adapters={','.join(entry['adapters'])})")
             else:
                 print(f"FAIL {rel}: {reason}")
                 issues += 1
     if getattr(args, "measure", False):
-        report_installed_skills(allowed_root, manifest, Path.home())
+        report_installed_skills(allowed_root, manifest, Path.home(), checked)
     return 1 if issues else 0
 
 

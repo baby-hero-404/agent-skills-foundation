@@ -315,6 +315,13 @@ assert_eq "antigravity: no warning under the budget" "0" "$(echo "$out20" | grep
 assert_ok "personal install" bash "$ADAPTER_SH" install --agent claude-code --scope personal --source "$SRC19" --root "$HOME19" --skill omega --yes
 out21="$(HOME="$HOME19" bash "$ADAPTER_SH" check --root "$HOME19" --measure 2>&1)"
 assert_eq "personal scope checked on its own: no duplicate warning" "0" "$(echo "$out21" | grep -c "^WARN")"
+# 22. --measure reads only entries check accepted: a link moved to another target is FAIL and is not measured
+OTHER22="$TMP_ROOT/other22"; make_skill "$OTHER22" "omega"
+ln -sfn "$OTHER22/omega" "$P19/.claude/skills/omega"
+rc22=0; out22="$(HOME="$HOME19" bash "$ADAPTER_SH" check --root "$P19" --measure 2>&1)" || rc22=$?
+assert_eq "moved link: check fails" "1" "$rc22"
+assert_eq "moved link: reported FAIL" "1" "$(echo "$out22" | grep -c "^FAIL .claude/skills/omega")"
+assert_eq "moved link: not measured, only the accepted skill is counted" "1" "$(echo "$out22" | grep -c "^INFO claude-code: .* estimated from 1 skills")"
 over="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import manifest; print("\n".join(manifest.metadata_lines("x", 1, 100, 0, {"METADATA_BUDGET_TOKENS": "10", "METADATA_BUDGET_SOURCE": "s"})))' "$(dirname "$ADAPTER_SH")/lib")"
 assert_eq "over the budget: a warning line" "1" "$(echo "$over" | grep -c "^WARN x: estimated metadata exceeds the published budget (25 > 10)")"
 

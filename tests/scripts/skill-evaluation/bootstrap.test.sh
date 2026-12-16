@@ -62,6 +62,9 @@ $B >"$T/out" 2>&1; rc=$?
 t "first run succeeds" '[ $rc -eq 0 ]'
 uid=$(id -u)
 t "the base image is built with this user uid and gid" 'grep -q "docker build --build-arg USER_UID=$uid --build-arg USER_GID=$(id -g) -t aicli/base:v9.9.9-uid$uid " "$T/log"'
+
+old_image="asf-eval:aicli-v9.9.9-uid$uid"
+t "browser build keeps the no-browser image and reports a distinct usable tag" '$B --with-eval-tools >"$T/browser" 2>&1 && grep -qx "$old_image" "$T/images" && grep -qx "$old_image-browser" "$T/images" && grep -q "IMAGE=$old_image-browser$" "$T/browser"'
 t "both commands are built" 'grep -q "go build.*aicli-run" "$T/log" && grep -q "go build.*aicli-tools" "$T/log" && [ -x "$T/cache/asf-eval/aicli-v9.9.9/bin/aicli-run" ]'
 t "Codex is installed with the base image into the tools root" 'grep -q "tool --image aicli/base:v9.9.9-uid$uid install codex root=$T/tools" "$T/log"'
 t "the evaluation image is built from that base" 'grep -q "build-image /bin/true asf-eval:aicli-v9.9.9-uid$uid aicli/base:v9.9.9-uid$uid" "$T/log"'

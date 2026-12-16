@@ -65,10 +65,16 @@ stage_environment() {
 # session-start.sh when it has one, so both arms of every job get the same files; otherwise the repository as it is now.
 # Appends "<path> <sha256> snapshot|repository" (tab-separated) to out/companions.tsv; run-case.sh puts it in the manifest.
 stage_companion_src() {
-  local rel="$1" sf snap="" src from=repository
+  local rel="$1" sf snap="" src from=repository scd=""
   sf="$(kv_get session_file "$RD/out/case-meta.env")"
   [ -z "$sf" ] || [ -f "$sf" ] || sf="$REPO_ROOT/$sf"
   [ -z "$sf" ] || [ -f "$sf" ] || stage_die "the run's session file is gone: $sf"
+  if [ -n "$sf" ]; then
+    # The session froze the companions of its own cases only. A hook run under another skill's session (routing-stage.sh
+    # stages rows of several skills) takes the repository copy, recorded as such.
+    scd="$(kv_get cases_dir "$sf")"; [ -z "$scd" ] || [ "${scd#/}" != "$scd" ] || scd="$REPO_ROOT/$scd"
+    if [ -n "$scd" ] && [ "$(cd "$scd" 2>/dev/null && pwd -P)" != "$(cd "$CASES_DIR" 2>/dev/null && pwd -P)" ]; then sf=""; fi
+  fi
   [ -n "$sf" ] && snap="$(kv_get companions_snapshot "$sf")"
   src="$REPO_ROOT/$rel"
   if [ -n "$sf" ]; then

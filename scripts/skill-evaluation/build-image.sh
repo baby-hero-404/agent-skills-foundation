@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Build the tool image for isolated skill evaluation runs: aicli's base image plus ripgrep, python3
-# and the pinned skills-ref. Spec: docs/openspecs/eval-docker-runner (D9).
+# Build an isolated eval image. The opt-in browser target is local only (VISION §5, D21/D26).
+# Both targets use the same pinned validator and aicli base (eval-docker-runner D9).
 # The image holds tools only. The agent CLIs are not in it: aicli mounts the host-installed version
 # (aicli-tools setup) read-only into each run. No credential is ever read or copied.
 # Needs docker and bash. The base image (default aicli/base:latest) must exist: make image-base in aicli.
 set -euo pipefail
-if [[ $# -lt 2 || $# -gt 3 ]]; then
-  printf 'Usage: bash %s <pinned-validator-python> <image-tag> [base-image]\n' "$0" >&2
+here=$(cd "$(dirname "$0")" && pwd)
+variant=basic
+if [[ ${!#} == --with-eval-tools ]]; then
+  variant=browser
+  set -- "${@:1:$#-1}"
+fi
+if [[ $# -lt 2 || $# -gt 3 || ${3:-} == --* ]]; then
+  printf 'Usage: bash %s <pinned-validator-python> <image-tag> [base-image] [--with-eval-tools]\n' "$0" >&2
   exit 64
 fi
 validator=$1 image=$2 base=${3:-aicli/base:latest}
@@ -44,18 +50,47 @@ chmod 755 "$context/skills-ref"
 mkdir "$context/sample"
 printf -- '---\nname: sample\ndescription: A tiny skill used only to check that the validator runs in the image.\n---\n# Sample\n' > "$context/sample/SKILL.md"
 
-docker build --pull=false --build-arg "BASE=$base" -t "$image" -f - "$context" <<'DOCKERFILE'
+tag_args=(-t "$image")
+if [[ $variant == browser ]]; then
+  [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$base") == linux/amd64 ]] ||
+    { echo 'The browser image needs linux/amd64 (pinned wheel and Chrome).' >&2; exit 1; }
+  echo 'Local eval only: fetching pinned GitHub, PyPI and Google assets; telemetry status unknown.' >&2
+  mkdir "$context/tools"
+  cp "$here/image-tools.py" "$here/../tools/catalog.json" "$context/tools/"
+  # Do not replace an existing tag until the candidate passes the offline probe.
+  tag_args=(--iidfile "$context/image-id")
+fi
+
+docker build --pull=false --build-arg "BASE=$base" --target "$variant" "${tag_args[@]}" -f - "$context" <<'DOCKERFILE'
 ARG BASE=aicli/base:latest
-FROM ${BASE}
-USER root
-RUN apt-get update && apt-get install -y --no-install-recommends python3 ripgrep && rm -rf /var/lib/apt/lists/*
+FROM ${BASE} AS common
 COPY validator /opt/skills-ref/
 COPY skills-ref /usr/local/bin/skills-ref
+
+FROM common AS basic
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3 ripgrep && rm -rf /var/lib/apt/lists/*
+USER agent
+
+FROM common AS browser
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 unzip ca-certificates fonts-dejavu-core libasound2 libatk-bridge2.0-0 libatk1.0-0 \
+    libcups2 libdbus-1-3 libgbm1 libgtk-3-0 libnspr4 libnss3 libxcomposite1 libxdamage1 \
+    libxfixes3 libxkbcommon0 libxrandr2 && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,source=tools,target=/build-tools python3 -I /build-tools/image-tools.py install
 USER agent
 DOCKERFILE
 
 # Checks inside the image, offline: the tools a case may need, and a real validation run (not only --version).
+tag=$image
+if [[ $variant == browser ]]; then
+  image=$(<"$context/image-id")
+  docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 \
+    -v "$context/tools:/build-tools:ro" --entrypoint python3 "$image" -I /build-tools/image-tools.py check
+fi
 docker run --rm --network none --entrypoint bash "$image" -c 'for t in git rg python3 awk sed skills-ref; do command -v "$t" >/dev/null || { echo "missing in image: $t" >&2; exit 1; }; done'
 docker run --rm --network none --entrypoint /usr/local/bin/skills-ref "$image" --version
 docker run --rm --network none -v "$context/sample:/tmp/sample:ro" --entrypoint /usr/local/bin/skills-ref "$image" validate /tmp/sample
+if [[ $variant == browser ]]; then docker image tag "$image" "$tag"; fi
 docker image inspect "$image" --format '{{.Id}}'

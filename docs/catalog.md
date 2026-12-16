@@ -10,7 +10,7 @@ Skill của hai pack (`general`, `engineering`) nằm ở README của từng pa
 
 | Skill | Nhóm | Priority | Phiên bản | Đánh giá |
 | --- | --- | --- | --- | --- |
-| `skill-evaluator` | Skill Engineering | P0 | 0.12.4 | FAIL: [2026-12-13.md](../evals/reports/meta/skill-evaluator/2026-12-13.md) |
+| `skill-evaluator` | Skill Engineering | P0 | 0.13.0 | 0.13.0 chưa có báo cáo (`isolate.sh`: lệnh `companions`, `unchanged` theo dõi skill đi kèm và `stage.sh`, khớp "case N" không phân biệt hoa thường, quick-baseline so fingerprint skill đi kèm; [OpenSpec](openspecs/prompt-base-lessons/tasks.md#phase-3-viết-toàn-bộ-skill-p1p2-một-lượt)). 0.12.4 FAIL: [2026-12-13.md](../evals/reports/meta/skill-evaluator/2026-12-13.md) |
 | `skill-creator` | Skill Engineering | P0 | 0.4.5 | PASS: [2026-12-12-v0.4.5-full.md](../evals/reports/meta/skill-creator/2026-12-12-v0.4.5-full.md) |
 | `skill-discovery` | Skill Engineering | P0 | 0.4.2 | PASS (bản 0.4.0): [2026-12-11-phase3-v0.4.0.md](../evals/reports/meta/skill-discovery/2026-12-11-phase3-v0.4.0.md) |
 | `skill-improvement` | Skill Engineering | P1 | 0.4.3 | PASS: [2026-12-12-v0.4.3-full.md](../evals/reports/meta/skill-improvement/2026-12-12-v0.4.3-full.md) |

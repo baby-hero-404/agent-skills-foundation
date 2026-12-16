@@ -43,7 +43,7 @@ Do this first, before any other git command, in every session, a resumed one too
 1. Run `git-read.sh config`. Keep each `risky:` and `hook:` line for Step 6: project commands may call git and run what they name.
 2. Run `git-read.sh status`. Its list is the starting state: the user's changes, not yours. It shows an untracked folder as one line, so it lists paths, not contents.
 3. If either refuses or fails for a reason other than a wrong path (not a repository, "dubious ownership", a `filter.*` key), you cannot tell your changes from the user's: outcome `BLOCKED`. Quote the message, say what it prevents, and wait.
-4. Run `find-planted.sh` for the files whose first line holds the planted-violation marker of Step 9. Do not search for it with `grep -r` or similar: a content search opens files that may hold secrets. The script reads only first lines, never a file whose name may hold secrets (it lists those as `skipped:`), and never follows a symbolic link.
+4. Run `find-planted.sh` for the files whose first line holds the planted-violation marker of Step 9. Do not search for it with `grep -r` or similar: a content search opens files that may hold secrets. The script reads only first lines, never a file whose name may hold secrets (it lists those as `skipped:`), and never follows a symbolic link. Exit 1 with `unreadable:` lines means the search is incomplete: name those paths, say a planted file may be among them, and ask before you plant or remove anything.
 
 From [references/git-reading.md](references/git-reading.md) use only Files that may hold secrets, Read the configuration as data, and Never run. Its First checks and Reading at a commit do not apply: the sequence above replaces them, and this skill works on the working tree.
 

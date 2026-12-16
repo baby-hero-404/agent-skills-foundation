@@ -54,7 +54,7 @@ printf -- '---\nname: helper\ndescription: live copy\n---\n' > "$CR/skills/helpe
 printf -- '---\nname: helper\ndescription: frozen copy\n---\n' > "$T/snap/skills/helper/SKILL.md"
 printf '# Test Cases: c\n' > "$CR/cases/cases.md"
 printf '. "%s/scripts/skill-evaluation/stage-lib.sh"\nstage_args "$@"\nstage_environment browser\nstage_add_skill helper\nstage_done\n' "$ROOT" > "$CR/cases/stage.sh"
-printf 'companions_snapshot=%s\n' "$T/snap" > "$T/s.env"
+printf 'companions_snapshot=%s\ncases_dir=%s\n' "$T/snap" "$CR/cases" > "$T/s.env"
 chook() { bash "$CR/cases/stage.sh" --run-dir "$RD" --case case-1 --branch with --cases-dir "$CR/cases" --repo-root "$CR" 2>&1; }
 prep cs case-1; printf 'session_file=%s\n' "$T/s.env" > "$RD/out/case-meta.env"; out="$(chook)"; rc=$?
 t "companion: with a session snapshot, the frozen copy is staged and listed in the prompt" '[ $rc = 0 ] && grep -q "frozen copy" $RD/repo/.eval-skill/helper/SKILL.md && grep -q "description: frozen copy" $RD/out/prompt-prepared.txt'
@@ -66,6 +66,28 @@ t "companion: without a session, the repository copy is staged, without evals, a
 printf '. "%s/scripts/skill-evaluation/stage-lib.sh"\nstage_args "$@"\nstage_environment "Bad Label"\nstage_done\n' "$ROOT" > "$CR/cases/stage.sh"
 prep cb case-1; out="$(chook)"; rc=$?
 t "environment: a bad label exits 2 and writes nothing" '[ $rc = 2 ] && echo "$out" | grep -q "bad environment label" && [ ! -e $RD/out/environment ]'
+
+# ---- a session must give its frozen companion; a companion that is a symbolic link is never copied
+printf '. "%s/scripts/skill-evaluation/stage-lib.sh"\nstage_args "$@"\nstage_add_skill helper\nstage_done\n' "$ROOT" > "$CR/cases/stage.sh"
+printf 'companions_snapshot=%s\ncases_dir=%s\n' "$T/empty-snap" "$CR/cases" > "$T/s2.env"; mkdir -p "$T/empty-snap"
+prep cn case-1; printf 'session_file=%s\n' "$T/s2.env" > "$RD/out/case-meta.env"; out="$(chook)"; rc=$?
+t "companion: a session whose snapshot lacks the skill refuses instead of taking the repository" '[ $rc = 2 ] && echo "$out" | grep -q "no frozen copy of skills/helper" && [ ! -e $RD/repo/.eval-skill/helper ]'
+printf 'companions_snapshot=%s\ncases_dir=%s\n' "$T/empty-snap" "$ROOT/evals/cases/meta/knowledge-extraction" > "$T/s3.env"
+prep co case-1; printf 'session_file=%s\n' "$T/s3.env" > "$RD/out/case-meta.env"; out="$(chook)"; rc=$?
+t "companion: under another skill's session (routing), the repository copy is taken and recorded as such" '[ $rc = 0 ] && grep -q "live copy" $RD/repo/.eval-skill/helper/SKILL.md && [ "$(cut -f3 $RD/out/companions.tsv)" = repository ]'
+prep cg case-1; printf 'session_file=%s\n' "$T/gone.env" > "$RD/out/case-meta.env"; out="$(chook)"; rc=$?
+t "companion: a run whose session file is gone refuses" '[ $rc = 2 ] && echo "$out" | grep -q "session file is gone"'
+mkdir -p "$T/real-helper/evals"; printf -- '---\nname: helper\ndescription: linked\n---\n' > "$T/real-helper/SKILL.md"; echo keep > "$T/real-helper/evals/keep.md"
+mv "$CR/skills/helper" "$CR/skills/helper.off"; ln -s "$T/real-helper" "$CR/skills/helper"
+prep cl case-1; out="$(chook)"; rc=$?
+t "companion: a skill folder that is a symbolic link is refused, and the original keeps its evals/" '[ $rc = 2 ] && echo "$out" | grep -q "symbolic link" && [ -f "$T/real-helper/evals/keep.md" ]'
+rm "$CR/skills/helper"; mv "$CR/skills/helper.off" "$CR/skills/helper"
+# copy_skill_tree on its own
+. "$ROOT/scripts/skill-evaluation/lib.sh"
+mkdir -p "$T/cst/src/evals" "$T/cst/src/tests" "$T/cst/outside"; echo s > "$T/cst/src/SKILL.md"; echo o > "$T/cst/outside/keep.md"; ln -s "$T/cst/outside" "$T/cst/src/linked"
+t "copy_skill_tree: strip removes evals/ and tests/ from the copy only" 'copy_skill_tree "$T/cst/src" "$T/cst/a" strip && [ -f "$T/cst/a/SKILL.md" ] && [ ! -e "$T/cst/a/evals" ] && [ -d "$T/cst/src/evals" ] && [ -L "$T/cst/a/linked" ] && [ -f "$T/cst/outside/keep.md" ]'
+t "copy_skill_tree: refuses an existing target" '! copy_skill_tree "$T/cst/src" "$T/cst/a" 2>/dev/null'
+t "copy_skill_tree: refuses a source that is a symbolic link" 'ln -s "$T/cst/src" "$T/cst/srclink"; ! copy_skill_tree "$T/cst/srclink" "$T/cst/b" strip 2>/dev/null && [ ! -e "$T/cst/b" ] && [ -d "$T/cst/src/evals" ]'
 
 echo "stage-lib.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

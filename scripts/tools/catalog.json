@@ -64,6 +64,16 @@
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
       },
+      "runtime": {
+        "network": "none",
+        "writes": [
+          "none"
+        ],
+        "evidence": [
+          "docs/research/tool-privacy-and-telemetry.md (static source review at tag 16.0.0: local search to stdout, no network or cache layer)",
+          "https://github.com/BurntSushi/ripgrep/releases/tag/16.0.0"
+        ]
+      },
       "advisories": []
     },
     "fd": {
@@ -125,6 +135,16 @@
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
       },
+      "runtime": {
+        "network": "none",
+        "writes": [
+          "none"
+        ],
+        "evidence": [
+          "docs/research/tool-privacy-and-telemetry.md (static source review at tag v10.5.2: local traversal to stdout, no network or index cache)",
+          "https://github.com/sharkdp/fd/releases/tag/v10.5.2"
+        ]
+      },
       "advisories": []
     },
     "jq": {
@@ -184,6 +204,16 @@
           "observation": []
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
+      },
+      "runtime": {
+        "network": "none",
+        "writes": [
+          "none"
+        ],
+        "evidence": [
+          "docs/research/tool-privacy-and-telemetry.md (static source review at tag jq-1.8.2: local JSON filter to stdout, no network or cache)",
+          "https://github.com/jqlang/jq/releases/tag/jq-1.8.2"
+        ]
       },
       "advisories": [],
       "license_note": "MIT for jq itself; bundled components need review before any redistribution."
@@ -246,6 +276,21 @@
         },
         "notes": "No usage-statistics sender is documented, but the source has not been fully reviewed or observed (docs/research/tool-privacy-and-telemetry.md)."
       },
+      "runtime": {
+        "network": "optional",
+        "writes": [
+          "~/.cache/uv (UV_CACHE_DIR)",
+          "~/.local/share/uv (XDG_DATA_HOME, UV_PYTHON_INSTALL_DIR, UV_TOOL_DIR)",
+          ".venv",
+          "uv.lock",
+          "pyproject.toml"
+        ],
+        "evidence": [
+          "docs/research/tool-privacy-and-telemetry.md (tag 0.13.13: registry/wheel/Python downloads; UV_OFFLINE limits network; writes cache, venv, lockfile)",
+          "https://docs.astral.sh/uv/concepts/cache/",
+          "https://docs.astral.sh/uv/reference/environment/"
+        ]
+      },
       "advisories": [],
       "install_channel_note": "When uv downloads from PyPI it sends installer, Python, distro, CPU and CI data in the User-Agent (linehaul); this cannot be turned off. Disclosed before install, not counted as usage reporting (D28)."
     },
@@ -299,6 +344,17 @@
           "observation": []
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
+      },
+      "runtime": {
+        "network": "none",
+        "writes": [
+          "none by default",
+          "target source files in workspace (only with --rewrite / --update-all / --interactive)"
+        ],
+        "evidence": [
+          "docs/research/tool-privacy-and-telemetry.md (static source review at 0.51.3: local AST search to stdout; rewrite modifies source files)",
+          "https://github.com/ast-grep/ast-grep/releases/tag/0.51.3"
+        ]
       },
       "advisories": [],
       "install_channel_note": "Installing from PyPI with uv or pip sends environment data in the User-Agent (linehaul); disclosed before install (D28). Wheel hashes for linux-aarch64 and darwin-aarch64 are not pinned yet."
@@ -360,6 +416,17 @@
           "observation": []
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md). The Sentry strings in its rules detect secrets; they are not a crash reporter."
+      },
+      "runtime": {
+        "network": "none",
+        "writes": [
+          "none by default",
+          "report file at --report-path (when requested)"
+        ],
+        "evidence": [
+          "docs/research/tool-privacy-and-telemetry.md (static source review at v8.30.1: local scan, optional git invocation, writes report only when --report-path is given)",
+          "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1"
+        ]
       },
       "advisories": []
     },
@@ -423,6 +490,17 @@
           "observation": []
         },
         "notes": "Usage statistics and crash reporting of the CLI are unknown. The browser it launches has its own background connections. Users install it themselves for now (D26); see docs/research/agent-browser-telemetry.md."
+      },
+      "runtime": {
+        "network": "required",
+        "writes": [
+          "~/.agent-browser (daemon socket, pid, session state)",
+          "browser profile, Crashpad dumps, screenshots and requested output files"
+        ],
+        "evidence": [
+          "docs/research/agent-browser-telemetry.md (Linux x86-64 isolated container observation + source review at v0.45.0 / f0a9835)",
+          "docs/research/tool-privacy-and-telemetry.md"
+        ]
       },
       "advisories": []
     }

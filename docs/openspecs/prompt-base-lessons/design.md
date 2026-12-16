@@ -33,7 +33,7 @@
 - Tool manager là một entry point, `scripts/tools/tools.py`. Lệnh con: `doctor` và `check-catalog` (P0); `plan`, `install`, `update`, `remove` (P1); `integrate` (P2). Phiên bản Python tối thiểu 3.9, vì đó là Python của Command Line Tools trên macOS.
 - `adapters/adapter.sh` không cài, cập nhật hay gỡ tool (D22). Chỉ `adapter.sh check` có thêm hai phép đo chỉ đọc ở mục 8.
 - Hai bên dùng chung dữ liệu (manifest), không gọi lẫn nhau.
-- **B7:** đề xuất không sửa skill-standard. B7 chỉ áp cho script của skill (D20); ngoại lệ mạng của tool manager ghi ở D20 và ở đây. Chờ duyệt.
+- **B7:** đề xuất không sửa skill-standard. B7 chỉ áp cho script của skill (D20); ngoại lệ mạng của tool manager ghi ở D20 và ở đây (người duy trì duyệt cùng `design.md`, 2026-12-15).
 
 ## 3. Catalog
 
@@ -48,6 +48,7 @@ Một file JSON trong `scripts/tools/`. `tools.py check-catalog` kiểm định 
   - `detect`: tên lệnh, nơi đọc phiên bản theo từng package manager;
   - `version_command`: chỉ có khi đã kiểm lệnh đó không dùng mạng, không ghi file;
   - `privacy`: từng kênh (`telemetry`, `crash`, `update`, `background`) với mặc định, cách tắt (`env`, `config`, hoặc không tắt được), bằng chứng (link source ở tag ghim, ngày và môi trường quan sát) và ghi chú về kênh cài (ví dụ User-Agent của uv). Trạng thái gộp: `không có kênh`, `tắt`, `tắt qua launcher`, `bật`, `chưa rõ`;
+  - `runtime` (thêm theo review git 2026-12-15, F08): `network` (`none`, `optional`, `required`, `unknown`) cho biết tool có dùng mạng khi chạy không, `writes` là danh sách nơi tool ghi file (`["none"]` nếu không ghi), `evidence` là bằng chứng. Mặc định `unknown`; giá trị thật cần research. `check-catalog` từ chối giá trị đã biết mà không có bằng chứng, và tool có privacy được chấp nhận hoặc nền tảng `verified` mà `runtime` còn `unknown`;
   - `advisories`: mã, phiên bản bị ảnh hưởng, ghi chú.
 - `check-catalog` từ chối:
   - SHA-256 sai dạng;
@@ -76,7 +77,7 @@ Doctor tìm lệnh bằng cách đi qua PATH và giải symlink, không chạy f
 **Báo cáo cho mỗi tool:**
 - có hay không, phiên bản, nguồn;
 - chủ sở hữu: `Foundation`, `người dùng`, hoặc `xung đột` khi manifest ghi Foundation mà SHA-256 khác;
-- trạng thái privacy của bản cài này. Bằng chứng trong catalog chỉ áp cho bản Foundation cài, còn nguyên vẹn và đúng phiên bản ghim. Mọi bản khác (của người dùng, build của package manager, bản Foundation cũ hơn pin) là `chưa rõ`, kèm trạng thái của bản ghim để so (thêm 2026-12-15, người duy trì duyệt). Bản của người dùng chỉ được báo, không sửa cấu hình (D21);
+- trạng thái privacy của bản cài này. Bằng chứng trong catalog chỉ áp cho bản Foundation cài, còn nguyên vẹn và đúng phiên bản ghim, và chỉ khi đủ ba điều kiện (thêm theo review git 2026-12-15, F04): catalog đã `verified` nền tảng đang chạy; manifest ghi đúng nền tảng đó và `artifact_sha256` trùng SHA-256 của artifact ghim; launcher nằm trong danh sách file manifest băm. Thiếu điều nào thì `chưa rõ`, kèm lý do. Một file doctor không đọc được chỉ làm tool đó `chưa rõ`, các tool khác vẫn được báo (F05). Mọi bản khác (của người dùng, build của package manager, bản Foundation cũ hơn pin) là `chưa rõ`, kèm trạng thái của bản ghim để so (thêm 2026-12-15, người duy trì duyệt). Bản của người dùng chỉ được báo, không sửa cấu hình (D21);
 - advisory nếu phiên bản đang dùng bị ảnh hưởng;
 - với `tắt qua launcher`: lệnh trên PATH có đúng là launcher không, và thư mục binary thật có nằm ngoài PATH không.
 
@@ -91,8 +92,8 @@ Gốc: `$XDG_DATA_HOME/agent-skills-foundation/` (mặc định `~/.local/share/
 - `tools/<tool>/<version>/`: binary hoặc venv thật. Không nằm trên PATH.
 - `bin/<tool>`: launcher. Dòng thứ hai là dấu nhận biết của Foundation. Launcher đặt các biến tắt kênh gửi rồi `exec` binary thật. Foundation chỉ in đường dẫn `bin/` để người dùng tự thêm vào PATH; không symlink, không sửa PATH (D20).
 - `tools-manifest.json`, ghi atomic (file tạm rồi rename). Mỗi tool có:
-  - phiên bản, nguồn, nền tảng;
-  - SHA-256 của artifact đã tải và của launcher;
+  - phiên bản, nguồn, nền tảng (khóa `version`, `platform`);
+  - SHA-256 của artifact đã tải (`artifact_sha256`) và của launcher (launcher là một khóa trong `files`; `launcher` ghi đường dẫn của nó);
   - danh sách file đã tạo;
   - các toolset đang dùng tool;
   - ngày cài, trạng thái privacy lúc cài.
@@ -140,7 +141,7 @@ Thêm hai phép đo chỉ đọc trên skill do adapter quản lý:
 
 Claude Code chưa được đo, nên ghi "chưa đo".
 
-**Điều chỉnh khi làm P0 (người duy trì duyệt, 2026-12-15):** hai phép đo chỉ chạy khi gọi `adapter.sh check --measure`. Không có cờ thì đầu ra giữ nguyên, vì spec của [shared-capability-packs](../shared-capability-packs/specs.md) yêu cầu `check` trả mã 0 và mọi dòng là `OK`, và `migrate-general-pack.test.sh` kiểm điều đó. Dòng mới bắt đầu bằng `WARN` (trùng tên, vượt ngân sách) hoặc `INFO` (số token); chúng không đổi mã thoát. Ngân sách công bố ghi trong `adapters/agents/<agent>.env`; hiện chỉ Antigravity có. Với Codex và Claude Code, dòng `INFO` ghi "no published budget".
+**Điều chỉnh khi làm P0 (người duy trì duyệt, 2026-12-15):** hai phép đo chỉ chạy khi gọi `adapter.sh check --measure`. Không có cờ thì đầu ra giữ nguyên, vì spec của [shared-capability-packs](../shared-capability-packs/specs.md) yêu cầu `check` trả mã 0 và mọi dòng là `OK`, và `migrate-general-pack.test.sh` kiểm điều đó. Dòng mới bắt đầu bằng `WARN` (trùng tên, vượt ngân sách) hoặc `INFO` (số token); chúng không đổi mã thoát. Ngân sách công bố ghi trong `adapters/agents/<agent>.env`; hiện chỉ Antigravity có. Với Codex và Claude Code, dòng `INFO` ghi "no published budget". `--measure` chỉ đọc các entry mà `check` vừa chấp nhận (nằm trong root và đúng như manifest ghi); entry bị `FAIL` không được đo (review git 2026-12-15, F07).
 
 ## 9. Test (không dùng mạng)
 

@@ -161,6 +161,13 @@ sed -i 's/, committed\./, committed twice./' skills/inherit/evals/cases.md
 t "unchanged: an initial-state edit of Case 6 changes Case 7" 'o="$(bash "$S" unchanged skills/inherit "$c6" case-7)"; [ $? -eq 1 ] && grep -q "inherited by case-7" <<<"$o"'
 t "unchanged: an initial-state edit of Case 6 leaves Case 8 unchanged" 'bash "$S" unchanged skills/inherit "$c6" case-8 | grep -q "^unchanged"'
 git checkout -q skills/inherit/evals/cases.md
+# the same, written in lower case ("same files as case 6"), as several case files do
+printf '%s\n' '## Case 9: lower case' '- **Initial state:** same files as case 6, committed.' >> skills/inherit/evals/cases.md
+git add -A && git -c user.name=t -c user.email=t@l commit -qm lower; c9="$(git rev-parse HEAD)"
+echo r2 > skills/inherit/evals/files/case-6/report.md
+t "unchanged: \"same files as case 6\" in lower case inherits Case 6's fixtures" 'o="$(bash "$S" unchanged skills/inherit "$c9" case-9)"; [ $? -eq 1 ] && grep -q "case-6/report.md" <<<"$o"'
+git checkout -q skills/inherit/evals/files/case-6/report.md
+git checkout -q skills/inherit/evals/cases.md
 
 # a chain of inherited cases (9 -> 4 -> 3, and 3 uses case 1's fixtures) is followed to the end
 mkdir -p skills/chain/evals/files/case-1 skills/chain/evals/files/case-3 skills/chain/evals/files/case-8
@@ -459,6 +466,24 @@ git checkout -q -- evals/cases/meta/main/stage.sh; printf 'stage_add_skill "$X"\
 t "companions: an argument no reader can resolve is listed, and counts as a change" 'bash "$S" companions skills/main | grep -q "^unresolved: \"\$X\"" && bash "$S" unchanged skills/main "$H2" | grep -q "companion skill not resolvable"'
 git checkout -q -- evals/cases/meta/main/stage.sh
 t "companions: usage without a skill path exits 64" '[ "$(bash "$S" companions >/dev/null 2>&1; echo $?)" = 64 ]'
+# ---- quick-baseline compares the companion fingerprints the report recorded with the folders now
+cd "$c2" || exit 1
+q_tree="$(git rev-parse HEAD:evals/cases/meta/main)"; q_dir="$(bash "$S" paths skills/main | sed -n 's/^reports dir: //p')"; mkdir -p "$q_dir"
+lib_sha() { bash -c '. "$1"; tree_sha256 "$2"' _ "$here/../../scripts/skill-evaluation/lib.sh" "$1"; }
+iso_sha() { bash -c 'source <(sed -n "/^tree_digest()/p" "$1"); tree_digest "$2"' _ "$S" "$1"; }
+t "tree digest: isolate.sh and lib.sh give the same fingerprint" '[ -n "$(lib_sha skills/helper)" ] && [ "$(lib_sha skills/helper)" = "$(iso_sha skills/helper)" ]'
+hdr() { printf -- '- **Skill:** meta/main, version 0.1.0, commit %s, uncommitted changes: no\n- **Cases:** commit %s, tree %s\n%s- **Mode:** full\n' "$H2" "$H2" "$q_tree" "$1" > "$q_dir/$2"; }
+comp="- **Companion skills:** packs/p/tool sha256 $(lib_sha packs/p/tool), skills/helper sha256 $(lib_sha skills/helper), skills/other sha256 $(lib_sha skills/other)"$'\n'
+hdr "$comp" ok.md
+t "quick-baseline: a report whose companion fingerprints match is ok" 'bash "$S" quick-baseline skills/main "$q_dir/ok.md" | grep -q "^baseline: ok"'
+hdr "" nocomp.md
+t "quick-baseline: cases with companions and no fingerprints in the report: not usable" 'o="$(bash "$S" quick-baseline skills/main "$q_dir/nocomp.md")"; [ $? = 1 ] && grep -q "no Companion skills line" <<<"$o"'
+echo changed >> skills/helper/SKILL.md
+t "quick-baseline: a companion that differs from the report's (even uncommitted): not usable" 'o="$(bash "$S" quick-baseline skills/main "$q_dir/ok.md")"; [ $? = 1 ] && grep -q "skills/helper differs" <<<"$o"'
+git checkout -q -- skills/helper/SKILL.md
+hdr "- **Companion skills:** skills/helper sha256 $(lib_sha skills/helper)"$'\n' part.md
+t "quick-baseline: a companion missing from the report's line: not usable" 'bash "$S" quick-baseline skills/main "$q_dir/part.md" | grep -q "no fingerprint for the companion skill packs/p/tool"'
+rm -rf "${q_dir:?}"
 cd "$tmp" || exit 1
 
 echo "isolate.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

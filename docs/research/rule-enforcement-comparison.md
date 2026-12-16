@@ -4,7 +4,7 @@
 | --- | --- |
 | Phục vụ | [VISION](../VISION.md) mục 1 (Rule framework), mục 5 (quản lý project rules dựa trên bằng chứng) và mục 6 (cổng AI Agent). Mục [R2](notes/prompt-base-lessons.md#63-research) và [S1](notes/prompt-base-lessons.md#61-skill) của báo cáo về `prompt_base`. |
 | Ngày đọc | 2026-12-15 |
-| Trạng thái | **Chờ duyệt.** Người duy trì đồng ý Adapt và viết phép kiểm của mục 2 vào `check-catalog.sh` trước (2026-12-15, câu hỏi 1 và 2 ở mục 6). Phép kiểm đã ở `make verify`. Chưa viết skill. |
+| Trạng thái | **Chờ duyệt.** Người duy trì đồng ý Adapt và viết phép kiểm của mục 2 vào `check-catalog.sh` trước (2026-12-15, câu hỏi 1 và 2 ở mục 6). Phép kiểm đã ở `make verify`. Skill đã viết sau đó ở `skills/rule-enforcement/`; phiên bản và trạng thái duyệt từng bước ghi ở [tasks.md](../openspecs/prompt-base-lessons/tasks.md) Phase 1. |
 
 **Nhu cầu:** biến một quy tắc đã viết thành phép kiểm chạy bằng công cụ của project. Người sửa cần biết quy tắc nào bị vi phạm, ở đâu và sửa gì. Người duy trì cần biết **phần nào thực sự được kiểm, phần nào vẫn phải review**.
 

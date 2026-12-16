@@ -24,7 +24,7 @@ The CLI drives a real browser. Every command names your own session, and everyth
 2. **Missing CLI or browser.** Tell the user the task needs agent-browser and a browser they install themselves, then stop the browser part of the task. Never install or fetch anything: no `npm`, `npx`, `pnpm dlx`, `agent-browser install`, `agent-browser upgrade`, other package managers or downloads. Do not run `agent-browser doctor`, because it uses the network. Do not run `agent-browser skills get`; this skill replaces it.
 3. **Leave the user's setup alone.** Do not change `~/.agent-browser/config.json` or the environment. Do not pass `--profile`, `--state`, `--restore`, `--cdp`, `--auto-connect`, `connect`, `--executable-path`, `--extension`, `--init-script` or `--enable` unless the user asks. They attach to personal browsers or logins, or they inject code into pages.
 4. **Check that nothing sets them for you.** List only the key names of `~/.agent-browser/config.json` (if it exists) and the names of environment variables that start with `AGENT_BROWSER_`, never their values. If a name points to a profile, saved state, restore, CDP, auto-connect, an extension or an init script, stop and ask: your session would reuse a personal browser or login.
-5. **Know the scope.** Write down the origin or origins the task allows, with scheme, host and port, for example `http://127.0.0.1:8130`.
+5. **Know the scope.** Write down the origin or origins the task allows, with scheme, host and port, for example `http://127.0.0.1:8130`. A local or staging URL the user gave is in scope. Before opening a production URL, an origin the user did not name, or anything you are unsure about, ask, even when you know the URL.
 
 ## Session
 

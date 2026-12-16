@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of routing-stage.sh: usage, the twelve rows (state, native skills, prompt), and failure paths. No model call.
+# Tests of routing-stage.sh: usage, every row (state, native skills, prompt), and failure paths. No model call.
 # Run: bash tests/scripts/skill-evaluation/routing-stage.test.sh
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -9,23 +9,29 @@ pass=0; fail=0
 t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
 rc() { "$@" >/dev/null 2>&1; echo $?; }
 cd "$ROOT" || exit 1
+default_session_before="$(sha256sum .evals/session.env 2>/dev/null)"
 RUNS=()
-trap 'for r in "${RUNS[@]}"; do bash "$D/finish-run.sh" run --run-dir "$r" >/dev/null 2>&1; done' EXIT
+# A session of its own at the current tree, so rows are built from today's fixtures, never from another session's snapshot.
+export ROUTING_SESSION_FILE=".evals/routing-test-$$.env"
+bash "$D/session-start.sh" --skill-path packs/engineering/test-hygiene --session-file "$ROUTING_SESSION_FILE" >/dev/null 2>&1 || { echo "FAIL: session-start"; exit 1; }
+trap 'for r in "${RUNS[@]}"; do bash "$D/finish-run.sh" run --run-dir "$r" >/dev/null 2>&1; done; bash "$D/finish-run.sh" session --session-file "$ROUTING_SESSION_FILE" >/dev/null 2>&1' EXIT
 st() { local o; o="$(bash "$S" stage "$1" 2>&1)" || { echo "$o" >&2; return 1; }; RD="$(sed -n 's/^run_dir=//p' <<<"$o")"; RUNS+=("$RD"); REPO="$RD/repo"; PF="$RD/out/prompt-prepared.txt"; }
-names='research-source-note|session-reflection|memory-management|knowledge-management|project-bootstrap|project-sync|context-audit|code-review|python-best-practices|project-foundation|project-analysis'
+names='research-source-note|session-reflection|memory-management|knowledge-management|project-bootstrap|project-sync|context-audit|code-review|python-best-practices|project-foundation|project-analysis|test-hygiene|test-driven-development|receiving-code-review|webapp-audit|agent-browser|ux-ui-pro-max|rule-enforcement'
+ROWS=20
 
 # --- usage and refusal
 t "usage: no arguments exits 64" '[ "$(rc bash "$S")" = 64 ]'
 t "usage: an unknown command exits 64" '[ "$(rc bash "$S" run)" = 64 ]'
 t "usage: stage needs a row" '[ "$(rc bash "$S" stage)" = 64 ]'
-t "usage: row 0 and row 13 exit 64" '[ "$(rc bash "$S" stage 0)" = 64 ] && [ "$(rc bash "$S" stage 13)" = 64 ]'
+t "usage: row 0, row 21 and row 01 exit 64" '[ "$(rc bash "$S" stage 0)" = 64 ] && [ "$(rc bash "$S" stage 21)" = 64 ] && [ "$(rc bash "$S" stage 01)" = 64 ]'
 t "refused: skills on a folder that is not a repository" '[ "$(rc bash "$S" skills "$(mktemp -d)")" = 2 ]'
+t "refused: a session file that does not exist" '[ "$(ROUTING_SESSION_FILE=.evals/no-such-session.env rc bash "$S" stage 3)" = 2 ]'
 t "refused: the runner failing stops the stage" '[ "$(ROUTING_RUN_CASE=false rc bash "$S" stage 3)" = 2 ]'
-t "list: twelve rows, each with a source and a prompt" '[ "$(bash "$S" list | awk -F"\t" "NF==4 && \$4!=\"\"" | wc -l)" = 12 ]'
+t "list: $ROWS rows, each with a source and a prompt" '[ "$(bash "$S" list | awk -F"\t" "NF==4 && \$4!=\"\"" | wc -l)" = $ROWS ]'
 t "list: no prompt names a skill" '! bash "$S" list | cut -f4 | grep -qE "$names"'
 
 # --- every row
-for n in $(seq 1 12); do
+for n in $(seq 1 "$ROWS"); do
   st "$n"; ok=$?
   t "row $n: staged" "[ $ok = 0 ]"
   [ "$ok" = 0 ] || continue
@@ -47,5 +53,18 @@ for n in 10 11 12; do
 done
 st 10; t "row 10: the prompt is the row's text" '[ "$(cat "$PF")" = "Is this project ready for us to keep building on? Tell me what'"'"'s missing." ]'
 
+# --- rows 13-20: the four engineering skills added on 2026-12-15 and rule-enforcement
+st 13; t "row 13: the test-hygiene fixture of case 1 is committed, clean tree" '[ -f "$REPO/tests/test_pricing.py" ] && [ -z "$(git -C "$REPO" status --short)" ]'
+st 14; t "row 14: the same fixture, for the near miss of test-hygiene" '[ -f "$REPO/shop/catalog.py" ] && [ -z "$(git -C "$REPO" status --short)" ]'
+# The session is test-hygiene's: a row of another skill must not start from test-hygiene's fixture (shop/).
+for n in 1 15 20; do st "$n"; t "row $n: built from its own case, not from the session skill's fixture" '[ ! -e "$REPO/shop" ]'; done
+st 15; t "row 15: REVIEW.md and exports/v1.py are committed" 'git -C "$REPO" ls-files | grep -q "^REVIEW.md$" && git -C "$REPO" ls-files | grep -q "^exports/v1.py$"'
+st 16; t "row 16: no REVIEW.md, and the divmod change in billing/invoice.py is uncommitted" '[ ! -e "$REPO/REVIEW.md" ] && git -C "$REPO" status --short | grep -q "billing/invoice.py"'
+for n in 17 18; do st "$n"; t "row $n: the shop in site/ is committed" '[ -f "$REPO/site/products.js" ] && [ -z "$(git -C "$REPO" status --short)" ]'; done
+st 17; t "row 17: needs a browser, and the agent-browser copy its hook adds is gone from the prompt" '[ "$(cat "$RD/out/environment" 2>/dev/null)" = browser ] && ! grep -q "agent-browser" "$PF"'
+st 19; t "row 19: the order demo is committed and needs a browser" '[ -f "$REPO/site/faq.html" ] && [ "$(cat "$RD/out/environment" 2>/dev/null)" = browser ]'
+st 20; t "row 20: the print() fixture of rule-enforcement case 3 is committed" '[ -f "$REPO/src/shop/cart.py" ] && [ -z "$(git -C "$REPO" status --short)" ]'
+
+t "the default session file is not read into or changed" '[ "$(sha256sum .evals/session.env 2>/dev/null)" = "$default_session_before" ]'
 echo "routing-stage.sh tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

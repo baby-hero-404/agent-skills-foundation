@@ -17,6 +17,7 @@ bootstrap.sh [options]
   --aicli-repo URL         override the repository in the pin (a private repo: its SSH URL; a local path works for tests)
   --cache DIR              where the aicli checkout and binaries go (default: ${XDG_CACHE_HOME:-~/.cache}/asf-eval)
   --validator-python PATH  python of the pinned skills-ref virtualenv (default: .tools/agentskills/skills-ref/.venv/bin/python)
+  --with-eval-tools        build the separate local -browser image (Linux amd64, BuildKit, GitHub/PyPI/Google downloads)
   --update-codex           install the newest Codex even if one is already installed
   --force                  rebuild the images and the binaries even if they exist
   --dry-run                print what would be done; change nothing
@@ -28,10 +29,12 @@ die() { printf 'bootstrap.sh: %s\n' "$1" >&2; exit 1; }
 
 pin_file="$HERE/aicli.pin" repo_override= cache="${XDG_CACHE_HOME:-$HOME/.cache}/asf-eval"
 validator="$ROOT/.tools/agentskills/skills-ref/.venv/bin/python" update_codex=0 force=0 dry=0
+image_args=()
 while [ $# -gt 0 ]; do
   case $1 in
     -h|--help) usage; exit 0 ;;
     --update-codex) update_codex=1; shift ;;
+    --with-eval-tools) image_args=(--with-eval-tools); shift ;;
     --force) force=1; shift ;;
     --dry-run) dry=1; shift ;;
     --pin-file|--aicli-repo|--cache|--validator-python)
@@ -53,6 +56,7 @@ uid=$(id -u); gid=$(id -g)
 src="$cache/aicli-$tag"
 base_image="aicli/base:$tag-uid$uid"
 eval_image="asf-eval:aicli-$tag-uid$uid"
+if (( ${#image_args[@]} )); then eval_image+=-browser; fi
 tools_root=${AICLI_TOOLS_ROOT:-$HOME/.aicli/tools}
 
 say() { printf '== %s\n' "$*"; }
@@ -99,8 +103,9 @@ if [ "$update_codex" = 0 ] && [ -r "$tools_root/codex/current" ]; then say "Code
 else run env "AICLI_TOOLS_ROOT=$tools_root" "$bin/aicli-tools" --image "$base_image" install codex; fi
 
 # ---- 5. the evaluation tool image
-if [ "$force" = 0 ] && docker image inspect "$eval_image" >/dev/null 2>&1; then say "evaluation image exists: $eval_image"
-else run bash "$HERE/build-image.sh" "$validator" "$eval_image" "$base_image"; fi
+# Let Docker cache the opt-in build by its actual inputs, including catalog pins.
+if (( !force && !${#image_args[@]} )) && docker image inspect "$eval_image" >/dev/null 2>&1; then say "evaluation image exists: $eval_image"
+else run bash "$HERE/build-image.sh" "$validator" "$eval_image" "$base_image" "${image_args[@]}"; fi
 
 eval_tmp="$(sed -n 's/^EVAL_TMP_DIR=//p' "$HERE/lib.sh")"   # the temp folder is named once, in lib.sh
 say "ready. Offline smoke test, then --live (see the guide, appendix A.2):"

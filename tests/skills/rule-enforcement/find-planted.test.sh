@@ -37,6 +37,12 @@ if [ "$(id -u)" != 0 ]; then
   run
   ok "$([ $rc = 0 ] && [ -z "$err" ] && has 'skipped: .env'; echo $?)" "never opens a file that may hold secrets (unreadable, no error)"
   chmod 644 .env config/My-Secret.txt
+  mkdir -p locked/inner; printf '%s\n' "$M" > locked/inner/p.py; printf 'x\n' > noread.py; chmod 000 locked noread.py
+  run
+  ok "$([ $rc = 1 ] && has 'unreadable: locked' && has 'unreadable: noread.py' && has 'planted: src/zz_probe.py' && ! has none; echo $?)" "an unreadable folder or file makes the search incomplete: listed, exit 1, never none"
+  run src/deep
+  ok "$([ $rc = 0 ] && has 'planted: src/deep/with space.py'; echo $?)" "a complete search of other paths is still exit 0"
+  chmod 755 locked; chmod 644 noread.py; rm -rf locked noread.py
 fi
 
 run src/deep
