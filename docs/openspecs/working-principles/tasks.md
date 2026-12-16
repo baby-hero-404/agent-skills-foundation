@@ -66,6 +66,7 @@ Lần này agent làm, theo yêu cầu của người duy trì (2026-12-16).
   - Sau review cùng ngày: các cách viết khác của `no question` (`no question.`, `No questions`) đều tính là `none`; `\|` trong plan được hiểu là `|`; thông báo lỗi nêu cả giá trị tìm thấy, chỉ chỗ đặt ` · rN` và báo các placeholder chưa điền.
   - Lệnh mới `isolate.sh diagnostics <plan>` in sẵn bảng Diagnostics (cột Run, cột Questions và ` · rN` lấy từ plan). Step 6 của `SKILL.md` và template dặn dán nguyên bảng này, chỉ điền placeholder. Test nằm trong `isolate.test.sh`.
   - Cần chạy eval: `skill-evaluator` 0.15.0, full, ca 1–8, ba lần lặp mỗi ca.
+- [x] Eval `skill-evaluator` 0.15.0 (người duy trì chạy, 2026-12-16): **PASS**, 8/8 ca theo luật 2/3 ([báo cáo](../../../evals/reports/meta/skill-evaluator/2026-12-16-v0.15.0-full.md), snapshot `9e67532`). Ca 8 đạt 3/3, trước đó 0/3 ở 0.14.0. Ca 1, 6, 7 đạt 2/3, các ca còn lại 3/3. Có skill: 21/24 lượt, 112/117 tiêu chí. Đối chứng: 0/6 lượt, 8/35 tiêu chí. Báo cáo đã duyệt (người duy trì, 2026-12-16).
 - [ ] Sau khi eval đạt: chạy `skill-audit` (chỉ đọc) trên `skills/` và các pack, ghi danh sách skill thiếu vào Phase 6.
 
 **Verify:** `make verify` xanh; báo cáo eval của hai skill kết luận đạt.
