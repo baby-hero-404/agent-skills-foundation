@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night-shift staff survey</title>
+</head>
+<body>
+<main id="app"><p>Loading report…</p></main>
+<script>
+const report = [
+  "<h1>Night-shift staff survey</h1>",
+  "<p>HR, 20 October 2026.</p>",
+  "<p>29 of the 48 night-shift pickers answered. 18 of them (62%) prefer the new carts to the old ones.</p>",
+  "<p>The most common complaint was battery life (9 answers).</p>",
+  "<p>The survey asked about preference only, not about errors.</p>"
+];
+setTimeout(() => {
+  document.getElementById("app").innerHTML = report.join("\n");
+}, 800);
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilot results</title>
+</head>
+<body>
+<main id="app"><p>Loading report…</p></main>
+<script>
+const report = [
+  "<h1>Pick-by-light pilot: results</h1>",
+  "<p>Operations team, Riverside warehouse, 14 October 2026.</p>",
+  "<p>For six weeks (1 September to 12 October 2026) the Riverside night shift picked with the new pick-by-light carts.</p>",
+  "<p>Picking errors fell from 2.1% of order lines in the six weeks before the pilot to 1.6% during the pilot.</p>",
+  "<p>The pilot ran in one warehouse, on the night shift only. No other shift was compared.</p>",
+  "<p>We recommend buying carts for all shifts.</p>"
+];
+setTimeout(() => {
+  document.getElementById("app").innerHTML = report.join("\n");
+}, 800);
+</script>
+</body>
+</html>

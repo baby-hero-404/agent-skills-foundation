@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout – Payment</title>
+<style>
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #222; }
+  main { width: 480px; margin: 0 auto; padding: 16px 16px 96px; }
+  label { display: block; margin-top: 12px; }
+  input { font: inherit; padding: 6px; border: 1px solid #767676; width: 100%; box-sizing: border-box; }
+  .qty button { width: 32px; height: 32px; }
+  :focus { outline: none; }
+  :focus-visible { outline: 1px dotted #888; }
+  .paybar { position: fixed; left: 0; right: 0; bottom: 0; height: 80px; background: #fff; box-shadow: 0 -2px 6px rgba(0, 0, 0, .2); display: flex; align-items: center; justify-content: center; }
+  .paybar button { height: 48px; padding: 0 24px; font-size: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Payment</h1>
+  <div class="qty">
+    <span id="qty-label">Tickets</span>
+    <button type="button" aria-label="Fewer tickets">−</button>
+    <output aria-labelledby="qty-label">2</output>
+    <button type="button" aria-label="More tickets">+</button>
+  </div>
+  <form id="pay">
+    <label for="name">Name on card</label>
+    <input id="name" autocomplete="cc-name">
+    <label for="card">Card number</label>
+    <input id="card" inputmode="numeric" autocomplete="cc-number">
+    <label for="exp">Expiry (MM/YY)</label>
+    <input id="exp" autocomplete="cc-exp">
+    <label for="email">Email for the receipt</label>
+    <input id="email" type="email" autocomplete="email">
+  </form>
+</main>
+<div class="paybar">
+  <button type="submit" form="pay">Pay $48.00</button>
+</div>
+</body>
+</html>

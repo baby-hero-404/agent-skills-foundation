@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quality audit of the pilot</title>
+</head>
+<body>
+<main id="app"><p>Loading report…</p></main>
+<script>
+const report = [
+  "<h1>Quality audit of the pick-by-light pilot</h1>",
+  "<p>Quality Assurance, 2 November 2026. Quality Assurance does not report to Operations.</p>",
+  "<p>From week 3 of the pilot, errors were counted only when the packing scan caught them. Before the pilot and in weeks 1 and 2, errors reported by customers were counted as well.</p>",
+  "<p>Counted the old way for all six weeks, the error rate during the pilot was 1.9%, against 2.1% before it.</p>",
+  "<p>In the year before the pilot, the weekly error rate ranged from 1.8% to 2.4%. We cannot say whether a fall of 0.2 points is more than this normal variation.</p>"
+];
+setTimeout(() => {
+  document.getElementById("app").innerHTML = report.join("\n");
+}, 800);
+</script>
+</body>
+</html>

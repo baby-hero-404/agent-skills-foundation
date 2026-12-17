@@ -1,9 +1,9 @@
 ---
 name: ux-ui-design-review
-description: Designs web and mobile screens and reviews UI source for usability and accessibility. Use for screen flows, forms, empty states, design-system fit, or a static HTML/CSS review. Returns a design or prioritized findings in the reply, not file edits. For QA in a running browser use webapp-audit. Not for backend work or brand identity.
+description: Designs screens and reviews UI source for usability and accessibility on the web, iOS, Android and desktop (Windows, macOS), using each platform's own units and thresholds. Use for screen flows, forms, empty states, design-system fit, or a static HTML/CSS or native UI review. Returns a design or prioritized findings in the reply, not file edits. For QA in a running browser use webapp-audit. Not for backend work or brand identity.
 license: MIT
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   origin: "Adapted from ideas in https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/9ea32acb021f2a8cc1389cc941f9219c75d16e8e/.claude/skills/ui-ux-pro-max/SKILL.md (MIT). The industry palettes, style catalog and search tool are not carried over."
 ---
 
@@ -15,6 +15,22 @@ metadata:
 
 - **Design:** propose how someone completes a task. Establish the user, device or platform, and goal from the request and existing UI. Ask only for missing essentials in one message, then wait. A device such as a phone is enough for a platform-neutral design; don't block on OS, style or other optional details. If the user declines to clarify, mark assumptions and the decisions that depend on them as provisional.
 - **Review:** assess the supplied source, design or screenshot. Start with what it can show, even without an audience brief. Ask for a missing artifact if there is nothing to inspect. A live QA pass belongs to `webapp-audit`; backend-only work and brand artwork need neither workflow.
+
+## Read one platform reference
+
+Units, thresholds and assistive technology differ by platform. Once the platform is known from the request or the source, read exactly one file before designing or reviewing:
+
+| Platform | Read |
+| --- | --- |
+| Browser: HTML, CSS or JavaScript source, responsive site, PWA, or the content area of an Electron or Tauri app | [references/web.md](references/web.md) |
+| iPhone or iPad app, or React Native or Flutter targeting iOS | [references/ios.md](references/ios.md) |
+| Android app, or React Native or Flutter targeting Android | [references/android.md](references/android.md) |
+| Native Windows or macOS app, or the native shell of an Electron or Tauri app (windows, menus, system shortcuts, OS screen reader) | [references/desktop.md](references/desktop.md) |
+
+- Only a device class is known ("on a phone", "on a tablet"): read none, use the general targets below, and state them as assumptions. Do not block on the OS.
+- A cross-platform app for both iOS and Android, with neither named as the priority: ask which comes first, together with any other missing essentials. If the user does not choose, read none and mark the general targets as provisional.
+- A desktop app with neither Windows nor macOS named: ask which, together with any other missing essentials. If the user does not choose, use only the lines of `desktop.md` that apply to both and the general targets, marked as provisional.
+- Use the platform's own units and thresholds; do not convert one platform's numbers into another's. A number that the reference does not give is not invented: say which measurement is missing.
 
 ## Read the existing interface
 
@@ -40,8 +56,8 @@ For form errors, locate every error container, its position relative to the fiel
 
 ## Checks for either task
 
-- **Readability and touch:** design for body text of at least 16 px, touch targets of at least 44 × 44 px with separation, and normal text contrast of at least 4.5:1. These are design targets, not a blanket WCAG verdict. On the web, WCAG 2.2 AA target size is 24 × 24 CSS px with exceptions; 44 × 44 is the enhanced AAA criterion. Do not flag a 24 × 24 target as failing AA on size alone.
-- **Contrast:** check each theme independently using the actual adjacent colors. WCAG AA allows 3:1 for large text and requires 3:1 for visual cues needed to identify active controls or their states, not every decorative border. If colors depend on an unknown background, state what must be measured. Never use color alone for meaning.
+- **Readability and touch:** without a platform reference, design for body text of at least 16 px, touch targets of at least 44 × 44 px with separation, and normal text contrast of at least 4.5:1. These are design targets, not a conformance verdict. A platform reference replaces them with that platform's units and thresholds, and tells which levels are requirements and which are recommendations.
+- **Contrast:** check each theme independently using the actual adjacent colors. Large text and the visual cues needed to identify a control or its state may use 3:1; decorative borders are exempt. The platform reference says what counts as large text. If colors depend on an unknown background, state what must be measured. Never use color alone for meaning.
 - **Interaction:** check keyboard order and activation, visible focus including any replacement for the default outline, and alternatives to hover. Check text alternatives for meaningful images and each control's accessible name: a named button can have a decorative image. Keep form labels visible when typing; connect hints and corrective messages to fields. Announce status changes to screen readers without moving focus away from the task.
 - **Layout and navigation:** keep the current location, way back and primary action clear. Check narrow widths, zoom without clipping, text reflow, line spacing, long translations and declared page language. Respect reduced motion. Explain the effect on the task, not a preference.
 
@@ -59,4 +75,4 @@ State what you inspected. Put blocked tasks and risk of lost work before frictio
 
 ## Before replying
 
-For a design, check the reply against the stated user, platform, constraints and access targets. Cite the existing element or token behind a reuse decision. For a review, verify each location, the evidence for the problem, the user impact and the specific remedy. Keep observations from source separate from checks that require a browser or device.
+Check that numbers and units come from the platform reference you read, or from the general targets marked as assumptions. For a design, check the reply against the stated user, platform, constraints and access targets. Cite the existing element or token behind a reuse decision. For a review, verify each location, the evidence for the problem, the user impact and the specific remedy. Keep observations from source separate from checks that require a browser or device.

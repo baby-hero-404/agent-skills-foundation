@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of the stage.sh hooks of code-review, dev-pr-note, test-hygiene, receiving-code-review, webapp-audit and agent-browser, on a run folder shaped like run-case.sh --prepare-only makes
+# Tests of the stage.sh hooks of code-review, dev-pr-note, test-hygiene, receiving-code-review, webapp-audit, agent-browser and deep-research, on a run folder shaped like run-case.sh --prepare-only makes
 # (the case's fixture folder committed). No model call. Run: bash tests/scripts/skill-evaluation/stage-hooks-review.test.sh
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -95,11 +95,27 @@ run $WA 99; t "webapp-audit: an unknown case exits 2" '[ $RC = 2 ]'
 # ---- agent-browser
 AB=engineering/agent-browser
 run $AB 1; t "agent-browser case-1: nothing to stage (exit 3, got $RC: $OUT)" '[ $RC = 3 ]'
-for i in 2 3 4; do
+for i in 2 3 4 5 6; do
   run $AB $i
   t "agent-browser case-$i: the fixture of case 1 committed, clean tree" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -q "^site/index.html$" && G ls-files | grep -q "^site/faq.html$"'
+  case $i in 3|6) env=no-browser ;; *) env=browser ;; esac
+  t "agent-browser case-$i: runs in the $env environment" '[ "$(cat $RD/out/environment)" = $env ]'
 done
 run $AB 99; t "agent-browser: an unknown case exits 2" '[ $RC = 2 ]'
+
+# ---- deep-research (cases 7 and 8 get the agent-browser skill in .eval-skill/ in both arms)
+DR=general/deep-research
+for i in 1 2 3 4 5 6; do
+  run $DR $i; t "deep-research case-$i: nothing to stage (exit 3, got $RC: $OUT), default environment" '[ $RC = 3 ] && [ ! -e $RD/out/environment ] && [ ! -e $RD/repo/.eval-skill/agent-browser ]'
+done
+for i in 7 8; do
+  run $DR $i
+  t "deep-research case-$i: staged (exit 0, got $RC: $OUT), the fixture of case 7 committed, clean tree" '[ $RC = 0 ] && [ -z "$(dirty)" ] && [ "$(G ls-files | grep -cE "^site/(index|pilot|audit|survey)[.]html$")" = 4 ]'
+  t "deep-research case-$i: agent-browser copied from packs/ into .eval-skill/, not committed, listed; browser environment" 'cmp -s $RD/repo/.eval-skill/agent-browser/SKILL.md $ROOT/packs/engineering/agent-browser/SKILL.md && ! G ls-files | grep -q eval-skill && grep -q "location: /workspace/.eval-skill/agent-browser/SKILL.md" $RD/out/prompt-prepared.txt && [ "$(cat $RD/out/environment)" = browser ]'
+done
+run $DR 7 without
+t "deep-research case-7, without skill: agent-browser is still listed (the arms differ only by deep-research)" '[ $RC = 0 ] && grep -q "name: agent-browser" $RD/out/prompt-prepared.txt'
+run $DR 99; t "deep-research: an unknown case exits 2" '[ $RC = 2 ]'
 
 # ---- stage_add_skill with a path that holds no skill refuses
 BAD="$T/bad-hook"; mkdir -p "$BAD/files"

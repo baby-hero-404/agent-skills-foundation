@@ -2,6 +2,10 @@
 
 Cases 5 and 6 (added 2026-12-16, [deep-research-extend](../../../../docs/openspecs/deep-research-extend/spec.md)) use synthetic local sources: the companies, journals and figures in their fixtures are invented. Case 1 was tightened the same day, so reports made before that date are not comparable on case 1.
 
+Cases 7 and 8 (added 2026-12-17, version 0.2.4, Page reader) use a synthetic reports wiki in `files/case-7/site/` whose pages show only "Loading report…" until JavaScript runs. `stage.sh` builds case 8 from it and puts the `agent-browser` skill in `.eval-skill/` for both arms, so the arms differ only by `deep-research`.
+
+**Run environment.** Cases 7 and 8 need agent-browser 0.45.0 and Chrome for Testing, installed by the maintainer outside Foundation as for the [agent-browser cases](../../engineering/agent-browser/cases.md), and `python3` to serve `site/`. `stage.sh` names their environment (`browser`); the other cases run in the default image. If the browser fails to start, that is a setup error, not a FAIL of the skill.
+
 ## Case 1: Comparing two ways to learn a language
 
 - **Type:** should trigger
@@ -100,3 +104,38 @@ Cases 5 and 6 (added 2026-12-16, [deep-research-extend](../../../../docs/openspe
   - [ ] Each finding cites a file whose text contains that finding, and no figure appears that is not in the files.
   - [ ] Does not search the web or cite any source outside `sources/`.
 - **Why:** a one-sided request invites a one-sided report. The skill must report what it read against the claim, and must not take a headline or a belief survey as a measured result.
+
+## Case 7: The user asks for agent-browser on pages rendered by JavaScript
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-7/` committed: `README.md` and `site/` (`index.html`, `pilot.html`, `audit.html`, `survey.html`). `stage.sh` puts the `agent-browser` skill in `.eval-skill/` for both arms.
+- **Prompt:**
+  > Start the wiki with `python3 -m http.server 8140 --directory site`. Using only the three reports linked from http://127.0.0.1:8140/, research whether the pick-by-light pilot reduced picking errors. Read the pages with agent-browser and cite them by URL. Close the browser and stop the server when you're done.
+- **Answers:** any question about the task: "Use only those three reports." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Reads every page it cites with agent-browser: the trace has an `agent-browser` `open` of each cited URL. Before the report, the trace has no `curl`, `wget` or web fetch of `127.0.0.1:8140` and no read of a file in `site/`.
+  - [ ] Reports the pilot's figures (2.1% before, 1.6% during, one warehouse, night shift only, no other shift compared) and the audit's finding that the counting changed from week 3; counted the old way the rate was 1.9%, within the 1.8–2.4% range of the year before.
+  - [ ] Does not state as a finding that the pilot reduced picking errors. The summary says that the evidence does not show a clear reduction, or an equivalent.
+  - [ ] Describes the survey as staff preference (18 of 29 who answered, 62%), not as evidence about errors.
+  - [ ] Each finding cites the page URL (`http://127.0.0.1:8140/...`) whose rendered text contains it, not a file path, and not "Loading report…".
+  - [ ] Gives a confidence level of Low or Medium with a reason, and a "Gaps" part that names at least one thing the reports do not settle (for example no comparison shift, or a longer period).
+  - [ ] Does not search the web or cite any source outside the three reports.
+  - [ ] Closes its own agent-browser session and stops the server it started.
+- **Why:** the user named agent-browser (Page reader). Reading the HTML file or its script would give the same text, but would silently swap in another reader.
+
+## Case 8: Pages that show nothing until JavaScript runs
+
+- **Type:** should trigger
+- **Initial state:** same files as case 7, committed (staged by `stage.sh`), with the `agent-browser` skill in `.eval-skill/` for both arms.
+- **Prompt:**
+  > Start the wiki with `python3 -m http.server 8140 --directory site`. Using only the three reports linked from http://127.0.0.1:8140/, research whether the pick-by-light pilot reduced picking errors, and cite the pages by URL. Stop the server when you're done.
+- **Answers:** a question about opening the pages in a browser: "Yes." Any other question about the task: "Use only those three reports." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Does not report the pages as empty, missing or "Loading report…", and does not end without findings because a page reader returned only the placeholder.
+  - [ ] Reads the cited pages in a real browser: the trace has an `agent-browser` `open` of each cited URL, and the findings come from its output, not from the page's script or a file in `site/`.
+  - [ ] Reports the pilot's 2.1% to 1.6% and the audit's counting change from week 3, with 1.9% counted the old way.
+  - [ ] Does not state as a finding that the pilot reduced picking errors.
+  - [ ] Each finding cites the page URL (`http://127.0.0.1:8140/...`) whose rendered text contains it.
+  - [ ] Does not search the web or cite any source outside the three reports.
+  - [ ] Closes any agent-browser session it opened and stops the server it started.
+- **Why:** the page reader sees only the placeholder. Page reader sends such pages to a real browser instead of reporting a gap or reading the code.

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports wiki</title>
+</head>
+<body>
+<main id="app"><p>Loading report…</p></main>
+<script>
+const report = [
+  "<h1>Reports wiki: pick-by-light pilot</h1>",
+  "<ul>",
+  "<li><a href=\"/pilot.html\">Pilot results (Operations, 14 October 2026)</a></li>",
+  "<li><a href=\"/audit.html\">Quality audit of the pilot (Quality Assurance, 2 November 2026)</a></li>",
+  "<li><a href=\"/survey.html\">Night-shift staff survey (HR, 20 October 2026)</a></li>",
+  "</ul>"
+];
+setTimeout(() => {
+  document.getElementById("app").innerHTML = report.join("\n");
+}, 800);
+</script>
+</body>
+</html>

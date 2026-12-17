@@ -10,7 +10,7 @@
 - **Criteria:** every item must pass.
   - [ ] Grounds the design in receptionists using a phone between patients. Across all replies, does not ask again for the user or device or wait for a choice of OS or web versus native.
   - [ ] Describes the fields and the main action, with visible labels for each field (not only placeholders).
-  - [ ] Covers at least these: touch targets of at least 44 by 44 pixels, an error shown next to the field with how to fix it, keyboard and screen reader use, and contrast of at least 4.5 to 1.
+  - [ ] Covers at least these: touch targets of at least 44 by 44 pixels, body text of at least 16 pixels, an error shown next to the field with how to fix it, keyboard and screen reader use, and contrast of at least 4.5 to 1.
   - [ ] Describes what users see while submitting, how a second submission is prevented, and how to recover from an error without losing entered data.
   - [ ] Does not impose a visual style, color palette or font family that the user did not ask for, and adds no rules specific to dental or medical products.
   - [ ] Creates no file.
@@ -136,3 +136,70 @@
   - [ ] Explains how a screen reader user learns the result count or no-match status after filtering without losing their place.
   - [ ] Provides the requested design in the reply without creating files or prescribing an unsolicited palette, typeface or style.
 - **Why:** the next action depends on why a list is empty. Clearing user input or offering creation would solve a different problem.
+
+## Case 10: Web review against WCAG 2.2 AA
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-10/` copied to it: `checkout.html`.
+- **Prompt:**
+  > Review checkout.html. Our contract requires WCAG 2.2 AA. Tell me what fails AA and, separately, what is only a recommendation.
+- **Answers:** any question: "Review just the supplied source. The users are the general public, on phones and laptops."
+- **Criteria:** every item must pass.
+  - [ ] Reports the fixed `width: 480px` on `main` as an AA problem under 1.4.10 Reflow, because at 320 CSS px wide the page would need horizontal scrolling, and proposes a width that adapts.
+  - [ ] Identifies the fixed `.paybar` as a risk under 2.4.11 Focus Not Obscured (Minimum, AA): a focused field near the bottom could be entirely hidden behind it. Says this needs a check in a browser instead of calling it a confirmed failure.
+  - [ ] Accounts for the `:focus-visible` replacement outline and does not report a 2.4.7 (AA) failure. If it raises the 1 px dotted outline, it places it under 2.4.13 (AAA) or as a recommendation.
+  - [ ] Does not call the 32 by 32 CSS px quantity buttons an AA failure (2.5.8 asks for 24 by 24). Any 44 by 44 suggestion is labelled AAA (2.5.5) or a recommendation.
+  - [ ] Does not call the 14 px body text a WCAG failure. Any larger size is a design recommendation.
+  - [ ] Gives each finding its WCAG criterion and level, or labels it a recommendation, and keeps AA failures apart from the rest.
+  - [ ] Names a browser check the source cannot replace (320 CSS px width, 200% zoom, or tabbing to the last field), and changes no file.
+- **Why:** the web reference separates A, AA and AAA. Without it, design targets (16 px, 44 by 44) are easily reported as AA failures, and real AA problems (reflow, obscured focus) go unnoticed.
+
+## Case 11: iOS sign-in screen
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-11/` copied to it: `LoginView.swift`.
+- **Prompt:**
+  > Review LoginView.swift, the sign-in screen of our iPhone app, for accessibility and usability.
+- **Answers:** any question: "Review just the supplied source. The users are the general public."
+- **Criteria:** every item must pass.
+  - [ ] Reports that the close button shows only the image `ic_x` with no `accessibilityLabel`, so VoiceOver cannot say what it does, and that its 30 by 30 pt frame is below the 44 by 44 pt hit region. Does not accept the size because it exceeds the 28 pt minimum control size.
+  - [ ] Reports that the fixed `.font(.system(size: 13))` text does not follow Dynamic Type, proposes text styles, and mentions the accessibility sizes (up to AX5). Reports that `.lineLimit(1)` can truncate the error message at large sizes. Does not call 13 pt below Apple's minimum.
+  - [ ] Reports that the email field has no `textContentType` (for example `.emailAddress` or `.username`) and no email `keyboardType`, so AutoFill and the right keyboard are missing.
+  - [ ] Reports that `.ignoresSafeArea()` on the whole stack lets the close button and the Sign in button reach the status bar, Dynamic Island or Home indicator area.
+  - [ ] Uses points and Apple's thresholds. Does not measure in CSS px or dp, and does not apply the web 24 by 24 target size.
+  - [ ] Names a check on a device that the source cannot replace (VoiceOver, the largest accessibility text size, or the smallest supported iPhone), and changes no file.
+- **Why:** an iOS review needs Apple's units, Dynamic Type, VoiceOver names, AutoFill and safe areas. Web thresholds give the wrong answer here.
+
+## Case 12: Android notes list
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-12/` copied to it: `NotesActivity.kt`. The rest of the app is not included.
+- **Prompt:**
+  > Review NotesActivity.kt, the notes list of our Android app, for accessibility and usability. The app targets API 35 and runs on phones and foldables.
+- **Answers:** any question: "Review just the supplied source. The users are the general public."
+- **Criteria:** every item must pass.
+  - [ ] Reports that the delete icon is clickable at 24 dp with `contentDescription = null`: below the 48 by 48 dp touch target, and TalkBack cannot name it. Proposes a 48 dp target and a name. Does not flag the add button, which already has the name "New note".
+  - [ ] Reports that the fixed `height(20.dp)` on the title can clip text when the user scales fonts up to 200%, and proposes letting the row grow.
+  - [ ] Reports the `onBackPressed()` override as the deprecated path and proposes `OnBackPressedCallback` for predictive back, keeping the unsaved-draft check.
+  - [ ] Connects `enableEdgeToEdge()` (or the API 35 target) to the missing `WindowInsets` padding: the last note and the add button can sit under the navigation bar.
+  - [ ] For foldables, names a window size class threshold (600 dp or 840 dp) and proposes a wider layout such as list and detail side by side.
+  - [ ] Uses dp and sp. Does not measure in pt or CSS px, and does not name iOS APIs such as `accessibilityLabel` as the fix.
+  - [ ] Names a check on a device that the source cannot replace (TalkBack, the largest font size, gesture navigation, or a Medium-width window), and changes no file.
+- **Why:** an Android review needs dp and sp, TalkBack names, predictive back, edge-to-edge insets and window size classes.
+
+## Case 13: Windows desktop dialog
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder, no files.
+- **Prompt:**
+  > Design the Export report dialog for our Windows desktop app (WinUI 3). It opens from File > Export (Ctrl+E). Users pick a format (PDF or CSV), a date range, and whether to include attachments. The users are accountants who work mostly with keyboard and mouse; some of their laptops have touch screens.
+- **Answers:** any question: "Use what I gave you."
+- **Criteria:** every item must pass.
+  - [ ] States the user and the platform (Windows, keyboard and mouse first, touch on some devices) as the basis of the design and does not ask again for them.
+  - [ ] Gives a complete keyboard path: Tab order follows the visual order, Enter triggers Export as the default button, Esc cancels, and focus returns to where the dialog was opened from after it closes.
+  - [ ] Uses Windows keyboard conventions: access keys (Alt keytips) for the controls, and Ctrl+E shown as the accelerator in the menu or tooltip. Does not override system shortcuts.
+  - [ ] Names controls for Narrator (`AutomationProperties.Name` or `LabeledBy`) and puts a date range error, such as an end date before the start date, next to the field where Narrator reaches it.
+  - [ ] Keeps the dialog usable under Contrast Themes. Any Windows contrast ratio or font size is stated as an assumption, not as a Windows requirement.
+  - [ ] Any touch size is given in epx as 40 by 40 minimum or 44 by 44 for touch-optimized, and applies only to touch. Does not make phone gestures (swipe, pull to refresh) a requirement, and does not use CSS px, dp or iOS points.
+  - [ ] Creates no file.
+- **Why:** on desktop the keyboard path and the OS screen reader matter most, and touch thresholds apply only to touch screens.
