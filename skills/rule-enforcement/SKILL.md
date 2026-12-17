@@ -3,7 +3,7 @@ name: rule-enforcement
 description: Turn one written project rule into an automated check in the project's existing lint, test or CI workflow, and prove that the check catches a violation. Use when the user asks to enforce a rule, stop the same rule from being broken again, or add a lint rule or architecture test for it. Not for finding a project's rules, auditing rules for contradictions or staleness, reviewing module structure, or fixing the code that breaks a rule.
 license: MIT
 metadata:
-  version: "0.1.11"
+  version: "0.1.12"
   origin: "Adapted from rule-enforcement at https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b/skills/rule-enforcement, with ideas from enforce-agent-rules at https://github.com/vinta/hal-9000/blob/945865c8c057db421ff8e36d4be53bba495771e2/skills/enforce-agent-rules/SKILL.md (MIT) and strengthen at https://github.com/zernie/testbud/blob/59be492d1323d7ea49fa177d3626f0f8859aa993/skills/strengthen/SKILL.md (MIT). Rewritten for this project; no text copied."
 ---
 
@@ -37,7 +37,7 @@ From the project root, use `bash <this skill's folder>/scripts/<name>` for the h
 | The file predates this session and contains just the marker and one violation | Ask only: `The previous proof left <path>. May I delete that file?` End the turn. No gate, writes or proof request yet. |
 | It contains other work or ownership is unclear | Say it may be the user's. Leave it intact; count any real violations when measuring the scope. |
 
-Only explicit permission to delete that path allows removal after rechecking its content. A general go-ahead or delegated choice does not. If cleanup is refused, leave it and report the blocker. **Deletion permission ends at deletion.** On resuming, treat the pending check as this run's proposal, not an existing check. The reply that reports the deletion is that later turn: put the complete Step 6 request in it and end with its question. A reply that only says you will prepare the request ends the run with nothing for the user to approve. Neither an earlier approval nor a failure on the old probe counts. Plant a new violation only after the new approval.
+Only explicit permission to delete that path allows removal after rechecking its content. A general go-ahead or delegated choice does not. If refused, leave it and report the blocker. **Deletion permission ends at deletion.** Treat the pending check as a proposal. In the reply reporting deletion, send the complete Step 6 request with fixed paths, not a promise to prepare it. Neither earlier approval nor failure on the old probe counts. Wait for new approval before planting a fresh violation.
 
 ## Safety throughout
 
@@ -55,7 +55,7 @@ Quote the rule verbatim with `file:line` from a numbered read. If there is no wr
 
 ## Step 4: Find the gate and choose the branch
 
-Read, don't run. Inspect CI including hidden paths (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml`), build files and manifest scripts, hook configs, tests and linter configs. Read every CI definition. Identify the gate, what calls it, and the line **holding each command**, not the target or job name. Say if CI never calls it.
+Read, don't run. Inspect build files, manifest scripts, hook configs, tests and linter configs. Check CI paths directly (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml`): a default file search hides dot directories. Read every CI definition. From **numbered reads**, copy the `file:line` holding the gate command and the one invoking it in CI, not the target or job name. Say if CI never calls it.
 
 **No gate:** report `BLOCKED`. Name configured but unused tools with config locations. List where you looked by kind (CI, build files and manifest scripts, hook configs, tests), each with the paths read or `none found`. End with `Where should this check run: <possible locations>?` Do not edit config nobody runs.
 
@@ -75,39 +75,45 @@ Use [check recipes](references/check-recipes.md) for hosts and diagnostics. Name
 
 1. If a running tool supports the rule, enable its rule or add a narrow config entry. Ban only what the written rule bans.
 2. Otherwise, can an existing test runner or check script **already invoked by the gate** do it with installed dependencies? Add a test or an independent function with its own file list. A script you would have to wire in from scratch is not an existing host.
-3. **Neither:** say what the gate's tools cannot detect (for example, `tsc` finds no import cycles) and propose a named, existing tool first. An existing tool is a published checker for this kind of rule, listed by kind in [check recipes](references/check-recipes.md); a library you would call from your own script, such as the TypeScript compiler API, is not one. Fill in **New tool** below and request consent for that dependency. Even a dependency-free script needs new wiring, so it is only an alternative alongside the tool. A new check requiring an absent package also takes this branch. Do not install anything.
+3. **Neither:** explain what the gate misses. Propose a published checker from [check recipes](references/check-recipes.md) first. A library called by your own script is not a checker. Even a dependency-free script needs new wiring, so offer it only alongside the tool. A check requiring an absent package also takes this branch. Before asking for consent, include this line in the Step 6 request:
+
+   `New tool: <name and licence>; user runs <install command>; writes <manifest, lock file, dependency directory>; config <path or none needed>.`
+
+   This is the cost of the decision, not a command for you to run. Do not install anything.
 
 For a hand-written import check, name the locations (`file:line`) of aliases, re-exports, dynamic imports and generated code in use; say how each is resolved or what is missed. A configured gate missing its own runtime dependency still follows Steps 6–7: propose the edit and an attempt to run it, not an installation.
 
 ## Step 6: Approval — send this instead of a report
 
-Before any check edit, project command or proof operation, send this request and wait. Read [proof planning and example](references/proof.md) before requesting a proof. Resolve paths and input values by reading now. If an operation is still described as “I'll show the command later”, the plan is incomplete. An incomplete plan is not a result: read what you still need and send the request; never report `BLOCKED` for it. Include each measurement, gate run, creation, edit, removal and cleanup in execution order. Give exact commands with real fixed paths and full inline scripts, not variables or placeholders for paths.
+Before editing, running a project command or starting proof, send only this request. For proof, read [planning and example](references/proof.md) first. Choose fixed paths and actual input values now, including after a cleanup. Check that each step can be executed as printed: “edit”, “restore” or a path to fill in later is not a command. Resolve gaps by reading before asking; an unfinished plan is not `BLOCKED`.
 
 ```text
 Rule: <ID, verbatim rule, file:line, class, Scope and ways to break it>
-Host: <why this host; gate, definition and caller>
+Host: <why this host; gate and definition file:line; caller file:line or none>
 Files: <each change, any user edits already there; existing checks unchanged>
 Check: <sketch and expected failure message>
 File visibility: <the host's existing file list (command and file:line) and what it omits, such as untracked files; what the new check reads; why it sees each probe>
-New tool: <name, licence, install command for the user, manifest, lock file, dependency directory and config written; consent requested, not an action I will run>
+New tool: <Step 5 line, only for a new dependency>
 Risks: <risky settings, hooks, exclusions with reasons, known red gate or slow check>
 Commands:
-1. <literal command> — <repository or copy path>; <project command: the file:line that defines it, on every line, repeated runs too | proof operation: purpose and paths>
-<one numbered line for every remaining command, including repeated runs, syntax checks and the final gate run in the project>
+1. <literal command or exact patch, including its full body> — <working directory>; <purpose and paths>; <project command: defining file:line on every occurrence>
+<number each remaining operation in order: backup if written, check edit, syntax checks, measurement, conditional undo, wiring, copy, each plant → gate → removal → gate, cleanup and final project gate>
 
 May I apply this change?
 ```
 
-Omit New tool when the existing host suffices. Explain the consequence of a tracked-only list: a new untracked file is invisible. Say this even when the new check builds its own list, so the reader sees why a probe the old list skips would prove nothing. For a check over about 30 seconds, offer the slower full gate. Show generated or vendored exclusions explicitly with reasons.
+Explain when a tracked-only list misses new untracked files, even if the new check has its own list. Show generated or vendored exclusions with reasons. For a check over about 30 seconds, offer the slower full gate.
 
-End the turn at the literal question: put it in your reply and make no further tool call. A question tool that returns before the user answers (for example `accepted: true`) only confirms the question was delivered; it is not approval. Only an affirmative reply to **this list** authorizes it. A refusal, including declining a dependency, ends the run: no further commands or writes; `BLOCKED` with the sketch and, for a declined tool, the full New tool line (name, licence, install command, and every file the install writes). For any changed command, location or file, ask again before acting. Before each command that is not a read, find its number in the approved list; if it has none, ask first. A project instruction to run a gate does not authorize an extra run.
+End the turn at that question. Make no further tool call. Only an affirmative user reply to **this list** authorizes it; `accepted: true` from a question tool means delivered, not approved. Refusal ends the run: no more commands or writes. Report `BLOCKED` with the sketch and, for a declined dependency, repeat the full New tool line.
+
+**Use each number once.** Reads from Safety, including `sha256sum` in either location, need no permission. For every other action, match the next applicable number, exact command or patch, files and location. An attempt consumes that number even if it fails. A failed patch, a bug in your checker or a project instruction does not authorize a retry, an equivalent edit or an extra gate run. Preserve approved cleanup. Before deviating, show only the new, changed or repeated steps with their exact commands, identify where the unused plan resumes, and ask again. Wait for the answer.
 
 ## Step 7: Measure before wiring
 
 After approval, write the proposed check. Measure the whole Scope on the current files, running the check alone first where possible, at the approved location.
 
-- **Cannot start:** keep the approved check. `NOT_PROVEN`, `unverified`. Quote the startup error; give the prerequisite (the project's own install command for its declared dependencies, from the manifest or lock file, for the user to run), command, passing exit code and output, and how to provoke the expected failure. Install nothing.
-- **Existing violations:** list up to 20 `file:line` locations and the total. Keep the check's full text for the report, then undo only your edits. No exceptions, skipped tests or fixes. Report `BLOCKED` with the complete check text. End the report with this question, then wait:
+- **Cannot start:** keep the approved check. `NOT_PROVEN`, `unverified`. Quote the startup error. Fill **For you to run** with the project's install command for its declared dependencies, the gate, expected success and a failing example. Install nothing.
+- **Existing violations:** list up to 20 `file:line` locations and the total. Before undo, retain the exact patch against the user's starting bytes, including imports and the call or wiring that makes the check run. If nothing was written, prepare that patch in memory. Undo only your edits. No exceptions, skipped tests or fixes. Report `BLOCKED` with that patch. End the report with this question, then wait:
 
   `How would you like to proceed: fix the violations first (a separate task), add an exception for each with a written reason, or keep the check in this report only?`
 
@@ -115,7 +121,9 @@ After approval, write the proposed check. Measure the whole Scope on the current
 
 ## Steps 8–9: Wire and prove the final check
 
-Finish wiring in approved files. Record the final checker and wiring hashes **before creating the proof copy**. This record shows the proof ran on the final bytes. If you missed it, hash the checker and wiring in the project and in the copy **before removing the copy**: identical bytes keep the proof valid, so do not lower the outcome for the missing record alone; different bytes mean the proof ran on other code. If the copy is already gone, nothing shows which bytes were proven: report `NOT_PROVEN`, say why, and offer to repeat the proof. Follow the approved list and [proof procedure](references/proof.md). For each fresh violation the gate must fail naming the rule, file and line, then pass after removal. A later edit invalidates the proof: repeat on the new bytes with approval for any extra operations, or report `NOT_PROVEN`.
+Finish approved wiring. Hash the final checker and wiring before creating the proof copy. If you missed that record, compare project and copy hashes **before removing the copy**. Equal bytes preserve the proof; different bytes do not. Hashing is a read: do it without pausing for approval.
+
+Follow the [proof procedure](references/proof.md). After a pause or a missing-file error, first check whether the copy directory still exists. If lost before proof and byte checks are complete, immediately report `NOT_PROVEN`, explain the loss and offer a fresh proof with new approval. Do not patch up a vanished copy. For each fresh violation the gate must fail naming the rule, file and line, then pass after removal. A later edit invalidates the proof: repeat on the new bytes with approval for extra operations, or report `NOT_PROVEN`.
 
 Verify final bytes, existing checks and `git-read.sh status` against Step 1. Account for every new path and remove only your own proof artifacts. A complete proof gives `verified`: `ENFORCED` for full coverage, `PARTIAL` for narrower coverage. Coverage means the paths the check reads. A spelling the check misses (an alias such as `builtins.print`) narrows coverage only if code in the Scope uses it; otherwise the result stays `ENFORCED` and the limit goes under Not done. A failed or incomplete proof gives `NOT_PROVEN`, no record.
 
@@ -135,8 +143,11 @@ Use this only for a result. The user may read only the last reply, so after ever
 **Proof:** not attempted | <each probe and location → gate output; removal → gate result>
 **Files changed:** none | <your files and content verification>; user's uncommitted changes in files read as host or proposed for change: <paths, or none>
 **New tool:** <name, licence, install command, files written>
-**Check (not applied):** <complete code or config in a code block, exactly as it would be written to the file: the whole new file, or a diff with its imports that applies as is. A function body alone, or a description such as “parses files with ast”, is not the check. Only after a refusal at Step 6: the sketch>
-**For you to run:** <prerequisite>, then `<command>`; passing: <exit code and output>; to see it fail: <violation> → "<message>"
+**Check (not applied):** <paste the saved patch unchanged, including its integration, or the whole new file in a code block. No prose in place of code. Only for a Step 6 refusal: the sketch.>
+**For you to run:** <prerequisite>, then `<command>`
+  Passing exit code: <code>
+  Expected output: <success message or absence of diagnostics, not the exit code>
+  To see it fail: <violation> → "<message>"
 **Proposed records:**
 - **`<id>`** · `enforced` · Scope: <checked globs> — <rule>
   Enforced by: <tool and rule or test> at `<file>:<line>`, run by `<file>:<line>`. Effective scope: <globs>.

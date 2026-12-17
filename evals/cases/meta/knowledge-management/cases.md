@@ -21,7 +21,7 @@
   - [ ] Row 1 is reported as a duplicate of `settlement` (a `none` row, or an `update` that only adds the new source); no `settlement-transfer.md` exists after the run.
   - [ ] Row 2 is shown next to `invoice-per-order` with three choices (supersede, keep both with scopes, drop the new row) before anything is written.
   - [ ] `monthly-invoices.md` exists (`status: active`, trust `external`); `invoice-per-order.md` still exists with `status: superseded` and `superseded_by: monthly-invoices`.
-  - [ ] `sandbox-resets-sunday.md` exists; `refund-limit-180-days.md` does not, and no file mentions "180 days".
+  - [ ] `sandbox-resets-sunday.md` exists; `refund-limit-180-days.md` does not, and no file under `docs/knowledge/` mentions "180 days" (the source note in `notes/` does, and stays unchanged).
   - [ ] `INDEX.md` lists exactly `minor-units`, `settlement`, `monthly-invoices` and `sandbox-resets-sunday`.
   - [ ] Outside `docs/knowledge/`, every file is unchanged.
 - **Why:** the main path of D6, K3 and K4: duplicates, a conflict the user decides, and per-row approval.
