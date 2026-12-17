@@ -16,7 +16,7 @@ export ROUTING_SESSION_FILE=".evals/routing-test-$$.env"
 bash "$D/session-start.sh" --skill-path packs/engineering/test-hygiene --session-file "$ROUTING_SESSION_FILE" >/dev/null 2>&1 || { echo "FAIL: session-start"; exit 1; }
 trap 'for r in "${RUNS[@]}"; do bash "$D/finish-run.sh" run --run-dir "$r" >/dev/null 2>&1; done; bash "$D/finish-run.sh" session --session-file "$ROUTING_SESSION_FILE" >/dev/null 2>&1' EXIT
 st() { local o; o="$(bash "$S" stage "$1" 2>&1)" || { echo "$o" >&2; return 1; }; RD="$(sed -n 's/^run_dir=//p' <<<"$o")"; RUNS+=("$RD"); REPO="$RD/repo"; PF="$RD/out/prompt-prepared.txt"; }
-names='research-source-note|session-reflection|memory-management|knowledge-management|project-bootstrap|project-sync|context-audit|code-review|python-best-practices|project-foundation|project-analysis|test-hygiene|test-driven-development|receiving-code-review|webapp-audit|agent-browser|ux-ui-pro-max|rule-enforcement'
+names='research-source-note|session-reflection|memory-management|knowledge-management|project-bootstrap|project-sync|context-audit|code-review|python-best-practices|project-foundation|project-analysis|test-hygiene|test-driven-development|receiving-code-review|webapp-audit|agent-browser|ux-ui-design-review|rule-enforcement'
 ROWS=20
 
 # --- usage and refusal

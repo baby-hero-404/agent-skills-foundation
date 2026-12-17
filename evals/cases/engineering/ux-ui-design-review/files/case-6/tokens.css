@@ -1,0 +1,14 @@
+:root {
+  --color-text: #1f2328;
+  --color-text-muted: #59636e;
+  --color-accent: #0969da;
+  --color-surface: #ffffff;
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --font-body: system-ui, sans-serif;
+  --radius: 6px;
+}
+body { font-family: var(--font-body); color: var(--color-text); background: var(--color-surface); }
+.text-muted { color: var(--color-text-muted); }
+.btn-primary { background: var(--color-accent); color: #fff; padding: var(--space-2) var(--space-4); border-radius: var(--radius); }

@@ -4,7 +4,7 @@ description: Operates a web page from the shell with the agent-browser CLI, in a
 license: MIT
 compatibility: Needs the agent-browser CLI (written for 0.45.0) and a browser it can launch, both installed by the user. The skill never installs them.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
   origin: "Written for this project. Commands and behavior were checked against agent-browser v0.45.0 at https://github.com/vercel-labs/agent-browser/tree/f0a98351ec920bd826b22c98dacf8414f04b9832 (Apache-2.0); no text was copied, and the skill does not depend on `agent-browser skills get core`. The observe, act, observe again and close loop follows packs/pack-web/skills/agent-browser in https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b, which states no license, so no text was copied."
 ---
 
@@ -15,7 +15,7 @@ The CLI drives a real browser. Every command names your own session, and everyth
 ## When not to use
 
 - The user wants automated browser tests written or fixed: use a testing skill.
-- The user wants UI code or CSS reviewed without running it: read the code (for example with `ux-ui-pro-max`).
+- The user wants UI code or CSS reviewed without running it: read the code (for example with `ux-ui-design-review`).
 - The user wants a quality audit of an app: `webapp-audit` decides what to check, and this skill operates the browser for it.
 
 ## Before the first command

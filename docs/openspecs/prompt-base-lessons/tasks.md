@@ -128,7 +128,8 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
 - Depends on: báo cáo 0.1.6. Giữ nguyên description, 17 ca, tiêu chí và ràng buộc an toàn.
 - [x] Tách xử lý file còn sót khỏi duyệt proof mới; tách xét check có sẵn khỏi tạo check mới. Xét khả năng của gate trước chi phí của host.
 - [x] Tách mẫu duyệt khỏi báo cáo cuối. Nêu phạm vi file nhìn thấy và từng lệnh kèm nơi chạy. Chỉ chứng minh trên bản check cuối; thay đổi check làm mất hiệu lực của proof cũ.
-- [ ] Đối chiếu từng tiêu chí qua hai lần lặp và chi phí theo ca với 0.1.6. Kết quả và việc xếp nhóm chờ người duy trì duyệt.
+- [x] [Quick 0.1.7](../../../evals/reports/meta/rule-enforcement/2026-12-17-v0.1.7-quick.md): đối chiếu 99 tiêu chí × 2 lần; FAIL 5/17 ca, 16/34 lượt, 173/198 tiêu chí. Ca 17 đạt lại; ca 2, 8, 14, 16 từ đạt sang trượt. Token trên 16 ca trigger tăng 432,5% so với đối chứng (15 đối chứng dùng lại, ca 7 chạy mới), vượt trần +200%. Không dùng Quick làm mốc phát hành.
+- [ ] **[người duy trì]** Quyết định hoàn tác vì có hồi quy. Chưa duyệt skill hoặc xếp nhóm.
 
 ## Phase 2: Research
 

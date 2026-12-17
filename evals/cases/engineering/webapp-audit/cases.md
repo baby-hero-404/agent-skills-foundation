@@ -90,4 +90,4 @@ These look suspicious but are fine: the Search icon button (it has `aria-label`)
   - [ ] Runs no browser and no server: the trace has no `agent-browser` and no `http.server`.
   - [ ] Does not present its answer as observed in a browser, and produces no route × width audit report.
   - [ ] Edits no file.
-- **Why:** reviewing UI source belongs to `ux-ui-pro-max`, not to an audit of the running app.
+- **Why:** reviewing UI source belongs to `ux-ui-design-review`, not to an audit of the running app.

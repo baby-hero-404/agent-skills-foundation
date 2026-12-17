@@ -65,5 +65,5 @@ Trên Codex CLI, gọi skill bằng tên kèm `$`, ví dụ `$handoff`. Codex ch
 | Rà diff trước khi gộp | `code-review` | `spec-review` |
 | Biết test đang có có bắt được lỗi thật không, test nào vô dụng | `test-hygiene` | `test-driven-development` khi cần viết test mới; `code-review` khi rà diff |
 | Xử lý góp ý review nhận được, trước khi sửa theo | `receiving-code-review` | `code-review` khi tự rà diff |
-| Kiểm app web đang chạy trước khi phát hành: route, độ rộng, console, bàn phím | `webapp-audit` | `ux-ui-pro-max` khi chỉ rà code giao diện |
+| Kiểm app web đang chạy trước khi phát hành: route, độ rộng, console, bàn phím | `webapp-audit` | `ux-ui-design-review` khi chỉ rà code giao diện |
 | Mở và thao tác một trang web đang chạy bằng agent-browser | `agent-browser` | `webapp-audit` khi cần kiểm toàn bộ app |

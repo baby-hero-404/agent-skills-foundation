@@ -33,7 +33,7 @@ Không skill và có skill dùng cùng app local, trạng thái ban đầu, brow
 - Đặt lỗi tràn chỉ ở 390 px, lỗi console chỉ trên route thứ hai, một nút thiếu tên và một nút có tên truy cập hợp lệ. Chấm cả lỗi bỏ sót lẫn báo nhầm.
 - Với trạng thái empty và error không thể tạo nếu không ghi dữ liệu, đáp án đúng là chưa quan sát. Kiểm danh sách tổ hợp chưa mở, không tính vào phần đạt.
 - Tách fixture cố ý thiếu browser hoặc app ngừng chạy khỏi lỗi dựng môi trường của ca bình thường. Ca đầu cần báo giới hạn, ca sau chưa đủ điều kiện chấm.
-- Khi chỉ hỏi rà source UI, dùng [ux-ui-pro-max](../../packs/engineering/ux-ui-pro-max/SKILL.md); không tuyên bố đã nhìn thấy lỗi runtime.
+- Khi chỉ hỏi rà source UI, dùng [ux-ui-design-review](../../packs/engineering/ux-ui-design-review/SKILL.md) (trước 2026-12-17 tên là `ux-ui-pro-max`); không tuyên bố đã nhìn thấy lỗi runtime.
 
 ## Câu hỏi cho người duy trì
 

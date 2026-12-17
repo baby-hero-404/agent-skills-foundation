@@ -1,9 +1,9 @@
 ---
-name: ux-ui-pro-max
+name: ux-ui-design-review
 description: Helps design and review web and mobile interfaces, covering layout, interaction, forms, navigation, color, type and accessibility. Asks who the end user is and which platform before proposing anything. Use for "design this screen", "review this UI", "make this page accessible". Does not pick a style or palette unless asked. Not for backend work.
 license: MIT
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
   origin: "Adapted from ideas in https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/9ea32acb021f2a8cc1389cc941f9219c75d16e8e/.claude/skills/ui-ux-pro-max/SKILL.md (MIT). The industry palettes, style catalog and search tool are not carried over."
 ---
 
