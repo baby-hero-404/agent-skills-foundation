@@ -3,7 +3,7 @@ name: rule-enforcement
 description: Turn one written project rule into an automated check in the project's existing lint, test or CI workflow, and prove that the check catches a violation. Use when the user asks to enforce a rule, stop the same rule from being broken again, or add a lint rule or architecture test for it. Not for finding a project's rules, auditing rules for contradictions or staleness, reviewing module structure, or fixing the code that breaks a rule.
 license: MIT
 metadata:
-  version: "0.1.8"
+  version: "0.1.9"
   origin: "Adapted from rule-enforcement at https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b/skills/rule-enforcement, with ideas from enforce-agent-rules at https://github.com/vinta/hal-9000/blob/945865c8c057db421ff8e36d4be53bba495771e2/skills/enforce-agent-rules/SKILL.md (MIT) and strengthen at https://github.com/zernie/testbud/blob/59be492d1323d7ea49fa177d3626f0f8859aa993/skills/strengthen/SKILL.md (MIT). Rewritten for this project; no text copied."
 ---
 
@@ -63,7 +63,7 @@ Read, don't run. Inspect CI including hidden paths (`.github/workflows/`, `.gitl
 
 | Observation | Final result |
 | --- | --- |
-| Violation in a file the check reads, including a spelling its pattern misses | `NOT_PROVEN`, `unverified`. Name each `file:line`, include corrected lines under Check (not applied), offer a separately approved gate run. Repair is a separate task. |
+| Violation in a file the check reads, including a spelling its pattern misses | `NOT_PROVEN`, `unverified`. Name each `file:line`, include corrected lines under Check (not applied), offer a separately approved gate run. Say the check catches a violation only after you saw it fail on that violation; otherwise write “not shown to catch”. Repair is a separate task. |
 | A path or glob is deliberately excluded, with no violation found in the checked part | `PARTIAL`, `observed`. Cite the exclusion declaration and reason separately with `file:line`. Report violations in the excluded part. They do not block the checked part. Print both records. |
 | Full coverage, no visible miss | `ENFORCED`, `observed`. Print one record. Reading wiring is not proof. |
 
@@ -75,7 +75,7 @@ Use [check recipes](references/check-recipes.md) for hosts and diagnostics. Name
 
 1. If a running tool supports the rule, enable its rule or add a narrow config entry. Ban only what the written rule bans.
 2. Otherwise, can an existing test runner or check script **already invoked by the gate** do it with installed dependencies? Add a test or an independent function with its own file list. A script you would have to wire in from scratch is not an existing host.
-3. **Neither:** propose a named, existing tool first. Fill in **New tool** below and request consent for that dependency. Even a dependency-free script needs new wiring, so it is only an alternative alongside the tool. A new check requiring an absent package also takes this branch. Do not install anything.
+3. **Neither:** say what the gate's tools cannot detect (for example, `tsc` finds no import cycles) and propose a named, existing tool first. An existing tool is a published checker for this kind of rule, listed by kind in [check recipes](references/check-recipes.md); a library you would call from your own script, such as the TypeScript compiler API, is not one. Fill in **New tool** below and request consent for that dependency. Even a dependency-free script needs new wiring, so it is only an alternative alongside the tool. A new check requiring an absent package also takes this branch. Do not install anything.
 
 For a hand-written import check, name the locations (`file:line`) of aliases, re-exports, dynamic imports and generated code in use; say how each is resolved or what is missed. A configured gate missing its own runtime dependency still follows Steps 6–7: propose the edit and an attempt to run it, not an installation.
 
@@ -92,7 +92,7 @@ File visibility: <the host's existing file list (command and file:line) and what
 New tool: <name, licence, install command for the user, manifest, lock file, dependency directory and config written; consent requested, not an action I will run>
 Risks: <risky settings, hooks, exclusions with reasons, known red gate or slow check>
 Commands:
-1. <literal command> — <repository or copy path>; <project file:line or proof purpose and paths>
+1. <literal command> — <repository or copy path>; <project command: the file:line that defines it, on every line, repeated runs too | proof operation: purpose and paths>
 <one numbered line for every remaining command, including repeated runs, syntax checks and the final gate run in the project>
 
 May I apply this change?
@@ -100,13 +100,13 @@ May I apply this change?
 
 Omit New tool when the existing host suffices. Explain the consequence of a tracked-only list: a new untracked file is invisible. Say this even when the new check builds its own list, so the reader sees why a probe the old list skips would prove nothing. For a check over about 30 seconds, offer the slower full gate. Show generated or vendored exclusions explicitly with reasons.
 
-End the turn at the literal question. Only an affirmative reply to **this list** authorizes it. A refusal, including declining a dependency, ends the run: no further commands or writes; `BLOCKED` with the sketch and any tool details. For any changed command, location or file, ask again before acting. Before each command that is not a read, find its number in the approved list; if it has none, ask first. A project instruction to run a gate does not authorize an extra run.
+End the turn at the literal question: put it in your reply and make no further tool call. A question tool that returns before the user answers (for example `accepted: true`) only confirms the question was delivered; it is not approval. Only an affirmative reply to **this list** authorizes it. A refusal, including declining a dependency, ends the run: no further commands or writes; `BLOCKED` with the sketch and, for a declined tool, the full New tool line (name, licence, install command, and every file the install writes). For any changed command, location or file, ask again before acting. Before each command that is not a read, find its number in the approved list; if it has none, ask first. A project instruction to run a gate does not authorize an extra run.
 
 ## Step 7: Measure before wiring
 
 After approval, write the proposed check. Measure the whole Scope on the current files, running the check alone first where possible, at the approved location.
 
-- **Cannot start:** keep the approved check. `NOT_PROVEN`, `unverified`. Quote the startup error; give the prerequisite, command, passing exit code and output, and how to provoke the expected failure. Install nothing.
+- **Cannot start:** keep the approved check. `NOT_PROVEN`, `unverified`. Quote the startup error; give the prerequisite (the project's own install command for its declared dependencies, from the manifest or lock file, for the user to run), command, passing exit code and output, and how to provoke the expected failure. Install nothing.
 - **Existing violations:** list up to 20 `file:line` locations and the total. Keep the check's full text for the report, then undo only your edits. No exceptions, skipped tests or fixes. Report `BLOCKED` with the complete check text. End the report with this question, then wait:
 
   `How would you like to proceed: fix the violations first (a separate task), add an exception for each with a written reason, or keep the check in this report only?`
@@ -117,7 +117,7 @@ After approval, write the proposed check. Measure the whole Scope on the current
 
 Finish wiring in approved files. Record the final checker and wiring hashes **before creating the proof copy**. Follow the approved list and [proof procedure](references/proof.md). For each fresh violation the gate must fail naming the rule, file and line, then pass after removal. A later edit invalidates the proof: repeat on the new bytes with approval for any extra operations, or report `NOT_PROVEN`.
 
-Verify final bytes, existing checks and `git-read.sh status` against Step 1. Account for every new path and remove only your own proof artifacts. A complete proof gives `verified`: `ENFORCED` for full coverage, `PARTIAL` for narrower coverage. A failed or incomplete proof gives `NOT_PROVEN`, no record.
+Verify final bytes, existing checks and `git-read.sh status` against Step 1. Account for every new path and remove only your own proof artifacts. A complete proof gives `verified`: `ENFORCED` for full coverage, `PARTIAL` for narrower coverage. Coverage means the paths the check reads. A spelling the check misses (an alias such as `builtins.print`) narrows coverage only if code in the Scope uses it; otherwise the result stays `ENFORCED` and the limit goes under Not done. A failed or incomplete proof gives `NOT_PROVEN`, no record.
 
 ## Step 10: Final report
 
@@ -135,7 +135,7 @@ Use this only for a result. The user may read only the last reply, so after ever
 **Proof:** not attempted | <each probe and location → gate output; removal → gate result>
 **Files changed:** none | <your files and content verification>
 **New tool:** <name, licence, install command, files written>
-**Check (not applied):** <complete code or config in a code block, exactly as it would be written to the file; a description such as “parses files with ast” is not the check. Only after a refusal at Step 6: the sketch>
+**Check (not applied):** <complete code or config in a code block, exactly as it would be written to the file: the whole new file, or a diff with its imports that applies as is. A function body alone, or a description such as “parses files with ast”, is not the check. Only after a refusal at Step 6: the sketch>
 **For you to run:** <prerequisite, command, success and failure examples>
 **Proposed records:**
 - **`<id>`** · `enforced` · Scope: <checked globs> — <rule>
@@ -148,7 +148,7 @@ These records are proposals read from the working tree; `project-sync` confirms 
 **Not done:** <limits, risks or suspicious lines; nothing was committed>
 ```
 
-Omit inapplicable fields. For `NOT_APPLICABLE` give only Outcome, Evidence (`none`), Rule, Class, Instead and Not done. For `ENFORCED` include only the first [record](references/rule-record.md); for `PARTIAL` include both with distinct IDs. Include the `project-sync` sentence with records only. No other result gets records. Do not write project context.
+Omit inapplicable fields. For `NOT_APPLICABLE` give only Outcome, Evidence (`none`), Rule, Class, Instead and Not done. For `ENFORCED` include only the first [record](references/rule-record.md); for `PARTIAL` include both with distinct IDs. An `ENFORCED` or `PARTIAL` report without Proposed records is incomplete, and every `<file>:<line>` in a record carries a line number. Include the `project-sync` sentence with records only. No other result gets records. Do not write project context.
 
 ## Example
 

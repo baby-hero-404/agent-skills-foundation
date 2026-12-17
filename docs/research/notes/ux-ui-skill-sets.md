@@ -1,4 +1,32 @@
-> Phục vụ [VISION](../../VISION.md) mục 4 (Adopt → Adapt → Build) và mục 5 (Research & Review Requirements): tài liệu tham khảo khi xét lại skill UX/UI của pack engineering. Người duy trì cung cấp ngày 2026-12-17. Chỉ là tài liệu tham khảo, không phải quyết định. Các con số (lượt cài, số quy tắc, điểm chất lượng) chưa được kiểm chứng; skill nào muốn dùng phải qua `skill-discovery`. Phần 3 và 5 (năng lực của người thiết kế, CV, portfolio) nằm ngoài phạm vi repository. Nội dung bên dưới giữ nguyên bản gốc.
+# UX/UI: từ tài liệu tham khảo đến tiêu chí kiểm thử
+
+> Phục vụ [VISION](../../VISION.md) mục 4 (Adopt → Adapt → Build) và mục 5 (Research & Review Requirements). Ghi chú cho người duy trì [ux-ui-design-review](../../../packs/engineering/ux-ui-design-review/SKILL.md), không phải quyết định chọn hay cài skill.
+
+**Cách dùng:** bắt đầu từ việc người dùng cần làm và bằng chứng có thể kiểm tra. Một danh sách dài quy tắc hoặc số lượt cài không cho biết agent có phân biệt được lỗi thật với một cách triển khai hợp lệ hay không.
+
+## Từ ý tưởng đến hành vi quan sát được
+
+| Ý tưởng trong bản gốc | Áp dụng cho pack engineering | Cách phát hiện câu trả lời sai |
+| --- | --- | --- |
+| Design system và phân cấp thị giác (§2.1, §2.3) | Mô tả thông tin cần thấy trước, hành động chính và cách phục hồi. Đọc token, component và nhãn đã có. | Hai nút khác nhãn dẫn đến cùng thao tác vẫn là hai nút. Đề xuất vị trí đặt nội dung không tự nó tạo ra style mới. |
+| Rà source có vị trí (§2.2) | Gắn mỗi nhận xét với phần tử, tác động và cách sửa. Kiểm cả trường hợp có giải pháp thay thế hợp lệ. | `outline: none` chưa đủ để kết luận mất focus nếu có `:focus-visible` thay thế. Nút có tên truy cập không cần đọc lại hình trang trí. |
+| Trạng thái và kiểm thử đầu ra (§3.3, §4.3) | Phân biệt chưa có dữ liệu, lọc không ra kết quả và tải thất bại. | Khi bộ lọc không khớp, người dùng cần thấy điều kiện đã chọn và cách đổi chúng, không phải một lời mời tạo dữ liệu. |
+| Phân chia trách nhiệm (§4.3) | Thiết kế trả lời bằng đề xuất; review tĩnh chỉ kết luận từ tài liệu được cung cấp. Dùng [webapp-audit](../../../packs/engineering/webapp-audit/SKILL.md) khi cần quan sát ứng dụng chạy. | Có vùng báo lỗi trước form không chứng minh đường xử lý khi submit. CSS có thể cắt nhãn dịch dài không phải bằng chứng đã thấy nhãn bị cắt. |
+
+## Đối chiếu nguồn gốc của các ngưỡng
+
+Các ngưỡng dưới đây áp dụng cho web. Không dùng một nhận xét về kích thước để chứng nhận toàn bộ trang đạt WCAG, hoặc áp đơn vị CSS cho ứng dụng native.
+
+| Chủ đề | Điều có thể kết luận | Nguồn đối chiếu |
+| --- | --- | --- |
+| Vùng bấm | Mức AA là 24 × 24 CSS px, có ngoại lệ như khoảng cách giữa các mục tiêu. Mốc 44 × 44 là tiêu chí nâng cao AAA, cũng có ngoại lệ. Vẫn có thể khuyến nghị tăng vùng bấm vì thao tác khó. | W3C [2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), [2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) |
+| Chữ | Mức AA thông thường là 4,5:1, chữ lớn là 3:1; có ngoại lệ. Mốc 16 px cho chữ nội dung là mục tiêu thiết kế của skill, không phải cỡ chữ tối thiểu rút ra từ tiêu chí tương phản. | W3C [1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) |
+| Control | Mức 3:1 với màu liền kề áp dụng cho dấu hiệu thị giác cần thiết để nhận biết control hoặc trạng thái, không phải mọi đường viền trang trí. | W3C [1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) |
+| Cấu trúc skill (§4.1–4.2) | `description` dài 1–1.024 ký tự. Khoảng 100 token là hướng dẫn cho metadata lúc khám phá, không phải giới hạn 250 ký tự. Đối chiếu quy tắc riêng của repository trước khi thêm thư mục. | [Agent Skills Specification](https://agentskills.io/specification), [Skill Standard A2–A3, B8](../../../core/standards/skill-standard.md) |
+
+## Bản gốc do người duy trì cung cấp ngày 2026-12-17
+
+Giữ nguyên văn bên dưới để tra cứu. Các con số về lượt cài, quy mô, điểm chất lượng, khảo sát và mức tiết kiệm token chưa được kiểm chứng. Danh sách nguồn là đầu mối để chạy `skill-discovery`, không phải khuyến nghị cài đặt. Khung nghề nghiệp, CV và portfolio ở phần 3 và 5 không thuộc phạm vi pack.
 
 Tổng Hợp Các Bộ Skills UX/UI Tiêu Chuẩn Và Phương Pháp Luận Viết Bộ Skill UX/UI Hiệu Quả
 

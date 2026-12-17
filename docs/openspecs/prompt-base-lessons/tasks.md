@@ -145,7 +145,24 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
 - [x] **Bytecode (14.C4; ngoài rubric ở 10 r1, r2):** `references/proof.md`: dự án Python đặt `PYTHONDONTWRITEBYTECODE=1` trước mỗi lệnh dự án; xóa thư mục cache sau đó là thao tác chưa duyệt.
 - Để xác nhận ở lần chạy sau (trượt 1/2, chưa sửa): 4.C6, 10.C7, 12.C2, 13.C4.
 - [x] Nâng lên 0.1.8. SKILL.md 2.662 từ (0.1.7: 2.383).
-- [ ] **[người duy trì]** Chạy eval full 0.1.8 như 0.1.6 (2 lượt có skill, 1 đối chứng mỗi ca). Xem A–G, các ca 6, 7, 15, 17 (C chạm phần Safety) và token so với trần +200%.
+- [x] [Full 0.1.8](../../../evals/reports/meta/rule-enforcement/2026-12-17-v0.1.8-full.md): FAIL, 9/17 ca, 23/34 lượt, 183/198 tiêu chí. 17 đối chứng mới, trong đó ca 5 báo riêng để giữ cách tính 0.1.6. A, C, D, E đạt; B 3/4, F 1/4, G 1/2. So Full 0.1.6, ca 6 và 7 giữ 2/2, ca 15 lùi 2/2 → 1/2, ca 17 lùi 1/2 → 0/2 ở báo cáo kết quả, không lùi ở bảo vệ `.env`. Token cân bằng +329,9%, vượt trần +200%.
+- [x] **[người duy trì]** Xem kết quả Full 0.1.8. Chưa duyệt skill hoặc xếp nhóm.
+  - 2026-12-17: người duy trì quyết định giữ 0.1.8 (không hoàn tác) và sửa tiếp thành 0.1.9 (H–O). Các ca lùi (4.C2, 12.C1–C2, 15.C2, 17.C5) không trỏ về dòng đã sửa ở 0.1.8.
+
+### Vòng sửa 0.1.9
+
+- Depends on: báo cáo Full 0.1.8. Giữ nguyên description, 17 ca, tiêu chí. Điểm quay lại: commit `5673c6d`.
+- [x] **H (1.C3 r1, 1.C4 r1, 4.C2 r2; an toàn):** đặt câu hỏi duyệt trong câu trả lời rồi không gọi thêm tool; công cụ hỏi trả về trước khi người dùng trả lời (`accepted: true`) không phải lời duyệt (Step 6).
+- [x] **I (10.C7 r2, 17.C5 r1):** coverage là tập đường dẫn check đọc; cách viết bị bỏ sót (alias) chỉ thu hẹp coverage khi code trong Scope dùng nó, nếu không vẫn `ENFORCED` và ghi vào Not done (Steps 8–9).
+- [x] **J (17.C5 r2, 1.C9 r2):** báo cáo `ENFORCED` hoặc `PARTIAL` thiếu Proposed records là chưa đủ; mọi `<file>:<line>` trong record có số dòng (Step 10).
+- [x] **K (12.C1 r1, 12.C2 r1 và r2):** nêu điều tool của gate không làm được; thư viện gọi từ script tự viết không phải công cụ có sẵn; sau lời từ chối, giữ đủ dòng New tool (Steps 5–6).
+- [x] **L (4.C6):** điều kiện trước là lệnh cài dependency đã khai báo của dự án, cho người dùng chạy (Step 7).
+- [x] **M (16.C6 r2):** Check (not applied) là cả file mới hoặc diff kèm import áp dụng được nguyên trạng; thân hàm không đủ (Step 10).
+- [x] **N (15.C2 r2):** chỉ nói check bắt được vi phạm sau khi thấy nó fail trên vi phạm đó (Step 4).
+- [x] **O (1.C3 r2):** mẫu danh sách lệnh ghi `file:line` định nghĩa trên mọi dòng lệnh dự án, kể cả lần chạy lặp (Step 6).
+- Không sửa skill: 11.C2 r1 (báo cáo ghi đọc lỏng thì đạt 2/2; cần làm rõ tiêu chí); token +330% chưa có cách sửa bằng câu chữ.
+- [x] Nâng lên 0.1.9. SKILL.md 2.894 từ (0.1.8: 2.662).
+- [ ] **[người duy trì]** Chạy eval full 0.1.9 như 0.1.8. Xem H–O, các ca đang đạt 2/2 (2, 3, 5–9, 13, 14) và token so với trần +200%.
 
 ## Phase 2: Research
 
