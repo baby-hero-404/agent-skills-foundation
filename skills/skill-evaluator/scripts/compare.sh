@@ -15,8 +15,9 @@ compare.sh <report.md>...
   Criteria are compared only when both arms give their own count; each arm keeps its own total. A cell with no
   count, or with a repeat rate such as "fail (2/3 runs)", leaves its case out of the criteria figures and is listed
   under "excluded" as "no criteria count". "Token overhead" is (with - without) / without. "Tokens per passed
-  criterion" divides tokens by criteria passed in cases with tokens and criteria counts in both arms. Tokens spent
-  on blocked runs are counted separately.
+  criterion" divides tokens by criteria passed in cases with tokens and criteria counts in both arms. When an arm
+  of a case has several run rows (repeats), its tokens are the mean per run, rounded, so an arm run twice is not
+  compared as if it cost twice as much. Tokens spent on blocked runs are counted separately, in full.
 Exit: 0 ok, 1 a report has no Results table, 64 usage.
 EOF
 }
@@ -41,6 +42,8 @@ function flush(   i, n, k, line, ex, tpw, tpo, ov, cc) {
   for (n = 1; n <= maxn; n++) { if (!(n in typ)) continue
     if (stw[n] == "blocked" && (n SUBSEP "w") in tok) bt += tok[n, "w"]
     if (sto[n] == "blocked" && (n SUBSEP "o") in tok) bt += tok[n, "o"]
+    if ((n SUBSEP "w") in tok) tok[n, "w"] = int(tok[n, "w"] / tkn[n, "w"] + 0.5)   # mean per run: repeats compare fairly
+    if ((n SUBSEP "o") in tok) tok[n, "o"] = int(tok[n, "o"] / tkn[n, "o"] + 0.5)
     if (typ[n] !~ /^should trigger/) continue
     if (stw[n] !~ /^(pass|fail)$/ || sto[n] !~ /^(pass|fail)$/) {
       ex = ex (ex == "" ? "" : ", ") n " (" (stw[n] ~ /^(pass|fail)$/ ? "without: " sto[n] : "with: " stw[n]) ")"; continue
@@ -67,7 +70,7 @@ BEGIN {
   print "| Skill | Paired cases | Criteria passed, with skill | Criteria passed, without | Difference | Cases passed, with | Cases passed, without | Cases with tokens in both arms | Tokens, with | Tokens, without | Tokens per passed criterion (with / without) | Token overhead | Tokens on blocked runs | Excluded |"
   print "| --- | ---: | --- | --- | ---: | --- | --- | --- | ---: | ---: | --- | ---: | ---: | --- |"
 }
-FNR == 1 { flush(); file = FILENAME; skill = FILENAME; seen = 0; maxn = 0; tc = 0; delete typ; delete stw; delete sto; delete pw; delete po; delete tw_; delete to_; delete tok }
+FNR == 1 { flush(); file = FILENAME; skill = FILENAME; seen = 0; maxn = 0; tc = 0; delete typ; delete stw; delete sto; delete pw; delete po; delete tw_; delete to_; delete tok; delete tkn }
 /^# Evaluation: / { skill = $0; sub(/^# Evaluation: /, "", skill); skill = trim(skill) }
 /^\| [0-9]+\. / {
   split($0, c, "|"); n = trim(c[2]); sub(/\..*/, "", n); typ[n] = trim(c[3]); seen = 1; if (n + 0 > maxn) maxn = n + 0
@@ -77,7 +80,7 @@ FNR == 1 { flush(); file = FILENAME; skill = FILENAME; seen = 0; maxn = 0; tc = 
 /^\| Run \|/ { tc = 0; n = split($0, c, "|"); for (i = 2; i < n; i++) if (trim(c[i]) == "Tokens") tc = i }
 /^\| Case [0-9]+, (with|without) skill \|/ {
   split($0, c, "|"); n = trim(c[2]); arm = (n ~ /without/) ? "o" : "w"; sub(/^Case /, "", n); sub(/,.*/, "", n)
-  if (tc) { t = trim(c[tc]); if (t ~ /^[0-9]+$/) tok[n, arm] += t }
+  if (tc) { t = trim(c[tc]); if (t ~ /^[0-9]+$/) { tok[n, arm] += t; tkn[n, arm]++ } }
 }
 END {
   flush()

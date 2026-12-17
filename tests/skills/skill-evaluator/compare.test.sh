@@ -100,6 +100,32 @@ ok "$(printf '%s' "$r" | grep -q -F '| 4/4 (100%) | 1/2 (50%) | +50 pp |'; echo 
 run "$T/r.md" "$T/t.md"
 ok "$(has '| **Total (2 reports)** | 4 | 8/8 (100%) | 2/6 (33%) | +67 pp |'; echo $?)" "total row keeps separate totals per arm"
 
+# ---- repeats: tokens are the mean per run of each arm; blocked runs still count in full ----
+cat > "$T/rep.md" <<'EOF2'
+# Evaluation: repeats
+
+| Case | Type | With skill | Without skill |
+| --- | --- | --- | --- |
+| 1. Repeated | should trigger | pass (2/2 runs) | fail |
+| 2. Odd mean | should trigger | pass (2/2 runs) | fail |
+| 3. Broke | should trigger | blocked (blocked) | fail |
+
+| Run | Skill loaded | Tokens | Questions | Step-ins |
+| --- | --- | --- | --- | --- |
+| Case 1, with skill | yes · r1 | 300 | none | none |
+| Case 1, with skill | yes · r2 | 500 | none | none |
+| Case 1, without skill | no | 100 | none | none |
+| Case 2, with skill | yes · r1 | 301 | none | none |
+| Case 2, with skill | yes · r2 | 300 | none | none |
+| Case 2, without skill | no | 100 | none | none |
+| Case 3, with skill | not measurable · r1 | 70 | none | none |
+| Case 3, with skill | not measurable · r2 | 80 | none | none |
+| Case 3, without skill | no | 50 | none | none |
+EOF2
+run "$T/rep.md"; r="$(row repeats)"
+ok "$(printf '%s' "$r" | grep -q -F '| 2/2 | 701 | 200 |'; echo $?)" "repeat rows: each arm counts its mean per run, rounded (400 + 301) (got: $r)"
+ok "$(printf '%s' "$r" | grep -q -F '| +250% | 150 |'; echo $?)" "overhead from the means, not the sums; blocked runs keep their full tokens (got: $r)"
+
 # ---- failure paths ----
 printf '# Evaluation: empty\n\nNo table here.\n' > "$T/e.md"
 cat > "$T/q.md" <<'EOF2'

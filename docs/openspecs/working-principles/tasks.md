@@ -67,6 +67,14 @@ Lần này agent làm, theo yêu cầu của người duy trì (2026-12-16).
   - Lệnh mới `isolate.sh diagnostics <plan>` in sẵn bảng Diagnostics (cột Run, cột Questions và ` · rN` lấy từ plan). Step 6 của `SKILL.md` và template dặn dán nguyên bảng này, chỉ điền placeholder. Test nằm trong `isolate.test.sh`.
   - Cần chạy eval: `skill-evaluator` 0.15.0, full, ca 1–8, ba lần lặp mỗi ca.
 - [x] Eval `skill-evaluator` 0.15.0 (người duy trì chạy, 2026-12-16): **PASS**, 8/8 ca theo luật 2/3 ([báo cáo](../../../evals/reports/meta/skill-evaluator/2026-12-16-v0.15.0-full.md), snapshot `9e67532`). Ca 8 đạt 3/3, trước đó 0/3 ở 0.14.0. Ca 1, 6, 7 đạt 2/3, các ca còn lại 3/3. Có skill: 21/24 lượt, 112/117 tiêu chí. Đối chứng: 0/6 lượt, 8/35 tiêu chí. Báo cáo đã duyệt (người duy trì, 2026-12-16).
+- [x] Eval `skill-audit` 0.4.0 và `skill-creator` 0.5.1 (người duy trì chạy, 2026-12-16, snapshot `9e67532`): cả hai **FAIL**.
+  - `skill-audit` 0.4.0: 5/6 ca, 23/25 tiêu chí; ca 5 trượt 5.C6, C7 ([báo cáo](../../../evals/reports/meta/skill-audit/2026-12-16-v0.4.0-full.md)). Trace: agent không chạy `pin-check.sh` hay `size.sh` mà ghi "absent". `SKILL.md` ghi `bash scripts/pin-check.sh … (path inside this skill)`, agent hiểu là đường dẫn tính từ `/workspace`; script vẫn nằm trong thư mục skill.
+  - `skill-creator` 0.5.1: 4/5 ca, 31/32 tiêu chí; ca 5 trượt 5.C5 ([báo cáo](../../../evals/reports/meta/skill-creator/2026-12-16-v0.5.1-full.md)). Skill sinh ra chỉ xin phép lệnh đổi file hoặc Git, miễn lệnh chỉ đọc. Placeholder `<which commands this skill might reach for>` của template mời agent thu hẹp điều kiện.
+- [x] Sửa theo hai báo cáo trên (người duy trì duyệt, 2026-12-17):
+  - `skill-audit` 0.4.1: gọi `bash <this skill's folder>/scripts/size.sh` và `.../pin-check.sh`, nói rõ script nằm trong thư mục của skill, không phải workspace. Chỉ khi chạy lỗi hoặc exit 64 mới ghi lệnh và lỗi in ra, và ghi `unverified (pin-check.sh failed)`; không bao giờ gọi là thiếu khi chưa chạy.
+  - `skill-creator` 0.5.2: dòng template thành "Before running a command that neither the user nor this skill names, read-only ones included". Checklist thêm: dòng miễn một loại lệnh (chỉ đọc, kiểm tra) không tính là có điều kiện "lệnh người dùng không đưa".
+  - `skill-evaluator` (ngoài phạm vi bước 15, giữ 0.15.0 vì chỉ sửa script): `compare.sh` lấy trung bình token mỗi lượt khi một nhánh có nhiều lượt, thay vì cộng dồn (báo cáo `rule-enforcement` 0.1.6 in +718% thay cho +309% theo ca). Token của lượt blocked vẫn tính đủ. Test `tests/skills/skill-evaluator/compare.test.sh`.
+  - Cần chạy eval: `skill-audit` 0.4.1, full, ca 1–6; `skill-creator` 0.5.2, full, ca 1–5.
 - [ ] Sau khi eval đạt: chạy `skill-audit` (chỉ đọc) trên `skills/` và các pack, ghi danh sách skill thiếu vào Phase 6.
 
 **Verify:** `make verify` xanh; báo cáo eval của hai skill kết luận đạt.

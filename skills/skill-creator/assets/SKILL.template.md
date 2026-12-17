@@ -24,7 +24,7 @@ metadata:
 <Keep all five lines and fill in each one for this skill; then add the situations specific to this skill. Delete this section only if the skill writes, runs, installs and sends nothing.>
 
 - Before adding a new dependency: <which ones this skill might add, or "any">.
-- Before running a command the user did not give: <which commands this skill might reach for>.
+- Before running a command that neither the user nor this skill names, read-only ones included: <the commands this skill names and runs without asking; every other command needs a yes first>.
 - Before acting outside the workspace: <pushing, publishing, sending, or writing outside the repository>.
 - Before reading or sending a secret: <the files or values that may hold one>.
 - Before anything that cannot be undone: <overwriting, deleting, or replacing what this skill could touch>.
