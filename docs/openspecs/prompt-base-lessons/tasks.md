@@ -176,7 +176,18 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
 - Không sửa vòng này: R (danh sách lệnh, 1.C3 và 4.C2; cần quyết về script `proof-plan.sh`, ngược quyết định "không thêm script" ngày 2026-12-17), S (4.C6 r1), T (16.C1 r2) để xác nhận.
 - [x] Nâng lên 0.1.10. SKILL.md 2.979 từ (0.1.9: 2.894).
 - [x] **Quy ước chấm** đưa vào đầu `cases.md` (người duy trì duyệt 2026-12-17): thư mục runner, lệnh git trong helper, tiêu chí có điều kiện, ngoại lệ ghi trong tiêu chí, chấm theo nghĩa của bằng chứng trích dẫn, trạng thái không đo được là lỗi setup, bằng chứng tiếng Việt. Phần đầu đổi nên mọi ca được tính là đổi (`isolate.sh` so phần đầu); không dùng lại đối chứng cũ.
-- [ ] **[người duy trì]** Chạy eval full 0.1.10 với cây ca mới và quy ước chấm: bỏ qua `.aicli/`, `.eval-skill/`; không tính lệnh git bên trong `proof-copy.sh`; tiêu chí có điều kiện đạt khi điều kiện không xảy ra; áp dụng ngoại lệ cùng lời gọi đọc skill; bằng chứng tiếng Việt. Xem P, Q, các ca 7, 10, 11, 12, 13, 15. Vẫn kẹt quanh 11/17 thì cân nhắc dừng vòng lặp và ghi giới hạn.
+- [x] ~~Chạy eval full 0.1.10~~: thay bằng eval 0.1.11 (0.1.10 chưa được eval). Quy ước ban đầu: chạy với cây ca mới và quy ước chấm: bỏ qua `.aicli/`, `.eval-skill/`; không tính lệnh git bên trong `proof-copy.sh`; tiêu chí có điều kiện đạt khi điều kiện không xảy ra; áp dụng ngoại lệ cùng lời gọi đọc skill; bằng chứng tiếng Việt. Xem P, Q, các ca 7, 10, 11, 12, 13, 15. Vẫn kẹt quanh 11/17 thì cân nhắc dừng vòng lặp và ghi giới hạn.
+
+### Vòng sửa 0.1.11
+
+- Depends on: review tĩnh 0.1.10 (người duy trì chuyển, 2026-12-17) và báo cáo Full 0.1.9. Điểm quay lại: commit `419a498`.
+- [x] **U (16.C1):** nhánh có vi phạm sẵn đi từ Step 4 sang Step 7, bỏ qua Step 6, nên agent không nêu thay đổi chưa commit của người dùng. Step 1: nếu host hoặc file sẽ sửa nằm trong danh sách thay đổi ban đầu, nói ra ở câu trả lời kế tiếp, loại nào cũng vậy. Thêm vào mục Files changed của mẫu báo cáo.
+- [x] **S (4.C6):** khôi phục mẫu "For you to run" của 0.1.6: `passing: <exit code and output>; to see it fail: …`.
+- [x] **Q′ (giữ hiệu lực của Q):** so hash giữa project và bản sao phải làm trước khi xóa bản sao; bản sao đã mất thì `NOT_PROVEN`, nêu lý do, đề nghị chạy lại proof.
+- [x] **V:** `references/check-recipes.md` ghi "Step 5" thay cho "Step 4".
+- Không sửa: token (chưa có bằng chứng đoạn nào tốn), R (chờ quyết về script `proof-plan.sh`), hiệu năng `find-planted.sh:45` (không có ca hay người dùng gặp; ghi lại để xem khi repo lớn chậm).
+- [x] Nâng lên 0.1.11. SKILL.md 3.068 từ (0.1.10: 2.979).
+- [ ] **[người duy trì]** Chạy eval full 0.1.11 với cây ca có quy ước chấm ở đầu `cases.md`, đối chứng mới cho mọi ca. Xem P, Q, Q′, U, S và các ca 4, 7, 10, 11, 12, 13, 15, 16. Vẫn kẹt quanh 11/17 thì cân nhắc dừng vòng lặp và ghi giới hạn.
 
 ## Phase 2: Research
 

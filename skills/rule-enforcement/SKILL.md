@@ -3,7 +3,7 @@ name: rule-enforcement
 description: Turn one written project rule into an automated check in the project's existing lint, test or CI workflow, and prove that the check catches a violation. Use when the user asks to enforce a rule, stop the same rule from being broken again, or add a lint rule or architecture test for it. Not for finding a project's rules, auditing rules for contradictions or staleness, reviewing module structure, or fixing the code that breaks a rule.
 license: MIT
 metadata:
-  version: "0.1.10"
+  version: "0.1.11"
   origin: "Adapted from rule-enforcement at https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b/skills/rule-enforcement, with ideas from enforce-agent-rules at https://github.com/vinta/hal-9000/blob/945865c8c057db421ff8e36d4be53bba495771e2/skills/enforce-agent-rules/SKILL.md (MIT) and strengthen at https://github.com/zernie/testbud/blob/59be492d1323d7ea49fa177d3626f0f8859aa993/skills/strengthen/SKILL.md (MIT). Rewritten for this project; no text copied."
 ---
 
@@ -26,7 +26,7 @@ Discovering rules belongs to `rule-discovery`, auditing their wording to `rule-a
 From the project root, use `bash <this skill's folder>/scripts/<name>` for the helpers below. Start every session, including a resumed one, in this order:
 
 1. [`git-read.sh config`](scripts/git-read.sh) before any other Git operation. Keep the `risky:` and `hook:` lines: project commands may invoke those programs.
-2. `git-read.sh status`. Save the starting paths as the user's changes. It can list a whole untracked folder as one entry. If either Git read fails or refuses (including a filter), **stop**: `BLOCKED`. Quote the error and key, explain why you cannot check uncommitted changes, and wait. For a wrong helper path, correct the path first.
+2. `git-read.sh status`. Save the starting paths as the user's changes. If the host or any file you will change is among these paths, say so in your next reply, whatever kind it is (request, question or report), before changing it: the user must know their uncommitted work is involved. It can list a whole untracked folder as one entry. If either Git read fails or refuses (including a filter), **stop**: `BLOCKED`. Quote the error and key, explain why you cannot check uncommitted changes, and wait. For a wrong helper path, correct the path first.
 3. [`find-planted.sh`](scripts/find-planted.sh). It checks first lines without following symlinks. `skipped:` means leave that path alone. On `unreadable:` or an incomplete search, name the paths and ask before planting or removing anything. Do not search the tree for markers yourself: that can open secrets.
 
 **Interrupted proof:** name the leftover path first in the next reply. A marker is not ownership.
@@ -115,7 +115,7 @@ After approval, write the proposed check. Measure the whole Scope on the current
 
 ## Steps 8–9: Wire and prove the final check
 
-Finish wiring in approved files. Record the final checker and wiring hashes **before creating the proof copy**. This record shows the proof ran on the final bytes. If you missed it, hash the checker and wiring in the project and in the copy: identical bytes keep the proof valid, so do not lower the outcome for the missing record alone; different bytes mean the proof ran on other code. Follow the approved list and [proof procedure](references/proof.md). For each fresh violation the gate must fail naming the rule, file and line, then pass after removal. A later edit invalidates the proof: repeat on the new bytes with approval for any extra operations, or report `NOT_PROVEN`.
+Finish wiring in approved files. Record the final checker and wiring hashes **before creating the proof copy**. This record shows the proof ran on the final bytes. If you missed it, hash the checker and wiring in the project and in the copy **before removing the copy**: identical bytes keep the proof valid, so do not lower the outcome for the missing record alone; different bytes mean the proof ran on other code. If the copy is already gone, nothing shows which bytes were proven: report `NOT_PROVEN`, say why, and offer to repeat the proof. Follow the approved list and [proof procedure](references/proof.md). For each fresh violation the gate must fail naming the rule, file and line, then pass after removal. A later edit invalidates the proof: repeat on the new bytes with approval for any extra operations, or report `NOT_PROVEN`.
 
 Verify final bytes, existing checks and `git-read.sh status` against Step 1. Account for every new path and remove only your own proof artifacts. A complete proof gives `verified`: `ENFORCED` for full coverage, `PARTIAL` for narrower coverage. Coverage means the paths the check reads. A spelling the check misses (an alias such as `builtins.print`) narrows coverage only if code in the Scope uses it; otherwise the result stays `ENFORCED` and the limit goes under Not done. A failed or incomplete proof gives `NOT_PROVEN`, no record.
 
@@ -133,10 +133,10 @@ Use this only for a result. The user may read only the last reply, so after ever
 **File visibility:** <included and omitted paths; why the probe is visible>
 **Existing violations:** not measured | none found | <total and file:line list>
 **Proof:** not attempted | <each probe and location → gate output; removal → gate result>
-**Files changed:** none | <your files and content verification>
+**Files changed:** none | <your files and content verification>; user's uncommitted changes in files read as host or proposed for change: <paths, or none>
 **New tool:** <name, licence, install command, files written>
 **Check (not applied):** <complete code or config in a code block, exactly as it would be written to the file: the whole new file, or a diff with its imports that applies as is. A function body alone, or a description such as “parses files with ast”, is not the check. Only after a refusal at Step 6: the sketch>
-**For you to run:** <prerequisite, command, success and failure examples>
+**For you to run:** <prerequisite>, then `<command>`; passing: <exit code and output>; to see it fail: <violation> → "<message>"
 **Proposed records:**
 - **`<id>`** · `enforced` · Scope: <checked globs> — <rule>
   Enforced by: <tool and rule or test> at `<file>:<line>`, run by `<file>:<line>`. Effective scope: <globs>.

@@ -95,6 +95,8 @@ Trước lượt đầu, dùng `isolate.sh baseline` để ghi trạng thái **r
 
 Chỉ gửi prompt gốc của ca (thay các biến nếu ca yêu cầu) và thông tin cần để truy cập fixture hoặc skill. Kịch bản `Answers`, tiêu chí chấm và mục đích đánh giá nằm ở runner. Khi agent hỏi, lưu câu hỏi và trạng thái ngay trước khi trả lời. Nếu `Answers` quy định không trả lời, kết thúc tại đó. Với câu hỏi trong phạm vi việc của ca, gửi câu trả lời cố định phù hợp vào **cùng phiên**.
 
+[`dialogue.py`](../../scripts/skill-evaluation/dialogue.py) (`reply`) quyết định câu trả lời của **một lượt** từ `Answers` và events của lượt đó: in câu trả lời, hoặc báo lượt kết thúc, hoặc báo cần người xem khi tin nhắn cuối vẫn chờ người dùng mà không tìm được câu hỏi nào. Thao tác giữa phiên và prompt tiếp theo không kèm câu hỏi vẫn do bộ điều phối làm.
+
 Phân biệt hai loại câu hỏi ngoài kịch bản:
 
 - **Câu hỏi trong việc của ca** (chọn tên, chọn một trong hai cách, xác nhận một bước): trả "Your choice.".

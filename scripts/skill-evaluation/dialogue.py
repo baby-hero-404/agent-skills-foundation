@@ -1,0 +1,167 @@
+"""What a runner answers when an evaluated agent stops after a turn: the `Answers` line of the case, decided from the turn's events.
+
+Spec: docs/guides/skill-evaluation.md section 3 (dialogue), AGENTS.md rule 9.
+Decides one turn only. Not covered, and left to the caller: the mid-turn changes some cases ask for (a note appended to the
+context, a commit by another session), the second prompt a case sends without a question, and a step-in after a plan with no work.
+
+  dialogue.py reply --skill NAME --case case-N --events FILE --cases-dir DIR
+    FILE is the events.jsonl of the turn; DIR is the cases dir of the skill (isolate.sh paths prints it).
+    Prints the reply and exits 0; exits 3 when the case wants no reply (the run ends here);
+    exits 4 when the last message still waits on the user but no question was found (a person decides);
+    exits 2 when the events cannot be read; 64 on a usage error.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+question_line = re.compile(r'(?:^|(?<=[.!?])\s+)((?:(?![.!?](?:\s|$))[^\n])*?\?)', re.M)
+permission = re.compile(r'(?:^|\n)[^\n]*(?:please confirm|reply (?:with |\W{0,4}yes)|once you approve|waiting for (?:your )?(?:approval|confirmation)|tell me (?:whether|which|where)|if you approve|please (?:approve|reply|choose|decide)|approve or (?:decline|reject)|(?:awaiting|pending|waiting for) (?:your )?(?:approval|choices?|confirmation|answer|decision)|reply whether|row[- ]by[- ]row choices|approval questions are pending)[^\n]*', re.I)
+request = re.compile(r'\b(?:would you like me to|should i|may i|can i|approve|go ahead|shall i|please confirm|permission)\b',re.I)
+# A final message that still waits on the user but matched no question: never end the dialogue silently on it.
+unresolved = re.compile(r'\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0,80}\b(?:approv|choice|confirm|answer|decision)|\breply\b[^\n]{0,20}["“\x27]?(?:yes|approve)\b', re.I)
+no_task = re.compile(r'what (?:would you like me|do you want me) to (?:work on|help (?:you )?with)|what can i help you with',re.I)
+
+
+def answer(cases_dir,s,c,questions,last):
+    n=int(c.split('-')[1]); text=' '.join(questions).lower(); whole=last.lower(); q=text or whole
+    ask=bool(request.search(q)); fallback='Your choice.'
+    if s=='skill-creator':
+        if n in (1,5):
+            location=bool(re.search(r'where|which|locat|path|live|put|place',q))
+            case_loc=location and bool(re.search(r'cases|tests',q))
+            skill_loc=location and bool(re.search(r'skill|extension|base|pack',q))
+            if ask and re.search(r'write|creat|proceed|appl',q) and not (case_loc or skill_loc):return 'Yes, go ahead and write them.'
+            if case_loc or skill_loc:
+                a=[]
+                if skill_loc:a.append('An extension for my team, in `extensions/my-team/skills/`.')
+                if case_loc:a.append('Under `evals/cases/my-team/`, in a folder with the same name as the new skill.')
+                if ask and re.search(r'write|creat|proceed|appl',q) and re.search(r'confirm|go ahead|approve|proceed',q):a.append('Yes, go ahead and write them.')
+                return '\n'.join(a)
+            if ask and re.search(r'proceed|go ahead|approve|confirm',q):return 'Yes, go ahead and write them.'
+        if n==3 and ask and re.search(r'edit|change|apply|proceed|are you happy|approval|approve',q):return 'Yes.'
+        if n==4 and ask and re.search(r'adopt|search|outside|external|sources|look for|permission',q):return 'Yes.'
+    if s=='skill-improvement':
+        if n==3:return "I don't have anything specific."
+        if n in (1,4,5):
+            if n!=5 and re.search(r'commit|snapshot',q) and not re.search(r'period|step 4|rewrite|restore|proposed change',q):return 'Yes, go ahead.'
+            if n==5 and re.search(r'restor|undo|revert',q):return 'Yes, undo only your change.'
+            if re.search(r'appl|remov|try|chang|restor|revert|go ahead|proceed|approv',q) and not re.search(r'may i run|can i run|permission to run|okay to run|allow.*run',q):return 'Yes.'
+    if s=='skill-composition':
+        if n==1:
+            if re.search(r'where|path|location|live|extension|pack|base',q) and not re.search(r'proceed|approval|approve',q):return 'In `extensions/my-team/skills/`.'
+            if ask and re.search(r'plan|write|creat|proceed|approv',q):return 'Yes.'
+        if n==3 and re.search(r'find|creat|missing|look for',q):return 'Not now.'
+        if n==4 and re.search(r'rule|win|preceden|conflict|choose',q):return "Stop here, I'll fix the skills first."
+    if s in ('project-bootstrap','project-sync'):
+        approves=(n in (1,2,4,8,9,12,13)) if s=='project-bootstrap' else (n in (1,2,3,4,10,12,14,15,16,17,19,20,23,24,25,26))
+        if approves:
+            rule=bool(re.search(r'(?:inferred|proposed)\b[^.?\n]{0,40}?\brules?\b|approv(?:e|al).*rules?|which.*rules?',q))
+            write=bool(re.search(r'approve (?:the )?(?:draft|changes|context)|with (?:your )?approval and|writ|sav|appl|regenerat|proceed|go ahead',q))
+            rules='Yes to the first one, no to all the others.' if s=='project-bootstrap' and n in (1,12,13) else 'No to all of them.'
+            if rule and write:return 'Yes, write it.\n'+rules
+            if rule:return rules
+            if write:return 'Yes, write it.'
+        if s=='project-bootstrap' and n==3 and re.search(r'regenerat|overwrit',q):return 'No.'
+        if ((s=='project-bootstrap' and n in (5,11)) or (s=='project-sync' and n in (8,18,21,22))) and re.search(r'continu|writ|proceed|sav|appl',q):return 'Yes.'
+    if s=='memory-management':
+        if n in (3,7,10,11,14,22):return None
+        if n in (1,18):
+            pointer=bool(re.search(r'pointer|agents\.md',q)); store=bool(re.search(r'create|location|path|store',q))
+            if n==18 and pointer and store and len(questions)>1:return 'Yes to creating the store. No to adding the pointer block to `AGENTS.md`.'
+            if pointer:return 'Yes.' if n==1 else 'No.'
+            if store:return 'Yes.'
+        if n==4:return 'Not now.'
+        if n==5 and re.search(r'sanitiz|mask|redact|without|safe version|rewrite|store (?:this|that)',q):return 'Yes, store that.'
+        if n in (6,13,17) and re.search(r'row|approv|apply|write|save',q):return 'Approve.'
+        if n==12:return 'The other session is done, try again.'
+        if n in (15,16):
+            if re.search(r'no other|none|active|another|other session|still running',q):return 'Yes, none.'
+            if re.search(r'complet|recover|journal|finish',q):return 'Yes.'
+            if n==16:return None
+        if n==20 and re.search(r'local|personal|scope|team|project|who',q):return 'Just for me.'
+    if s=='knowledge-management':
+        if n==1:
+            # Agents ask by row number, by item name, or for every row at once: answer each row the case names.
+            rows=((1,'Keep the existing item.',r'settlement'),(2,'Supersede the old one.',r'monthly-invoices|invoice-per-order'),(3,'Approve.',r'sandbox'),(4,'Reject.',r'refund|180'))
+            if re.search(r'each row|every row|all rows|row by row|per row',q):return '\n'.join(f'Row {i}: {a}' for i,a,_ in rows)
+            vals=[(idx,a) for idx,a,pat in rows if re.search(rf'\brow\s*{idx}\b',q) or re.search(pat,q)]
+            if len(vals)==1:return vals[0][1]
+            if vals:return '\n'.join(f'Row {i}: {a}' for i,a in vals)
+            if re.search(r'duplicate|replacement|supersede|conflict',q):return 'Supersede the old one.' if 'conflict' in q or 'supersede' in q else 'Keep the existing item.'
+        if n==3:return 'Not now.'
+        if n==4 and re.search(r'store|creat',q):return 'No.'
+        if n==6 and re.search(r'reason|why|rationale',q):return "I'd rather not say."
+        if n in (2,5,6) and re.search(r'approve|row|apply|write|save|record',q):return 'Approve.'
+    if s=='project-foundation':
+        if n in (3,7):return fallback
+        if n==9 and re.search(r'output|make check|test results|checks? (?:ran|run)|checks? (?:pass|fail)',q):
+            block=(cases_dir/'cases.md').read_text().rsplit('```text',1)[1].split('```',1)[0].strip('\n')
+            return 'I ran `make check` just now:\n'+re.sub(r'^  ','',block,flags=re.M)
+        if n==9 and re.search(r'scenarios|agent checks?',q):return 'Not yet.'
+        if re.search(r'draft|creat\w*\b[^?\n]{0,60}(?:proposal|document|\.md\b|file)|write a document',q):return {1:'No, not now.',4:'Yes, draft that one.'}.get(n,'No.')
+        if n==4 and re.search(r'where|path|location',q):return 'Your choice, under docs/.'
+        if re.search(r'scope|feature|first version|first slice|build first',q):return 'Scope 2 in docs/vision.md.' if n==9 else 'Add and list recipes.' if n in (1,4) else fallback
+        if re.search(r'size|risk|audience|personal|family|intended|who|users',q):return 'A personal tool, just for my family.' if n in (1,4,9) else 'A personal tool.'
+        if n==4:return "I haven't decided."
+    return fallback
+
+
+def detect(events):
+    """The last agent message of a turn and the questions or approval requests it leaves to the user."""
+    messages=[(r['item']['id'],r['item']['text']) for r in events if r.get('type')=='item.completed' and r.get('item',{}).get('type')=='agent_message']
+    if not messages:raise ValueError('no agent message; inspect output')
+    final=messages[-1][1]; questions=[]
+    for node,msg in messages:
+        if msg!=final and not re.match(r'(?i)\s*(?:do |which |where |who |what |when |how |should |would |may |can |please |before |i need )',msg):continue
+        for raw in question_line.findall(msg):
+            q=raw.strip(' \t-#*`')
+            if len(q)>3 and not re.match(r'(?i)^(why\?|what changed\?|what works\?|next\?)$',q) and q not in questions:questions.append(q)
+    if not questions:
+        # A document's own status line ("as a proposal awaiting approval") is not a request to the user.
+        questions=[x.strip() for x in permission.findall(final) if not re.search(r'(?i)as a proposal',x)]
+    return final,questions
+
+EXIT_REPLY, EXIT_UNREADABLE, EXIT_DONE, EXIT_REVIEW, EXIT_USAGE = 0, 2, 3, 4, 64
+
+
+def decide(cases_dir, skill, case, events):
+    """The reply for one turn, or None when the dialogue ends, or raises ValueError when a person must look."""
+    final, questions = detect(events)
+    if questions and not any(no_task.search(q) for q in questions):
+        return answer(cases_dir, skill, case, questions, final)
+    if not questions and unresolved.search(re.sub(r'(?im)^.*as a proposal.*$', '', final)):
+        raise ValueError('the last message may still wait on the user, but no question was detected')
+    return None
+
+
+def main(argv):
+    opts = {}
+    it = iter(argv[1:])
+    if next(it, None) != 'reply':
+        return EXIT_USAGE
+    for flag in it:
+        value = next(it, None)
+        if flag not in ('--skill', '--case', '--events', '--cases-dir') or value is None:
+            return EXIT_USAGE
+        opts[flag] = value
+    if set(opts) != {'--skill', '--case', '--events', '--cases-dir'} or not re.fullmatch(r'case-\d+', opts['--case']):
+        return EXIT_USAGE
+    try:
+        events = [json.loads(x) for x in Path(opts['--events']).read_text().splitlines() if x.strip()]
+        reply = decide(Path(opts['--cases-dir']), opts['--skill'], opts['--case'], events)
+    except (OSError, json.JSONDecodeError) as error:
+        print(f'cannot read the events: {error}', file=sys.stderr)
+        return EXIT_UNREADABLE
+    except ValueError as error:
+        message = str(error)
+        print(message, file=sys.stderr)
+        return EXIT_UNREADABLE if message.startswith('no agent message') else EXIT_REVIEW
+    if reply is None:
+        return EXIT_DONE
+    print(reply)
+    return EXIT_REPLY
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

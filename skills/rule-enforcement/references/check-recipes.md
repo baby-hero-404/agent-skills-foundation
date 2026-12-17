@@ -1,6 +1,6 @@
 # Check Recipes
 
-Used by `rule-enforcement` at Step 4. Five kinds of rules that a program can judge from files, where each usually fits, and how a failing check should read. Prefer a rule the project's own tools already have over writing new code.
+Used by `rule-enforcement` at Step 5. Five kinds of rules that a program can judge from files, where each usually fits, and how a failing check should read. Prefer a rule the project's own tools already have over writing new code.
 
 ## Kinds of checks
 
