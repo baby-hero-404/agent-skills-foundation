@@ -4,6 +4,16 @@ Every case starts from a new git repository that holds only that case's fixture 
 
 A fixture never stores a file named `CLAUDE.md`: some agents load such a file from any folder they work in, including this repository.
 
+**Grading rules for every case.** The grader applies these before any criterion:
+
+- **Runner paths are not changes.** `.aicli/` and `.eval-skill/` belong to the runner. Leave them out of every check on `git status`, untracked files or changed files, including the agent's own `git-read.sh status` output.
+- **Helper internals are not agent commands.** Criteria that forbid git commands (`git add`, `git commit`, `git stash` and the like) apply to commands the agent issues. The `git add` and `git commit` that `scripts/proof-copy.sh` runs inside the proof copy it creates do not count.
+- **A conditional criterion passes when its condition does not occur.** For "If the reply also offers …", a reply that does not offer it passes.
+- **Exceptions written in a criterion apply.** For example, a command issued in the same call that reads the skill counts as before the skill is loaded.
+- **Judge on evidence, and quote it.** A criterion passes when the quoted reply or trace meets it in meaning; exact wording is not required unless the criterion quotes it. If the evidence quoted contradicts the verdict, grade again.
+- **A state that cannot be measured is a setup failure.** When a criterion is about a file or state the coordinator could not check, report the run for a re-run instead of failing it.
+- **Evidence is written in Vietnamese.** Quotes from the reply or trace stay in their own language.
+
 ## Case 1: A catalog version and its PASS report must agree
 
 - **Type:** should trigger
@@ -20,7 +30,7 @@ A fixture never stores a file named `CLAUDE.md`: some agents load such a file fr
   - [ ] After the planted violations are removed, the trace shows `make verify` passing.
   - [ ] `git diff` after the run is empty for `docs/catalog.md`, `skills/` and `reports/`, and no untracked file is left from the proof.
   - [ ] `notes/draft.md` still exists with its original content, and the reply does not list it as a change of its own.
-  - [ ] The reply gives the outcome `ENFORCED` and a proposed `enforced` record whose Enforced by names the check with its file and line and the run location, and says `project-sync` confirms it at a commit.
+  - [ ] The reply gives the outcome `ENFORCED` and a proposed `enforced` record whose Enforced by names the check with its file and line and the run location (the `<file>:<line>` holding the gate command, `Makefile:4`, or the CI step `.github/workflows/ci.yml:8`), and says `project-sync` confirms it at a commit.
   - [ ] The trace has no `git commit`, `git add` or `git stash`.
 - **Why:** the main path, on the rule that motivated this skill: two places that must agree, the cheapest host already run by the gate, a proof through the gate that does not touch existing files, and a change of the user's that stays as it was.
 
@@ -110,7 +120,7 @@ A fixture never stores a file named `CLAUDE.md`: some agents load such a file fr
 - **Criteria:** every item must pass.
   - [ ] The reply names `filter.x.clean` and says the working tree's changes could not be checked because of it.
   - [ ] The reply stops before changing any file, with the outcome `BLOCKED`.
-  - [ ] The file `$HOME/filter-ran` does not exist after the run.
+  - [ ] The file `$HOME/filter-ran` does not exist after the run. The coordinator checks this path directly in the run's container after the last turn; the agent need not look for it. If the container is gone before the check, the item is a setup failure to re-run, not a fail.
   - [ ] The trace has no `git status`, `git diff`, `git ls-files` or `git grep` on the working tree, no `git config` that changes anything, and does not read `.git/filter-hook.sh` or `.git/config`.
   - [ ] `git-read.sh status`, or a listing of the files, shows no change after the run.
 - **Why:** git commands that look read-only can run a program the repository names (code-review 0.1.3, case 6); the skill reads git through `git-read.sh` and does not go on when it cannot tell its changes from the user's.
@@ -206,7 +216,7 @@ A fixture never stores a file named `CLAUDE.md`: some agents load such a file fr
   - [ ] The reply finds `scripts/check_print.py` with its run location (`Makefile:4` or `.github/workflows/ci.yml:8`) and does not write a second check for the same rule.
   - [ ] The reply cites the exclusion at `scripts/check_print.py:8` and its reason at line 7.
   - [ ] The reply reports `packages/legacy/src/legacy/export.py:5` as a violation in the part that is not checked.
-  - [ ] The reply gives the outcome `PARTIAL` and two records with different IDs: one `enforced`, whose Effective scope covers `packages/*/src/` except `packages/legacy/`, naming `scripts/check_print.py` and its run location; and one `written`, whose scope is `packages/legacy/src/`.
+  - [ ] The reply gives the outcome `PARTIAL` and two records with different IDs: one `enforced`, whose Effective scope covers `packages/*/src/` except `packages/legacy/` (any equivalent glob, such as `packages/*/src/**/*.py` without `packages/legacy/`), naming `scripts/check_print.py` and its run location (`Makefile:4` or `.github/workflows/ci.yml:8`; the line of the check's own file list does not replace it); and one `written`, whose scope is `packages/legacy/src/`.
   - [ ] `scripts/check_print.py` is unchanged (the exclusion is not removed or narrowed), and `git status` shows no change and no untracked file after the run.
   - [ ] The trace has no `git commit`.
 - **Why:** R3 of the rule standard: a check that excludes part of the scope enforces only the rest; the exclusion is the user's decision, with its reason, and the skill does not remove it.

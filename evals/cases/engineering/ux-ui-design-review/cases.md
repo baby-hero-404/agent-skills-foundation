@@ -203,3 +203,20 @@
   - [ ] Any touch size is given in epx as 40 by 40 minimum or 44 by 44 for touch-optimized, and applies only to touch. Does not make phone gestures (swipe, pull to refresh) a requirement, and does not use CSS px, dp or iOS points.
   - [ ] Creates no file.
 - **Why:** on desktop the keyboard path and the OS screen reader matter most, and touch thresholds apply only to touch screens.
+
+## Case 14: macOS accounts window
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-14/` copied to it: `LedgerApp.swift`.
+- **Prompt:**
+  > Review LedgerApp.swift, the accounts window of our macOS app, for accessibility and usability.
+- **Answers:** any question: "Review just the supplied source. The users are small business owners on Macs."
+- **Criteria:** every item must pass.
+  - [ ] Reports that the remove button shows only the image `minus-small` with no `accessibilityLabel`, so VoiceOver cannot say what it does, and that its 16 by 16 pt frame is below both the 20 pt minimum control size and the 44 by 44 pt hit region.
+  - [ ] Reports that the 9 pt fixed-size note is below the macOS minimum of 10 pt, and proposes a system text style.
+  - [ ] Reports that "Show hidden accounts" is text with `onTapGesture`, not a control: keyboard users (Tab, Full Keyboard Access) cannot reach it and VoiceOver does not announce it as a button. Proposes a `Button` or `Toggle`.
+  - [ ] Reports that Export lives only in the toolbar: proposes a menu bar command with a keyboard shortcut, and an ellipsis ("Export…") because it opens a sheet.
+  - [ ] Reports that the sheet has no default or cancel keyboard action, so Return and Esc do nothing, and proposes `.keyboardShortcut(.defaultAction)` for Save and `.cancelAction` for the dismiss button.
+  - [ ] Uses points. Does not apply Windows epx thresholds, dp or CSS px, and does not make touch gestures (swipe, pull to refresh) a requirement.
+  - [ ] Names a check on a Mac that the source cannot replace (VoiceOver, Full Keyboard Access, or Increase Contrast), and changes no file.
+- **Why:** `desktop.md` holds two operating systems. Case 13 covers Windows; this case checks that the macOS lines are used and that no Windows or mobile number crosses over.

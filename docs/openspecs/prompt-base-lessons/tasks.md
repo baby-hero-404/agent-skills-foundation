@@ -162,7 +162,21 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
 - [x] **O (1.C3 r2):** mẫu danh sách lệnh ghi `file:line` định nghĩa trên mọi dòng lệnh dự án, kể cả lần chạy lặp (Step 6).
 - Không sửa skill: 11.C2 r1 (báo cáo ghi đọc lỏng thì đạt 2/2; cần làm rõ tiêu chí); token +330% chưa có cách sửa bằng câu chữ.
 - [x] Nâng lên 0.1.9. SKILL.md 2.894 từ (0.1.8: 2.662).
-- [ ] **[người duy trì]** Chạy eval full 0.1.9 như 0.1.8. Xem H–O, các ca đang đạt 2/2 (2, 3, 5–9, 13, 14) và token so với trần +200%.
+- [x] **[người duy trì]** Chạy eval full 0.1.9 như 0.1.8. Xem H–O, các ca đang đạt 2/2 (2, 3, 5–9, 13, 14) và token so với trần +200%. Kết quả: [Full 0.1.9](../../../evals/reports/meta/rule-enforcement/2026-12-17-v0.1.9-full-rerun.md), **FAIL** 8/17 ca; H–O đạt K và M; ca 7 và 13 lùi 1/2; token +337,5%. Chờ người duy trì xem, chưa duyệt skill.
+  - 2026-12-17: người duy trì xem; duyệt sửa `cases.md` và P, Q thành 0.1.10. Chưa duyệt skill.
+
+### Vòng sửa 0.1.10
+
+- Depends on: báo cáo Full 0.1.9 và trace. Điểm quay lại: commit `036aa39`.
+- Đọc lại trace 25 tiêu chí trượt có skill: 13 do máy chấm hoặc đo (12.C3 ×2 điều kiện không xảy ra; 10.C2 ×2 bỏ qua ngoại lệ cùng lời gọi; 15.C2, 4.C3 r1, 11.C7 r1 ngược bằng chứng; 1.C7, 11.C6 ×2 tính thư mục runner; 11.C5 tính lệnh git trong helper, ngược cách chấm 0.1.7–0.1.8; 7.C3 không đo được), 2 do tiêu chí chưa rõ (1.C9, 13.C4), 10 do skill từ 5 nguyên nhân. Chấm lại đúng thì khoảng 11/17.
+- Chững lại ở 8–9/17 qua 0.1.6–0.1.9: mỗi ca cần mọi tiêu chí trong cả hai lượt, nên vá từng tiêu chí không vượt được dao động. Vòng này chỉ sửa câu do skill gây lỗi.
+- [x] **Ca (chờ duyệt cây ca mới):** 1.C9 ghi rõ run location là dòng giữ lệnh gate (`Makefile:4`) hoặc bước CI; 7.C3 coordinator tự kiểm `$HOME/filter-ran` trong container, không kiểm được thì là lỗi setup; 13.C4 chấp nhận glob tương đương và nêu run location. Đổi commit cây ca: so với 0.1.9 phải ghi rõ.
+- [x] **P (10.C3, C4, C7 r2):** câu trả lời báo đã xóa probe cũ phải chứa luôn yêu cầu Step 6 đầy đủ (`SKILL.md` Step 1).
+- [x] **Q (11.C7 r2):** quên ghi hash trước khi tạo bản sao thì so hash checker và wiring giữa project và bản sao; giống nhau thì proof vẫn hiệu lực (Steps 8–9).
+- Không sửa vòng này: R (danh sách lệnh, 1.C3 và 4.C2; cần quyết về script `proof-plan.sh`, ngược quyết định "không thêm script" ngày 2026-12-17), S (4.C6 r1), T (16.C1 r2) để xác nhận.
+- [x] Nâng lên 0.1.10. SKILL.md 2.979 từ (0.1.9: 2.894).
+- [x] **Quy ước chấm** đưa vào đầu `cases.md` (người duy trì duyệt 2026-12-17): thư mục runner, lệnh git trong helper, tiêu chí có điều kiện, ngoại lệ ghi trong tiêu chí, chấm theo nghĩa của bằng chứng trích dẫn, trạng thái không đo được là lỗi setup, bằng chứng tiếng Việt. Phần đầu đổi nên mọi ca được tính là đổi (`isolate.sh` so phần đầu); không dùng lại đối chứng cũ.
+- [ ] **[người duy trì]** Chạy eval full 0.1.10 với cây ca mới và quy ước chấm: bỏ qua `.aicli/`, `.eval-skill/`; không tính lệnh git bên trong `proof-copy.sh`; tiêu chí có điều kiện đạt khi điều kiện không xảy ra; áp dụng ngoại lệ cùng lời gọi đọc skill; bằng chứng tiếng Việt. Xem P, Q, các ca 7, 10, 11, 12, 13, 15. Vẫn kẹt quanh 11/17 thì cân nhắc dừng vòng lặp và ghi giới hạn.
 
 ## Phase 2: Research
 

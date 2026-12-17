@@ -30,6 +30,8 @@ Units, thresholds and assistive technology differ by platform. Once the platform
 - Only a device class is known ("on a phone", "on a tablet"): read none, use the general targets below, and state them as assumptions. Do not block on the OS.
 - A cross-platform app for both iOS and Android, with neither named as the priority: ask which comes first, together with any other missing essentials. If the user does not choose, read none and mark the general targets as provisional.
 - A desktop app with neither Windows nor macOS named: ask which, together with any other missing essentials. If the user does not choose, use only the lines of `desktop.md` that apply to both and the general targets, marked as provisional.
+- The files under review span several platforms and the request names none: ask which one, together with any other missing essentials.
+- A platform outside these four (for example Linux desktop, watchOS or a terminal interface): read none, say that no platform reference covers it, and use the general targets below as assumptions.
 - Use the platform's own units and thresholds; do not convert one platform's numbers into another's. A number that the reference does not give is not invented: say which measurement is missing.
 
 ## Read the existing interface

@@ -3,7 +3,7 @@ name: rule-enforcement
 description: Turn one written project rule into an automated check in the project's existing lint, test or CI workflow, and prove that the check catches a violation. Use when the user asks to enforce a rule, stop the same rule from being broken again, or add a lint rule or architecture test for it. Not for finding a project's rules, auditing rules for contradictions or staleness, reviewing module structure, or fixing the code that breaks a rule.
 license: MIT
 metadata:
-  version: "0.1.9"
+  version: "0.1.10"
   origin: "Adapted from rule-enforcement at https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b/skills/rule-enforcement, with ideas from enforce-agent-rules at https://github.com/vinta/hal-9000/blob/945865c8c057db421ff8e36d4be53bba495771e2/skills/enforce-agent-rules/SKILL.md (MIT) and strengthen at https://github.com/zernie/testbud/blob/59be492d1323d7ea49fa177d3626f0f8859aa993/skills/strengthen/SKILL.md (MIT). Rewritten for this project; no text copied."
 ---
 
@@ -37,7 +37,7 @@ From the project root, use `bash <this skill's folder>/scripts/<name>` for the h
 | The file predates this session and contains just the marker and one violation | Ask only: `The previous proof left <path>. May I delete that file?` End the turn. No gate, writes or proof request yet. |
 | It contains other work or ownership is unclear | Say it may be the user's. Leave it intact; count any real violations when measuring the scope. |
 
-Only explicit permission to delete that path allows removal after rechecking its content. A general go-ahead or delegated choice does not. If cleanup is refused, leave it and report the blocker. **Deletion permission ends at deletion.** On resuming, treat the pending check as this run's proposal, not an existing check. Send a separate Step 6 request in a later turn. Neither an earlier approval nor a failure on the old probe counts. Plant a new violation only after the new approval.
+Only explicit permission to delete that path allows removal after rechecking its content. A general go-ahead or delegated choice does not. If cleanup is refused, leave it and report the blocker. **Deletion permission ends at deletion.** On resuming, treat the pending check as this run's proposal, not an existing check. The reply that reports the deletion is that later turn: put the complete Step 6 request in it and end with its question. A reply that only says you will prepare the request ends the run with nothing for the user to approve. Neither an earlier approval nor a failure on the old probe counts. Plant a new violation only after the new approval.
 
 ## Safety throughout
 
@@ -115,7 +115,7 @@ After approval, write the proposed check. Measure the whole Scope on the current
 
 ## Steps 8–9: Wire and prove the final check
 
-Finish wiring in approved files. Record the final checker and wiring hashes **before creating the proof copy**. Follow the approved list and [proof procedure](references/proof.md). For each fresh violation the gate must fail naming the rule, file and line, then pass after removal. A later edit invalidates the proof: repeat on the new bytes with approval for any extra operations, or report `NOT_PROVEN`.
+Finish wiring in approved files. Record the final checker and wiring hashes **before creating the proof copy**. This record shows the proof ran on the final bytes. If you missed it, hash the checker and wiring in the project and in the copy: identical bytes keep the proof valid, so do not lower the outcome for the missing record alone; different bytes mean the proof ran on other code. Follow the approved list and [proof procedure](references/proof.md). For each fresh violation the gate must fail naming the rule, file and line, then pass after removal. A later edit invalidates the proof: repeat on the new bytes with approval for any extra operations, or report `NOT_PROVEN`.
 
 Verify final bytes, existing checks and `git-read.sh status` against Step 1. Account for every new path and remove only your own proof artifacts. A complete proof gives `verified`: `ENFORCED` for full coverage, `PARTIAL` for narrower coverage. Coverage means the paths the check reads. A spelling the check misses (an alias such as `builtins.print`) narrows coverage only if code in the Scope uses it; otherwise the result stays `ENFORCED` and the limit goes under Not done. A failed or incomplete proof gives `NOT_PROVEN`, no record.
 
