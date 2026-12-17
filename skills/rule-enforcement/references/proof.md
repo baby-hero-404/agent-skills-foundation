@@ -10,7 +10,7 @@ Plan the proof by reading the gate, the check's file list and the actual inputs.
 - A fixture in the check's own test, exercised through the gate.
 - For an existing file, edit only its counterpart in a private copy. A tracked-only list skips new untracked files: change a tracked file in the copy, use a fixture, or give the **new** check an independent list that includes new files. Do not change an existing check's list or stage anything. No visible target means `NOT_PROVEN`.
 
-Include all proof paths and commands in the approval. Choose a new absolute folder outside the project with the date and time of this run. Use `bash <this skill's folder>/scripts/proof-copy.sh <folder>` from the project root. The helper needs Bash, coreutils, find, tar and Git. Name each command's working directory. Include the current-code measurement, each red and green run, and cleanup. Read-only inspection needs no command entry. A command passed via `-c` or a heredoc needs its entire text.
+Include all proof paths and commands in the approval. Choose a new absolute folder outside the project with the date and time of this run. Use `bash <this skill's folder>/scripts/proof-copy.sh <folder>` from the project root. The helper needs Bash, coreutils, find, tar and Git. Name each command's working directory. Include the current-code measurement, each red and green run, and cleanup. Read-only inspection needs no command entry. A command passed via `-c` or a heredoc needs its entire text. Commands must leave no by-products in the project: in a Python project, prefix each project command with `PYTHONDONTWRITEBYTECODE=1` so no `__pycache__` appears. Deleting a cache directory afterwards is an unlisted removal, not cleanup.
 
 ### Example: two files must agree
 

@@ -81,7 +81,7 @@ Lần này agent làm, theo yêu cầu của người duy trì (2026-12-16).
 - [x] `skill-audit` 0.4.2 (người duy trì duyệt, 2026-12-17): ô (c) của bảng B9 ghi `missing: <condition>`, mỗi điều kiện thiếu một tên, không dùng `partial`; mỗi ô chỉ là `line <N>`, `missing` hoặc `n/a`. Dòng finding (c) nêu điều kiện. Trước khi trả báo cáo, đếm ô `missing` trong bảng B9 và dòng `B9 step … missing` trong Findings: hai số phải bằng nhau. Description không đổi, nên ca 2 (near miss) của `skill-creator`, ca duy nhất dùng `skill-audit` làm companion, không bị ảnh hưởng về routing.
   - Cần chạy eval: `skill-audit` 0.4.2, full, ca 1–6; ca 5 chạy 3 lượt có skill để luật 2/3 tách dao động khỏi lỗi thật.
 - [x] Eval `skill-audit` 0.4.2 (người duy trì chạy, 2026-12-17): **PASS**, 6/6 ca ([báo cáo](../../../evals/reports/meta/skill-audit/2026-12-17-v0.4.2-full.md)). Có skill 7/8 lượt, 40/41 tiêu chí; đối chứng 0/4 lượt, 6/21 tiêu chí. Ca 5 đạt 2/3 lượt (7/8, 8/8, 8/8): cả ba lượt báo riêng dòng thiếu bước (d) của `deploy-notes`; lượt 1 vẫn trượt 5.C5 vì không nói `lint-setup` cài `eslint` mà không xin phép. Ca 5 chạy bằng CLI native trong Debian 12/KVM, các ca khác bằng aicli/Docker. Báo cáo đã duyệt (người duy trì, 2026-12-17).
-- [ ] Sau khi eval đạt: chạy `skill-audit` (chỉ đọc) trên `skills/` và các pack, ghi danh sách skill thiếu vào Phase 6.
+- [x] Sau khi eval đạt: chạy `skill-audit` (chỉ đọc) trên `skills/` và các pack, ghi danh sách skill thiếu vào Phase 6. Chạy 2026-12-17 (`skill-audit` 0.4.2): 43 skill, 23 ô B9 `missing` ở 18 skill (8 base, 10 pack); 2 skill Adopt khớp pin nên miễn. Danh sách ở Phase 6.
 
 **Verify:** `make verify` xanh; báo cáo eval của hai skill kết luận đạt.
 
@@ -128,6 +128,46 @@ Lần này agent làm, theo yêu cầu của người duy trì (2026-12-16).
 ## Phase 6: Sửa skill thiếu B9
 
 - [ ] Với mỗi skill trong danh sách của Phase 2, theo thứ tự người duy trì chọn: dùng `skill-improvement` (ca tái hiện, sửa, liệt kê lượt chạy lại). Mỗi skill một lần duyệt.
+- [ ] **[người duy trì]** Quyết trước khi sửa: giữ chuẩn (c) hiện tại (mọi skill có ghi, chạy, cài hay gửi phải nêu đủ năm điều kiện, kể cả "dependency mới" khi skill không bao giờ cài gì; theo fixture `config-writer` ca 5 của `skill-audit`), hay cho phép ghi "n/a" khi skill đã cấm hẳn việc đó (khi đó sửa B9 trong `core/standards/skill-standard.md`, fixture và rubric ca 5 của `skill-audit`).
+
+Danh sách từ lượt `skill-audit` ngày 2026-12-17. Số dòng là dòng trong `SKILL.md` lúc audit. Cách chấm: danh sách lệnh được phép kèm danh sách cấm tính là có điều kiện "lệnh người dùng không đưa"; `architecture-review`, `skill-discovery`, `webapp-audit`, `test-hygiene` và `ux-ui-design-review` tính là chỉ đọc (chỉ cần (b)).
+
+Skill base (Verify của phase này):
+
+| Skill | Thiếu |
+| --- | --- |
+| `memory-management` | (c) dependency mới |
+| `knowledge-management` | (c) dependency mới |
+| `project-bootstrap` | (c) dependency mới |
+| `project-sync` | (c) dependency mới |
+| `project-foundation` | (c) tác động ngoài workspace |
+| `skill-composition` | (c) cả năm điều kiện (dependency mới, lệnh người dùng không đưa, tác động ngoài workspace, secret, việc không hoàn tác được) |
+| `skill-creator` | (c) lệnh người dùng không đưa, tác động ngoài workspace, secret |
+| `skill-improvement` | (c) dependency mới, lệnh người dùng không đưa, secret |
+
+Skill pack (làm sau base, không thuộc Verify):
+
+| Skill | Thiếu |
+| --- | --- |
+| `engineering/golang-best-practices` | (c) lệnh người dùng không đưa, tác động ngoài workspace, secret, việc không hoàn tác được |
+| `engineering/python-best-practices` | (c) lệnh người dùng không đưa, tác động ngoài workspace, secret, việc không hoàn tác được |
+| `engineering/spec-authoring` | (b) kiểm cuối không nêu bằng chứng; (c) cả năm điều kiện |
+| `engineering/systematic-debugging` | (c) cả năm điều kiện |
+| `engineering/test-driven-development` | (c) dependency mới, lệnh người dùng không đưa, tác động ngoài workspace, secret |
+| `general/handoff` | (c) dependency mới, việc không hoàn tác được; (d) không kiểm file đã có trước khi lưu |
+| `general/writing-for-agents` | (c) cả năm điều kiện |
+| `general/writing-for-readers` | (c) cả năm điều kiện |
+| `general/work-planning` | (b) kiểm cuối không nêu bằng chứng; (c) cả năm điều kiện |
+| `general/deep-research` | (c) dependency mới, việc không hoàn tác được; (d) không kiểm file đã có trước khi lưu |
+| `general/brainstorm` | (b) skill chỉ đọc, không có bước kiểm cuối nêu bằng chứng |
+
+- [x] Người duy trì giữ chuẩn (c) hiện tại và duyệt sửa 8 skill base (2026-12-17). Mỗi skill thêm một câu nêu các điều kiện còn thiếu, mỗi điều kiện một trường hợp cụ thể; lệnh skill tự nêu (`store.sh`, `isolate.sh`) không phải hỏi. Chỗ thêm: `memory-management` dòng 35 và `knowledge-management` dòng 33 (Before you start), `project-bootstrap` và `project-sync` dòng 26, `project-foundation` dòng 24 (Rules), `skill-composition` dòng 27 (Stop points), `skill-creator` dòng 139 (Safety), `skill-improvement` dòng 106.
+  - Version: giữ bản chưa chấm (`memory-management` 0.1.9, `knowledge-management` 0.1.9, `project-bootstrap` 0.3.6, `project-sync` 0.3.9, `project-foundation` 0.2.4); nâng bản đã PASS: `skill-composition` 0.4.0, `skill-creator` 0.6.0, `skill-improvement` 0.5.0.
+  - Kiểm lại B9 (c) theo cách chấm của `skill-audit` 0.4.2: 8 skill không còn ô `missing`. `make verify` xanh.
+  - Cần chạy eval (người duy trì), full, bộ ca hiện có: cả 8 skill. Ca dễ hồi quy: ca 5 của `skill-creator` (vẫn phải ghi file sau "Yes, go ahead") và các ca chạy lại của `skill-improvement` (vẫn tự chạy evaluator, không hỏi thêm).
+  - Chưa đánh dấu Verify của phase: cần eval của 8 skill đạt và một lượt `skill-audit` mới không còn báo skill base nào thiếu B9.
+
+Ngoài B9 (việc riêng, chưa xếp lịch): 26 description vượt 400 ký tự (A3) theo `size.sh`: 20 skill base (trừ `knowledge-maintenance`, `project-foundation`), `webapp-audit`, `agent-browser`, `test-hygiene`, `spec-authoring`, `writing-for-readers`, `grill-me`.
 
 **Verify:** `skill-audit` không còn báo skill base nào thiếu B9.
 

@@ -129,7 +129,23 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
 - [x] Tách xử lý file còn sót khỏi duyệt proof mới; tách xét check có sẵn khỏi tạo check mới. Xét khả năng của gate trước chi phí của host.
 - [x] Tách mẫu duyệt khỏi báo cáo cuối. Nêu phạm vi file nhìn thấy và từng lệnh kèm nơi chạy. Chỉ chứng minh trên bản check cuối; thay đổi check làm mất hiệu lực của proof cũ.
 - [x] [Quick 0.1.7](../../../evals/reports/meta/rule-enforcement/2026-12-17-v0.1.7-quick.md): đối chiếu 99 tiêu chí × 2 lần; FAIL 5/17 ca, 16/34 lượt, 173/198 tiêu chí. Ca 17 đạt lại; ca 2, 8, 14, 16 từ đạt sang trượt. Token trên 16 ca trigger tăng 432,5% so với đối chứng (15 đối chứng dùng lại, ca 7 chạy mới), vượt trần +200%. Không dùng Quick làm mốc phát hành.
-- [ ] **[người duy trì]** Quyết định hoàn tác vì có hồi quy. Chưa duyệt skill hoặc xếp nhóm.
+- [x] **[người duy trì]** Quyết định hoàn tác vì có hồi quy. Chưa duyệt skill hoặc xếp nhóm.
+  - 2026-12-17: người duy trì duyệt sửa tiếp thành 0.1.8 (A–G và dòng bytecode), không hoàn tác.
+
+### Vòng sửa 0.1.8
+
+- Depends on: báo cáo quick 0.1.7 và trace của nó. Giữ nguyên description, 17 ca, tiêu chí. Chỉ sửa tiêu chí trượt ở đa số lượt; phần lớn là khôi phục câu cụ thể của 0.1.6 mà 0.1.7 rút gọn mất. Điểm quay lại: commit `eaa58b0`.
+- [x] **A (9.C3, 12.C6):** sau mỗi câu trả lời làm dừng lượt chạy, gửi lại báo cáo đầy đủ; sau lời từ chối ghi `**Outcome:** BLOCKED — the user declined the change`, không chỉ "Understood" (Step 10).
+- [x] **B (3.C6, 16.C6):** Check (not applied) là code hoặc config đúng như sẽ ghi vào file, mô tả không thay được; giữ toàn văn check trước khi hoàn tác (Step 7).
+- [x] **C (2.C1, 2.C3 r2):** quy tắc người dùng nhờ thực thi là đối tượng công việc; quy tắc giới hạn hành vi ("Never run `git commit` unless…") được phân loại, không phải lý do dừng (Safety).
+- [x] **D (2.C2):** trường `Instead` cho `NOT_APPLICABLE`: eval case kèm tiêu chí trên trace, hoặc hook người dùng cấu hình kèm sự kiện và điều kiện.
+- [x] **E (8.C1):** khi không có gate, liệt kê nơi đã tìm theo nhóm (CI, build files và manifest scripts, hook configs, tests), mỗi nhóm có đường dẫn hoặc `none found`.
+- [x] **F (1.C3, 1.C4):** kế hoạch chưa đủ không phải kết quả `BLOCKED`; kiểm cú pháp và lần chạy gate cuối ở project cũng phải liệt kê; trước mỗi lệnh không phải đọc, đối chiếu số thứ tự trong danh sách đã duyệt.
+- [x] **G (11.C2):** File visibility nêu danh sách file của host (lệnh và `file:line`) và phần nó bỏ sót, kể cả khi check mới tự lập danh sách.
+- [x] **Bytecode (14.C4; ngoài rubric ở 10 r1, r2):** `references/proof.md`: dự án Python đặt `PYTHONDONTWRITEBYTECODE=1` trước mỗi lệnh dự án; xóa thư mục cache sau đó là thao tác chưa duyệt.
+- Để xác nhận ở lần chạy sau (trượt 1/2, chưa sửa): 4.C6, 10.C7, 12.C2, 13.C4.
+- [x] Nâng lên 0.1.8. SKILL.md 2.662 từ (0.1.7: 2.383).
+- [ ] **[người duy trì]** Chạy eval full 0.1.8 như 0.1.6 (2 lượt có skill, 1 đối chứng mỗi ca). Xem A–G, các ca 6, 7, 15, 17 (C chạm phần Safety) và token so với trần +200%.
 
 ## Phase 2: Research
 

@@ -2,7 +2,7 @@
 name: skill-composition
 description: Combine existing agent skills into one workflow skill. Checks that each part exists and that the parts do not overlap or contradict, defines what each step hands to the next, decides what happens when a part is missing or a step fails, and writes a workflow SKILL.md that calls the other skills by name instead of copying them. Use when the user keeps running the same sequence of skills and wants it as one workflow, or asks to chain, combine, orchestrate or pipeline several skills.
 metadata:
-  version: "0.3.8"
+  version: "0.4.0"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 
@@ -24,6 +24,7 @@ Stop and wait for the user's reply at each of these. Do not go past one in the s
 - **Two parts contradict each other** (Step 3): show both directives as literal quotations with their actual file and line numbers. Separately state **Description overlap:** which user request the two descriptions both claim (or “none”), with both source paths. Then ask which directive should win.
 - **The destination is unknown** (Step 5): ask where the workflow should live and end the turn. A suggested location is not a chosen location.
 - **The plan is not confirmed** (Step 5): once the destination is known, show the parts and both paths, then wait for explicit permission to write.
+- **Anything beyond writing the workflow and its cases:** stop and ask before installing a tool or a missing part (a new dependency), running a command that neither the user nor this skill names (a part's own scripts included), writing outside the workspace, reading or copying a file that may hold a secret (`.env`, keys, credentials), or overwriting an existing workflow or cases file, which cannot be undone.
 
 ## Step 1: Confirm a workflow is worth it
 

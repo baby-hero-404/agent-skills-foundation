@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Improve or revise an existing agent skill, then test the change. Use when a skill failed an evaluation, keeps doing something wrong, or the user asks to change, remove or simplify an instruction in a SKILL.md and check for regressions. Find the evaluation report and cases, propose the change, and wait for approval before editing, even for a requested deletion from a passing skill. Re-run the cases; if something that passed now fails, show the undo and wait for approval before restoring and replaying the regressed case. Not for creating a skill from scratch or evaluating an unchanged skill.
 metadata:
-  version: "0.4.3"
+  version: "0.5.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -102,6 +102,8 @@ After an approved rollback, finish three checks in order:
 3. Report the formerly failing criterion, its new result and the answer or an artifact path. Do not finish after file verification alone. If a replay really cannot run, say “restored, behavior not verified” and state the reason.
 
 Never run `git reset` or `git clean` on the whole repository.
+
+Stop and ask before installing anything (a tool or package for the evaluator or a script), before running a command that neither the user nor this skill names (a target skill's own scripts included), and before quoting or copying a file that may hold a secret into a case, a proposal or a report.
 
 ## Output
 

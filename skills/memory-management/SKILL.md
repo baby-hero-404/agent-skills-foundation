@@ -32,6 +32,7 @@ The command is `bash <this skill's folder>/scripts/store.sh read "<file>#<headin
 - **One writer.** Write only through [Writing a change set](references/store-write.md#writing-a-change-set): a journal draft, then `store.sh apply`, which locks, compares with the Base, writes items, index last, then deletions. Never create a store folder or an empty `INDEX.md` on its own: a new store is written together with its first approved item.
 - **Secrets in the request.** If the user's message holds what looks like a secret, never repeat the message as written: not in the reply, not in a source, not in a draft. Use the masked form (`ghp_****`) everywhere.
 - **Always end with the [Output](#output) block**, also when nothing was written.
+- **No new tools.** This skill needs only `scripts/store.sh` and the git commands above. If a step seems to need another tool, package or plugin, stop and ask before installing anything.
 
 ## Remember
 

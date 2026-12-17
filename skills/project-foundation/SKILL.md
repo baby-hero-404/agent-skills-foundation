@@ -21,6 +21,7 @@ Help the user get a project ready to implement, with no more preparation than it
 
 - **Never run the repository's code:** no build, test, install, hook or script of the repository. A check that needs a run is `unclear` unless the user gives the output of one.
 - **Writes only new files, only after approval.** Never change or delete an existing file (the one exception is in Step 6), never change git configuration, never commit. Each new file needs its own yes.
+- **Outside the workspace is its own question.** If the path agreed for a new file lies outside the repository or notes folder (another repository, the home folder), say so and ask again before writing.
 - **A question ends the turn.** After asking, stop and wait for the answer; never go on with a guess in the same turn.
 - **Never decide for the user.** A choice the sources do not make is an open point, listed as one. Never invent a goal, a reason or a requirement.
 - **Evidence for every statement:** a path and line, a command and its output, or the user's words. Never infer a stage from a folder name alone.
