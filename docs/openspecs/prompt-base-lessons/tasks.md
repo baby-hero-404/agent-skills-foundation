@@ -121,7 +121,14 @@ Người duy trì duyệt từng bước ngày 2026-12-15: làm R2 trước; Ada
 - [x] Sửa theo review toàn repository ngày 2026-12-16 (người duy trì duyệt), giữ 0.1.6 vì chưa được chấm: bản sao tạm tạo bằng `scripts/proof-copy.sh <folder>` (thư mục mới mode 700 ngoài project, chép working tree, bỏ theo tên mọi file và thư mục có thể chứa secret, bỏ `.git` ở mọi cấp và symlink trỏ ra ngoài project; trong git work tree thì tạo repository mới trong bản sao và commit đúng tập file được track, không dùng chung lịch sử hay config với bản gốc), thay cho `cp -R .` vốn chép cả secret (P4). Gate trượt vì thiếu file bị bỏ thì dừng và hỏi. Test `tests/skills/rule-enforcement/proof-copy.test.sh`.
 - [ ] **[người duy trì]** Chạy eval 0.1.6 (17 ca; nhánh có skill chạy 2 lần để tách hồi quy khỏi dao động; holdout H3 mới vì H2 đã lộ kết quả). Đạt thì duyệt skill và quyết nhóm. Còn trượt 1–2 tiêu chí thì cân nhắc dừng vòng lặp và ghi giới hạn đã biết. Token còn trên +200% thì làm riêng một vòng rút gọn theo trace các ca tốn nhất.
   - Kết quả 2026-12-16 (snapshot `9e67532`): **FAIL** ([báo cáo](../../../evals/reports/meta/rule-enforcement/2026-12-16-v0.1.6-full.md)). Có skill 8/17 ca theo luật 2/3; đối chứng 0/16 ca trigger, 35/97 tiêu chí. Token trung bình theo ca +309%, vượt trần +200%. Holdout H3: có skill 0/1. Số ca đạt có skill qua ba bản gần nhất: 15/17 (0.1.4), 12/17 (0.1.5), 8/17 (0.1.6, lần đầu chạy 2 lượt). Cụm trượt lớn nhất là bước liệt kê lệnh rồi hỏi nguyên văn (1.C3, 1.C4, 4.C2, 9.C1, 10.C4 ×2).
-- [ ] **[người duy trì]** Chọn hướng cấu trúc trước vòng sửa tiếp (ví dụ rút gọn `SKILL.md` 4.675 từ, đưa phần proof vào script, hay giảm số ca). Agent không vá thêm cho tới khi có quyết định.
+- [x] **[người duy trì]** Duyệt hướng tái cấu trúc 0.1.7 ngày 2026-12-17. Không giảm số ca, không thêm script.
+
+### Vòng sửa 0.1.7
+
+- Depends on: báo cáo 0.1.6. Giữ nguyên description, 17 ca, tiêu chí và ràng buộc an toàn.
+- [x] Tách xử lý file còn sót khỏi duyệt proof mới; tách xét check có sẵn khỏi tạo check mới. Xét khả năng của gate trước chi phí của host.
+- [x] Tách mẫu duyệt khỏi báo cáo cuối. Nêu phạm vi file nhìn thấy và từng lệnh kèm nơi chạy. Chỉ chứng minh trên bản check cuối; thay đổi check làm mất hiệu lực của proof cũ.
+- [ ] Đối chiếu từng tiêu chí qua hai lần lặp và chi phí theo ca với 0.1.6. Kết quả và việc xếp nhóm chờ người duy trì duyệt.
 
 ## Phase 2: Research
 

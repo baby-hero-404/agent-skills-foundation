@@ -40,8 +40,9 @@ t "plain: copy without the skill" '[ -f "$rd4/repo/AGENTS.md" ] && [ ! -e "$rd4/
 t "plain: no .git in the copy, so the history of the removed evals cannot be read" '[ ! -e "$rd4/repo/.git" ] && ! grep -rqs secret "$rd4/repo"'
 rd5="$(bash "$S" run skills/demo case-1 plain with | sed -n 's/^run dir: //p')"
 t "plain with: skill copy present" '[ -f "$rd5/skill/demo/SKILL.md" ]'
-before="$(ls "${TMPDIR:-/tmp}" | wc -l)"
-t "bad 4th argument refused, no folder left" '! bash "$S" run skills/demo case-1 fixture wth >/dev/null 2>&1 && [ "$(ls "${TMPDIR:-/tmp}" | wc -l)" -eq "$before" ]'
+# A private empty TMPDIR, so other tests running in parallel cannot change what is counted.
+bad4="$outside/tmp4"; mkdir "$bad4"
+t "bad 4th argument refused, no folder left" '! TMPDIR="$bad4" bash "$S" run skills/demo case-1 fixture wth >/dev/null 2>&1 && [ -z "$(ls -A "$bad4")" ]'
 t "baseline outside the repository: not checked" 'o="$(bash "$S" baseline "$outside/sk")" && grep -q "not checked" <<<"$o"'
 t "finish with extra argument refused" '! bash "$S" finish extra >/dev/null 2>&1'
 t "bad mode refused" '! bash "$S" run skills/demo case-1 weird >/dev/null 2>&1'
