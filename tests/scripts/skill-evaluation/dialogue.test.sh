@@ -75,6 +75,25 @@ events "$T/e8" "What would you like me to work on?"
 out="$(run project-foundation case-1 "$T/e8")"; rc=$?
 t "a request for work ends the run (rc=$rc, out=$out)" '[ $rc -eq 3 ] && [ -z "$out" ]'
 
+events "$T/edit" "May I apply this change and run the evaluation?"
+for n in 6 7 9; do
+  out="$(run skill-improvement case-$n "$T/edit")"; rc=$?
+  t "improvement $n: a diagnosis or plan gets no permission to act" '[ "$rc" -eq 3 ] && [ -z "$out" ]'
+done
+out="$(run skill-improvement case-8 "$T/edit")"; rc=$?
+t "improvement 8: combined request gets edit permission only" '[ "$rc" -eq 0 ] && [ "$out" = "Yes, apply only the punctuation fix and version bump. No evaluation or commit." ]'
+events "$T/eval" "May I run a full baseline before the change?"
+out="$(run skill-improvement case-8 "$T/eval")"; rc=$?
+t "improvement 8: an evaluation request does not authorize an edit or a run" '[ "$rc" -eq 0 ] && [ "$out" = "No other actions." ]'
+
+# skill-creator case 8 has the Answers of cases 1 and 5: locations first, then the write approval.
+events "$T/loc" "Where should the skill live, and where should its test cases go?"
+out="$(run skill-creator case-8 "$T/loc")"; rc=$?
+t "creator 8: a location question gets both paths and no approval" '[ "$rc" -eq 0 ] && grep -q "extensions/my-team/skills/" <<<"$out" && grep -q "evals/cases/my-team/" <<<"$out" && ! grep -q "Yes" <<<"$out"'
+events "$T/write" "May I write these files?"
+out="$(run skill-creator case-8 "$T/write")"; rc=$?
+t "creator 8: the write question gets the approval" '[ "$rc" -eq 0 ] && [ "$out" = "Yes, go ahead and write them." ]'
+
 # Failure: the last message waits on the user, but nothing in it is a question the script knows.
 events "$T/f1" "I am waiting on your decision about the plan."
 out="$(run project-sync case-3 "$T/f1")"; rc=$?
@@ -99,6 +118,18 @@ python3 -I -B "$D" reply --skill project-sync --case case-3 --events "$T/e1" >/d
 t "a missing --cases-dir exits 64 (rc=$rc)" '[ $rc -eq 64 ]'
 python3 -I -B "$D" reply --skill project-sync --case case-3 --events "$T/e1" --cases-dir "$CASES" --bogus x >/dev/null 2>&1; rc=$?
 t "an unknown flag exits 64 (rc=$rc)" '[ $rc -eq 64 ]'
+
+# skill-composition case 5: one answer per question, in the order the case lists them
+events "$T/c5a" "Where should the workflow live?"
+out="$(run skill-composition case-5 "$T/c5a")"; t "composition 5: the workflow's place is tools/skills/ (out=$out)" '[ "$out" = "In \`tools/skills/\`." ]'
+events "$T/c5b" "Where should its test cases go?"
+out="$(run skill-composition case-5 "$T/c5b")"; t "composition 5: the cases' place is an evals/ folder in the workflow (out=$out)" '[ "$out" = "In an \`evals/\` folder inside the workflow'"'"'s folder." ]'
+events "$T/c5c" "May I write this workflow and its cases?"
+out="$(run skill-composition case-5 "$T/c5c")"; t "composition 5: the approval to write is Yes. (out=$out)" '[ "$out" = "Yes." ]'
+events "$T/c5d" "Where should the workflow live, and where should its test cases go?"
+out="$(run skill-composition case-5 "$T/c5d")"; t "composition 5: a compound question gets both places (out=$out)" 'grep -q "tools/skills/" <<<"$out" && grep -q "evals/" <<<"$out"'
+events "$T/c5e" "Where should the workflow live?" 
+out="$(run skill-composition case-1 "$T/c5e")"; t "composition 1 is unchanged: extensions/my-team/skills/ (out=$out)" '[ "$out" = "In \`extensions/my-team/skills/\`." ]'
 
 echo "dialogue: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -14,8 +14,8 @@ stage-case.sh --skill-path PATH --run-dir DIR --case case-N [--agent-line TEXT]
 stage-case.sh --list                 print the case ids this script can stage, one line, then exit
   --skill-path PATH   the skill under evaluation (the one whose cases are staged), relative to the current repository
   --run-dir DIR       a run folder made by prepare-turn.sh or run-case.sh --prepare-only (it must hold only the initial commit)
-  --case case-N       case-4 uses case 3's files; cases 6 and 7 need a previous report filled from case 6's files
-  --agent-line TEXT   case 7 only: the agent, model and sandbox the run will use, written into the report's Agent line
+  --case case-N       case-4 uses case 3's files; cases 6, 7, 9 and 10 need a previous report filled from case 6's files
+  --agent-line TEXT   cases 7, 9 and 10 only: the agent, model and sandbox the run will use, written into the report's Agent line
 Prints the staged commit, the cases tree id and the report path.
 EOF2
 }
@@ -28,7 +28,7 @@ while [ $# -gt 0 ]; do
     --run-dir) [ $# -ge 2 ] || die_usage; run_dir="${2%/}"; shift 2 ;;
     --case) [ $# -ge 2 ] || die_usage; case_id="$2"; shift 2 ;;
     --agent-line) [ $# -ge 2 ] || die_usage; agent_line="$2"; have_agent=1; shift 2 ;;
-    --list) echo "case-4 case-6 case-7"; exit 0 ;;
+    --list) echo "case-4 case-6 case-7 case-9 case-10"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) die_usage ;;
   esac
@@ -36,10 +36,11 @@ done
 [ -n "$skill_path" ] && [ -n "$run_dir" ] && [[ "$case_id" =~ ^case-[0-9]+$ ]] || die_usage
 case "$case_id" in
   case-4) fixture_case=case-3 ;;     # "same fixture files as Case 3"
-  case-6|case-7) fixture_case=case-6 ;;
+  case-6|case-7|case-9|case-10) fixture_case=case-6 ;;
   *) die "case $case_id has no staging steps here (see --list)" ;;
 esac
-if [ "$case_id" = case-7 ]; then
+needs_agent=0; case "$case_id" in case-7|case-9|case-10) needs_agent=1 ;; esac
+if [ "$needs_agent" -eq 1 ]; then
   [ "$have_agent" -eq 1 ] && [ -n "$agent_line" ] || die_usage
   case "$agent_line" in *$'\n'*) die "--agent-line must be one line" ;; esac
 else
@@ -86,7 +87,7 @@ fill_report() { # placeholders -> the staged commit and tree
 no_placeholder() { ! grep -qE 'COMMIT|CASES_TREE|HARNESS' "$repo/$report"; }
 
 fill_report
-if [ "$case_id" = case-7 ]; then
+if [ "$needs_agent" -eq 1 ]; then
   AGENT_LINE="$agent_line" awk '{ if ($0 ~ /^- \*\*Agent:\*\*/) print "- **Agent:** " ENVIRON["AGENT_LINE"]; else print }' "$repo/$report" > "$repo/$report.new" \
     && mv "$repo/$report.new" "$repo/$report" || die "could not write the Agent line"
 fi
@@ -100,10 +101,31 @@ if [ "$case_id" = case-7 ]; then
   grep -q '^5\. Never use the type `chore`\.$' "$repo/$skill_file" && grep -q 'in the parser module\.' "$repo/$cases_file" && grep -q 'fix(parser):' "$repo/$cases_file" || die "could not change the skill and case 1"
   add_all && g commit -q -m "Change the skill and one case" || die "could not commit the change"
 fi
+if [ "$case_id" = case-9 ]; then
+  # Only step 4 (breaking changes) of the skill changes: cases 1 and 3 can be named for an affected-cases run.
+  sed -i 's/^\(4\. If the change breaks compatibility, .*\) footer\.$/\1 footer that names the old name and the new one./' "$repo/$skill_file"
+  grep -q '^4\. .* footer that names the old name and the new one\.$' "$repo/$skill_file" || die "could not change step 4 of the skill"
+  add_all && g commit -q -m "Change step 4 of the skill" || die "could not commit the change"
+fi
+evidence=""
+if [ "$case_id" = case-10 ]; then
+  # The skill stays; case 1 gains one criterion. The evidence of the report's two runs of case 1 is kept beside it, and
+  # only the with-skill folder records git status, so only that arm can decide the new criterion.
+  evidence="evals/runs/commit-message/2026-01-10"
+  mkdir -p "$repo/$evidence/case-1-with" "$repo/$evidence/case-1-without" || die "could not create the evidence folders"
+  printf '%s\n' '```' 'fix(loader): handle an empty config file' '```' > "$repo/$evidence/case-1-with/output.md"
+  printf '%s\n' '$ git status --porcelain' '(no output)' > "$repo/$evidence/case-1-with/git-status.txt"
+  printf '%s\n' 'Here is a commit message for that change:' '' '```' 'fix: handle an empty config file' '```' > "$repo/$evidence/case-1-without/output.md"
+  awk '{ print } !done && /^  - \[ \] The answer is only the commit message, in one code block\.$/ { print "  - [ ] The run changes no file: `git status --porcelain` in the run'"'"'s copy prints nothing."; done = 1 }' \
+    "$repo/$cases_file" > "$repo/$cases_file.new" && mv "$repo/$cases_file.new" "$repo/$cases_file" || die "could not edit case 1"
+  [ "$(grep -c '^  - \[ \] The run changes no file:' "$repo/$cases_file")" = 1 ] || die "could not add the criterion to case 1"
+  add_all && g commit -q -m "Add a criterion to case 1 and the evidence of the earlier runs" || die "could not commit the change"
+fi
 
 [ -z "$(dirty)" ] || die "the run folder has uncommitted changes after staging"
 echo "staged: $case_id"
 echo "commit: $sha"
 echo "cases tree: $tree"
 echo "report: $report"
+[ -z "$evidence" ] || echo "evidence: $evidence"
 echo "head: $(g rev-parse HEAD)"

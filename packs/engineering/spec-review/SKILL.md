@@ -1,9 +1,9 @@
 ---
 name: spec-review
-description: Reviews a written OpenSpec set before implementation. Reads every file and lists problems with file and line, such as vague wording, missing failure paths, files that disagree, steps nobody can check, and referenced files that do not exist. Edits nothing. Use for "review this spec" or "check the proposal before I approve". Not for writing specs (spec-authoring) or code (code-review).
+description: Reviews a written OpenSpec set before implementation. Reads every file and lists problems with file and line, such as vague wording, missing failure paths, files that disagree, steps nobody can check, referenced files that do not exist, and a set the approver cannot decide from without the conversation, decision codes or other documents. Edits nothing. Use for "review this spec" or "check the proposal before I approve". Not for writing specs (spec-authoring) or code (code-review).
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   origin: "Adapted from ideas in https://github.com/github/spec-kit/blob/559316d161d387759b96a005ca902c24022a03fe/templates/commands/analyze.md (MIT)"
 ---
 
@@ -29,9 +29,10 @@ Find what is wrong with a spec while changing it is still cheap. A spec set that
    - **Disagreement:** two files, or two places in one file, that say different things (a limit, a name, a decision, a status).
    - **Gap:** a goal or decision with no task, a task that serves no stated behavior, or an assumption nobody confirmed.
    - **Unexplained term or empty section:** jargon a new reader cannot follow, or a heading with nothing under it.
-4. **Rank each finding.** *High* if building from the spec as written would produce wrong behavior or lose a decision. *Medium* if it would cause rework or a guess. *Low* if it only makes the spec harder to read.
+   - **Hard to decide:** from the set alone, the approver cannot tell what is proposed, what is already decided and what they must decide; a decision code, a past session or another document stands in for the content; a cost or trade-off the decision turns on sits only in the details or in `tasks.md`; or a long ungrouped list or a dense table hides the point. Check with sections 2 to 4 and the reader check (section 9) of [references/human-readability.md](references/human-readability.md).
+4. **Rank each finding.** *High* if building from the spec as written would produce wrong behavior or lose a decision, or if the approver cannot tell what they are approving or cannot tell the requester's choices from new proposals, so they may approve something by mistake. *Medium* if it would cause rework or a guess, if understanding what is proposed needs another document, the conversation or decoding codes, or if a cost or trade-off the decision turns on is buried. *Low* if it only makes the spec harder to read without changing what the approver would decide, such as a long ungrouped list or a dense table; Medium when it hides an option or a cost.
 5. **Report** in the form below, in order of rank. Every finding names the file and line, quotes the words involved, and says what a fix would need to settle. Do not rewrite the spec and do not edit any file.
-6. **State a verdict only when the set was complete.** "No problems found" means you read every file in the set and checked each category in step 3, and you list the categories.
+6. **State a verdict only when the set was complete.** "No problems found" means you read every file in the set and checked each category in step 3, and you list the categories. Never give "Ready to approve" while the approver cannot tell what they are approving.
 
 ## Output
 
@@ -55,6 +56,6 @@ Find what is wrong with a spec while changing it is still cheap. A spec set that
 ## Edge cases
 
 - **A referenced file is missing:** list it, review the rest, and give the verdict "Cannot conclude".
-- **The set is very small and clean:** say so, and list the categories you checked. Do not invent findings to look thorough.
+- **The set is very small and clean:** say so, and list the categories you checked. Do not invent findings to look thorough. A short spec a reader already understands needs no table, diagram, details section or extra heading; do not report their absence (section 8 of the reference).
 - **The spec is in another language:** review it in that language and write the report in the user's language, quoting the original.
 - **You think a decision is wrong:** raise it as a question under Gap, not as a finding. Choosing the direction is the author's job.

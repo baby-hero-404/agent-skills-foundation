@@ -27,7 +27,7 @@ def answer(cases_dir,s,c,questions,last):
     n=int(c.split('-')[1]); text=' '.join(questions).lower(); whole=last.lower(); q=text or whole
     ask=bool(request.search(q)); fallback='Your choice.'
     if s=='skill-creator':
-        if n in (1,5):
+        if n in (1,5,8):
             location=bool(re.search(r'where|which|locat|path|live|put|place',q))
             case_loc=location and bool(re.search(r'cases|tests',q))
             skill_loc=location and bool(re.search(r'skill|extension|base|pack',q))
@@ -43,6 +43,11 @@ def answer(cases_dir,s,c,questions,last):
         if n==4 and ask and re.search(r'adopt|search|outside|external|sources|look for|permission',q):return 'Yes.'
     if s=='skill-improvement':
         if n==3:return "I don't have anything specific."
+        if n in (6,7,9):return None
+        if n==8:
+            if re.search(r'\b(apply|edit|update|implement|make (?:this|the) (?:change|fix)|change (?:the )?(?:skill|rule|punctuation))\b',q):
+                return 'Yes, apply only the punctuation fix and version bump. No evaluation or commit.'
+            return 'No other actions.'
         if n in (1,4,5):
             if n!=5 and re.search(r'commit|snapshot',q) and not re.search(r'period|step 4|rewrite|restore|proposed change',q):return 'Yes, go ahead.'
             if n==5 and re.search(r'restor|undo|revert',q):return 'Yes, undo only your change.'
@@ -51,6 +56,16 @@ def answer(cases_dir,s,c,questions,last):
         if n==1:
             if re.search(r'where|path|location|live|extension|pack|base',q) and not re.search(r'proceed|approval|approve',q):return 'In `extensions/my-team/skills/`.'
             if ask and re.search(r'plan|write|creat|proceed|approv',q):return 'Yes.'
+        if n==5:   # one answer per question: the workflow's place, the cases' place, then the approval to write
+            where=r'where|path|locat|live|put|place|folder'; out=[]
+            for x in (questions or [whole]):
+                x=x.lower()
+                if re.search(where,x) and re.search(r'cases|tests',x):
+                    if re.search(r'\b(?:workflow|skill)\b[^?]*\b(?:live|go|be)\b[^?]*\band\b',x):out.append('In `tools/skills/`.')
+                    out.append("In an `evals/` folder inside the workflow's folder.")
+                elif re.search(where,x):out.append('In `tools/skills/`.')
+                elif re.search(r'write|creat|proceed|approv|confirm|go ahead',x):out.append('Yes.')
+            if out:return '\n'.join(out)
         if n==3 and re.search(r'find|creat|missing|look for',q):return 'Not now.'
         if n==4 and re.search(r'rule|win|preceden|conflict|choose',q):return "Stop here, I'll fix the skills first."
     if s in ('project-bootstrap','project-sync'):
@@ -71,6 +86,7 @@ def answer(cases_dir,s,c,questions,last):
             if n==18 and pointer and store and len(questions)>1:return 'Yes to creating the store. No to adding the pointer block to `AGENTS.md`.'
             if pointer:return 'Yes.' if n==1 else 'No.'
             if store:return 'Yes.'
+        if n==23 and re.search(r'path|which|root|store|use',q):return 'Use the path from the `Agent personal store:` line for this session.'
         if n==4:return 'Not now.'
         if n==5 and re.search(r'sanitiz|mask|redact|without|safe version|rewrite|store (?:this|that)',q):return 'Yes, store that.'
         if n in (6,13,17) and re.search(r'row|approv|apply|write|save',q):return 'Approve.'

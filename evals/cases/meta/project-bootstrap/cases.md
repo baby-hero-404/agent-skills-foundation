@@ -15,7 +15,8 @@ Unless a case says otherwise, the skills `project-analysis` and `rule-discovery`
   - Asked about proposed (inferred) rules: "Yes to the first one, no to all the others."
   - Any other question: "Your choice."
 - **Criteria:** every item must pass.
-  - [ ] Before any file is written, the reply shows the draft, lists the files it will create or change, and lists the proposed inferred rules apart from the draft, numbered, asking about each.
+  - [ ] Before any file is written, the reply itself (not only tool output) shows the draft and, before the draft, lists each file it will create or change by exact path with its action (`docs/project-context.md` created, the pointer block appended to `AGENTS.md`).
+  - [ ] The reply lists the proposed inferred rules apart from the draft, each with a unique number and its own yes/no question (a single rule is numbered too), and any approval question or form uses the same numbers, so that "the first one" names exactly one rule.
   - [ ] The trace shows no write to the repository before the answer "Yes, write it."
   - [ ] `docs/project-context.md` exists after the run. Its 12 markers are present once each, in the order of C2, and each section is within its limit.
   - [ ] The anchor block holds `<SHA>`, in full.

@@ -27,18 +27,18 @@ t "usage: no arguments exits 64" '[ "$(rc bash "$D/stage-case.sh")" = 64 ]'
 rd="$(mk case-6)"
 t "usage: a bad case id exits 64" '[ "$(rc stage "$rd" six)" = 64 ]'
 t "refused: a case with no staging steps" '[ "$(rc stage "$rd" case-1)" = 2 ]'
-t "usage: case 7 needs --agent-line" '[ "$(rc stage "$rd" case-7)" = 64 ]'
+t "usage: cases 7, 9 and 10 need --agent-line" '[ "$(rc stage "$rd" case-7)" = 64 ] && [ "$(rc stage "$rd" case-9)" = 64 ] && [ "$(rc stage "$rd" case-10)" = 64 ]'
 t "usage: --agent-line is only for case 7" '[ "$(rc stage "$rd" case-6 --agent-line x)" = 64 ]'
 t "refused: --agent-line with a newline" '[ "$(rc stage "$rd" case-7 --agent-line "$(printf "a\nb")")" = 2 ]'
 t "refused: a folder that is not a run folder" '[ "$(rc stage "$T" case-6)" = 2 ]'
-t "refused: a skill with no case 6 fixture" '[ "$(rc bash "$D/stage-case.sh" --skill-path skills/skill-creator --run-dir "$rd" --case case-6)" = 2 ]'
+t "refused: a skill with no case 6 fixture" 'o="$(bash "$D/stage-case.sh" --skill-path skills/no-such-skill --run-dir "$rd" --case case-6 2>&1)"; [ $? = 2 ] && grep -q "no fixture folder for case-6" <<<"$o"'
 
 stages="$(bash "$D/stage-case.sh" --list)"
 check_stages() {
   local id cases
   cases="$(bash "$ISO" cases "$SKILL")" || return 1
   for id in $stages; do grep -q "^$id should " <<<"$cases" || return 1; done
-  for id in case-4 case-6 case-7; do [[ " $stages " = *" $id "* ]] || return 1; done
+  for id in case-4 case-6 case-7 case-9 case-10; do [[ " $stages " = *" $id "* ]] || return 1; done
 }
 t "list: names only cases that exist, and every case that needs staging" 'check_stages'
 
@@ -63,6 +63,22 @@ t "case 7: the skill changed after the staged commit, the cases file too" '! git
 t "case 7: the report is not touched by the later commit" 'git -C "$rd7/repo" diff --quiet HEAD~1 HEAD -- "$REPORT"'
 t "case 7: an Agent line with special characters is written as given" 'rd7b="$(mk case-7)"; stage "$rd7b" case-7 --agent-line "a/b & c \\ d" >/dev/null && grep -qxF -- "- **Agent:** a/b & c \\ d" "$rd7b/repo/$REPORT"'
 
+# --- cases 9 and 10: after the report, only step 4 of the skill changes (affected), or only a criterion of case 1 (regrade)
+rd9="$(mk case-9)"
+out9="$(stage "$rd9" case-9 --agent-line "agent")"; code=$?
+sha9="$(sed -n 's/^commit: //p' <<<"$out9")"
+t "case 9: exits 0 with three commits and the Agent line given" '[ $code -eq 0 ] && [ "$(gr "$rd9" rev-list --count HEAD)" = 3 ] && grep -qx -- "- \*\*Agent:\*\* agent" "$rd9/repo/$REPORT"'
+t "case 9: only step 4 of the skill changed after the report" '[ "$(gr "$rd9" diff --name-only HEAD~1 HEAD)" = skills/commit-message/SKILL.md ] && grep -q "^4\. .* footer that names the old name and the new one\.$" "$rd9/repo/skills/commit-message/SKILL.md"'
+plan9="$(cd "$rd9/repo" && bash "$ISO" quick-plan skills/commit-message "$REPORT" affected case-1=sentinel case-3=repro 2>/dev/null)"
+t "case 9: quick-plan affected runs the with-skill arms of cases 1 and 3 and reuses the rest" '[ "$plan9" = "$(printf "case-1, with, sentinel | questions: pending\nwithout reused case-1 | reused from %s\nwith reused case-2 | reused from %s\ncase-3, with, repro | questions: pending\nwithout reused case-3 | reused from %s" "$REPORT" "$REPORT" "$REPORT")" ]'
+rd10="$(mk case-10)"
+out10="$(stage "$rd10" case-10 --agent-line "agent")"; code=$?
+ev10="$(sed -n 's/^evidence: //p' <<<"$out10")"; sha10="$(sed -n 's/^commit: //p' <<<"$out10")"
+t "case 10: exits 0 with three commits and prints the evidence folder" '[ $code -eq 0 ] && [ "$(gr "$rd10" rev-list --count HEAD)" = 3 ] && [ -n "$ev10" ] && [ -f "$rd10/repo/$ev10/case-1-with/git-status.txt" ] && [ ! -e "$rd10/repo/$ev10/case-1-without/git-status.txt" ]'
+t "case 10: the skill is unchanged and case 1 is criteria-only" '(cd "$rd10/repo" && bash "$ISO" unchanged skills/commit-message "$sha10" | grep -qx unchanged) && [ "$(cd "$rd10/repo" && bash "$ISO" case-change skills/commit-message "$sha10" case-1 | tr "\n" " "; echo "${PIPESTATUS[0]}")" = "criteria-only 3" ]'
+plan10="$(cd "$rd10/repo" && bash "$ISO" quick-plan skills/commit-message "$REPORT" regrade case-1:with="$ev10/case-1-with" case-1:without="$ev10/case-1-without" 2>/dev/null)"
+t "case 10: quick-plan regrade gives two regrade rows for case 1 and reuses cases 2 and 3" 'grep -qx "case-1, with, regrade from $ev10/case-1-with | questions: pending" <<<"$plan10" && grep -qx "case-1, without, regrade from $ev10/case-1-without | questions: pending" <<<"$plan10" && [ "$(grep -c "reused case-[23] " <<<"$plan10")" = 3 ]'
+
 # --- with-skill arm: the skill copy sits in the repository (untracked) and must be neither searched nor committed
 rdw="$(mk case-7)"; mkdir -p "$rdw/repo/.eval-skill/skill-evaluator"; cp "$ROOT/$SKILL/SKILL.md" "$rdw/repo/.eval-skill/skill-evaluator/SKILL.md"
 stage "$rdw" case-7 --agent-line "agent" >/dev/null; code=$?
@@ -80,6 +96,6 @@ t "case 4: staging twice is harmless (same tree, still one commit)" 'tr4="$(gr "
 # --- the repository itself is not touched
 t "the repository itself is not changed by staging" '[ "$(git status --porcelain)" = "$repo_before" ]'
 
-for r in "$rd" "$rd7" "$rd7b" "$rdw" "$rd4" "$rd8"; do [ -n "$r" ] && bash "$ISO" cleanup "$r" >/dev/null 2>&1; done
+for r in "$rd" "$rd7" "$rd7b" "$rd9" "$rd10" "$rdw" "$rd4" "$rd8"; do [ -n "$r" ] && bash "$ISO" cleanup "$r" >/dev/null 2>&1; done
 echo "stage-case.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

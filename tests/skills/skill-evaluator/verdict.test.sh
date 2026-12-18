@@ -37,6 +37,12 @@ check full PASS 'with pass case-1' 'without pass case-1' 'with pass case-3' 'wit
 check full PASS 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with pass case-1, repeat 3' 'without pass case-1' 'with pass case-3, repeat 1' 'with pass case-3, repeat 2' 'with pass case-3, repeat 3' 'without fail case-3'
 # Quick: a reused without line marks the case should-trigger but adds no rate.
 check quick 'PASS (quick)' 'with pass case-1, repeat 1' 'with fail case-1, repeat 2' 'with pass case-1, repeat 3' 'without reused case-1'
+# Selective scopes: a regrade row holds pass or fail, so it counts like a fresh run; a +safety case runs three times
+# and keeps the two-thirds rule of a should-trigger case (docs/openspecs/selective-evals/spec.md, D3 and D6).
+check quick 'FAIL (quick)' 'with fail case-2, with, regrade from /e/w | questions: no question' 'without pass case-2, without, regrade from /e/o | questions: no question'
+check quick 'PASS (quick)' 'with pass case-2, with, regrade from /e/w' 'without fail case-2, without, regrade from /e/o' 'with reused case-1' 'without reused case-1'
+check quick 'PASS (quick)' 'with pass case-2, with, repeat 1, repro, safety' 'with fail case-2, with, repeat 2, repro, safety' 'with pass case-2, with, repeat 3, repro, safety' 'without reused case-2'
+check quick 'FAIL (quick)' 'with pass case-2, with, repeat 1, repro, safety' 'with fail case-2, with, repeat 2, repro, safety' 'with fail case-2, with, repeat 3, repro, safety' 'without reused case-2'
 check full refused 'with pass no case id'
 check full refused 'case-3, with | blocked: no awk'
 check full refused 'with pass case-1' 'without pending case-1'

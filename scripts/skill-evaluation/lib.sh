@@ -73,6 +73,22 @@ copy_skill_tree() { # <src> <dest> [strip]
 # sha256 over a skill folder's files (paths and contents), without evals/ and tests/: what a run receives of a companion skill.
 tree_sha256() { (cd "$1" && find . -type f ! -path './evals/*' ! -path './tests/*' -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum | cut -d' ' -f1; }
 
+# The inputs a run reads from the working tree (the case prompt, the skill's description, the cases' stage.sh and fixtures) must
+# be the ones session-start.sh froze. Compares the skill folder and the cases folder with skill_sha256 and cases_sha256 of the
+# session file; prints what differs on stderr and returns 1. A session from before these fingerprints is refused too: it
+# cannot show that both arms read the same input. Call it before every model call.
+session_inputs_check() { # <session file>
+  local sf="$1" sp cdir want got bad=""
+  sp="$(kv_get skill_path "$sf")"; cdir="$(kv_get cases_dir "$sf")"
+  want="$(kv_get skill_sha256 "$sf")"
+  [ -n "$want" ] || { echo "the session has no input fingerprints: start a new session (session-start.sh)" >&2; return 1; }
+  got="$(tree_sha256 "$sp" 2>/dev/null)"; [ "$got" = "$want" ] || bad="$bad skill ($sp)"
+  want="$(kv_get cases_sha256 "$sf")"
+  if [ "$want" = none ]; then [ ! -d "$cdir" ] || bad="$bad cases ($cdir)"
+  else got="$(tree_sha256 "$cdir" 2>/dev/null)"; [ "$got" = "$want" ] || bad="$bad cases ($cdir)"; fi
+  [ -z "$bad" ] || { echo "changed since the session started:$bad. Run session-start.sh again, or restore the files" >&2; return 1; }
+}
+
 # Print harness_commit, harness_dirty (yes|no|unknown), and harness_sha256 over scripts/skill-evaluation/.
 harness_state() {
   local dir="$ASF_ROOT/scripts/skill-evaluation" commit="" dirty="unknown" sha="unknown"

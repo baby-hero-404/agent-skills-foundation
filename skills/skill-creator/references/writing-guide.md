@@ -55,12 +55,16 @@ Agents usually skip skills for simple one-step requests they can handle directly
 - **Stay general.** A skill is used across many different requests. Do not tune it to the few examples you tested with.
 - **Cut what does not pull its weight.** If a section never changes the result, remove it.
 
+**Design for verification.** Ask which part two agents should compute identically. Reuse a tool when it already does that; otherwise put a repeated exact operation in a helper. For example, a script can reject duplicate IDs and count rows; the agent explains why the duplicates matter. Do not write a script for a judgment call or copy the algorithm into the instructions.
+
+For a skill that acts, walk through the first state read, any existing destination, each action and its final evidence. Fill all five stop lines in the template with concrete boundaries. Naming a routine command does not authorize installing a missing tool, reading credentials, publishing or destroying data. Test the workflow with a denied action as well as a successful one.
+
 ## Bundled files
 
 | Folder | Use for | Guidance |
 | --- | --- | --- |
 | `references/` | Detailed material that only some runs need | One topic per file. Say in `SKILL.md` when to read each file. Add a contents list to files over 300 lines. |
-| `scripts/` | Steps that must be exact or that agents would otherwise rewrite every time | Self-contained, with clear error messages. Document any dependency. Never uses the network (standard B7): if the task needs data from the network, fetch it in a separate step and pass the file to the script. A script that parses or transforms data has tests for success and failure, and the instructions say to stop if it cannot run. |
+| `scripts/` | Exact operations the agent would otherwise reimplement | B7: name tools at the top, use only supplied paths, no network. Document the invocation, success output and errors. If missing or unable to run, report and stop; no manual replacement. Test success and failure with one command from the repository root, in a temporary folder, using `tests/<skill folder path>/<script-name>.test.sh`. For shared copies, keep one tested source and check hashes. |
 | `assets/` | Templates, schemas, images and data used to produce output | Name files by what they produce. |
 
 When a skill supports several variants (for example several cloud providers), keep the shared workflow in `SKILL.md` and put each variant in its own reference file, so the agent reads only the one it needs.

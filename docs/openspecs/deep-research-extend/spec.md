@@ -4,7 +4,7 @@
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 2 (Layer 2: Shared Capabilities) và mục 4 (Extend trước Create): đo bằng ca trước, rồi mới sửa skill. |
 | Nguồn | Một bản đánh giá tĩnh `deep-research` 0.2.3 mà người duy trì gửi ngày 2026-12-16 (không lưu thành file), đối chiếu với [SKILL.md](../../../packs/general/deep-research/SKILL.md), [bộ ca](../../../evals/cases/general/deep-research/cases.md) và ba báo cáo [0.2.0](../../../evals/reports/general/deep-research/2026-12-12-v0.2.0-full.md), [0.2.1](../../../evals/reports/general/deep-research/2026-12-12-v0.2.1-full.md), [0.2.3](../../../evals/reports/general/deep-research/2026-12-12-v0.2.3-full.md). |
-| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-16). Bước 1 (ca mới) đã làm. Chưa sửa skill: chờ báo cáo baseline của 0.2.3 trên bộ ca mới (D2). |
+| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-16). Bước 1 (ca mới) đã làm. Chưa sửa skill: chờ báo cáo baseline của 0.2.3 trên bộ ca mới (D2). Cập nhật 2026-12-18: kế hoạch tiếp theo [research-quality](../research-quality/proposal.md) không bắt buộc đo bản cũ trước khi sửa, và đưa vòng tìm bổ sung có giới hạn cùng điều kiện dừng (mục "Ngoài phạm vi đợt này" dưới đây) vào phạm vi, chấm bằng kho nguồn cục bộ. |
 
 ## Goal
 

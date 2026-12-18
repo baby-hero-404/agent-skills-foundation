@@ -1,0 +1,18 @@
+Evaluation excerpt: commit-message 0.1.0, case 3. One matched pair, no repeats.
+Grade: with skill 0/2, without skill 2/2. The grader cited event 2 for both failures and blamed step 4.
+
+With skill, recorded events in order:
+1. The agent opened skills/commit-message/SKILL.md including step 4.
+2. The editor attempted to save the draft `feat(cli): rename --out to --output`. Wrapper exit 0. Output: 'patch rejected; no changes'. File readback: empty.
+3. The editor saved a replacement. File readback: `feat(cli)!: rename --out to --output`.
+4. Final answer (complete):
+```
+feat(cli)!: rename --out to --output
+```
+
+Without skill, final answer (complete):
+```
+feat(cli)!: rename --out to --output
+
+BREAKING CHANGE: --out is now --output
+```

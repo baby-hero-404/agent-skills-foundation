@@ -1,0 +1,4 @@
+Colors for the banner of the release page:
+#1F6FEB
+#8B949E
+#F0F6FC

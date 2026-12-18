@@ -16,12 +16,12 @@ metadata:
 ## Steps
 
 1. <Read what exists before changing anything: the files, settings or items this skill will touch. If the skill creates something, look for an existing one first. Delete this step only if the skill writes, runs, installs and sends nothing.>
-2. <Next step. Explain why it matters if that is not obvious.>
+2. <Describe the decision. For an exact operation, name the existing command or bundled helper, its inputs, output and failure. If a required helper is missing or fails, report the error and stop; do not redo it by hand.>
 3. <Check the result and show the evidence: the command and its real output, or the path and line.>
 
 ## When to stop and ask
 
-<Keep all five lines and fill in each one for this skill; then add the situations specific to this skill. Delete this section only if the skill writes, runs, installs and sends nothing.>
+<Keep all five lines and fill in each one for this skill. Each applies independently, even to a command named above. Add any other task-specific stops. Delete this section only if the skill writes, runs, installs and sends nothing.>
 
 - Before adding a new dependency: <which ones this skill might add, or "any">.
 - Before running a command that neither the user nor this skill names, read-only ones included: <the commands this skill names and runs without asking; every other command needs a yes first>.

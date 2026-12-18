@@ -59,6 +59,29 @@ mk; sed -i '/\[gamma\]/d' "$tmp/r/packs/p/README.md"; run; check "pack skill wit
 mk; echo '| [ghost](ghost/SKILL.md) | Adapt | **1.0.0** |' >> "$tmp/r/packs/p/README.md"; run; check "pack row without skill" 1 $code "$out" "row for ghost, but packs/p/ghost/SKILL.md does not exist"
 mk; sed -i 's/\*\*0.3.0\*\* \[PASS, full\]/**0.3.0** [FAIL, full]/' "$tmp/r/packs/p/README.md"; report "$tmp/r/evals/reports/p/gamma/g.md" 0.2.9; run; check "pack FAIL link is not checked" 0 $code "$out" "1 pack skills ok"
 
+# Catalog: "PASS (bản X, áp cho Y)" applies an earlier PASS after a scripts/-only change (selective-evals spec D11).
+mki() { # alpha graded PASS 0.1.0 at a commit, then 0.1.1 with a scripts/ edit, a ticket, and a cell applying the PASS
+  mk; mkdir -p "$tmp/r/skills/alpha/scripts" "$tmp/r/skills/alpha/references"
+  echo a > "$tmp/r/skills/alpha/scripts/s.sh"; echo r > "$tmp/r/skills/alpha/references/r.md"
+  git -C "$tmp/r" init -q && git -C "$tmp/r" add -A && git -C "$tmp/r" -c user.name=t -c user.email=t@l commit -qm i
+  sed -i "s/commit abc/commit $(git -C "$tmp/r" rev-parse --short HEAD)/" "$tmp/r/evals/reports/meta/alpha/a.md"
+  sed -i 's/"0.1.0"/"0.1.1"/' "$tmp/r/skills/alpha/SKILL.md"; echo b >> "$tmp/r/skills/alpha/scripts/s.sh"
+  printf '# Inherit\n\nPASS of 0.1.0 applied to 0.1.1.\n' > "$tmp/r/evals/reports/meta/alpha/2026-12-18-inherit.md"
+  sed -i 's#| 0.1.0 | PASS: \[a.md\](../evals/reports/meta/alpha/a.md) |#| 0.1.1 | PASS (bản 0.1.0, áp cho 0.1.1): [a.md](../evals/reports/meta/alpha/a.md), [phiếu](../evals/reports/meta/alpha/2026-12-18-inherit.md) |#' "$tmp/r/docs/catalog.md"
+}
+mki; run; check "inherited PASS after a scripts/-only change and a version bump" 0 $code "$out" "2 skills ok"
+mki; echo s > "$tmp/r/skills/alpha/references/r.md"; run; check "inherited PASS refused when references/ changed" 1 $code "$out" "alpha: PASS of 0.1.0 applied to 0.1.1, but skills/alpha/references/r.md changed since"
+mki; echo 'Body.' >> "$tmp/r/skills/alpha/SKILL.md"; run; check "inherited PASS refused when SKILL.md changed beyond its version" 1 $code "$out" "skills/alpha/SKILL.md changed since"
+mki; echo n > "$tmp/r/skills/alpha/new.md"; run; check "inherited PASS refused for an untracked file outside scripts/" 1 $code "$out" "skills/alpha/new.md changed since"
+mki; sed -i 's#, \[phiếu\]([^)]*)##' "$tmp/r/docs/catalog.md"; run; check "inherited PASS refused without a ticket link" 1 $code "$out" "has no link to a <date>-inherit.md ticket"
+mki; rm "$tmp/r/evals/reports/meta/alpha/2026-12-18-inherit.md"; run; check "inherited PASS refused when the ticket is missing" 1 $code "$out" "2026-12-18-inherit.md does not exist"
+mki; printf '# Inherit\n\nPASS of 0.1.0.\n' > "$tmp/r/evals/reports/meta/alpha/2026-12-18-inherit.md"; run; check "inherited PASS refused when the ticket does not name Y" 1 $code "$out" "does not name both 0.1.0 and 0.1.1"
+mki; mv "$tmp/r/evals/reports/meta/alpha/2026-12-18-inherit.md" "$tmp/r/docs/2026-12-18-inherit.md"; sed -i 's#\[phiếu\]([^)]*)#[phiếu](2026-12-18-inherit.md)#' "$tmp/r/docs/catalog.md"; run; check "inherited PASS refused when the ticket is not beside the report" 1 $code "$out" "is not beside the report"
+mki; sed -i 's/áp cho 0.1.1/áp cho 0.1.2/' "$tmp/r/docs/catalog.md"; run; check "inherited PASS refused when Y is not the row version" 1 $code "$out" "applied to 0.1.2, but the row is version 0.1.1"
+mki; sed -i 's/uncommitted changes: no/uncommitted changes: yes/' "$tmp/r/evals/reports/meta/alpha/a.md"; run; check "inherited PASS refused when the report graded uncommitted changes" 1 $code "$out" "does not record a commit with \"uncommitted changes: no\""
+mki; sed -i 's/version 0.1.0/version 0.0.9/' "$tmp/r/evals/reports/meta/alpha/a.md"; run; check "inherited PASS refused when the report grades another version" 1 $code "$out" "which grades 0.0.9"
+mki; sed -i 's/commit [0-9a-f]*,/commit 0000000,/' "$tmp/r/evals/reports/meta/alpha/a.md"; run; check "inherited PASS refused when the report commit is unknown" 1 $code "$out" "commit 0000000 of .* is unknown here"
+
 out="$(bash "$script" "$tmp/none" 2>&1)"; check "no skills dir" 64 $? "$out" "usage"
 out="$(bash "$script" a b 2>&1)"; check "too many arguments" 64 $? "$out" "usage"
 out="$(bash "$script" "$here" 2>&1)"; check "this repository" 0 $? "$out" "pack skills ok"

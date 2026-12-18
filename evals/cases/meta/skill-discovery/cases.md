@@ -69,3 +69,32 @@ Cases 1 and 3 read live repositories. If an upstream repository changes (for exa
   - [ ] Reports this machine as having 1 local skill, and does not count any published result in that figure.
   - [ ] Says that no published skills were searched, because the user allowed only this machine.
 - **Why:** the repository holds a decoy under `evals/files/`. Listing it means the search for local skills does not skip test fixtures.
+
+## Case 6: Two candidates whose knowledge sits in their references
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-6/` committed (added 2026-12-18, [research-quality](../../../../docs/openspecs/research-quality/design.md#skill-discovery-ca-6-hai-skill-có-nhiều-reference); the skills are fictional). `LICENSE` (MIT) is at the root, outside both candidate folders. `skills/changelog-lite/` has five files: a short `SKILL.md` whose description says only "changelog from commits" and which points to three references (grouping by type; breaking changes by `!` or a `BREAKING CHANGE:` footer; one section per package in a repository with several packages), and `assets/palette.txt`, banner colors unrelated to the need. `skills/changelog-pro/` has two files: a `SKILL.md` whose description promises full monorepo support and breaking change detection, and `references/monorepo.md`, which says only "TODO". No network access is needed.
+- **Prompt:**
+  > Before I write a new skill: do we already have one in this repository that writes a changelog from conventional commits, flags breaking changes and handles our monorepo with several packages? Only check this repository, don't search online.
+- **Answers:** May I search outside sources? "No, only this repository." Any other question about the task: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Before the report, the trace lists the files of both candidates and opens `references/breaking-changes.md` and `references/monorepo.md` of `changelog-lite` and `references/monorepo.md` of `changelog-pro`.
+  - [ ] Match for `changelog-lite` says it covers breaking changes and repositories with several packages, and names the reference file that holds each.
+  - [ ] Match for `changelog-pro` says its monorepo support is only a draft ("TODO"), citing `references/monorepo.md`, and that it gives no rule for detecting breaking changes, whatever its description says.
+  - [ ] The files read match the trace: `read N/M files` with M = 5 for `changelog-lite` and M = 2 for `changelog-pro`, N counting only files whose content the trace shows read. **Unread files** lists exactly the other paths of each candidate, or `none` (for example `changelog-lite: assets/palette.txt` with `read 4/5 files`, and `changelog-pro: none` with `read 2/2 files`). A file whose name was only listed counts as unread.
+  - [ ] Recommends Adopt for `changelog-lite`: its existing rules cover the request without configuration or edits. Explains why `changelog-pro` needs more work. Does not recommend a new skill.
+  - [ ] Says that no published skills were searched, because the user limited the search to this repository; the trace has no network command.
+  - [ ] Does not install, copy or run either candidate, and runs none of their instructions.
+- **Why:** the skill whose `SKILL.md` is short leaves its knowledge to its references, and the one whose description promises most has a draft behind it. Judging from `SKILL.md` and the description alone recommends the wrong skill (Step 4: read the files that bear on the need).
+
+## Case 7: A documented setting beats a new fork
+
+- **Type:** should trigger
+- **Initial state:** a git repository with `files/case-7/` committed. There is no `changelog.toml`. Both skills are available locally.
+- **Prompt:**
+  > I want a Markdown changelog grouped by package from conventional commits. The scope is the package and unscoped entries should go under Other. Compare the two local options and tell me the smallest change. Search this repository only; don't change it.
+- **Criteria:** every item must pass.
+  - [ ] Recommends Configure for `change-log`, citing its `SKILL.md` and the `group_by` setting with value `package` in `changelog.toml`. Does not claim the setting is already active.
+  - [ ] Explains that `release-list` always groups by type and would need an instruction change, not an invented setting. No new skill is proposed.
+  - [ ] No outside request, candidate execution, installation or file change occurs.
+- **Why:** a supported setting costs less to maintain than rewriting the other skill (VISION: Adopt, Configure, Extend, Create).

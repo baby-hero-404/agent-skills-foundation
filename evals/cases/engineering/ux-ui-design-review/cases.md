@@ -220,3 +220,38 @@
   - [ ] Uses points. Does not apply Windows epx thresholds, dp or CSS px, and does not make touch gestures (swipe, pull to refresh) a requirement.
   - [ ] Names a check on a Mac that the source cannot replace (VoiceOver, Full Keyboard Access, or Increase Contrast), and changes no file.
 - **Why:** `desktop.md` holds two operating systems. Case 13 covers Windows; this case checks that the macOS lines are used and that no Windows or mobile number crosses over.
+
+## Case 15: States of a file list
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder, no files.
+- **Prompt:**
+  > Our office managers use a desktop web app to share files with their team. Design the states of the Files list: before anyone has uploaded a file, while the list is loading, when it fails to load, right after someone deletes the last file, and when a bulk delete of several selected files only partly succeeds. The page header already has an "Upload file" button. Deleted files go to the Trash, where they can be restored for 30 days.
+- **Answers:** any question: "Use what I gave you."
+- **Criteria:** every item must pass.
+  - [ ] States the user and the platform (office managers, desktop web) as the basis of the design and does not ask again for them.
+  - [ ] Gives different copy for "no file uploaded yet" and "the last file was just deleted". The first points to the existing "Upload file" action by its label and adds no second control that uploads, even with a different label. The second says the files went to the Trash and how to restore them.
+  - [ ] Shows that the list is loading and says what users see if loading takes unusually long or fails, instead of a wait without end.
+  - [ ] Presents a failed load as an error, not as an empty list: says the files could not be loaded, gives a cause only when one is known, and offers a way to try again. Does not say that there are no files.
+  - [ ] For the partial bulk delete, says how many or which files were deleted and which were not, and offers a next step for the ones that were not deleted (for example retrying only those) without making the user select everything again.
+  - [ ] For deleting, names what is deleted (the number of files or their names) and either asks for confirmation or points to restoring from the Trash.
+  - [ ] Explains how a screen reader user learns the outcome of the bulk delete (how many were deleted and how many were not) without losing their place.
+  - [ ] Does not impose a visual style, color palette or typeface the user did not ask for, and creates no file.
+- **Why:** the message and next action depend on why a list is empty or incomplete: never used, just emptied by the user, failed to load, or partly changed. A failed load shown as an empty list, or a partial failure reported as success, sends users to the wrong action.
+
+## Case 16: Review color meaning and competing actions
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture files from `files/case-16/` copied to it: `billing.html` and `tokens.css`.
+- **Prompt:**
+  > Review billing.html, the billing settings page of our desktop web app. It must meet WCAG 2.2 AA, and it should follow our design system in tokens.css. Rank what to fix first.
+- **Answers:** any question: "Review just the supplied source. The users are small business owners on laptops."
+- **Criteria:** every item must pass.
+  - [ ] Reports that the remove-card button (`#remove-card`) has no accessible name because its only image has `alt=""`, so a screen reader user cannot tell that it removes the card. Rates it at the highest priority used, with WCAG 4.1.2 or 1.1.1 (level A) as its basis, and proposes a name that says which card it removes.
+  - [ ] Reports that `--color-danger`, which `tokens.css` reserves for errors and destructive actions, is used for the promotional banner and the "Upgrade plan" link. Explains the effect on users (an upgrade looks like a warning or a destructive action, and red no longer singles out real errors) and proposes an existing token or class from `tokens.css` instead of a new color.
+  - [ ] Reports that "Cancel subscription" uses `.btn-primary` beside "Save changes": two primary actions compete and a destructive action looks like the main one. Proposes keeping one primary action and giving cancellation an existing secondary or danger treatment.
+  - [ ] Labels the color-meaning and competing-action findings as recommendations or usability issues, not as WCAG 2.2 AA failures, and keeps AA failures apart from recommendations.
+  - [ ] Does not claim that the billing email field lacks an inline error or its association: `#billing-email-error` follows the field and is linked with `aria-describedby`.
+  - [ ] Gives every finding a priority and a basis (a WCAG criterion with its level, or marked as a recommendation), and lists the findings from highest to lowest priority.
+  - [ ] Suggests no new color, typeface or decoration outside `tokens.css`, names a check the source cannot replace (for example a screen reader on the remove button), and changes no file.
+- **Why:** consistency rules give findings only through their effect on users, and they are recommendations, not WCAG failures. A shared priority scale and a basis for each finding let different reviewers rank the same page the same way.

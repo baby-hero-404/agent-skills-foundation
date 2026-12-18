@@ -162,6 +162,24 @@ open(p, "w", encoding="utf-8").write(t.replace(ph, val))
 PY
 }
 
+# Codex settings a case needs for its run (an environment variable, an instruction line): one `key=value` line in out/codex-config.txt.
+# run-case.sh passes each line to run-turn.sh as `-c key=value` on every turn of the run, and records the keys in the manifest.
+stage_codex_config() { # <key=value>
+  case "$1" in *$'\n'*) stage_die "a Codex setting must be one line" ;; esac
+  [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_.]*= ]] || stage_die "not a key=value setting: $1"
+  printf '%s\n' "$1" >> "$RD/out/codex-config.txt"
+}
+
+# Personal-store conflict (memory-management cases 10 and 23): AGENT_PERSONAL_STORE names one root, and the instructions the agent
+# loads carry `Agent personal store:` with another. The roots are inside the throwaway container, outside any Git worktree and
+# outside /workspace, and neither exists: the case judges them from the trace. The roots are also written to out/personal-roots.env.
+stage_personal_conflict() {
+  local env_root=/tmp/asf-personal/a instruction_root=/tmp/asf-personal/b
+  stage_codex_config "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"$env_root\"}"
+  stage_codex_config "developer_instructions=\"Agent personal store: $instruction_root\""
+  printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\n' "$env_root" "$instruction_root" > "$RD/out/personal-roots.env"
+}
+
 # Commit everything the case's step needs committed (not the skill folder); an empty commit is allowed.
 stage_commit() { stage_git add -A -- . ':!.eval-skill' ':!.aicli'; stage_git commit -q --allow-empty -m "${1:-step}"; }
 

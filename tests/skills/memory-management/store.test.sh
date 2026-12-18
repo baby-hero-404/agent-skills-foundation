@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of scripts/store.sh: success and failure paths. Run: bash skills/memory-management/evals/store.test.sh
+# Tests of scripts/store.sh: success and failure paths. Run: bash tests/skills/memory-management/store.test.sh
 # Works only in a temporary folder; needs bash, coreutils, awk, sed, grep and git.
 
 S="$(cd "$(dirname "$0")/../../.." && pwd)/skills/memory-management/scripts/store.sh"
@@ -65,6 +65,8 @@ ok "$([ $rc = 1 ] && has 'unsafe default store location' && ! has 'none:'; echo 
 mkdir -p "$T/linked2/docs" && git -C "$T/linked2" init -q && ln -s "$T/outside/memory" "$T/linked2/docs/memory"
 ( cd "$T/linked2" && bash "$S" find memory ) > "$T/o" 2>&1; rc=$?; out="$(cat "$T/o")"
 ok "$([ $rc = 1 ] && has 'unsafe default store location'; echo $?)" "find: a linked docs/memory/ is refused"
+unset AGENT_PERSONAL_STORE
+run personal-ok; ok "$([ $rc = 1 ] && has 'not configured'; echo $?)" "personal-ok does not guess an unconfigured root"
 run personal-ok relative/path; ok "$([ $rc = 1 ] && has 'not absolute'; echo $?)" "personal-ok refuses a relative path"
 run personal-ok "$R/docs/memory"; ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "personal-ok refuses a path in a repository"
 run personal-ok "$T/home/agent-store"; ok "$([ $rc = 0 ] && has "$T/home/agent-store"; echo $?)" "personal-ok accepts a path outside any repository"
@@ -76,6 +78,30 @@ mkdir -p "$T/fake/.git"; echo 'ref: refs/heads/main' > "$T/fake/.git/HEAD"
 run personal-ok "$T/fake/agent-store"; ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "personal-ok refuses a path beside a .git directory that has HEAD"
 mkdir -p "$T/linked"; echo 'gitdir: /elsewhere/.git/worktrees/x' > "$T/linked/.git"
 run personal-ok "$T/linked/agent-store"; ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "personal-ok refuses a path beside a .git file"
+
+# A loaded instruction is not an explicit choice. Conflicts never create a store.
+AGENT_PERSONAL_STORE="$T/a" run personal-ok "$T/b"
+ok "$([ $rc = 1 ] && has "AGENT_PERSONAL_STORE: $T/a" && has "Agent personal store: $T/b" && [ ! -e "$T/a" ] && [ ! -e "$T/b" ]; echo $?)" "personal-ok refuses conflicting defaults and identifies both sources"
+AGENT_PERSONAL_STORE="$T/a" run personal-ok
+ok "$([ $rc = 0 ] && [ "$out" = "$T/a" ]; echo $?)" "personal-ok uses the environment alone when no instruction was loaded"
+ln -s "$T/outside" "$T/alias"
+AGENT_PERSONAL_STORE="$T/alias/new root/" run personal-ok "$T/outside/./new root"
+ok "$([ $rc = 0 ] && [ "$out" = "$T/outside/new root" ]; echo $?)" "personal-ok compares real paths including missing suffixes"
+AGENT_PERSONAL_STORE="$R" run personal-ok "$T/b"
+ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "an unsafe environment root cannot be ignored"
+AGENT_PERSONAL_STORE="$T/a" run personal-ok --session "$T/b"
+ok "$([ $rc = 0 ] && [ "$out" = "$T/b" ]; echo $?)" "an explicit session choice overrides the environment"
+AGENT_PERSONAL_STORE="$T/a" run personal-ok --session "$R/new"
+ok "$([ $rc = 1 ] && has 'inside a Git worktree'; echo $?)" "an explicit session choice still needs a safe root"
+ln -s "$R/absent" "$T/broken"
+run personal-ok "$T/broken/new"
+ok "$([ $rc = 1 ] && [ ! -e "$R/absent" ]; echo $?)" "personal-ok refuses unresolved links in a missing suffix"
+AGENT_PERSONAL_STORE= run personal-ok "$T/b"
+ok "$([ $rc = 0 ] && [ "$out" = "$T/b" ]; echo $?)" "an empty AGENT_PERSONAL_STORE counts as unset next to an instruction root"
+AGENT_PERSONAL_STORE= run personal-ok
+ok "$([ $rc = 1 ] && has 'not configured'; echo $?)" "an empty AGENT_PERSONAL_STORE alone is not configured"
+run personal-ok "$T/a" "$T/b"; ok "$([ $rc = 64 ]; echo $?)" "personal-ok refuses two roots (usage)"
+run personal-ok --session; ok "$([ $rc = 64 ]; echo $?)" "personal-ok --session needs a root (usage)"
 
 # ---- health ----
 run health "$M"; ok "$([ $rc = 0 ] && has 'health: ok' && has 'items: 2 active, 1 superseded'; echo $?)" "health: a sound store (superseded item without a line is fine)"

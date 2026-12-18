@@ -3,7 +3,7 @@ name: test-driven-development
 description: Use when implementing a feature, fixing a bug or changing behavior in a project that can run tests. Write one failing test first, watch it fail for the right reason, then write the least code that passes. Not for throwaway prototypes, generated code, configuration files or documentation.
 license: MIT
 metadata:
-  version: "0.1.5"
+  version: "0.2.0"
   origin: "Rewritten from the ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/test-driven-development (MIT). Wording, examples and the rule for code that already exists are written for this project."
 ---
 
@@ -35,12 +35,16 @@ No production code without a failing test that asks for it.
 
 ## Steps
 
+**Baseline before the first edit.** Identify the project's test command and any focused check. If the user names a test command, use it for every red and green run too, not only at the end. For an existing suite, run the authorized project command on the unchanged tree and record the exit status and failing tests by name. Reuse a result already observed on that same state. If the command needs permission, ask first. If no baseline is available, label it unknown rather than guessing which failures predate the change.
+
 1. **Red: write one test.** It checks one behavior, has a name that states that behavior, and uses real code. Use a mock only when the real dependency is slow or outside your control. Before writing it, name the change to production code that would make it fail.
 2. **Watch it fail.** Run it. Confirm it fails (not errors), that the message is the one you expected, and that it fails because the behavior is missing, not because of a typo. If it passes immediately, say explicitly that you did not observe a failing test and that this result cannot demonstrate test-first work. In the final report, use a sentence that explicitly states the limitation: “This test passed on its first run and does not demonstrate a red-to-green TDD cycle.” Then report the existing behavior or make the test demonstrate the failure safely. If it errors, fix the error and run again.
 3. **Green: write the least code that passes.** No options, no extra features, no cleanup of other code.
-4. **Watch it pass.** Run the test, then the project's whole test command. A scope in the task bounds what you deliver, not what you check. Any failure in that run goes in your report by name, including one you did not cause. Output should have no errors or warnings.
-5. **Refactor, only while green.** Remove duplication, improve names, extract helpers. Add no behavior. Run the tests again.
+4. **Watch it pass.** Run the focused check. A green result here proves only the behavior under test. Compare any other failures with the baseline; leave unrelated failures untouched.
+5. **Refactor, only while green.** Remove duplication, improve names, extract helpers. Add no behavior. Run the focused check again after edits.
 6. **Repeat** with the next failing test.
+
+After the last edit, rerun the same project command as the baseline. Report the focused result and project result separately, naming unchanged failures and any new ones. Read the output for errors and warnings, not only the exit status. A pre-existing failure still means the suite is red. If you cannot run the project command, say why and do not claim the suite passed.
 
 For a bug, the first test reproduces it. Watch it fail, fix, watch it pass. The test stays as the regression check.
 
@@ -71,7 +75,7 @@ When you write or change a test, read [references/writing-good-tests.md](referen
 - [ ] Every new function or behavior has a test.
 - [ ] You saw each new test fail, for the reason you expected.
 - [ ] You wrote only enough code to pass.
-- [ ] The project's whole test command passes, and you report its output.
+- [ ] You reported the final project check against the baseline, including failures or limits, separately from the focused result.
 - [ ] Edge cases and error paths have tests.
 - [ ] If any code came before its test, you said so.
 

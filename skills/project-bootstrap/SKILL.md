@@ -2,7 +2,7 @@
 name: project-bootstrap
 description: Create the project context of a repository, docs/project-context.md plus a pointer in AGENTS.md, describing one fixed commit. Runs a project analysis and a rule discovery at that commit, shows the draft, asks the user to approve it and each inferred rule separately, and only then writes. Regenerates an existing context on request, keeping every line people wrote outside the generated blocks. Use when the user wants to set up, initialize, bootstrap or regenerate the project context or agent context for a repository. For only the stack, commands or structure use project-analysis; for only the rules use rule-discovery; to bring an existing context up to date after new commits use project-sync. Before reading a context file that AGENTS.md points to, read this skill first, because the path may lie outside the repository and must be checked.
 metadata:
-  version: "0.3.6"
+  version: "0.4.0"
   origin: "Ideas from prompt_base init-memory and init-context (6e2c070), and from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver (report first, then show each change as a diff); rewritten, no text copied"
 ---
 
@@ -70,16 +70,16 @@ If any section is "not produced", nothing will be written (C3). Still show the d
 
 ## Step 5: Show the draft and ask
 
-Show, in this order:
+Put the preview in the **reply**, before any approval question or form. Tool output alone is not the preview. Use this order:
 
 1. **Target commit and mode.** If there are uncommitted changes, list them, and say that the context describes the commit only, without them.
-2. **Files to change:** the context file (created, or which sections are replaced), and `AGENTS.md` (the three lines of the pointer block appended, the file created with only the block, or no change because the block exists).
+2. **Files to change:** list each exact path with its action: `create <path>`, `replace <sections> in <path>`, `append pointer to AGENTS.md`, `create AGENTS.md with pointer only`, or `AGENTS.md unchanged (pointer present)`.
 3. **The content:** for a new context, the whole draft. For a regeneration, a diff per section (`diff -u`, as in the reference), "unchanged" for each section that does not change, and the output of the check that text outside the markers is unchanged, pasted as it is (no output means unchanged). Also print `sha256sum` of the context file as the draft was built from it (not `$before`'s path, the file's bytes; a new context has none) and of `$draft` before any approved rule is added: Step 6 compares both. This check is not optional: if it prints anything, a line people wrote would be lost. Do not ask for approval: report the lines it prints, build the draft again, and run the check again.
-4. **Proposed rules (inferred, not approved),** numbered, each with its evidence and counter-examples. Ask for a yes or no on each one. Also show the patterns the rule discovery checked, so that the user sees why a pattern was not proposed.
+4. **Proposed rules (inferred, not approved):** outside the draft, use one line per proposal: `1. <rule> — evidence: <file:line>; counter-examples: <locations or none>. Add rule 1? Yes/no.` Number even a single rule. Use the same numbers in any approval form so “the first one” identifies exactly one rule. Write `none` if there are no proposals. Also show the patterns checked but not proposed and why.
 5. **Suspicious instructions** reported by the rule discovery, so the user sees what was left out.
 6. **Sections not produced,** and which skill is missing. In that case say that nothing will be written, and stop here.
 
-Then ask once: write these files, and which proposed rules to add. Approving the draft approves no inferred rule. A proposed rule the user does not answer is rejected. If the user asks for changes, make them in the draft, and show again only the sections that changed.
+Before sending, check that the file list precedes the draft or diffs, and each proposed rule has a unique number and its own question. Ask in the same turn: “May I write the listed files? Please also answer yes or no for each numbered rule.” Omit the second question if there are none. Approving the draft approves no inferred rule. An unanswered rule is rejected. If the user requests changes, revise the draft and show only changed sections again, keeping rule numbers stable.
 
 ## Step 6: Write and check
 

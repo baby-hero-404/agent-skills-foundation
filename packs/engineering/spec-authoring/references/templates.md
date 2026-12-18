@@ -28,26 +28,42 @@ Status: pending approval
 ## Verify
 - <an action to take>, expect <the result>
 - <a failure case to try>, expect <the result>
+
+## Open questions (only if any)
+- <question>: <the options>
 ```
+
+A Small spec stays short: no table, diagram or details section unless it is clearer than a sentence.
 
 ## Medium and Large: `proposal.md`
 
+The approver reads this file first. Its first lines answer what is wrong, what is proposed and what they must decide (see `human-readability.md`).
+
 ```markdown
-# Proposal: <task name>
+# Proposal: <the change, stated as a sentence>
 
 Status: pending approval
 
-## Problem
-<what is wrong or missing today, and who feels it>
+**Problem:** <one sentence: what is wrong or missing today, and who feels it>
+**Proposal:** <one or two sentences: what should be true afterwards>
+**Decision needed:** <each question the approver must answer, or "approve or reject the proposal as a whole">
 
-## Goal
-<what should be true afterwards>
+## Open questions
+| Question | Option and what it costs | Option and what it costs |
+| --- | --- | --- |
+| <question> | <option> | <option> |
+
+## Already chosen
+- <a choice the requester has made, written out in full>
+
+## Proposed
+- <the choice>: <why>. Rejected: <the alternative and why not>.
+
+## What changes
+<before / after or a comparison table, when it is clearer than a sentence>
 
 ## Success
 <how we will know the problem is solved, in terms the requester cares about>
-
-## Decisions
-- <the choice made>: <why>. Rejected: <the alternative and why not>.
 
 ## Non-goals
 - <something we could do but chose not to, and why>
@@ -55,11 +71,11 @@ Status: pending approval
 ## Risks
 - <what could go wrong and what limits the damage>
 
-## Open questions
-- <question>: <who can answer it>
+## Details
+<links to related documents, decision codes if the project uses them, sources>
 ```
 
-Add **Assumptions** (things taken for granted and not checked) and **Impact** (files, interfaces, data, compatibility) when the task touches them. Leave a section out when it would be empty.
+Add **Assumptions** (things taken for granted and not checked) and **Impact** (files, interfaces, data, compatibility) when the task touches them. Leave a section out when it would be empty: no requester choices means no "Already chosen"; nothing open means no "Open questions" table, and "Decision needed" asks to approve or reject. A cost or trade-off the decision turns on goes in "Open questions", "Proposed" or "Risks", never only in "Details" or `tasks.md`.
 
 ## Medium and Large: `specs.md`
 

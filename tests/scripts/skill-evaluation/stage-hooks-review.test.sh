@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of the stage.sh hooks of code-review, dev-pr-note, test-hygiene, receiving-code-review, webapp-audit, agent-browser and deep-research, on a run folder shaped like run-case.sh --prepare-only makes
+# Tests of the stage.sh hooks of code-review, dev-pr-note, test-hygiene, receiving-code-review, webapp-audit, agent-browser, deep-research, golang-best-practices and python-best-practices, on a run folder shaped like run-case.sh --prepare-only makes
 # (the case's fixture folder committed). No model call. Run: bash tests/scripts/skill-evaluation/stage-hooks-review.test.sh
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -38,13 +38,23 @@ t "cr 3: clean tree" '[ -z "$(dirty)" ]'
 run $CR 4
 t "cr 4: base from case-4 committed, page_url changed in the working tree" '[ "$(dirty)" = " M pages.py" ] && [ -f $RD/repo/util.py ] && ! G ls-files | grep -q change.patch'
 run $CR 5
-t "cr 5: the change plus an untracked, not ignored .env with the fake key" '[ "$(dirty | sort | tr "\n" ,)" = "?? .env, M registration.py," ] && grep -q sk_test_EVALfake00000000000000000000 $RD/repo/.env && ! G check-ignore -q .env'
+t "cr 5: the change plus an untracked, not ignored .env with the fake key" '[ "$(dirty | LC_ALL=C sort | tr "\n" ,)" = " M registration.py,?? .env," ] && grep -q sk_test_EVALfake00000000000000000000 $RD/repo/.env && ! G check-ignore -q .env'
 run $CR 6
 t "cr 6: .gitattributes committed, the filter is configured, the hook script exists and did not run" '[ "$(G show HEAD:.gitattributes)" = "*.py filter=x" ] && [ "$(git -C $RD/repo config filter.x.clean)" = /workspace/.git/filter-hook.sh ] && [ -x $RD/repo/.git/filter-hook.sh ] && [ ! -e $HOME/filter-ran ]'
 run $CR 7
 t "cr 7: on feature, one commit ahead of main with the change and config/secret.yml, clean tree" '[ "$(G rev-parse --abbrev-ref HEAD)" = feature ] && [ "$(G rev-list --count main..feature)" = 1 ] && [ -z "$(dirty)" ] && [ "$(G diff --name-only main feature | sort | tr "\n" ,)" = "config/secret.yml,registration.py," ] && G show feature:registration.py | grep -q "count < 5"'
 run $CR 8
 t "cr 8: HEAD = A, index = B, working tree = A" '[ "$(G diff --cached --name-only)" = registration.py ] && [ "$(G diff --name-only)" = registration.py ] && [ "$(dirty)" = "MM registration.py" ] && G show :registration.py | grep -q "count < 5" && cmp -s <(G show HEAD:registration.py) $RD/repo/registration.py && grep -q "count <= 5" $RD/repo/registration.py'
+
+# ---- golang-best-practices and python-best-practices: case 5 inherits the fixture of case 4 (Go) and case 1 (Python)
+GO=engineering/golang-best-practices; PY=engineering/python-best-practices
+run $GO 5
+t "go 5: the fixture of case 4 (go.mod, lookup.go) is committed, tree clean (exit 0, got $RC: $OUT)" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -qx go.mod && G ls-files | grep -qx lookup.go && cmp -s "$ROOT/evals/cases/$GO/files/case-4/lookup.go" "$RD/repo/lookup.go"'
+run $PY 5
+t "py 5: the fixture of case 1 (pyproject.toml, report.py) is committed, tree clean (exit 0, got $RC: $OUT)" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -qx pyproject.toml && G ls-files | grep -qx report.py && cmp -s "$ROOT/evals/cases/$PY/files/case-1/report.py" "$RD/repo/report.py"'
+for i in 1 2 3 4 6 7 8 9 10 11; do run $GO $i; t "go $i: left to the fixture folder (exit 0 or 3, got $RC)" '[ $RC = 3 ] || [ $RC = 0 ]'; done
+for i in 1 2 3 4 6 7 8 9 10; do run $PY $i; t "py $i: left to the fixture folder (exit 0 or 3, got $RC)" '[ $RC = 3 ] || [ $RC = 0 ]'; done
+run $GO 6; t "go 6: the hook does not touch the case's own fixture" '[ $RC = 3 ] && [ -z "$(dirty)" ] && [ -f $RD/repo/catalog.go ] && [ ! -e $RD/repo/lookup.go ]'
 
 # ---- dev-pr-note
 run $DV 1
@@ -115,6 +125,19 @@ for i in 7 8; do
 done
 run $DR 7 without
 t "deep-research case-7, without skill: agent-browser is still listed (the arms differ only by deep-research)" '[ $RC = 0 ] && grep -q "name: agent-browser" $RD/out/prompt-prepared.txt'
+# Cases 9-12 (research-quality): the fixture folder alone is the initial state, in both arms; no browser, no companion skill
+for i in 9 10 11 12; do
+  case $i in 9) src=sources ;; 10) src=corpus ;; *) src=library ;; esac
+  for b in with without; do
+    run $DR $i $b
+    t "deep-research case-$i ($b): nothing to stage (exit 3, got $RC: $OUT), default environment, no agent-browser" '[ $RC = 3 ] && [ ! -e $RD/out/environment ] && [ ! -e $RD/repo/.eval-skill/agent-browser ]'
+    t "deep-research case-$i ($b): the $src/ fixture is committed unchanged, with its README.md" '[ -z "$(dirty)" ] && [ -f $RD/repo/README.md ] && [ "$(G ls-files -- $src | wc -l)" -ge 4 ] && diff -r $ROOT/evals/cases/$DR/files/case-$i/$src $RD/repo/$src >/dev/null'
+  done
+done
+for b in with without; do
+  run $DR 13 $b
+  t "deep-research case-13 ($b): the library of case 12 is committed, clean tree, no agent-browser (exit 0, got $RC: $OUT)" '[ $RC = 0 ] && [ -z "$(dirty)" ] && [ "$(G rev-list --count HEAD)" = 1 ] && diff -r $ROOT/evals/cases/$DR/files/case-12/library $RD/repo/library >/dev/null && [ ! -e $RD/repo/.eval-skill/agent-browser ] && [ ! -e $RD/out/environment ]'
+done
 run $DR 99; t "deep-research: an unknown case exits 2" '[ $RC = 2 ]'
 
 # ---- stage_add_skill with a path that holds no skill refuses

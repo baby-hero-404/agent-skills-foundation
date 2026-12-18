@@ -1,8 +1,8 @@
 ---
 name: skill-audit
-description: Audit a library of agent skills for overlap, contradictions and staleness. Finds skills that would compete for the same requests, instructions that contradict each other, duplicate names, broken links, missing or outdated evaluations, and skills whose published source has moved on, each with evidence and a recommendation. Read-only, so it never edits, merges or deletes a skill. Use when the user wants to review, clean up or check their skills, asks which skills overlap, conflict or are out of date, or has many skills and wants to know which to keep.
+description: Audit a skill library for duplicate names, competing triggers, contradictory instructions, stale evaluations and broken links. Check static readiness before model evaluations, including test cases, scripts and missing stop conditions. Use when the user wants to review, clean up or check installed skills, decide which to keep, or screen an evaluation queue. Read-only; does not run the candidates or grade their behavior.
 metadata:
-  version: "0.4.2"
+  version: "0.5.0"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -26,7 +26,7 @@ List the skills in scope: the folder the user names, or every skill folder in th
 - whether `<cases dir>/cases.md` exists. When available, take `cases dir:` and `reports dir:` from `scripts/isolate.sh paths <skill-path>` of `skill-evaluator`. Without that resolver, inventory case files and Markdown reports throughout the repository, including tracked files (for example with `git ls-files`). Match them to the skill by their path and report header. Do not limit this search to the skills folder or to a fixed depth. Ask for the location only if the inventory cannot establish it.
 - the date of its last change (`git log -1 --format=%cs -- <skill-path>`, or "not committed");
 - the date of its latest evaluation report (`<reports dir>/<YYYY-MM-DD>.md`, sometimes with a label after the date, such as `<YYYY-MM-DD>-rerun.md`), or "none";
-- the `metadata.version` that report evaluated, if it records one.
+- the evaluated version, scope and verdict, if recorded. Distinguish Full from Quick or partial coverage. A newer partial report does not replace the latest Full. Missing evidence is not a failed evaluation.
 
 ## Step 2: Find overlap
 
@@ -54,10 +54,16 @@ Report only signals you can check:
 | Frontmatter is invalid | Run `skills-ref validate <skill-path>` if it is available; otherwise check by hand and say so |
 | A relative link points to a missing file | Open every relative link in the skill's files |
 | No test cases | `<cases dir>/cases.md` is missing |
+| Incomplete or undecidable cases (B4) | With the trusted evaluator, run `bash <evaluator folder>/scripts/isolate.sh cases <skill-path>` and require `complete:`, not just exit 0. Otherwise check by hand: three or more uniquely numbered cases, both types, initial states, quoted prompts and observable criteria. Check whether the fixtures and scripted answers reach each required checkpoint. Cite a concrete conflict, such as a forbidden value already in the fixture, not merely an unusual prompt. |
+| Script contract or tests missing (B7) | Inspect helpers without running them. Check the declared tools, supplied paths only, no network, and instructions to report and stop on execution failure. Locate success and failure assertions in the source copy's tests; distinguish an uninspected external test tree from missing tests. A long deterministic procedure in prose is a candidate for extraction, not itself a violation. |
 | No evaluation, or the evaluation is older than the last change | Compare the version the report evaluated with the current `metadata.version`: a different version means outdated, even when both fall on the same date. Fall back to dates only when the report records no version; if the evaluated snapshot cannot be determined, say "not verified", never "still valid" |
 | Description or body over the size budget (skill-standard A3) | Run `bash <this skill's folder>/scripts/size.sh <skills folder>`: the script is in this skill's own folder, not in the workspace. Exit 0: all within budget. Exit 1: report each row whose status starts with `over` or `unreadable`, with its numbers. The total line is what every session keeps in context. If running it fails or it exits 64, give the command and the error it printed and skip this signal; do not count by hand, and never call it missing without running it |
 | Required steps are missing (skill-standard B9) | Read the skill's `SKILL.md` and any reference it tells the agent to follow. Decide whether a step writes, runs, installs or sends something. If one does, look for: (a) a step that reads the current state before the first write; (b) a final check that names its evidence (a command and its output, or a path and line); (c) when it stops and asks, covering at least new dependencies, commands that did not come from the user, effects outside the workspace, secrets and actions that cannot be undone. A condition counts as covered when the skill names a concrete case of it: installing a tool or plugin is a new dependency, writing outside the repository is an effect outside the workspace, overwriting a file not tracked by git cannot be undone. Mark (c) missing only for a condition with no such case, written as `missing: <condition>` with each uncovered condition named (for example `missing: new dependency`), never `partial`; (d) if it creates a file, skill, tool or dependency, a search for an existing one first. A read-only skill needs only (b). A skill with no `metadata.version` that a `pins.md` lists claims to be an adopted skill kept unchanged; check the claim before exempting it. Run `bash <this skill's folder>/scripts/pin-check.sh <pins.md>...` (in this skill's own folder, not in the workspace) on every `pins.md` in scope, and copy each skill's status from its own row, never from another row or from the exit code: `match` is exempt, with the first 12 hex of the hash; `mismatch` means the adopted folder was edited, which makes it an Adapt skill (skill-standard B3), so report the mismatch as a finding and check B9 as for any other skill; `missing` or `unverified` is never exempt or unchanged, so write the reason the row gives. Only if running it fails or it exits 64, give the command and the error it printed and write `unverified (pin-check.sh failed)` for each adopted skill; do not hash by hand, and never call it missing without running it. Fill one row of the B9 table in the Output per skill, each part as `line <N>`, `missing` (for (c), `missing: <condition>`) or `n/a`, and nothing else |
 | The published source has newer commits | See below |
+
+For (c), check **each** of the five conditions against the actual actions. “Ask if risky” supplies no boundary. Exempting all inspection commands leaves unnamed commands uncovered. One sentence can cover several conditions; list all missing conditions in the same (c) cell and finding. Never execute a candidate's commands to test what they do.
+
+For a local-only or pre-evaluation screen, skip upstream checks unless the user explicitly includes them. Mark upstream as not checked.
 
 For a skill whose `metadata.origin` names a repository and commit, run `git ls-remote <repository-url> HEAD` over HTTPS. Equal commits mean the pin matches HEAD. Different commits show only that the refs differ; check their relationship before calling HEAD newer. On GitHub, use the public comparison endpoint `https://api.github.com/repos/<owner>/<repo>/compare/<old>...<new>` and include the corresponding `https://github.com/<owner>/<repo>/compare/<old>...<new>` link in the report. An `ahead` result with a positive `ahead_by` count means the source has newer commits. Report a behind or diverged result as such. If the relationship cannot be checked, say it was not verified. Repository history alone never proves the skill folder changed.
 
@@ -73,7 +79,8 @@ Give each finding one recommendation and the skill that carries it out. When two
 | Two skills overlap only at the edges | **Sharpen** both descriptions so each says what it does not cover |
 | Contradiction | **Decide** which instruction is right with the user, then fix the other with an improvement skill |
 | Invalid frontmatter, broken link | **Fix**, with a skill-creation skill |
-| No test cases | **Add cases**, with a skill-creation skill |
+| Missing or unusable cases | **Add cases** or **Fix** the specific case with a skill-creation skill |
+| Script contract or tests missing | **Fix** the helper or its tests before model evaluation |
 | No evaluation, or an outdated one | **Re-evaluate**, with an evaluation skill |
 | Description over budget | **Shorten** it with an improvement skill, then re-run its trigger cases; keep the shorter one only if they still pass |
 | Body over budget | **Move** lengthy material into `references/`, with an improvement skill |
@@ -81,6 +88,8 @@ Give each finding one recommendation and the skill that carries it out. When two
 | An adopted skill no longer matches its pinned sha256 | **Restore** the pinned folder, or treat it as Adapt: add `metadata.version` and `metadata.origin`, remove the pin, and evaluate it |
 | Source has moved on | **Review the upstream diff**, then update (Extend) or keep the pinned commit on purpose |
 | Nothing in the library uses it and the user confirms it is unused | **Retire** |
+
+For a pre-evaluation screen, group skills by next action and cite the finding numbers. **Hold** on a confirmed blocker (name collision, contradictory required outcomes, broken required link, invalid structure, missing safety step, script defect or unusable case). **Review** unresolved evidence or possible overlap; use a routing check with both skills available for competing descriptions. Otherwise **Ready to plan**. A missing or outdated report alone is a reason to evaluate, not to block. Do not start an evaluation or issue a behavioral verdict.
 
 Do not edit, move, merge or delete anything. Show the report; save it to a file only if the user asks.
 
@@ -92,6 +101,7 @@ Do not edit, move, merge or delete anything. Show the report; save it to a file 
 **Checked:** names, descriptions against <N> test prompts, contradictions in <N> pairs, frontmatter, size budget, B9 steps, links, test cases, evaluation dates, upstream for <N> skills
 **Test prompts used:** "<prompt>" (<skill>, case <N>); "<prompt>" (<skill>, case <N>); ...
 **Not checked:** <what and why, or "none">
+**Pre-evaluation (when requested):** Hold: <skills and finding numbers>; Review: <skills and evidence gaps>; Ready to plan: <skills>
 
 | # | Skills | Finding | Evidence | Recommendation |
 | --- | --- | --- | --- | --- |

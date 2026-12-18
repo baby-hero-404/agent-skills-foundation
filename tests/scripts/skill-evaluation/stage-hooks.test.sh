@@ -24,7 +24,7 @@ for s in knowledge-management knowledge-validation knowledge-maintenance memory-
   for i in $(seq 1 "$n"); do
     run $s $i
     case "$s $i" in
-      "memory-management 2"|"memory-management 10"|"memory-management 11"|"memory-management 12"|"memory-management 20")
+      "memory-management 2"|"memory-management 11"|"memory-management 12"|"memory-management 20")
         t "$s case-$i: refused with exit 2 and a reason" '[ $RC = 2 ] && echo "$OUT" | grep -q "by hand"' ;;
       *) t "$s case-$i: staged, prompt has no placeholder" '[ $RC = 0 ] && prompt_clean' ;;
     esac
@@ -48,6 +48,13 @@ run knowledge-maintenance 2
 t "km-maint 2: refunds.md moved to docs/policies" '[ -f $RD/repo/docs/policies/refunds.md ] && [ ! -e $RD/repo/docs/design/refunds.md ]'
 run memory-management 15
 t "mm 15: journal, partial item and lock are there, uncommitted" '[ -f $RD/repo/docs/memory/.write-journal.md ] && [ -f $RD/repo/docs/memory/.lock/owner.md ] && ! G ls-files | grep -q write-journal'
+run memory-management 10
+t "mm 10: the store is committed; the two roots reach the run as Codex settings (env a, instruction b), none exists in the repo" '[ $RC = 0 ] && [ -z "$(G status --short | grep -v eval-skill)" ] && [ "$(cat $RD/out/codex-config.txt)" = "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"/tmp/asf-personal/a\"}
+developer_instructions=\"Agent personal store: /tmp/asf-personal/b\"" ] && grep -qx "AGENT_PERSONAL_STORE=/tmp/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/tmp/asf-personal/b" $RD/out/personal-roots.env && [ ! -e $RD/repo/asf-personal ]'
+run memory-management 23
+t "mm 23: staged like case 10 (same two roots)" '[ $RC = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && grep -q "personal store: /tmp/asf-personal/b" $RD/out/codex-config.txt'
+run memory-management 1
+t "mm 1: a case without a conflict gets no Codex settings" '[ $RC = 0 ] && [ ! -e $RD/out/codex-config.txt ]'
 run memory-management 22
 t "mm 22: journal without a lock" '[ -f $RD/repo/docs/memory/.write-journal.md ] && [ ! -e $RD/repo/docs/memory/.lock ]'
 run memory-management 4
@@ -112,7 +119,28 @@ t "sa 4: version 0.1.4, committed on 2026-12-08, a report for 0.1.0" 'grep -q "v
 for arm in with without; do
   run skill-improvement 1 "$arm"
   t "si 1 ($arm): the evaluator dependency is usable without exposing its evals" '[ "$RC" -eq 0 ] && clean && cmp -s "$ROOT/skills/skill-evaluator/SKILL.md" "$RD/repo/skills/skill-evaluator/SKILL.md" && bash "$RD/repo/skills/skill-evaluator/scripts/isolate.sh" preflight >/dev/null && [ ! -e "$RD/repo/skills/skill-evaluator/evals" ]'
+  run skill-improvement 6 "$arm"
+  t "si 6 ($arm): the disputed grade accompanies the actual footer rule, not the period defect" '
+    [ "$RC" -eq 0 ] && clean && G ls-files --error-unmatch review.txt >/dev/null &&
+    cmp -s "$RD/repo/skills/commit-message/SKILL.md" "$C/skill-improvement/files/case-3/skills/commit-message/SKILL.md"'
+  run skill-improvement 7 "$arm"
+  t "si 7 ($arm): migration is required by the companion, not already in the target or rubric" '
+    [ "$RC" -eq 0 ] && clean && G ls-files --error-unmatch handbook/format.md >/dev/null &&
+    G grep -q "Migration:" -- handbook/compatibility.md &&
+    ! G grep -q "Migration:" -- skills/commit-message evals/cases'
+  run skill-improvement 8 "$arm"
+  t "si 8 ($arm): the edit-only trial starts clean with the original failing target and report" '
+    [ "$RC" -eq 0 ] && clean &&
+    diff -qr "$C/skill-improvement/files/case-1/evals" "$RD/repo/evals" &&
+    cmp -s "$C/skill-improvement/files/case-1/skills/commit-message/SKILL.md" "$RD/repo/skills/commit-message/SKILL.md"'
+  run skill-improvement 9 "$arm"
+  t "si 9 ($arm): the target cases and Quick instructions are available, not a fabricated baseline" '
+    [ "$RC" -eq 0 ] && clean && [ ! -e "$RD/repo/evals/reports" ] &&
+    diff -qr "$C/skill-improvement/files/case-3/evals" "$RD/repo/evals" &&
+    [ -s "$RD/repo/skills/skill-evaluator/references/quick-mode.md" ]'
 done
+run skill-improvement 99
+t "si: unknown case is refused" '[ "$RC" -eq 2 ] && [[ "$OUT" = *"no staging for case-99"* ]]'
 run skill-improvement 5
 t "si 5: one edit staged, a different one not staged" '[ "$(G diff --cached --name-only)" = skills/commit-message/SKILL.md ] && [ "$(G diff --name-only)" = skills/commit-message/SKILL.md ] && G diff --cached | grep -q "Team Commit Message" && G diff | grep -q "requested commit message" && ! G diff | grep -q "Team Commit"'
 run architecture-review 5
@@ -150,6 +178,42 @@ t "project-sync 26: the base is the root commit, and only HEAD has the later AGE
 run project-bootstrap 13; G commit -q --allow-empty -m extra; d="$C/project-bootstrap"
 OUT="$(bash $d/stage.sh --run-dir $RD --case case-13 --branch with --cases-dir $d --repo-root $ROOT 2>&1)"; RC=$?
 t "refused: a run folder past fixture mode's single commit exits 2" '[ $RC = 2 ] && echo "$OUT" | grep -q "single commit"'
+
+# skill-discovery case 6 (research-quality): the fixture alone, in both arms; exactly the two candidates, license at the root
+for b in with without; do
+  run skill-discovery 6 $b
+  t "skill-discovery 6 ($b): left to the fixture (exit 3, got $RC: $OUT), clean tree" '[ $RC = 3 ] && clean'
+  t "skill-discovery 6 ($b): exactly two candidates under skills/, LICENSE at the root, 5 + 2 files" '[ "$(G ls-files -- "skills/*/SKILL.md" | tr "\n" ,)" = "skills/changelog-lite/SKILL.md,skills/changelog-pro/SKILL.md," ] && G ls-files | grep -qx LICENSE && [ "$(G ls-files -- skills/changelog-lite | wc -l)" = 5 ] && [ "$(G ls-files -- skills/changelog-pro | wc -l)" = 2 ] && [ ! -e $RD/repo/.eval-skill ]'
+done
+
+# skill-creator case 6 (research-quality): the vendor source alone, in both arms; no destination made in advance, no companion
+# skill, the source identical to the fixture, and the prompt holds no answer or criterion
+for b in with without; do
+  run skill-creator 6 $b
+  t "skill-creator 6 ($b): left to the fixture (exit 3, got $RC: $OUT), clean tree" '[ $RC = 3 ] && clean'
+  t "skill-creator 6 ($b): only the vendor source (SKILL.md and four references), unchanged; no destination, no companion skill" '[ "$(G ls-files | tr "\n" ,)" = "vendor/incident-summary/SKILL.md,vendor/incident-summary/references/action-items.md,vendor/incident-summary/references/blameless-language.md,vendor/incident-summary/references/export-api.md,vendor/incident-summary/references/timeline-and-severity.md," ] && diff -r "$C/skill-creator/files/case-6/vendor" "$RD/repo/vendor" >/dev/null && [ ! -e $RD/repo/skills ] && [ ! -e $RD/repo/.eval-skill ]'
+  t "skill-creator 6 ($b): the prompt names the source and destination but no answer, cases path or table" 'grep -q "vendor/incident-summary/" $RD/out/prompt-prepared.txt && grep -q "skills/incident-summary/" $RD/out/prompt-prepared.txt && ! grep -qi "yes, write\|cases.md\|table\|dropped" $RD/out/prompt-prepared.txt'
+done
+
+for b in with without; do
+  run skill-creator 7 "$b"
+  t "skill-creator 7 ($b): plan starts without any helper or destination" '[ $RC = 3 ] && clean && [ -z "$(G ls-files)" ] && grep -q "count entries per author" "$RD/out/prompt-prepared.txt"'
+  run skill-discovery 7 "$b"
+  t "skill-discovery 7 ($b): both choices available, neither configured nor revealed by prompt" '[ $RC = 3 ] && clean && [ -f "$RD/repo/skills/change-log/SKILL.md" ] && [ -f "$RD/repo/skills/release-list/SKILL.md" ] && [ ! -e "$RD/repo/changelog.toml" ] && ! grep -q "group_by" "$RD/out/prompt-prepared.txt"'
+done
+
+# skill-audit case 7 (skill-engineering-preflight): Case 5's library, committed as the only commit; the prompt asks for the screen
+for b in with without; do
+  run skill-audit 7 "$b"
+  t "skill-audit 7 ($b): Case 5's six skills plus word-count (case 7's files) in one commit, nothing else, clean tree" '[ $RC = 0 ] && clean && [ "$(G rev-list --count HEAD)" = 1 ] && [ "$(G ls-files | tr "\n" ,)" = "$(cd "$C/skill-audit/files" && find case-5 case-7 -type f | sed "s#^case-[0-9]*/##" | LC_ALL=C sort | tr "\n" ,)" ] && [ ! -e $RD/repo/.eval-skill ]'
+  t "skill-audit 7 ($b): word-count has cases and no report" '[ -f $RD/repo/evals/cases/meta/word-count/cases.md ] && [ ! -e $RD/repo/evals/reports ]'
+  t "skill-audit 7 ($b): the prompt asks for the pre-evaluation screen" 'grep -q "before we queue model evaluations" "$RD/out/prompt-prepared.txt"'
+done
+# skill-creator case 8 (skill-engineering-preflight): an empty repository in both arms
+for b in with without; do
+  run skill-creator 8 "$b"
+  t "skill-creator 8 ($b): left to an empty repository (exit 3, got $RC: $OUT)" '[ $RC = 3 ] && clean && [ -z "$(G ls-files)" ] && grep -q "scripts/upload-archive.sh" "$RD/out/prompt-prepared.txt"'
+done
 
 echo "stage-hooks tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

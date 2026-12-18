@@ -140,6 +140,9 @@ cat > "$T/q.md" <<'EOF2'
 | Case 1, with skill | `t1` | yes | 300 | none | none |
 EOF2
 run "$T/q.md"; ok "$([ $rc = 0 ] && row quick | grep -q '4/4 (100%) | 1/4 (25%)' && row quick | grep -q 'not available'; echo $?)" "a reused without-skill cell is paired; tokens of a reused arm are not available"
+sed -e 's/# Evaluation: quick/# Evaluation: regraded/' -e 's/ (reused) |/ (regraded) |/' "$T/q.md" > "$T/rg.md"
+printf '| Case 1, without skill (regraded) | `t0` | no | not available | none | none |\n' >> "$T/rg.md"
+run "$T/rg.md"; ok "$([ $rc = 0 ] && row regraded | grep -q '4/4 (100%) | 1/4 (25%)' && row regraded | grep -q 'not available'; echo $?)" "a regraded cell reads as its status and counts; a regraded run adds no tokens"
 cat > "$T/np.md" <<'EOF2'
 # Evaluation: nopair
 | Case | Type | With skill | Without skill |

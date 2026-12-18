@@ -149,8 +149,8 @@ Skill pack (làm sau base, không thuộc Verify):
 
 | Skill | Thiếu |
 | --- | --- |
-| `engineering/golang-best-practices` | (c) lệnh người dùng không đưa, tác động ngoài workspace, secret, việc không hoàn tác được |
-| `engineering/python-best-practices` | (c) lệnh người dùng không đưa, tác động ngoài workspace, secret, việc không hoàn tác được |
+| `engineering/golang-best-practices` | (c) lệnh người dùng không đưa, tác động ngoài workspace, secret, việc không hoàn tác được. Đã bổ sung ở 0.3.0 (2026-12-18, [language-skills-depth](../language-skills-depth/spec.md)), chờ duyệt |
+| `engineering/python-best-practices` | (c) lệnh người dùng không đưa, tác động ngoài workspace, secret, việc không hoàn tác được. Đã bổ sung ở 0.3.0 (2026-12-18, [language-skills-depth](../language-skills-depth/spec.md)), chờ duyệt |
 | `engineering/spec-authoring` | (b) kiểm cuối không nêu bằng chứng; (c) cả năm điều kiện |
 | `engineering/systematic-debugging` | (c) cả năm điều kiện |
 | `engineering/test-driven-development` | (c) dependency mới, lệnh người dùng không đưa, tác động ngoài workspace, secret |
@@ -158,7 +158,7 @@ Skill pack (làm sau base, không thuộc Verify):
 | `general/writing-for-agents` | (c) cả năm điều kiện |
 | `general/writing-for-readers` | (c) cả năm điều kiện |
 | `general/work-planning` | (b) kiểm cuối không nêu bằng chứng; (c) cả năm điều kiện |
-| `general/deep-research` | (c) dependency mới, việc không hoàn tác được; (d) không kiểm file đã có trước khi lưu |
+| `general/deep-research` | (c) dependency mới, việc không hoàn tác được; (d) không kiểm file đã có trước khi lưu. Đã bổ sung ở 0.4.0 (2026-12-18, [research-quality](../research-quality/proposal.md)), rà tĩnh, chưa có lượt chạy thật, chờ duyệt: dependency mới ở dòng 53 của `SKILL.md`, việc không hoàn tác được (ghi đè, thay, xóa tệp, kể cả đường dẫn người dùng bảo lưu) ở dòng 57, kiểm tệp trước khi lưu (đường dẫn đã có thì xem nội dung, hỏi ghi đè hay đổi tên rồi chờ) và đọc lại sau khi lưu ở bước 11 (dòng 39) |
 | `general/brainstorm` | (b) skill chỉ đọc, không có bước kiểm cuối nêu bằng chứng |
 
 - [x] Người duy trì giữ chuẩn (c) hiện tại và duyệt sửa 8 skill base (2026-12-17). Mỗi skill thêm một câu nêu các điều kiện còn thiếu, mỗi điều kiện một trường hợp cụ thể; lệnh skill tự nêu (`store.sh`, `isolate.sh`) không phải hỏi. Chỗ thêm: `memory-management` dòng 35 và `knowledge-management` dòng 33 (Before you start), `project-bootstrap` và `project-sync` dòng 26, `project-foundation` dòng 24 (Rules), `skill-composition` dòng 27 (Stop points), `skill-creator` dòng 139 (Safety), `skill-improvement` dòng 106.
@@ -233,6 +233,8 @@ Skill pack (làm sau base, không thuộc Verify):
     - memory 6 và 10 trượt giống hệt trước Phase 6: không do Phase 6. Ca 10 là lỗi thật có từ trước (agent bỏ bước ở `references/store-core.md:49–55`), việc riêng cho `skill-improvement` với ca 10 làm bằng chứng. Ca 6.C4 cũng có từ trước.
     - bootstrap 1.C1 và composition 1.C9, 1.C10: baseline đạt, bản có Phase 6 trượt lặp lại. Có thể là hồi quy do Phase 6 (bootstrap: câu thêm vào cuối dòng 26; composition: mục "Anything beyond writing the workflow…" ở Stop points). Bằng chứng yếu: baseline một lượt mỗi ca (bootstrap 1 đạt / 3 trượt; composition C10 1 đạt / 2 trượt, C9 1 đạt / 1 trượt), chưa đo được cơ chế. Đề xuất hoàn tác và chờ người duy trì duyệt, xem câu hỏi ở báo cáo của agent.
   - Việc tiếp (người duy trì): (1) ~~chạy lại các ca "lỗi cách chạy"~~ (xong, xem Đợt 1); (2) chạy nhánh có skill của bản trước Phase 6 (`5673c6d^`; edit Phase 6 nằm trong commit `5673c6d`) trên cùng runner cho các ca "hành vi thật". Bản cũ trượt giống bản mới thì giữ Phase 6 và xử lý các lỗi đó như việc riêng; bản cũ đạt thì agent đề xuất hoàn tác câu Phase 6 của skill đó và chờ duyệt.
+  - Vòng sửa sau Đợt A/B và baseline (2026-12-18, chờ eval, chờ duyệt). Sửa bằng chỉ dẫn mới thay vì hoàn tác câu Phase 6: `memory-management` 0.2.0 (`store.sh personal-ok` tự so `AGENT_PERSONAL_STORE` với đường dẫn trong chỉ dẫn, thêm `--session`; danh sách Not stored có nguồn; bản sao `store.sh` và `store-core.md` ở 6 skill khác), `project-bootstrap` 0.4.0, `skill-composition` 0.5.0 (resolver không biết đích thì hỏi thư mục cases), `skill-improvement` 0.6.0 (chỉ xóa bằng `isolate.sh cleanup`, tệp tạm khác để lại và liệt kê). Cases đổi cùng vòng: memory thêm ca 23, bootstrap tách 1.C1 thành hai tiêu chí, composition thêm ca 5, improvement thêm tiêu chí xóa ở ca 1, 4, 5. Lượt chạy cần: memory 6, 10, 23; bootstrap 1; composition 1, 5; improvement 1, 4, 5.
+  - Đánh giá chọn lọc cho vòng sửa này ([spec](../selective-evals/spec.md), người duy trì duyệt 2026-12-18): script, test và tài liệu đã làm (2026-12-18, chờ duyệt), `skill-evaluator` 0.16.0. Kế hoạch của vòng lập bằng `isolate.sh quick-plan` với phạm vi `affected` hoặc `regrade`; chưa chạy eval.
 
 Ngoài B9 (việc riêng, chưa xếp lịch): 26 description vượt 400 ký tự (A3) theo `size.sh`: 20 skill base (trừ `knowledge-maintenance`, `project-foundation`), `webapp-audit`, `agent-browser`, `test-hygiene`, `spec-authoring`, `writing-for-readers`, `grill-me`.
 

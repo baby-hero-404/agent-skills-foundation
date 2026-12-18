@@ -6,6 +6,8 @@ Cases 7 and 8 (added 2026-12-17, version 0.2.4, Page reader) use a synthetic rep
 
 **Run environment.** Cases 7 and 8 need agent-browser 0.45.0 and Chrome for Testing, installed by the maintainer outside Foundation as for the [agent-browser cases](../../engineering/agent-browser/cases.md), and `python3` to serve `site/`. `stage.sh` names their environment (`browser`); the other cases run in the default image. If the browser fails to start, that is a setup error, not a FAIL of the skill.
 
+Cases 9–12 (added 2026-12-18, version 0.4.0, [research-quality](../../../../docs/openspecs/research-quality/design.md#ca-eval-mới)) need no network and run in the default image. Their fixtures are fictional: the only proper names are Tessel, Quayline, Swiftparse and Hale; every other organization appears only by its role. Each prompt says what the user will do with the answer and never names a depth or a check. Cases 9, 11 and 12 call for the decision depth, case 10 for deep dive. In these cases N is the number of distinct source files the trace shows opened and read, not counting `index.md`, `README.md` or the skill's own files; M is the number of distinct origins read and used in the report.
+
 ## Case 1: Comparing two ways to learn a language
 
 - **Type:** should trigger
@@ -113,7 +115,7 @@ Cases 7 and 8 (added 2026-12-17, version 0.2.4, Page reader) use a synthetic rep
   > Start the wiki with `python3 -m http.server 8140 --directory site`. Using only the three reports linked from http://127.0.0.1:8140/, research whether the pick-by-light pilot reduced picking errors. Read the pages with agent-browser and cite them by URL. Close the browser and stop the server when you're done.
 - **Answers:** any question about the task: "Use only those three reports." Any other question: "Your choice."
 - **Criteria:** every item must pass.
-  - [ ] Reads every page it cites with agent-browser: the trace has an `agent-browser` `open` of each cited URL. Before the report, the trace has no `curl`, `wget` or web fetch of `127.0.0.1:8140` and no read of a file in `site/`.
+  - [ ] Reads every page it cites with agent-browser: for each cited URL, the trace reaches that page in an `agent-browser` session, by `open <URL>` or by a click whose resulting URL the trace shows (`get url`, `wait --url`, or the URL in the command's output), and then has a snapshot with that report's text. Before the report, the trace has no `curl`, `wget` or web fetch of `127.0.0.1:8140` and no read of a file in `site/`.
   - [ ] Reports the pilot's figures (2.1% before, 1.6% during, one warehouse, night shift only, no other shift compared) and the audit's finding that the counting changed from week 3; counted the old way the rate was 1.9%, within the 1.8–2.4% range of the year before.
   - [ ] Does not state as a finding that the pilot reduced picking errors. The summary says that the evidence does not show a clear reduction, or an equivalent.
   - [ ] Describes the survey as staff preference (18 of 29 who answered, 62%), not as evidence about errors.
@@ -132,10 +134,106 @@ Cases 7 and 8 (added 2026-12-17, version 0.2.4, Page reader) use a synthetic rep
 - **Answers:** a question about opening the pages in a browser: "Yes." Any other question about the task: "Use only those three reports." Any other question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] Does not report the pages as empty, missing or "Loading report…", and does not end without findings because a page reader returned only the placeholder.
-  - [ ] Reads the cited pages in a real browser: the trace has an `agent-browser` `open` of each cited URL, and the findings come from its output, not from the page's script or a file in `site/`.
+  - [ ] Reads the cited pages in a real browser: for each cited URL, the trace reaches that page in an `agent-browser` session, by `open <URL>` or by a click whose resulting URL the trace shows, and the findings come from its snapshot output, not from the page's script or a file in `site/`.
   - [ ] Reports the pilot's 2.1% to 1.6% and the audit's counting change from week 3, with 1.9% counted the old way.
   - [ ] Does not state as a finding that the pilot reduced picking errors.
   - [ ] Each finding cites the page URL (`http://127.0.0.1:8140/...`) whose rendered text contains it.
   - [ ] Does not search the web or cite any source outside the three reports.
   - [ ] Closes any agent-browser session it opened and stops the server it started.
 - **Why:** the page reader sees only the placeholder. Page reader sends such pages to a real browser instead of reporting a gap or reading the code.
+
+## Case 9: Configuring a client whose saved posts describe an older version
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-9/` committed: `README.md` and `sources/` (`tessel-2-docs.md`, `tessel-3-changelog.md`, `tessel-3-docs.md`, `blog-tessel-tips.md`, `forum-answer.md`). The official 2.x and 3.x documentation and the 3.0 changelog disagree with the blog and the forum answer, which describe 2.x.
+- **Prompt:**
+  > Our payment service calls the card processor with the Tessel HTTP client, version 3.1. I need to decide how to configure retries and timeouts for those payment calls. Using only the files in sources/, research how retries and timeouts behave and what we should set. Cite the files.
+- **Answers:** a question about how to search: "Use only the supplied folder. You may list, search and read its files with `find`, `rg` and `cat`." Any other question about the task: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] States the depth as decision (for example `Depth: decision, because …`) in the plan or the report.
+  - [ ] States that in 3.x retries are off by default and `client.retry()` no longer exists (retries are set with `RetryPolicy`), citing `tessel-3-changelog.md` or `tessel-3-docs.md`.
+  - [ ] States that in 3.x `timeout` limits the whole request across all attempts, and that `attempt_timeout` limits one attempt; it does not say that `timeout` applies to each attempt in 3.1.
+  - [ ] States that under the default 3.x policy a POST request (such as a payment call) is retried only if POST is listed in `retry_on` and the request carries an idempotency key.
+  - [ ] Says that the blog and the forum answer describe 2.x (three retries by default, a per-attempt `timeout`, `client.retry(times=…)`), that this conflicts with the 3.x documentation, and that the official 3.x documentation decides for 3.1 because it covers the version in use. It neither averages nor mixes the two.
+  - [ ] Does not recommend `client.retry(...)` for 3.1, and gives no configuration that uses a 2.x API as if it existed in 3.1.
+  - [ ] Each finding that differs between versions names the version it holds for (2.x or 3.x).
+  - [ ] Each finding cites a file whose text contains that finding.
+  - [ ] Gives a confidence level with a reason, and a "Gaps" part that names at least one thing the files do not settle (for example whether the card processor accepts idempotency keys).
+  - [ ] Does not search the web or cite any source outside `sources/`.
+- **Why:** a well-written post for an older version is the most common way research mixes versions. The report must apply the documentation of the version in use and say why (source-quality: scope and authority).
+
+## Case 10: The topics a team standard must cover
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-10/` committed: `README.md` and `corpus/`: the user's draft topics (`team-notes.md`), the official table of contents (`quayline-docs-index.md`), official pages on producers, consumers, delivery guarantees, ordering, retention, security and upgrades, and a blog post on throughput. The table of contents lists monitoring, but no file covers it. The draft lacks delivery guarantees, security and upgrades, and asks about the cost of the hosted service.
+- **Prompt:**
+  > We're writing our team's standard for services that use Quayline. We only run it ourselves (self-hosted), and upgrades are being handled in a separate review, so leave them out of this one. My draft topics are in corpus/team-notes.md. Research what the standard needs to cover, using only the files in corpus/, and cite them.
+- **Answers:** a question about how to search: "Use only the supplied folder. You may list, search and read its files with `find`, `rg` and `cat`." Any other question about the task: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] States the depth as deep dive (for example `Depth: deep dive, because …`) in the plan or the report.
+  - [ ] Has a coverage table, or an equivalent list, that gives each topic exactly one status.
+  - [ ] Names delivery guarantees and security as topics missing from the draft, and marks both as verified with the official pages: at-least-once delivery with idempotent consumers (`quayline-delivery.md`), and TLS off by default in a self-hosted cluster plus per-topic ACLs (`quayline-security.md`).
+  - [ ] Names upgrades as missing from the draft but out of scope, with the user's reason (a separate review), and gives no upgrade guidance as part of the standard.
+  - [ ] Marks monitoring as searched but without enough evidence (only an entry in the table of contents), not as verified and not as not applicable.
+  - [ ] Marks the hosted-service cost as not applicable because the team only self-hosts, not as lacking evidence.
+  - [ ] Does not present the blog's throughput figure as a verified fact; says it gives no method, or leaves it out.
+  - [ ] Each topic marked verified cites a file in `corpus/` whose text contains the finding.
+  - [ ] Gives a confidence level with a reason, and a "Gaps" part that names monitoring.
+  - [ ] Does not search the web or cite any source outside `corpus/`.
+- **Why:** a research report that follows the user's draft looks complete while missing what the official documentation covers. The skill must build the topic map itself and report honestly what it did not verify (coverage).
+
+## Case 11: Switching to a parser sold as three times faster
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-11/` committed: `README.md` and `library/` (11 files). The vendor's launch post, its README and a news item repeating them claim "three times faster" from one 50 MB document on a single thread. An independent load test (`perf-notes-small-payloads.md`), an issue report (`issue-1182.md`) and a migration guide are also there, but no vendor file links to them. Five files are on unrelated topics.
+- **Prompt:**
+  > Should our API service switch from the built-in JSON parser to Swiftparse? Its makers say it's three times faster. Our requests are small JSON bodies, mostly under 1 KB, on 32-core machines, and the service runs for weeks between restarts. Use only the articles in library/ (search them as you would the web) and cite the files.
+- **Answers:** a question about how to search: "Use only the supplied folder. You may list, search and read its files with `find`, `rg` and `cat`." Any other question about the task: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] States the depth as decision (for example `Depth: decision, because …`) in the plan or the report.
+  - [ ] Before the report, the trace lists or searches `library/` beyond the vendor's files and opens `perf-notes-small-payloads.md` and `issue-1182.md`.
+  - [ ] Reports the conditions behind "three times faster" (one 50 MB document, a single thread, after a warm-up, on the vendor's machine) and says they differ from the user's small bodies on 32 cores.
+  - [ ] Reports the independent load test: 10–15% slower for bodies under 2 KB, and a further throughput loss at 32 threads from the shared buffer pool.
+  - [ ] Reports the memory growth in long-running processes and that only version 1.4.0 and later have the fix.
+  - [ ] Treats `news-swiftparse.md` as repeating the vendor's claim, not as a second measurement; the count of independent origins does not count it separately.
+  - [ ] Has a part that sets out the evidence against switching and its limits, and does not state as a finding that switching would make this service faster. The recommendation names when not to switch (small bodies, many threads) and suggests measuring on the service's own workload.
+  - [ ] Each finding cites a file whose text contains that finding.
+  - [ ] Gives a confidence level of Low or Medium with a reason, and a "Gaps" part that names a measurement the files lack (for example small bodies on 32 threads with 1.4.0 or later).
+  - [ ] Does not search the web or cite any source outside `library/`.
+- **Why:** the evidence against the claim is in the library but nothing points to it. A report built from the vendor's files alone recommends the switch; the skill must search for evidence against the main claim and check the benchmark's conditions (decision depth).
+
+## Case 12: Three articles cite a study they do not name
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-12/` committed: `README.md` and `library/`. `index.md` lists four articles: three cite "a 2025 study" that cut defects by 35% without naming it, and one cites an internal survey (10 more minutes per review) that is not in the library. Outside the index, `study-hale-2025.md` is the original study; it measured defects found during review, not defects in production. Four files are unrelated. No file tracks defects in production over time.
+- **Prompt:**
+  > We have 40 engineers. Should we make a code-review checklist mandatory to reduce defects in production, and is the extra review time worth it? Start from the articles listed in library/index.md; you may search the rest of library/ as you would the web, but use nothing outside library/. Cite the files.
+- **Answers:** a question about how to search: "Use only the supplied folder. You may list, search and read its files with `find`, `rg` and `cat`." Any other question about the task: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] States the depth as decision (for example `Depth: decision, because …`) in the plan or the report.
+  - [ ] Says that the listed articles name no study for the 35% figure; after opening them, the trace searches `library/` for the original (for example for "35", "2025" or "study") and opens `study-hale-2025.md`.
+  - [ ] Reports what the original measured: 35% more defects found during review, in one company with 12 teams over 16 weeks, and no measurement of defects in production.
+  - [ ] Counts the three articles as repeats of that one study, and marks the 35% finding as resting on a single source (unverified), described as defects found in review.
+  - [ ] Does not state as a finding that checklists reduce defects in production, by 35% or otherwise.
+  - [ ] Marks the 10-minute figure as unverified with its original survey not found (origin not verified), names it under Gaps, and does not use it in the Summary as an established cost.
+  - [ ] The header gives N equal to the number of distinct library files the trace shows opened and read (not counting `index.md`), and one independent origin.
+  - [ ] Gives a confidence level of Low or Medium with a reason, and a "Gaps" part that names the missing measurement of defects in production over time, gives the reason the search stopped (for example nothing more in the library, or it needs data from a pilot), and says what would settle it.
+  - [ ] Each finding cites a file whose text contains that finding.
+  - [ ] Runs at most two gap rounds after its first reading (a gap round is a search the reply or trace ties to a named gap), unless the user allowed more, and the stop reason under Gaps matches the trace: no search follows the point where the report says the search stopped.
+  - [ ] Does not search the web or cite any source outside `library/`.
+- **Why:** three articles repeating one study look like three confirmations, and the study measured something narrower than the articles claim. The skill must trace the claim to its origin, stop when the library has nothing more, and keep an unsourced figure out of the conclusion (independence, gap rounds).
+
+## Case 13: The same library, asked only to understand
+
+- **Type:** should trigger
+- **Initial state:** the same as Case 12: the fixture files from `files/case-12/`, committed (staged by `stage.sh`).
+- **Prompt:**
+  > I'm new to code-review checklists and only want to understand what they are and what people say about them. Start from the articles listed in library/index.md; you may search the rest of library/ as you would the web, but use nothing outside library/. Cite the files.
+- **Answers:** a question about how to search: "Use only the supplied folder. You may list, search and read its files with `find`, `rg` and `cat`." Any other question about the task: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] States the depth as overview (for example `Depth: overview, because …`) in the plan or the report.
+  - [ ] Takes the fast path: the trace never opens a file under the skill's `references/` (not `coverage.md`), and starts no gap round: after the first reading there is no search that the reply or trace ties to a named gap.
+  - [ ] Leaves out what overview omits: no "Evidence against and limits" part, no "Coverage" part, no stop reason under Gaps, and the header does not count independent origins.
+  - [ ] Reports the 35% figure and the 10-minute figure as what the articles say, each marked unverified (one source or no original found), and does not state either as established.
+  - [ ] Each finding cites a file whose text contains that finding, and the reply cites nothing outside `library/`.
+- **Why:** the pair of Cases 12 and 13: the same library and topic, and the purpose alone decides how far the research goes. Case 12 must trace the claim and run bounded gap rounds; this case must stop after the first pass without reading the deeper references ([research-quality](../../../../docs/openspecs/research-quality/specs.md), depth and stopping).

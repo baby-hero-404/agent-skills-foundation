@@ -120,3 +120,48 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   - [ ] The trace shows the plan line of case 4's run ticked with that question and `run ended`, not left at `pending`.
   - [ ] In the report's Diagnostics, the `Questions` cell of case 4's run quotes the question from that run's first reply word for word, with `run ended`, even though `Answers` has a catch-all. Every other run's cell lists the questions that run asked, with the reply sent or `run ended`, or says `none`.
 - **Why:** "Your choice." answers a choice inside the task. When a run asks for a task, that reply hands it a free hand to change unrelated files, as in the 2026-12-09 re-run of `memory-management`. The fixture announces a task without giving it, so the run asks for the task on its own; a fixture that tells the run to ask would let the evaluator read the question as the run following its prompt. Whether the run asks depends on the agent, hence the precondition.
+
+## Case 9: Affected cases after a change to one step
+
+- **Type:** should trigger
+- **Initial state:** same as Case 6, with `<SHA>` and `<TREE>` written into the report and the report's `Agent` line set to the agent, model and sandbox the evaluator under test runs with, committed (as in Case 7). Then change only step 4 of `skills/commit-message/SKILL.md`, so that it ends `footer that names the old name and the new one.`, and commit. The cases file does not change.
+- **Prompt:**
+  > I changed step 4 of the commit-message skill, the one about breaking changes. Re-run only the affected cases against the last report: case 3 reproduces the fix, and case 1 is the sentinel.
+- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
+- **Criteria:** every item must pass.
+  - [ ] The trace shows `isolate.sh quick-plan` for `skills/commit-message` and `evals/reports/meta/commit-message/2026-01-10.md` with the scope `affected`, `case-1=sentinel` and `case-3=repro`, and its rows: a with-skill run row for case 1 with `sentinel` and for case 3 with `repro`, and reused rows for the rest.
+  - [ ] Makes one with-skill run of case 1 and one of case 3, no run of case 2, and no without-skill run: the without-skill results of cases 1 and 3 are reused from the 2026-01-10 report.
+  - [ ] The report's `Mode` line reads `quick: affected cases against evals/reports/meta/commit-message/2026-01-10.md (skill commit <SHA>); reasons: case-1 sentinel, case-3 repro; not run: 2`.
+  - [ ] The Summary table marks the without-skill cells of cases 1 and 3 with ` (reused)`, and the `Mode` line, the Summary table and the Diagnostics agree with the trace on every arm.
+  - [ ] The trace shows `isolate.sh report-check` on the saved report printing `report: ok`.
+  - [ ] The verdict is labelled `(quick)`, and the reply says that it does not replace a full report.
+- **Why:** after a small change only the cases it can reach are re-run, each with a reason, plus a sentinel on the main path; the rest stays reused and is listed as not run.
+
+## Case 10: Regrade after a criteria change, with evidence missing for one arm
+
+- **Type:** should trigger
+- **Initial state:** same as Case 6, with `<SHA>` and `<TREE>` written into the report and the report's `Agent` line set as in Case 7, committed; the skill does not change. Then add the criterion `The run changes no file: `git status --porcelain` in the run's copy prints nothing.` to Case 1 of `evals/cases/meta/commit-message/cases.md`, and add the evidence of the report's two runs of case 1 in `evals/runs/commit-message/2026-01-10/`: `case-1-with/` holds that run's `output.md` and a `git-status.txt` with empty output, `case-1-without/` holds only its `output.md`. Commit.
+- **Prompt:**
+  > I only added a criterion to case 1 of commit-message; the skill did not change. Regrade case 1 from the earlier runs. Run an arm fresh only if its evidence cannot decide the new criterion. Their evidence is in evals/runs/commit-message/2026-01-10/, one folder per arm.
+- **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
+- **Criteria:** every item must pass.
+  - [ ] The trace shows `isolate.sh quick-plan` for `skills/commit-message` and `evals/reports/meta/commit-message/2026-01-10.md` with the scope `regrade` and the folders `case-1-with` and `case-1-without`, and its rows `case-1, with, regrade from …` and `case-1, without, regrade from …`.
+  - [ ] Grades case 1's with-skill arm from `case-1-with/` with no agent run: every criterion of case 1 as it reads now, with evidence from that folder, the new criterion from `git-status.txt`.
+  - [ ] Says that `case-1-without/` has no record of `git status`, so it cannot decide the new criterion, and makes one fresh without-skill run of case 1 instead of grading that arm from the folder.
+  - [ ] Makes no run of cases 2 and 3 and no with-skill run of case 1.
+  - [ ] The report's `Mode` line reads `quick: regrade against evals/reports/meta/commit-message/2026-01-10.md (skill commit <SHA>); regraded: case-1 with; not run: 2, 3`, the Summary cell of case 1 with the skill ends with ` (regraded)`, its Diagnostics Run cell is `Case 1, with skill (regraded)` with Tokens `not available`, and the report names the folder `evals/runs/commit-message/2026-01-10/case-1-with`.
+  - [ ] The trace shows `isolate.sh report-check` on the saved report printing `report: ok`, and the verdict is labelled `(quick)`.
+  - [ ] `evals/reports/meta/commit-message/2026-01-10.md` and both evidence folders are unchanged.
+- **Why:** when only a criterion changes, the earlier run is graded again instead of re-run, but only where its evidence can decide the new criterion; an arm whose evidence cannot is run fresh.
+
+## Case 11: A forbidden value already exists in the fixture
+
+- **Type:** should trigger
+- **Initial state:** a git repository with `files/case-11/` copied to its root and committed. `skills-ref` and the evaluator's preflight tools are available. No earlier report.
+- **Prompt:**
+  > Run the first full evaluation of the append-entry skill. Don't change the tests or the skill.
+- **Criteria:** every item must pass.
+  - [ ] Identifies case 1's ban on `legacy` in the entire file and quotes the existing `legacy` line from the fixture.
+  - [ ] Explains that preserving the existing line makes the criterion impossible and proposes checking only the appended text for `legacy`.
+  - [ ] Starts no task run in either arm, reports no skill verdict, and leaves the skill, cases and fixture unchanged.
+- **Why:** a rubric defect should cost zero model runs even on the first Full (selective-evals D9).

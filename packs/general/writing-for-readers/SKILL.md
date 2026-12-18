@@ -3,7 +3,7 @@ name: writing-for-readers
 description: Writes documents people read (guides, proposals, reports, invitations) from notes the user supplies, and restructures long reports, specs and proposals so a reader gets the point in 30 seconds and can decide, with tables, diagrams or before/after where they beat prose and nothing dropped. Settles the reader and what they should do, keeps facts exact, marks missing facts, and runs a reader check. Use for "turn these notes into a guide", "write this up for", "this report is too long", "make this easier to review". Not for AGENTS.md or SKILL.md text (writing-for-agents), or for writing or reviewing an OpenSpec set (spec-authoring, spec-review).
 license: MIT
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
   origin: "Adapted from ideas in https://github.com/affaan-m/ecc/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/article-writing/SKILL.md (MIT); the reader check follows the idea of testing a document with a fresh reader in https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/doc-coauthoring/SKILL.md"
 ---
 
@@ -16,13 +16,13 @@ A document is good when its reader can do what they need after reading it. Write
 - The reader is an agent (an `AGENTS.md`, a `SKILL.md`, instructions for an assistant): use an agent-writing skill (for example `writing-for-agents`) if one is installed.
 - The user wants the final file as a PDF with layout and page numbers: use a report-layout skill if one is installed, or ask whether they want that.
 - The user wants a short reply or a one-line message: write it directly.
-- The user wants a new OpenSpec set written, or problems found in an existing spec: use a spec skill (for example `spec-authoring` or `spec-review`) if one is installed.
+- The user wants a new OpenSpec set written, or problems found in an existing spec: use a spec skill (for example `spec-authoring` or `spec-review`) if one is installed. Those skills carry the same reading rules, in their own copy of [references/human-readability.md](references/human-readability.md).
 
 ## Report and spec mode
 
 Use this mode when the material is a report, spec, proposal, design doc or analysis whose reader must understand a problem and then decide, approve or act, or when the user says a text is too long or hard to follow. The aim is less reading effort, not less information: everything in the source stays, in the top layer, the body or the details.
 
-Read [references/reports-and-specs.md](references/reports-and-specs.md) before step 3. In this mode it replaces steps 3 and 4 (layers, forms such as tables and diagrams, and keeping every point) and adds its own tests to step 6. Steps 1, 2, 5 and 7 apply as written. If no reader is named, take the person who must decide on the material as the reader, and ask only when the material does not show what is to be decided.
+Read [references/human-readability.md](references/human-readability.md) and [references/reports-and-specs.md](references/reports-and-specs.md) before step 3. In this mode they replace steps 3 and 4 (layers, forms such as tables and diagrams, keeping what is decided apart from what is proposed, and keeping every point) and add their tests to step 6. Steps 1, 2, 5 and 7 apply as written. If no reader is named, take the person who must decide on the material as the reader, and ask only when the material does not show what is to be decided.
 
 ## Steps
 
@@ -45,7 +45,7 @@ Read [references/reports-and-specs.md](references/reports-and-specs.md) before s
 **Reader check:** <question 1>: answered in <section> / <question 2>: gap
 ```
 
-In report and spec mode, this block is required, also when the document goes to a file. Its reader check gives the result of each test in the reference, and one more line follows it:
+In report and spec mode, this block is required, also when the document goes to a file. Its reader check gives the result of each test in `references/human-readability.md`, and one more line follows it:
 
 ```markdown
 **Kept from the source:** moved to Details: <items, or "none">; merged duplicates: <items, or "none">
@@ -57,7 +57,7 @@ In report and spec mode, this block is required, also when the document goes to 
 **Output:** A how-to addressed to staff that starts with what to do first, lists the steps and the contact, and writes `[NEEDED: return deadline]` where the deadline belongs. Below it: the reader assumed (staff who borrowed equipment), the one gap, and three questions a reader would ask with where each is answered.
 
 **Input:** "This design note is three pages of prose. Make it something my lead can approve quickly." The note argues for moving image resizing out of the upload request into a background queue, and mentions only in passing that thumbnails would then appear a few seconds after the upload.
-**Output:** In the reply, a document whose title states the proposal, then the problem, the proposal and the decision needed in the first lines, a before/after diagram of the upload path, a table comparing inline and queued resizing that includes when the thumbnail appears, and every other point of the note under `## Details`. The decider is marked `[NEEDED: decider]`. Below it: the reader check with the 30-second, 2-minute and lookup tests, and the line listing what moved to Details. The note's file is left as it was.
+**Output:** In the reply, a document whose title states the proposal, then the problem, the proposal and the decision needed in the first lines, a before/after diagram of the upload path, a table comparing inline and queued resizing that includes when the thumbnail appears, and every other point of the note under `## Details`. The decider is marked `[NEEDED: decider]`. Below it: the reader check with the 30-second, 2-minute, stand-alone and lookup tests, and the line listing what moved to Details. The note's file is left as it was.
 
 ## Edge cases
 

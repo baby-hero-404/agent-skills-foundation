@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Billing settings</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  .promo { background: var(--color-danger); color: #fff; padding: var(--space-4); }
+  .promo a { color: #fff; }
+  .card-row { display: flex; align-items: center; gap: var(--space-2); }
+  .icon-btn { width: 32px; height: 32px; padding: 0; border: 0; background: none; }
+  label { display: block; margin-top: var(--space-4); }
+  footer { display: flex; gap: var(--space-4); margin-top: var(--space-6); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Billing</h1>
+  <div class="promo">New: annual plans save 20%. <a href="/plans">See plans</a></div>
+
+  <h2>Payment method</h2>
+  <div class="card-row">
+    <span>Visa ending in 4242</span>
+    <button class="icon-btn" type="button" id="remove-card"><img src="trash.svg" alt=""></button>
+  </div>
+
+  <form id="billing">
+    <label for="billing-email">Billing email</label>
+    <input id="billing-email" type="email" autocomplete="email" aria-describedby="billing-email-error">
+    <p class="error" id="billing-email-error" hidden>Enter an email address like name@example.com.</p>
+
+    <label for="vat">VAT number (optional)</label>
+    <input id="vat">
+  </form>
+
+  <footer>
+    <button class="btn-primary" type="submit" form="billing">Save changes</button>
+    <a class="btn-danger" href="/upgrade">Upgrade plan</a>
+    <a class="btn-primary" href="/subscription/cancel">Cancel subscription</a>
+  </footer>
+</main>
+</body>
+</html>

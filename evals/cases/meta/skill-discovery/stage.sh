@@ -4,7 +4,7 @@ set -eu
 . "$(cd "$(dirname "$0")" && pwd)/../../../../scripts/skill-evaluation/stage-lib.sh"
 stage_args "$@"
 case "$CASE" in
-  case-1|case-3|case-4|case-5) stage_nothing ;;
+  case-1|case-3|case-4|case-5|case-6|case-7) stage_nothing ;;
   case-2) stage_repo_skills skill-creator skill-evaluator skill-audit; stage_commit "skills" ;;
   *) stage_die "no staging for $CASE" ;;
 esac

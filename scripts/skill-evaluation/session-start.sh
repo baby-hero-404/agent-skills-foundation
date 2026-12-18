@@ -91,6 +91,10 @@ kv_set skill_id "$(printf '%s\n' "$paths_out" | sed -n 's/^skill id: //p')" "$se
 kv_set cases_dir "$cases_dir" "$session_file"
 kv_set reports_dir "$(printf '%s\n' "$paths_out" | sed -n 's/^reports dir: //p')" "$session_file"
 kv_set skill_snapshot "$snapshot_root/$name" "$session_file"
+# Fingerprints of what a run reads from the working tree instead of the snapshot (prompt, description, hook, fixtures):
+# session_inputs_check refuses a run when they differ.
+kv_set skill_sha256 "$(tree_sha256 "$skill_path")" "$session_file"
+if [ -d "$cases_dir" ]; then kv_set cases_sha256 "$(tree_sha256 "$cases_dir")" "$session_file"; else kv_set cases_sha256 none "$session_file"; fi
 kv_set repo_snapshot "$repo_snapshot" "$session_file"
 kv_set companions_snapshot "$companions_root" "$session_file"
 kv_set companions "$companions" "$session_file"

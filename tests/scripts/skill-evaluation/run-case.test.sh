@@ -197,6 +197,38 @@ t "failed turn returns non-zero and still collects after-evidence" 'FAKE_FAIL=1 
 
 t "modified source repo fails --check-source with exit 1" 'FAKE_MODIFY_SOURCE=1 SOURCE_FILE_TO_TOUCH="$R/skills/demo/SKILL.md" bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium >/dev/null 2>&1; [ $? -eq 1 ]'
 
+# --- Settings the case's stage.sh asked for (out/codex-config.txt) reach every turn as -c, and their keys go to the manifest
+git -C "$R" checkout -- skills/demo/SKILL.md   # the test above touched it
+prep_cfg="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --prepare-only)"
+rd_cfg="$(sed -n 's/^run_dir=//p' <<<"$prep_cfg")"
+printf '%s\n' 'shell_environment_policy.set={AGENT_PERSONAL_STORE="/tmp/x/a"}' 'developer_instructions="Agent personal store: /tmp/x/b"' > "$rd_cfg/out/codex-config.txt"
+n_cfg="$(wc -l < "$FAKE_LOG.count" | tr -d ' ')"
+bash "$D/run-case.sh" --run-dir "$rd_cfg" --model gpt-test --effort medium >"$T/cfg.out" 2>&1; rc_cfg=$?
+t "stage config: both settings reach the first turn as -c arguments" '[ $rc_cfg = 0 ] && f="$FAKE_LOG.$((n_cfg+1)).args" && grep -qxF "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"/tmp/x/a\"}" "$f" && grep -qxF "developer_instructions=\"Agent personal store: /tmp/x/b\"" "$f" && [ "$(grep -cx -- "-c" "$f")" -ge 2 ]'
+t "stage config: the keys are recorded in the manifest" 'grep -q "stage_config" "$rd_cfg/out/manifest.json" && grep -q "developer_instructions" "$rd_cfg/out/manifest.json"'
+bash "$D/run-case.sh" --run-dir "$rd_cfg" --resume --reply ok --model gpt-test --effort medium >"$T/cfg2.out" 2>&1
+t "stage config: a reply turn gets the same settings" 'grep -qxF "developer_instructions=\"Agent personal store: /tmp/x/b\"" "$FAKE_LOG.$((n_cfg+2)).args"'
+t "stage config: a run without the file passes none" '! grep -q "developer_instructions" "$FAKE_LOG.$((n_cfg-1)).args" 2>/dev/null'
+
+# --- The session froze the skill and its cases: a run that would read a changed prompt or description is refused before the model
+git -C "$R" checkout -- skills/demo/SKILL.md
+RC1=(bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium)
+t "inputs: unchanged files are accepted (control)" '"${RC1[@]}" >"$T/ok.out" 2>&1'
+CASES_F=evals/cases/meta/demo/cases.md; cp "$CASES_F" "$T/cases.bak"
+echo "  > An extra line." >> "$CASES_F"
+n0="$(wc -l < "$FAKE_LOG.count" | tr -d ' ')"
+t "inputs: a cases.md changed after session-start refuses the run and prepare, exit 2" '[ "$(rc "${RC1[@]}")" = 2 ] && [ "$(rc bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch with --prepare-only)" = 2 ]'
+t "inputs: the refusal names the cases and no model call was made" 'bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch with --prepare-only 2>&1 | grep -q "cases (" && [ "$(wc -l < "$FAKE_LOG.count" | tr -d " ")" = "$n0" ]'
+t "inputs: a run folder prepared earlier is refused before the model call" 'bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium >"$T/p.out" 2>&1; [ $? = 2 ] && grep -q "model was not called" "$T/p.out" && [ "$(wc -l < "$FAKE_LOG.count" | tr -d " ")" = "$n0" ]'
+cp "$T/cases.bak" "$CASES_F"
+t "inputs: restoring the cases is accepted again" '"${RC1[@]}" >"$T/ok2.out" 2>&1'
+sed -i 's/^description: .*/description: A different description./' skills/demo/SKILL.md
+t "inputs: a SKILL.md description changed after session-start is refused, exit 2" '[ "$(rc "${RC1[@]}")" = 2 ] && "${RC1[@]}" 2>&1 | grep -q "skill (skills/demo)"'
+git -C "$R" checkout -- skills/demo/SKILL.md
+grep -v '^skill_sha256=' .evals/session.env > .evals/session-old.env
+t "inputs: a session without fingerprints is refused for that reason, not trusted" 'bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --prepare-only --session-file .evals/session-old.env >"$T/old.out" 2>&1; [ $? = 2 ] && grep -q "no input fingerprints" "$T/old.out"'
+rm -f .evals/session-old.env
+
 # Clean up temporary session cleanly
 git -C "$R" checkout -- skills/demo/SKILL.md
 bash "$D/finish-run.sh" session >/dev/null 2>&1

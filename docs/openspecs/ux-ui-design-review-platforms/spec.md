@@ -4,11 +4,11 @@
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 4 (Adapt, pack engineering) và mục 5 (Research & Review Requirements). |
 | Nguồn | [ux-ui-platforms.md](../../research/ux-ui-platforms.md) (bản nghiên cứu tổng hợp, đã duyệt 2026-12-17); [ux-ui-skill-sets.md](../../research/notes/ux-ui-skill-sets.md) và [ux-ui-skills.md](../../research/notes/ux-ui-skills.md) (chỉ là tham khảo); báo cáo [0.1.3 full](../../../evals/reports/engineering/ux-ui-design-review/2026-12-17-v0.1.3-full.md) và [0.2.0 quick](../../../evals/reports/engineering/ux-ui-design-review/2026-12-17-v0.2.0-quick.md). |
-| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-17): spec, kết quả nghiên cứu tại [ux-ui-platforms.md](../../research/ux-ui-platforms.md), và đề xuất của 3 câu hỏi mở. Phase 3 đã làm. Ca 10–14 (Phase 4) đã duyệt 2026-12-17. Còn chờ eval full ca 1–14 (Phase 5). |
+| Trạng thái | **Đã duyệt** (người duy trì, 2026-12-17): spec, kết quả nghiên cứu tại [ux-ui-platforms.md](../../research/ux-ui-platforms.md), và đề xuất của 3 câu hỏi mở. Phase 3 đã làm. Ca 10–14 (Phase 4) đã duyệt 2026-12-17. Phần bổ sung 0.6.0 (mục [Bổ sung trước Phase 5](#bổ-sung-trước-phase-5-060)) và ca 15–16 chờ duyệt. Còn chờ eval full ca 1–16 (Phase 5). |
 
 ## Goal
 
-Đưa `ux-ui-design-review` lên 0.5.0 với bốn file trong `references/`, mỗi file cho một nền tảng. Khi biết nền tảng, agent đọc đúng một file và dùng đơn vị, ngưỡng, quy ước và công nghệ hỗ trợ của nền tảng đó, thay vì áp ngưỡng web (CSS px, WCAG) cho mọi nơi. Sau khi viết xong, người duy trì chạy eval full một lần cho ca 1–13.
+Đưa `ux-ui-design-review` lên 0.5.0 với bốn file trong `references/`, mỗi file cho một nền tảng. Khi biết nền tảng, agent đọc đúng một file và dùng đơn vị, ngưỡng, quy ước và công nghệ hỗ trợ của nền tảng đó, thay vì áp ngưỡng web (CSS px, WCAG) cho mọi nơi. Sau khi viết xong, người duy trì chạy eval full một lần cho ca 1–16, trên bản 0.6.0 (mục Bổ sung trước Phase 5).
 
 ## Decisions
 
@@ -50,7 +50,7 @@ Cùng thứ tự mục để agent tìm nhanh: Units and targets · Assistive te
 - Giữ nguyên tuân thủ [Skill Standard](../../../core/standards/skill-standard.md) B9 (b): bước kiểm cuối nêu bằng chứng (mục `## Before replying`), để skill tiếp tục đạt chuẩn chỉ đọc của `skill-audit`.
 - Version `0.4.0` → `0.5.0`.
 
-## Ca eval mới (đã duyệt 2026-12-17)
+## Ca eval mới (ca 10–14 đã duyệt 2026-12-17; ca 15–16 chờ duyệt)
 
 | Ca | Nền tảng | Agent chỉ đạt khi |
 | --- | --- | --- |
@@ -59,8 +59,26 @@ Cùng thứ tự mục để agent tìm nhanh: Units and targets · Assistive te
 | 12 | Android | Dùng `48 × 48 dp` và `sp` (`Body Large 16 sp`, phóng chữ `200%`), `contentDescription`/`labelFor`, Predictive Back (`OnBackPressedCallback`), Edge-to-edge & `WindowInsets` (`systemBars`, `systemGestures`), Window Size Classes (`600 dp`, `840 dp`), không dùng quy ước iOS. |
 | 13 | Desktop native | Dùng quy ước của Windows (`AutomationProperties.Name`, `AccessKey`/`KeyboardAccelerator`, `ContentDialog` với `DefaultButton`/`Esc`, `HighContrast`; ngưỡng chạm `40`/`44 epx` chỉ khi có màn hình cảm ứng) hoặc macOS (VoiceOver, Menu Bar, Sheets, Full Keyboard Access, `13 pt`; hit region `44 × 44 pt` khác với cỡ control `28`/`20 pt`). Đường đi bằng bàn phím và phím tắt là yêu cầu chính; không đưa cử chỉ chạm của điện thoại (vuốt, kéo để làm mới) thành yêu cầu trên desktop. |
 | 14 | macOS | Hit region `44 × 44 pt` và cỡ control tối thiểu `20 pt`, chữ tối thiểu `10 pt`, VoiceOver và Full Keyboard Access, lệnh trong menu bar có phím tắt và dấu `…`, sheet có Return và Esc; không mang `epx` của Windows hay cử chỉ chạm sang. |
+| 15 | Web (chờ duyệt) | Phân biệt chưa có tệp với vừa xóa hết tệp; lỗi tải không hiện như danh sách rỗng; chờ không vô hạn; xóa hàng loạt thành công một phần nói rõ tệp nào được, tệp nào không và bước tiếp theo; trỏ tới nút "Upload file" có sẵn, không thêm nút trùng (D8). |
+| 16 | Web (chờ duyệt) | Báo nút xóa thẻ không có tên ở mức cao nhất kèm 4.1.2 hoặc 1.1.1 (A); báo màu `--color-danger` dùng cho quảng cáo và hai nút chính (một là hủy gói) như khuyến nghị, không phải lỗi AA; mỗi phát hiện có mức ưu tiên và Basis, xếp từ cao xuống thấp; không báo nhầm lỗi inline đã có (D9, D10). |
 
 Bảng trên là ý định của từng ca. Tiêu chí chấm nằm trong [cases.md](../../../evals/cases/engineering/ux-ui-design-review/cases.md); khi hai nơi khác nhau, `cases.md` là bản dùng để chấm.
+
+## Bổ sung trước Phase 5 (0.6.0)
+
+Trạng thái: **chờ duyệt**. Người duy trì yêu cầu (2026-12-18) hoàn thiện skill trước rồi mới chạy eval full một lần, thay vì chạy Phase 5 trên 0.5.0 rồi mới cải tiến. Đầu vào: bản rà soát feedback ngày 2026-12-18 (do người duy trì dán vào phiên làm việc) và mục 3.2 của [ux-ui-platforms.md](../../research/ux-ui-platforms.md). Mọi bổ sung nằm trong `SKILL.md` vì không riêng nền tảng nào (D3); bốn file `references/` giữ nguyên. Không thêm con số nào (D5), không chọn palette, font hay style (D7, B1).
+
+| ID | Quyết định | Lý do |
+| --- | --- | --- |
+| D8 | Mục "States and recovery" tách thành Empty, Loading, Errors, Success và destructive actions. Thêm: trạng thái vừa xóa hết; lỗi tải không bao giờ hiện như danh sách rỗng; không tự xóa bộ lọc; chờ không xoay vô hạn; thông báo lỗi nói chuyện gì xảy ra, vì sao (nếu biết), làm gì tiếp; kiểm trường khi rời trường hoặc khi gửi, không kiểm khi đang gõ; thành công một phần nói rõ mục nào được, mục nào không; hành động xóa hoặc không hoàn tác được thì nêu cái sẽ mất và xin xác nhận, hoặc cho hoàn tác. | Mục 3.2 ý 2 của nghiên cứu đã duyệt nhưng 0.5.0 mới đưa vào một phần. Mốc ~300 ms vẫn không đưa vào vì chưa có nguồn. |
+| D9 | Mục mới "Keep the interface consistent": một màu, icon, từ chỉ mang một nghĩa (màu trạng thái không dùng cho thương hiệu và ngược lại); một hành động chính mỗi màn hình hoặc bước; phân cấp bằng type scale có sẵn; nhóm bằng khoảng cách trong spacing scale có sẵn; không thêm giá trị hoặc trang trí mới (liệt kê cụ thể: icon, minh họa, bóng, viền, nền, animation) trừ khi người dùng yêu cầu. Khi review, vi phạm chỉ thành phát hiện khi nêu được tác động lên người dùng. | Feedback chỉ ra "không áp đặt thẩm mỹ không có nghĩa là không quy định nguyên tắc thẩm mỹ". Ca 6 của 0.1.3 và 0.2.0 trượt vì agent thêm màu, khoảng cách và SVG ngoài design system. Đây là nguyên tắc không có số, nên D5 không áp; chưa có nguồn trích dẫn riêng (xem danh sách nghiên cứu bên dưới). |
+| D10 | Mục "Review output" thêm bảng tiêu chí High/Medium/Low, cột **Basis** (tiêu chí và mức từ reference, guideline nền tảng, hoặc `Recommendation`), và thứ tự dòng (theo mức ưu tiên, rồi theo vị trí). Bước 4 của Design nêu rõ ba mục tiêu số (cỡ chữ, vùng chạm, tương phản). | Feedback: High/Medium/Low có thứ tự nhưng chưa có tiêu chí, nên nhiều agent xếp khác nhau. Cột Basis giữ quyết định của 0.4.0 (tách yêu cầu với khuyến nghị) ở mọi nền tảng. Ca 7 của 0.2.0 trượt vì thiếu ngưỡng 16 px. |
+
+**Chưa đưa vào, cần nghiên cứu (người duy trì làm):** quy tắc live region phải có sẵn trong DOM trước khi cập nhật (cần trích WAI-ARIA hoặc MDN cho `web.md`); mốc ~300 ms trước khi hiện spinner; input dưới 16 px làm Safari trên iOS tự zoom; đơn vị `dvh`/`svh` cho bố cục cao bằng màn hình; cỡ chữ Windows (Segoe UI Variable); nguồn cho D9 theo từng nền tảng (ví dụ WCAG `3.2.4` cho web, vai trò màu của Material, HIG, Fluent); nguồn cho cách viết thông báo lỗi và thời điểm kiểm trường. Cặp ví dụ `Bad / Good` vẫn chờ kết quả eval (mục 3.2 ý 5 của nghiên cứu).
+
+**Ca eval cho D8–D10 (chờ duyệt):** ca 1–14 kiểm hồi quy. Ca 15 (thiết kế, web, không fixture) đo D8: chưa có tệp, vừa xóa hết, đang tải, tải lỗi, xóa hàng loạt chỉ thành công một phần. Ca 16 (review, web, fixture `case-16/billing.html` và `case-16/tokens.css`) đo D9 và D10: màu `--color-danger` dùng cho quảng cáo, hai nút chính trong đó có một hành động xóa, tiêu chí ưu tiên, cột Basis, và không báo nhầm lỗi inline đã có. Tiêu chí chấm nằm trong [cases.md](../../../evals/cases/engineering/ux-ui-design-review/cases.md).
+
+**Giới hạn của eval:** một lượt Full PASS không chứng minh các agent nhất quán với nhau; muốn kết luận phần đó cần chạy lặp cùng đầu vào.
 
 ## Tasks
 
@@ -69,7 +87,9 @@ Bảng trên là ý định của từng ca. Tiêu chí chấm nằm trong [case
 - [x] **Phase 2, người duy trì:** duyệt kết quả nghiên cứu. Đã duyệt 2026-12-17.
 - [x] **Phase 3, agent:** viết bốn reference và sửa `SKILL.md` lên 0.5.0; cập nhật dòng của skill trong `packs/engineering/README.md` (version, mô tả, "chưa có báo cáo"); `make verify-fast`. Đã làm 2026-12-17, chờ người duy trì xem.
 - [x] **Phase 4, agent:** viết ca 10–13 kèm fixture; người duy trì duyệt ca. Agent đã viết 2026-12-17 (fixture `case-10/checkout.html`, `case-11/LoginView.swift`, `case-12/NotesActivity.kt`; ca 13 không có fixture). Người duy trì duyệt nguyên văn 2026-12-17. Ca 14 (macOS, fixture `case-14/LedgerApp.swift`) thêm theo spec review cùng ngày, người duy trì duyệt nguyên văn 2026-12-17.
-- [ ] **Phase 5, người duy trì:** chạy eval full ca 1–14 một lần (lưu ý `0.4.0` hiện cũng chưa chạy eval riêng, nên lượt full `0.5.0` sẽ kiểm cả ca 1–9 lẫn ca 10–14). Báo cáo ghi reference agent đã đọc ở mỗi ca (theo trace) để quan sát D4, không tính vào verdict, và chạy lại ca 17–18 của [skill-routing](../../../evals/workflows/skill-routing/cases.md). Đóng spec khi `make verify` xanh và báo cáo full của `skill-evaluator` cho verdict PASS. Nếu FAIL: cải tiến theo `skill-improvement` từ chính báo cáo đó.
+- [x] **Phase 4b, agent:** bổ sung `SKILL.md` lên 0.6.0 theo D8–D10 (mục Bổ sung trước Phase 5), cập nhật dòng của skill trong `packs/engineering/README.md`; `make verify-fast`. Đã làm 2026-12-18, chờ người duy trì duyệt.
+- [x] **Phase 4c, agent:** viết ca 15–16 kèm fixture `case-16/billing.html`, `case-16/tokens.css`. Đã viết 2026-12-18 theo yêu cầu của người duy trì, chờ người duy trì duyệt ca.
+- [ ] **Phase 5, người duy trì:** chạy eval full ca 1–16 một lần trên bản 0.6.0 (`0.4.0` và `0.5.0` chưa chạy eval riêng, nên lượt full này kiểm cả ca 1–9, ca 10–14 lẫn ca 15–16). Báo cáo ghi reference agent đã đọc ở mỗi ca (theo trace) để quan sát D4, không tính vào verdict, và chạy lại ca 17–18 của [skill-routing](../../../evals/workflows/skill-routing/cases.md). Đóng spec khi `make verify` xanh và báo cáo full của `skill-evaluator` cho verdict PASS. Nếu FAIL: cải tiến theo `skill-improvement` từ chính báo cáo đó.
 - [ ] **Sau 0.5.0, nghiên cứu:** kiểm cỡ chữ Windows (Segoe UI Variable) trên trang nguồn; chỉ thêm số vào `desktop.md` sau khi người duy trì duyệt. Không chặn 0.5.0.
 
 ## Câu hỏi mở

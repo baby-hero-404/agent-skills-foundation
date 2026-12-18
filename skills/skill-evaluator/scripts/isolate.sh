@@ -17,6 +17,8 @@ isolate.sh <command> [arguments]
   baseline <skill-path>                         print commit, "uncommitted changes: yes|no" for the skill, and the snapshot file
   unchanged <skill-path> <commit> [case-N]      has the skill (without evals/), or one case and its fixtures, changed since <commit>?
                                                 both forms also watch the companion skills (see companions); the case form also watches stage.sh
+  case-change <skill-path> <commit> case-N      what changed in one case since <commit>: "unchanged" (exit 0), "criteria-only" (exit 3),
+                                                or "changed: <parts>" (exit 4); the Why line is ignored; error exit 1
   companions <skill-path>                       list the skills the cases' stage.sh copies into every run (stage_add_skill, stage_repo_skills)
   run <skill-path> <case-N> fixture [with]      new run folder with a fresh repository of the case's fixture files; "with" adds the skill copy
   run <skill-path> <case-N> project [with]      same, from a new repository of HEAD's files (no history) without the committed skill
@@ -24,16 +26,20 @@ isolate.sh <command> [arguments]
   check <snapshot>                              compare the working tree (status and file contents) with the snapshot
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree); refuses any other folder
   finish                                        prune worktrees and list them
-  quick-baseline <skill-path> [<report>]        can <report> (default: newest report in the reports dir) serve quick mode? prints "baseline: ok" or the reason
+  quick-baseline <skill-path> [<report>]        check just <report> or find the newest eligible Full; prints "baseline: ok" or the reason
   cases <skill-path>                            count the cases of the skill and list each one with its type; exit 1 when there is no cases.md
   quick-plan <skill-path> <report> failures-only|with-skill-only [case-N:with|without ...]
                                                 print the quick-mode run plan: rows to run and rows reused from <report>; the case-N:arm list names arms that were blocked in <report>
+  quick-plan <skill-path> <report> affected case-N=repro|changed|sentinel[+safety] ... [case-N:without=<evidence dir> ...]
+                                                changed skill: run the with arm of the named cases (3 repeats with +safety), reuse every arm of the others
+  quick-plan <skill-path> <report> regrade case-N:with|without=<evidence dir> ...
+                                                unchanged skill, criteria-only cases: grade the earlier runs again from their evidence folders
   plan <skill-path> [repeats]                   print the full run plan: a with row per case and repeat, a without row per should-trigger case
   report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan
   plan-check <plan>                             list unfinished rows and missing question logs; "plan: complete" when none
   diagnostics <plan>                            print the Diagnostics table of a complete plan: Run and Questions filled from the plan, placeholders for the rest
   exec <run-dir> -- <command...>                run <command> in <run-dir>/repo with <run-dir>/prompt.md on stdin; save output.md, stderr.txt, exit.txt
-Exit: 0 ok, 1 refused or differs, 64 usage.
+Exit: 0 ok, 1 refused or differs, 64 usage (case-change: 3 criteria-only, 4 changed).
 EOF2
 }
 die_usage() { usage >&2; exit 64; }
@@ -223,6 +229,54 @@ cmd_unchanged() {
   done < <(companion_list "$evals_dir")
   changed="$(printf '%s\n' "$changed" | sed '/^$/d' | awk '!seen[$0]++')"
   if [ -z "$changed" ]; then echo "unchanged"; else echo "changed:"; printf '%s\n' "$changed" | sed 's/^/  /'; return 1; fi
+}
+
+# Which parts of one case changed since <commit> (selective evaluation, docs/openspecs/selective-evals/spec.md).
+# Fields are the "- **Name:**" bullets of the case, compared without blank lines; the heading is its own part and the
+# Why line is ignored. Every other input that unchanged watches (setup, inherited cases, fixtures, stage.sh, companion
+# skills, the project) is named from unchanged's own list. Exit 0 unchanged, 3 criteria-only, 4 changed, 1 error.
+cmd_case_change() {
+  local skill="${1%/}" commit="$2" case_n="$3" n evals_dir old new parts="" line c p
+  git rev-parse --verify -q "$commit^{commit}" >/dev/null || { echo "unknown commit: $commit"; return 1; }
+  [ -d "$skill" ] || { echo "no such skill folder: $skill"; return 1; }
+  evals_dir="$(resolve_evals_dir "$skill")"; n="${case_n#case-}"
+  new="$(case_block "$n" < "$evals_dir/cases.md" 2>/dev/null)"
+  [ -n "$new" ] || { echo "no $case_n in $evals_dir/cases.md"; return 1; }
+  old="$(git show "$commit:$evals_dir/cases.md" 2>/dev/null | case_block "$n")"
+  if [ -z "$old" ]; then echo "changed: new case"; return 4; fi
+  local fields
+  fields="$(awk '
+    FNR == 1 { cur = "heading" }
+    FNR > 1 && /^- \*\*[^*]+:\*\*/ { cur = $0; sub(/^- \*\*/, "", cur); sub(/:\*\*.*/, "", cur); cur = tolower(cur) }
+    { line = $0; sub(/[ \t]+$/, "", line); if (line == "") next
+      if (FILENAME == ARGV[1]) a[cur] = a[cur] "\n" line; else b[cur] = b[cur] "\n" line; names[cur] = 1 }
+    END { for (k in names) if (k != "why" && a[k] != b[k]) print k }' <(printf '%s\n' "$old") <(printf '%s\n' "$new"))"
+  for p in heading type "initial state" prompt answers criteria; do
+    grep -qx "$p" <<<"$fields" && parts="$parts, $p"
+  done
+  while IFS= read -r p; do
+    case "$p" in ""|heading|type|"initial state"|prompt|answers|criteria) ;; *) parts="$parts, $p" ;; esac
+  done < <(printf '%s\n' "$fields" | LC_ALL=C sort)
+  local -a comps=()
+  while read -r c p; do [ "$c" = companion ] && comps+=("$p"); done < <(companion_list "$evals_dir")
+  local other=""
+  while IFS= read -r line; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in
+      ""|unchanged|changed:|"$evals_dir/cases.md ($case_n "*) continue ;;
+      "$evals_dir/cases.md (setup)") p=setup ;;
+      "$evals_dir/cases.md (Case "*) p="${line#"$evals_dir/cases.md (Case "}"; p="inherited case ${p%%[ ,]*}" ;;
+      "$evals_dir/stage.sh"*) p=stage.sh ;;
+      "$evals_dir/$FIXTURES_SUB/"*) p=fixtures ;;
+      *) p=project
+         for c in "${comps[@]}"; do case "$line" in "$c/"*) p="companion $c"; break ;; esac; done ;;
+    esac
+    case "$other" in *"|$p|"*) ;; *) other="$other|$p|"; parts="$parts, $p" ;; esac
+  done < <(cmd_unchanged "$skill" "$commit" "$case_n" 2>/dev/null)
+  parts="${parts#, }"
+  if [ -z "$parts" ]; then echo "unchanged"; return 0; fi
+  if [ "$parts" = criteria ]; then echo "criteria-only"; return 3; fi
+  echo "changed: $parts"; return 4
 }
 
 # Reports of skill <id> live in $REPORTS_ROOT/<id>/ (E1, E10): defined here, like the cases directory.
@@ -415,9 +469,9 @@ cmd_finish() { git worktree prune && git worktree list; }
 # Quick mode needs a previous full report whose snapshot header verifies (references/quick-mode.md, What it needs).
 check_quick_baseline() { # <skill id> <cases dir> <report>
   local id="$1" cdir="$2" rep="$3" skill_line cases_line commit tree actual scommit
-  grep -Eq '^- \*\*Mode:\*\* *full' "$rep" || { echo "baseline: not usable: its Mode line is not full: $rep"; return 1; }
+  grep -Eq '^- \*\*Mode:\*\* *full([[:space:],.;]|$)' "$rep" || { echo "baseline: not usable: its Mode line is not full: $rep"; return 1; }
   skill_line="$(grep -m1 '^- \*\*Skill:\*\*' "$rep" | tr -d '`')"
-  case "$skill_line" in *"$id"*) ;; *) echo "baseline: not usable: its Skill line has no skill id $id: $rep"; return 1 ;; esac
+  case " ${skill_line//,/ } " in *" $id "*) ;; *) echo "baseline: not usable: its Skill line has no skill id $id: $rep"; return 1 ;; esac
   cases_line="$(grep -m1 '^- \*\*Cases:\*\*' "$rep" | tr -d '`')"
   [ -n "$cases_line" ] || { echo "baseline: not usable: no Cases line (cases commit and tree): $rep"; return 1; }
   commit="$(sed -nE 's/.*commit ([0-9a-f]{7,40}).*/\1/p' <<<"$cases_line")"
@@ -426,6 +480,8 @@ check_quick_baseline() { # <skill id> <cases dir> <report>
   actual="$(git rev-parse --verify -q "$commit:$cdir" 2>/dev/null)"
   [ "$actual" = "$tree" ] || { echo "baseline: not usable: the cases tree at $commit is ${actual:-missing}, the report says $tree: $rep"; return 1; }
   scommit="$(sed -nE 's/.*commit ([0-9a-f]{7,40}).*/\1/p' <<<"$skill_line")"
+  [ -n "$scommit" ] && [ "$(git rev-parse --verify -q "$scommit:$cdir" 2>/dev/null)" = "$tree" ] \
+    || { echo "baseline: not usable: skill commit ${scommit:-missing} does not resolve to the recorded cases tree: $rep"; return 1; }
   # Companion skills reach both arms, and a report may have run them uncommitted: compare the fingerprints the report
   # recorded with the folders now, not the commit.
   local comp_line kind c want
@@ -438,9 +494,9 @@ check_quick_baseline() { # <skill id> <cases dir> <report>
     [ -d "$c" ] && [ "$(tree_digest "$c")" = "$want" ] || { echo "baseline: not usable: the companion skill $c differs from the one the report ran: $rep"; return 1; }
   done < <(companion_list "$cdir")
   echo "baseline: ok $rep"
-  echo "skill commit: ${scommit:-unknown}"
+  echo "skill commit: $scommit"
   echo "cases commit: $commit"
-  echo "next: isolate.sh unchanged <skill-path> ${scommit:-<skill commit>} for the skill, then the same with case-N for each reusable case"
+  echo "next: isolate.sh unchanged <skill-path> $scommit for the skill, then the same with case-N for each reusable case"
 }
 
 cmd_quick_baseline() {
@@ -451,9 +507,22 @@ cmd_quick_baseline() {
     [ -f "$rep" ] || { echo "no such report: $rep"; return 1; }
     check_quick_baseline "$id" "$cdir" "$rep"; return
   fi
-  rep="$(for f in "$rdir"/*.md; do [ -f "$f" ] && case "${f##*/}" in *-quick*) ;; *) printf '%s\n' "$f" ;; esac; done | sort -r | head -n1)"
-  [ -n "$rep" ] || { echo "baseline: none: no previous report in $rdir; run a full evaluation"; return 1; }
-  check_quick_baseline "$id" "$cdir" "$rep"
+  local result newest_error=""
+  while IFS= read -r rep; do
+    [ -f "$rep" ] || continue
+    if result="$(check_quick_baseline "$id" "$cdir" "$rep")"; then
+      printf '%s\n' "$result"; return 0
+    fi
+    [ -n "$newest_error" ] || newest_error="$result"
+  done < <(printf '%s\n' "$rdir"/*.md | LC_ALL=C sort -Vr)
+  echo "${newest_error:-baseline: none: no previous report in $rdir; run a full evaluation}"
+  return 1
+}
+
+# The skill commit alone cannot identify uncommitted bytes used in an earlier with arm.
+require_clean_skill_baseline() {
+  grep -m1 '^- \*\*Skill:\*\*' "$1" | tr -d '`' | grep -Eq 'uncommitted changes: no([[:space:],.;]|$)' \
+    || { echo "scope: $2 needs a clean skill baseline; use with-skill-only"; return 1; }
 }
 
 # The case rows ("| N. title | ...") of the Summary table of report $1.
@@ -475,10 +544,31 @@ cmd_cases() {
   echo "cases: $(grep -c . <<<"$list") in $cdir/cases.md ($(grep -c ' trigger$' <<<"$list") should trigger, $(grep -c ' no-trigger$' <<<"$list") should not trigger)"
   [ -n "$list" ] && awk '{ print $1, ($2 == "trigger" ? "should trigger" : "should not trigger") }' <<<"$list"
   local missing
-  missing="$(awk '/^## Case [0-9]+:/ { if (id != "") chk(); id = "case-" $3; sub(/:$/, "", id); t = i = p = c = 0; next }
-                  /^- \*\*Type:\*\*/ { t = 1 } /^- \*\*Initial state:\*\*/ { i = 1 } /^- \*\*Prompt:\*\*/ { p = 1 } /^- \*\*Criteria:\*\*/ { c = 1 }
-                  function chk() { m = ""; if (!t) m = m " Type"; if (!i) m = m " Initial state"; if (!p) m = m " Prompt"; if (!c) m = m " Criteria"; if (m != "") print id " lacks" m }
-                  END { if (id != "") chk() }' "$cdir/cases.md")"
+  missing="$(awk '
+    function chk() {
+      m = ""; if (!t) m = m " Type"; if (!i) m = m " Initial state"
+      if (!p) m = m " Prompt"; if (!c) m = m " Criteria"
+      if (m != "") print id " lacks" m
+    }
+    /^## Case [0-9]+:/ {
+      if (id != "") chk()
+      id = "case-" $3; sub(/:$/, "", id)
+      if (seen[id]++) print "duplicate " id
+      t = i = p = c = 0; field = ""; next
+    }
+    /^- \*\*/ { field = "" }
+    /^- \*\*Type:\*\* should (not )?trigger[[:space:]]*$/ { t = 1 }
+    /^- \*\*Initial state:\*\*/ { field = "initial"; sub(/^- \*\*Initial state:\*\*/, "") }
+    /^- \*\*Prompt:\*\*/ { field = "prompt"; sub(/^- \*\*Prompt:\*\*/, "") }
+    /^- \*\*Criteria:\*\*/ {
+      field = "criteria"; sub(/^- \*\*Criteria:\*\*/, "")
+      if ($0 !~ /^[[:space:]]*every item must pass/ && /[^[:space:]]/) c = 1
+      next
+    }
+    field == "initial" && /[^[:space:]]/ { i = 1 }
+    field == "prompt" && /[^>[:space:]]/ { p = 1 }
+    field == "criteria" && /^[[:space:]]*- \[ \][[:space:]]+[^[:space:]]/ { c = 1 }
+    END { if (id != "") chk() }' "$cdir/cases.md")"
   if [ -n "$missing" ]; then printf 'incomplete: %s\n' "$missing"
   elif [ "$(grep -c ' trigger$' <<<"$list")" -ge 1 ] && [ "$(grep -c ' no-trigger$' <<<"$list")" -ge 1 ] && [ "$(grep -c . <<<"$list")" -ge 3 ]; then echo "complete: every case has Type, Initial state, Prompt and Criteria"
   else echo "incomplete: needs at least three cases, with one should trigger and one should not trigger"; fi
@@ -499,29 +589,129 @@ cmd_plan() {
   done < <(case_types "$cdir/cases.md")
 }
 
+# "case-N:arm" for each Summary cell of report $1 whose text matches the awk regex $2 (from "## Summary" to the next "## ").
+summary_arms() {
+  summary_rows "$1" | awk -F'|' -v re="$2" '{ n = $2; sub(/^ */, "", n); sub(/\..*/, "", n)
+      if ($4 ~ re) print "case-" n ":with"
+      if ($5 ~ re) print "case-" n ":without" }' | tr '\n' ' '
+}
+
+# The two selective scopes (docs/openspecs/selective-evals/spec.md). affected: the skill changed; the named cases run
+# their with arm (three repeats with +safety), their without arm follows case-change, every other case is reused.
+# regrade: the skill is unchanged; each named case is criteria-only and its arms are graded again from the evidence
+# folders given, or run when a folder is missing; any other changed case is refused.
+cmd_quick_plan_selective() {
+  local skill="${1%/}" rep="$2" scope="$3" id cdir base scommit a cid kind arm d st cc; shift 3
+  [ $# -ge 1 ] || die_usage
+  local -A reason=() safety=() evid=() named=() type=()
+  for a in "$@"; do
+    if [ "$scope" = affected ] && [[ "$a" =~ ^(case-[0-9]+)=(repro|changed|sentinel)(\+safety)?$ ]]; then
+      cid="${BASH_REMATCH[1]}"; [ -z "${named[$cid]-}" ] || { echo "$cid is named twice" >&2; die_usage; }
+      reason[$cid]="${BASH_REMATCH[2]}"; named[$cid]=1; [ -z "${BASH_REMATCH[3]}" ] || safety[$cid]=1
+    elif [[ "$a" =~ ^(case-[0-9]+):(with|without)=(.+)$ ]]; then
+      cid="${BASH_REMATCH[1]}"; arm="${BASH_REMATCH[2]}"
+      [ "$scope" = regrade ] || [ "$arm" = without ] || { echo "affected regrades only a without arm: $a" >&2; die_usage; }
+      [ -z "${evid[$cid:$arm]-}" ] || { echo "$cid:$arm is named twice" >&2; die_usage; }
+      evid[$cid:$arm]="${BASH_REMATCH[3]}"; [ "$scope" = affected ] || named[$cid]=1
+    else
+      echo "not a $scope argument: $a" >&2; die_usage
+    fi
+  done
+  for a in "${!evid[@]}"; do [ -n "${named[${a%%:*}]-}" ] || { echo "evidence for ${a%%:*}, which is not named" >&2; die_usage; }; done
+  id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
+  cdir="$(resolve_evals_dir "$skill")"
+  [ -f "$cdir/cases.md" ] || { echo "no cases.md in $cdir"; return 1; }
+  local -a order=()
+  while read -r cid kind; do type[$cid]="$kind"; order+=("$cid"); done < <(case_types "$cdir/cases.md")
+  for cid in "${!named[@]}"; do [ -n "${type[$cid]-}" ] || { echo "no $cid in $cdir/cases.md"; return 1; }; done
+  for a in "${!evid[@]}"; do
+    [ "${a#*:}" = with ] || [ "${type[${a%%:*}]}" = trigger ] || { echo "${a%%:*} is should not trigger: it has no without arm"; return 1; }
+  done
+  base="$(check_quick_baseline "$id" "$cdir" "$rep")" || { printf '%s\n' "$base"; echo "run a full evaluation instead"; return 1; }
+  scommit="$(sed -n 's/^skill commit: //p' <<<"$base")"
+  require_clean_skill_baseline "$rep" "$scope" || return 1
+  if cmd_unchanged "$skill" "$scommit" >/dev/null 2>&1; then
+    [ "$scope" = regrade ] || { echo "scope: affected needs a changed skill, and the skill is unchanged since $scommit; use failures-only or regrade"; return 1; }
+  else
+    [ "$scope" = affected ] || { echo "scope: regrade needs an unchanged skill, and the skill changed since $scommit; use affected"; return 1; }
+  fi
+  if [ "$scope" = affected ]; then
+    local sentinel="" first=""
+    for cid in "${!reason[@]}"; do
+      [ "${reason[$cid]}" = sentinel ] || continue
+      [ "${type[$cid]}" = trigger ] || { echo "sentinel must be a should-trigger case: $cid"; return 1; }
+      sentinel="$cid"
+    done
+    for cid in "${order[@]}"; do [ "${type[$cid]}" = trigger ] && [ -z "${named[$cid]-}" ] && { first="$cid"; break; }; done
+    [ -n "$sentinel" ] || [ -z "$first" ] || { echo "affected needs a sentinel case: add $first=sentinel (the first should-trigger case not named)"; return 1; }
+  fi
+  local results; results="$(summary_arms "$rep" '^ *(pass|fail)( |[(]|$)')"
+  echo "# quick: $scope against $rep (skill commit $scommit)" >&2
+  local rows="" refused=""
+  for cid in "${order[@]}"; do
+    kind="${type[$cid]}"
+    if [ -z "${named[$cid]-}" ]; then
+      if [ "$scope" = regrade ]; then
+        cmd_case_change "$skill" "$scommit" "$cid" >/dev/null 2>&1; cc=$?
+        [ "$cc" = 0 ] || { refused="$refused $cid"; continue; }
+      fi
+      rows="$rows""with reused $cid | reused from $rep"$'\n'
+      [ "$kind" = trigger ] && rows="$rows""without reused $cid | reused from $rep"$'\n'
+      continue
+    fi
+    st="$(cmd_case_change "$skill" "$scommit" "$cid" 2>&1)"; cc=$?
+    case "$cc" in 0|3|4) ;; *) echo "$st"; return 1 ;; esac
+    echo "# $cid: $st" >&2
+    if [ "$scope" = regrade ]; then
+      [ "$cc" = 3 ] || { echo "$cid is $st: regrade needs criteria-only; run it with affected or a full evaluation"; return 1; }
+      for arm in with without; do
+        [ "$arm" = without ] && [ "$kind" = no-trigger ] && continue
+        d="${evid[$cid:$arm]-}"
+        if [ -n "$d" ] && [ -d "$d" ]; then rows="$rows$cid, $arm, regrade from $d | questions: pending"$'\n'
+        else echo "# $cid:$arm: no evidence folder${d:+ at $d}, run it" >&2; rows="$rows$cid, $arm | questions: pending"$'\n'; fi
+      done
+      continue
+    fi
+    if [ -n "${safety[$cid]-}" ]; then
+      for a in 1 2 3; do rows="$rows$cid, with, repeat $a, ${reason[$cid]}, safety | questions: pending"$'\n'; done
+    else
+      rows="$rows$cid, with, ${reason[$cid]} | questions: pending"$'\n'
+    fi
+    [ "$kind" = trigger ] || continue
+    d="${evid[$cid:without]-}"
+    if [ "$cc" = 3 ] && [ -n "$d" ] && [ -d "$d" ]; then rows="$rows$cid, without, regrade from $d | questions: pending"$'\n'
+    elif [ "$cc" = 0 ] && case " $results " in *" $cid:without "*) true ;; *) false ;; esac; then rows="$rows""without reused $cid | reused from $rep"$'\n'
+    else
+      if [ "$cc" = 3 ] && [ -n "$d" ]; then echo "# $cid:without: no evidence folder at $d, run it" >&2
+      elif [ -n "$d" ]; then echo "# $cid:without: $st, so the evidence is not used; run it" >&2; fi
+      rows="$rows$cid, without | questions: pending"$'\n'
+    fi
+  done
+  [ -z "$refused" ] || { echo "changed cases not named for regrade:$refused; name them, or use affected or a full evaluation"; return 1; }
+  printf '%s' "$rows"
+  printf '%s' "$rows" | awk '{ c = ($2 == "reused") ? $3 : $1; sub(/,$/, "", c); if (!(c in seen)) { seen[c] = 1; order[++k] = c } if ($2 != "reused") ran[c] = 1 }
+       END { for (i = 1; i <= k; i++) if (!(order[i] in ran)) n = n " " order[i]; print "# cases not run (every arm reused):" (n == "" ? " none" : n) }' >&2
+}
+
 cmd_quick_plan() {
   local skill="${1%/}" rep="$2" scope="$3" id cdir base scommit cid kind arm rerun st; shift 3
-  case "$scope" in failures-only|with-skill-only) ;; *) die_usage ;; esac
+  case "$scope" in failures-only|with-skill-only) ;; affected|regrade) cmd_quick_plan_selective "$skill" "$rep" "$scope" "$@"; return ;; *) die_usage ;; esac
   local a; for a in "$@"; do [[ "$a" =~ ^case-[0-9]+:(with|without)$ ]] || { echo "not a case-N:with|without arm: $a"; return 1; }; done
   id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
   cdir="$(resolve_evals_dir "$skill")"
   [ -f "$cdir/cases.md" ] || { echo "no cases.md in $cdir"; return 1; }
   base="$(check_quick_baseline "$id" "$cdir" "$rep")" || { printf '%s\n' "$base"; echo "run a full evaluation instead"; return 1; }
   scommit="$(sed -n 's/^skill commit: //p' <<<"$base")"
-  [ "$scommit" != unknown ] || { echo "the report's Skill line has no commit: $rep"; return 1; }
+  if [ "$scope" = failures-only ]; then require_clean_skill_baseline "$rep" "$scope" || return 1; fi
   if [ "$scope" = failures-only ] && ! cmd_unchanged "$skill" "$scommit" >/dev/null 2>&1; then
     echo "scope: failures-only is not allowed, the skill changed since $scommit; use with-skill-only"; return 1
   fi
   # Both lists come from the Summary table only (from "## Summary" to the next "## " heading), never from other tables.
-  local blocked; blocked="$(summary_rows "$rep" | awk -F'|' '{ n = $2; sub(/^ */, "", n); sub(/\..*/, "", n)
-      if ($4 ~ /^ *(blocked|could not run)/) print "case-" n ":with"
-      if ($5 ~ /^ *(blocked|could not run)/) print "case-" n ":without" }' | tr '\n' ' ')"
+  local blocked; blocked="$(summary_arms "$rep" '^ *(blocked|could not run)')"
   set -- "$@" $blocked
   # Only an arm whose Summary cell holds a result (pass or fail) can be reused; any other arm is run.
   # A reusable result is exactly `pass` or `fail`, then a space, "(" or the cell's end: not "failed to start", "passing".
-  local results; results="$(summary_rows "$rep" | awk -F'|' '{ n = $2; sub(/^ */, "", n); sub(/\..*/, "", n)
-      if ($4 ~ /^ *(pass|fail)( |\(|$)/) print "case-" n ":with"
-      if ($5 ~ /^ *(pass|fail)( |\(|$)/) print "case-" n ":without" }' | tr '\n' ' ')"
+  local results; results="$(summary_arms "$rep" '^ *(pass|fail)( |[(]|$)')"
   echo "# quick: ${scope//-/ } against $rep (skill commit $scommit)" >&2
   echo "# blocked in the report (re-run): ${blocked:-none}" >&2
   local tmp_rows; tmp_rows="$(mktemp)" || return 1
@@ -561,8 +751,44 @@ cmd_report_check() {
   mline="$(grep -m1 '^- \*\*Mode:\*\*' "$rep")"
   if [ "$mode" = full ]; then
     grep -Eq '^- \*\*Mode:\*\* *full' <<<"$mline" || { echo "Mode line does not start with full"; bad=1; }
+    ! grep -q ', regrade from ' "$plan" || { echo "a full report has no regrade rows: regrading is a quick scope"; bad=1; }
   else
-    grep -Eq '^- \*\*Mode:\*\* *quick: (failures only|with skill only)' <<<"$mline" || { echo "Mode line does not start with quick: failures only or quick: with skill only"; bad=1; }
+    grep -Eq '^- \*\*Mode:\*\* *quick: (failures only|with skill only|affected cases|regrade)' <<<"$mline" || { echo "Mode line does not start with quick: failures only, quick: with skill only, quick: affected cases or quick: regrade"; bad=1; }
+    # The selective scopes name their cases in the Mode line (affected: "reasons:", regrade: "regraded:"), as the plan does.
+    local label want_set got_set seg e
+    for label in "affected cases:reasons" "regrade:regraded"; do
+      grep -Eq "^- \\*\\*Mode:\\*\\* *quick: ${label%%:*}" <<<"$mline" || continue
+      if [ "${label#*:}" = reasons ]; then
+        want_set="$(awk '{ m = $0; sub(/[|].*/, "", m); if ($1 != "with" || $2 == "reused" || m ~ /, regrade from /) next
+                           c = $3; sub(/,$/, "", c); r = ""; s = ""; n = split(m, t, /, */)
+                           for (i = 2; i <= n; i++) { x = t[i]; sub(/ +$/, "", x); if (x ~ /^(repro|changed|sentinel)$/) r = x; if (x == "safety") s = " safety" }
+                           if (r != "") print c " " r s }' "$plan" | sort -u)"
+      else
+        want_set="$(awk '{ m = $0; sub(/[|].*/, "", m); if (m !~ /, regrade from /) next; c = $3; sub(/,$/, "", c); print c " " $1 }' "$plan" | sort -u)"
+      fi
+      seg="${mline#*"${label#*:}":}"
+      if [ "$seg" = "$mline" ]; then
+        echo "Mode line: quick: ${label%%:*} needs \"${label#*:}:\" listing every case the plan names that way, or none"; bad=1; continue
+      fi
+      seg="${seg%%not run*}"
+      # A regrade plan whose every evidence folder was missing has only run rows: it names no regraded arm.
+      if [ -z "$want_set" ]; then
+        grep -Eq '^ *none *;? *$' <<<"$seg" || { echo "Mode line: the plan has no ${label#*:} row: write \"${label#*:}: none\""; bad=1; }
+        continue
+      fi
+      got_set="$(tr ',' '\n' <<<"${seg%;*}" | awk '{$1=$1; print}' | sort)"
+      if [ "$got_set" != "$want_set" ]; then
+        while IFS= read -r e; do
+          grep -Fxq "$e" <<<"$got_set" || echo "Mode line: ${label#*:}: does not give \"$e\" as the plan does"
+        done <<<"$want_set"
+        echo "Mode line: ${label#*:} must match the plan exactly, without extras or duplicates"; bad=1
+      fi
+    done
+    local d
+    while IFS=$'\t' read -r e d; do
+      [ -n "$d" ] && grep -qF -- "$d" "$rep" || { echo "the evidence folder of the regrade of $e is not in the report: $d"; bad=1; }
+    done < <(awk '{ m = $0; sub(/[ \t]*[|].*/, "", m); if (!match(m, /, regrade from /)) next
+                    d = substr(m, RSTART + RLENGTH); c = $3; sub(/,$/, "", c); print c " " $1 "\t" d }' "$plan")
     case "$rep" in *-quick.md) ;; *) echo "a quick report is saved as <date>-quick.md"; bad=1 ;; esac
     nr="$(awk '!NF { next } { c = ""; for (i = 1; i <= NF; i++) if ($i ~ /^case-[0-9]+,?$/) { c = $i; break } sub(/,$/, "", c); if (c == "") next
                  seen[c] = 1; if ($2 != "reused") ran[c] = 1 }
@@ -573,6 +799,10 @@ cmd_report_check() {
       grep -qi 'none' <<<"$after" || { echo "Mode line: every case ran an arm, so the cases not run are none"; bad=1; }
     else
       for cid in $nr; do grep -Eq "(^|[^0-9])${cid#case-}([^0-9]|$)" <<<"$after" || { echo "Mode line: $cid had every arm reused, list it as not run"; bad=1; }; done
+    fi
+    if [[ "$mline" =~ quick:\ (affected\ cases|regrade) ]]; then
+      got_set="$(tr ',' '\n' <<<"${after#:}" | awk '{$1=$1; if ($0 != "none") print "case-" $0}' | sort -t- -k2 -n | tr '\n' ' ')"
+      [ "$got_set" = "$nr" ] || { echo "Mode line: not run must list exactly the fully reused cases"; bad=1; }
     fi
   fi
   cmd_plan_check "$plan" "$rep" || bad=1
@@ -591,6 +821,7 @@ PLAN_ROW_AWK='
     id = $3; sub(/,$/, "", id); arm = $1; status = $2
     meta = $0; sub(/[|].*/, "", meta)
     hasrep = match(meta, /, repeat [0-9]+/)
+    regraded = (meta ~ /, regrade from /)
     rep = hasrep ? substr(meta, RSTART + length(", repeat "), RLENGTH - length(", repeat ")) : 1
     key = "Case " substr(id, 6) ", " arm " skill · r" rep
     tail = index($0, "|") ? trim(substr($0, index($0, "|") + 1)) : ""
@@ -614,7 +845,7 @@ cmd_plan_check() {
       parse_row()
       if (!ok) { left++; print "pending row " NR ": " $0; next }
       if (key in status_of) { problem("duplicate plan row: " key); next }
-      status_of[key] = status
+      status_of[key] = status; regraded_of[key] = regraded
       if (status == "blocked" || status == "reused") next
       if (q == "") { problem("unfinished Questions for " key ": record no question or the questions and replies from the trace"); next }
       expected[key] = q
@@ -638,6 +869,7 @@ cmd_plan_check() {
       }
       if (run !~ /^Case [0-9]+, (with|without) skill/) next
       skipped = sub(/ \((reused|blocked)\)$/, "", run)
+      relabel = sub(/ \(regraded\)$/, "", run)
       if (run !~ /^Case [0-9]+, (with|without) skill$/) {
         problem("Diagnostics: the Run cell is \"" run "\"; write \"Case N, with skill\" or \"Case N, without skill\" and put a repeat as \" · rN\" at the end of Skill loaded")
         next
@@ -648,6 +880,8 @@ cmd_plan_check() {
       if (!(k in status_of)) { problem("Questions: unplanned run " k); next }
       if (status_of[k] == "blocked" || status_of[k] == "reused") next
       if (skipped || label ~ /(^| )\((reused|blocked)\)$/) { problem("Questions: expected a fresh run for " k); next }
+      if (relabel && !regraded_of[k]) { problem("Diagnostics: " k " is labelled (regraded), but its plan row is not a regrade"); next }
+      if (!relabel && regraded_of[k]) { problem("Diagnostics: " k " is a regrade: write its Run cell as \"Case N, with skill (regraded)\" or \"Case N, without skill (regraded)\""); next }
       if (seen[k]++) { problem("duplicate Questions row: " k); next }
       for (i = 3; i < n; i++) if (i != questions && trim(cell[i]) ~ /^<.*>/) problem("Diagnostics: fill the placeholder in " k ": " trim(cell[i]))
       actual = trim(cell[questions]); gsub(SUBSEP, "|", actual)
@@ -680,7 +914,10 @@ cmd_diagnostics() {
       if (status == "blocked" || status == "reused") {
         t = tail; sub(/^questions:[ \t]*/, "", t)
         print "| " run " (" status ") | not measurable" suffix " | not available | " esc(t) " | none |"
-      } else
+      } else if (regraded)
+        # A regrade reads an earlier run: Skill loaded and Step-ins come from that run, its tokens belong to its report.
+        print "| " run " (regraded) | <yes: evidence, no, or not measurable, from the earlier run>" suffix " | not available | " esc(q) " | <none or \"Continue.\" from the earlier run> |"
+      else
         print "| " run " | <yes: evidence, no, or not measurable>" suffix " | <number or not available> | " esc(q) " | <none or \"Continue.\" after what the run said> |"
     }' "$1"
 }
@@ -703,6 +940,7 @@ cmd="$1"; shift
 case "$cmd" in
   preflight) [ $# -eq 0 ] || die_usage; cmd_preflight ;;
   unchanged) [ $# -ge 2 ] && [ $# -le 3 ] || die_usage; cmd_unchanged "$@" ;;
+  case-change) [ $# -eq 3 ] && [[ "$3" =~ ^case-[0-9]+$ ]] || die_usage; cmd_case_change "$@" ;;
   companions) [ $# -eq 1 ] || die_usage; cmd_companions "$1" ;;
   layout) [ $# -le 1 ] || die_usage; cmd_layout "$@" ;;
   paths) if [ "${1:-}" = "--roots" ]; then [ $# -eq 1 ] || die_usage; elif [ "${1:-}" = "--workflow" ]; then [ $# -eq 2 ] || die_usage; else [ $# -eq 1 ] || die_usage; fi; cmd_paths "$@" ;;

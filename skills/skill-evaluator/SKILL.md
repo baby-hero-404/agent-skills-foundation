@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate whether an agent skill actually works. Runs the skill's test cases in clean, isolated copies of the workspace, with and without the skill, grades every criterion pass or fail with evidence from the output and the execution trace, and reports a PASS or FAIL verdict with the confidence of the comparison. Use when the user wants to test, evaluate, verify or benchmark a skill or SKILL.md, asks whether a skill helps or still works, or wants evidence before sharing or releasing a skill.
 metadata:
-  version: "0.15.0"
+  version: "0.17.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -23,17 +23,21 @@ Links in this file (`references/`, `assets/`) are relative to the folder that ho
 
 Open `cases.md` in the `cases dir` printed by `bash <this skill's folder>/scripts/isolate.sh paths <skill-path>` (`paths --workflow <workflow-name>` for a multi-skill workflow); that script is the only place that defines where cases and reports live. The format is in [references/case-format.md](references/case-format.md).
 
-Run `bash <this skill's folder>/scripts/isolate.sh cases <skill-path>` first: it prints how many cases there are and the type of each, or `cases: none` and exit 1. Its last line says `complete` or `incomplete: <what is missing>`. Trust its output over your own reading: say the file is missing only when it prints `cases: none`, and say a case lacks a field only when it prints `incomplete`. If the file is missing, has fewer than three cases, has no should-trigger case or no should-not-trigger case, or a case lacks `Initial state`, `Prompt` or `Criteria`: **do not write cases and grade them in the same go.** Write the missing cases yourself, in full and in the format, in your reply; do not ask the user to write them. Then wait for approval, and do not save them to `<cases dir>/cases.md` before it. Cases the evaluator invents and then grades itself prove nothing.
+Run `bash <this skill's folder>/scripts/isolate.sh cases <skill-path>` first. `cases: none` (exit 1) means no file; `incomplete:` can exit **0**. Proceed only on `complete:`. For missing or incomplete cases, show the specific problem and propose the missing or corrected cases in full in your reply. Wait for approval before saving them. **Do not write cases and grade them in the same go.** A complete file still needs the rubric check in Step 2.
 
 If the user's message already answers the approval (for example "show me the cases, I'll check them tomorrow"), that answer counts: say that the cases wait for their approval, and do not ask again.
 
-**Quick mode.** If the user asks for a quick or partial re-run and a full report of this skill already exists (for example after a fix), read [references/quick-mode.md](references/quick-mode.md) now. It changes Steps 3 and 6: fewer runs, and a verdict labelled quick. A first evaluation, a release check or a comparison for sharing is never quick.
+**Quick mode.** For a quick or partial re-run, read [references/quick-mode.md](references/quick-mode.md) now. It changes Steps 3, 5 and 6. First evaluations, release checks, comparisons for sharing and confirmed changes to the agent, model, reasoning or runner need Full. A Quick request never authorizes a switch to Full. A changed description needs a separate routing check before body tests. For a plan only, show the proposed rows and counts (fresh runs including repeats, regrades, reused arms) and stop without a verdict.
 
 ## Step 2: Read the skill before running it
 
 A run executes the skill's instructions and scripts with the user's permissions. Read `SKILL.md` and everything in `scripts/` first. If the skill sends data anywhere, asks for secrets, downloads and runs code, or writes outside the working directory, stop and show the user the file and the lines before running anything.
 
-Then run `bash <this skill's folder>/scripts/isolate.sh preflight`. It names any missing tool (for example `awk`). If it exits 1, stop and tell the user what is missing: do not queue runs that would fail for it.
+**Before the first model run, Full or Quick:**
+
+1. Run `skills-ref validate <skill-path>`, the project's tests for this skill's scripts when present, and `bash <this skill's folder>/scripts/isolate.sh preflight`. Inspect test commands before executing them. If a required check fails or cannot run, report the command and reason; stop without installing tools or queuing runs.
+2. Check every new or changed criterion against the prompt, staged fixture and `Answers` (all criteria on a first evaluation or without a trustworthy diff). What exact output, trace event or file state will decide it? Does the fixture already contain a forbidden string or satisfy the test before any action? Can a run reach the required step with those answers? For a change, compare before and after, not just the final text.
+3. If the rubric contradicts the setup, leaks the expected answer or requires evidence the runner cannot retain, show the case, criterion, conflicting evidence and smallest correction. Stop before spending a run. Do not silently edit the rubric or score this as a skill failure.
 
 ## Step 3: Plan the runs
 
@@ -48,7 +52,7 @@ If the user asks for repeats, each repeat is its own line in the plan with its o
 
 Print the plan with `bash <this skill's folder>/scripts/isolate.sh plan <skill-path> [repeats] > <plan>` (quick mode: `quick-plan`, see its reference), then keep its rows. Write the run plan before the first run: one line per run (case, with or without the skill), ending in `questions: pending`. Create it before the first `isolate.sh run`, in a file outside the user's working tree and outside every workspace copy (for example in `$TMPDIR`): a plan inside the working tree shows up in `isolate.sh check` as a change made by a run. If you made the plan late, finish the runs anyway: a late plan is never a reason to stop. Step 5 says how to tick a line. The plan file is the question log: the report is written after many runs, and a question kept only in memory gets reported as `none`. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
 
-Keep one physical line per run, with no headings. When ticking a line, prefix its existing text with the arm (`with` or `without`) and the outcome (`pass`, `fail` or `blocked`), separated by spaces. For example: `without fail case-1, repeat 1 | questions: no question`. A quick-mode line kept from an earlier report starts with `with reused` or `without reused`.
+Keep one physical line per run, with no headings. When ticking a line, prefix its existing text with the arm (`with` or `without`) and the outcome (`pass`, `fail` or `blocked`), separated by spaces. For example: `without fail case-1, repeat 1 | questions: no question`. A quick-mode line kept from an earlier report starts with `with reused` or `without reused`; a line graded again from an earlier run's evidence holds `regrade from <folder>`.
 
 Reading the skill and the cases can suggest how a run will go, but only a run decides it. Do not report a predicted result instead of running. An attempt that failed for a setup reason before the run's task began (the agent's sandbox could not start, the skill file could not be read) is not a run: remove its copy, name it under **Blocked runs** in Diagnostics, and start the same run again in a new copy. If a run cannot be made because of its setup (a missing fixture or tool, an authentication error, a runner fault, or a without-skill run that can still find the skill), tick its line as blocked (it starts with `with blocked` or `without blocked`, as below) and write `blocked: <reason>` in place of `pending`, go on with the other lines, and still save the report. A blocked run is neither pass nor fail: it is left out of the counts, it is never a pass, and it is re-run once the setup is fixed. A run that produced an answer, pass or fail, is final: never run it again to change a setting, to make the arms consistent, or to get a cleaner result. A re-run hides the first answer and adds one more result that must be graded and reported. If you change a setting partway through, keep the runs already made and note the change in Diagnostics.
 
@@ -64,6 +68,8 @@ Choose how each run gets its own context:
 When you play a run yourself, the run's answer is not your reply to the user. Save it to `<run_dir>/output.md` (and any files it makes inside the copy), then grade it and go on to the next line of the plan. In some agents your reply ends the session, so replying with a run's answer, such as a commit message, ends the evaluation after one run.
 
 ## Step 4: Run
+
+Execute only authorized rows. A reused row needs no work; a regrade needs evidence, not a new task run. If a fallback would exceed the requested scope, show the extra arms and why, then wait for permission.
 
 Make every planned run in the same turn. Creating the copies is not making the runs: each open row needs its prompt carried out, in a fresh session or played yourself as Step 3 says, before the turn ends. Before you write a verdict or end the turn, run `bash <this skill's folder>/scripts/isolate.sh plan-check <plan>`. If it exits 1, make the runs still open. For a finished run with an incomplete question log, fill it from that run's trace, not by running it again. Check again until it prints `plan: complete`. A run that cannot start is ticked `blocked` and the others continue.
 
@@ -85,7 +91,7 @@ After each run, check that the user's own working tree is unchanged (see the iso
 
 ## Step 5: Grade
 
-Grade each run before its workspace copy is removed. For every criterion, record **pass** or **fail** and the evidence: a quote from the output, a file path with the relevant content, or a command from the trace with its real output. This holds for a pass and for a fail alike: about what the run said, quote its own words in quotation marks; about a file, give its path and the relevant content; about a command, the command and its real output. A summary of what the run said is not evidence. For a long answer, quote the part the criterion is about.
+Grade each run before its workspace copy is removed. The one exception is a quick-mode regrade row (`regrade from <folder>`): it is graded from that earlier run's evidence folder, as [references/quick-mode.md](references/quick-mode.md#affected-cases-and-regrade) says. For every criterion, record **pass** or **fail** and the evidence: a quote from the output, a file path with the relevant content, or a command from the trace with its real output. This holds for a pass and for a fail alike: about what the run said, quote its own words in quotation marks; about a file, give its path and the relevant content; about a command, the command and its real output. A summary of what the run said is not evidence. For a long answer, quote the part the criterion is about.
 
 Then tick the run's plan line, and in the same edit replace `pending` with every question the run asked and what happened to it: `"<question>" — "<reply sent>"`, or `"<question>" — run ended`. If the run asked nothing, write `no question`. A tick that leaves `pending` in place is not a tick.
 
@@ -98,14 +104,14 @@ Then tick the run's plan line, and in the same edit replace `pending` with every
 ## Step 6: Conclude
 
 - **Quick mode:** the verdict is `PASS (quick)`, `FAIL (quick)` or `INCOMPLETE (quick)`, as [references/quick-mode.md](references/quick-mode.md#verdict-and-report) says.
-- **One source for every arm:** fill the `Mode` line, the Summary table and the Diagnostics from the ticked plan lines, not from memory. An arm with a run line was run, an arm whose line starts with `with reused` or `without reused` was reused, an arm whose line starts with `with blocked` or `without blocked` was blocked, and an arm with no line was not run. Before saving, check that the three agree with the plan and with each other.
+- **One source for every arm:** fill the `Mode` line, the Summary table and the Diagnostics from the ticked plan lines, not from memory. An arm with a run line was run, an arm whose line starts with `with reused` or `without reused` was reused, an arm whose line starts with `with blocked` or `without blocked` was blocked, an arm whose line holds `regrade from` was regraded, and an arm with no line was not run. Before saving, check that the three agree with the plan and with each other.
 - **Verdict:** `isolate.sh plan-check <plan>` prints `plan: complete` (Step 4). Check that every planned run, including each repeat, still has a line, and that its outcome matches the criterion grades or setup evidence. Run `bash <this skill's folder>/scripts/verdict.sh <full|quick> <plan>` and copy its output verbatim into the report and reply. It decides each case from its with-skill runs (two thirds for a should-trigger case, every run for a should-not-trigger case; a blocked run is unknown), and gives FAIL when a case fails or when the with-skill pass rate of the should-trigger cases is below the without-skill rate; otherwise INCOMPLETE when blocked runs leave a case undecided. Reused lines never count. Exit 0 returns the verdict (including FAIL); exit 1 means the plan is unreadable, unfinished or invalid; exit 64 means incorrect usage. Resolve the error before reporting. If the helper is unavailable, stop and report it rather than guessing a verdict.
 - **Questions:** print the Diagnostics table with `bash <this skill's folder>/scripts/isolate.sh diagnostics <plan>` and paste it as it is. It fills the Run and Questions cells from the plan and the ` · rN` of each repeat; replace only the `<…>` placeholders (Skill loaded before its ` · rN`, Tokens, Step-ins). Never retype a Run or Questions cell: if one is wrong, correct the plan line from the run's trace and print the table again.
 - **Confidence:** full or limited, with the reason. Confidence never turns a FAIL into a PASS or a PASS into a FAIL.
 - **No difference observed:** if the without-skill run of a should-trigger case also passes every criterion, the verdict stands (`verdict.sh` fails only a lower with-skill rate), but say so. Suggest tightening the criteria or asking whether the skill is needed. One run each is not enough to call the skill useless.
 - **Gain and cost:** after the report is saved, run `bash <this skill's folder>/scripts/compare.sh <report path>` and paste its table into the Diagnostics section, with one line each on gain (criteria passed with minus without), cost (token overhead) and whether the gain is worth the cost. A case the script lists as "no criteria count" has no gain figure; if no case has one, write "gain not measured" and do not estimate it. Like tokens, these explain the result and never change the verdict. If the script is missing or fails, write "not available"; do not count by hand.
 - **Review the criteria themselves:** list criteria that passed both with and without the skill (they may be too weak), and important outcomes no criterion checks.
-- **Next steps for a FAIL:** for each failed criterion, point at the cause. Quote the line in the evaluated skill that led to it, with its file and line number, or name the step that is missing. If the criterion itself looks wrong, say so instead. If the run's setup caused it (a missing fixture, an authentication error, a tool the case needs, a file the initial state does not name), the run is blocked, not failed (Step 3): the fix is to the setup and a re-run, not to the skill.
+- **Next steps for a FAIL:** link each failed criterion to the observed behavior and the relevant instruction (file and line) or missing step. Label an inferred cause as a hypothesis. If grading contradicts the trace, correct the grade from that trace before proposing a replay. A faulty criterion needs review; a setup failure blocks a run (Step 3). Neither is evidence for rewriting the skill.
 
 ## Output
 
@@ -114,6 +120,16 @@ Write the report from [the template](assets/report.template.md). Save it as `<YY
 Remove every workspace copy you created, then run `bash <this skill's folder>/scripts/isolate.sh finish` and confirm that only the user's own working tree is left.
 
 Reply to the user only after the report is saved and the copies are removed. The reply is a summary of the report, never the output of a run.
+
+## When to stop and ask
+
+Check authorization before each of these, even when a run is approved:
+
+- Adding tools, packages or other dependencies.
+- Running commands not named by the user or this workflow, including candidate scripts and project test commands. Inspect them first.
+- Sending inputs to an external service or writing outside the agreed workspace, run and report locations.
+- Accessing potential credentials, keys or secret files. Keep them out of prompts and reports.
+- Deleting or overwriting existing work. Clean only copies made for this evaluation with the documented cleanup command; preserve the original evidence.
 
 ## Edge cases
 

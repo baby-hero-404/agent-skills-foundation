@@ -99,5 +99,18 @@ t "copy_skill_tree: strip removes evals/ and tests/ from the copy only" 'copy_sk
 t "copy_skill_tree: refuses an existing target" '! copy_skill_tree "$T/cst/src" "$T/cst/a" 2>/dev/null'
 t "copy_skill_tree: refuses a source that is a symbolic link" 'ln -s "$T/cst/src" "$T/cst/srclink"; ! copy_skill_tree "$T/cst/srclink" "$T/cst/b" strip 2>/dev/null && [ ! -e "$T/cst/b" ] && [ -d "$T/cst/src/evals" ]'
 
+# stage_codex_config and stage_personal_conflict: settings land in out/codex-config.txt; a malformed one is refused
+prep cc case-1
+sl() { bash -c '. "$1/scripts/skill-evaluation/stage-lib.sh"; RD="$2"; REPO="$2/repo"; shift 2; "$@"' _ "$ROOT" "$RD" "$@" 2>&1; }
+out="$(sl stage_codex_config 'a.b="x"')"; rc=$?
+t "codex config: a key=value line is appended to out/codex-config.txt" '[ $rc = 0 ] && [ "$(cat $RD/out/codex-config.txt)" = "a.b=\"x\"" ]'
+out="$(sl stage_codex_config 'no equals sign')"; rc=$?
+t "codex config: a line that is not key=value is refused (exit 2)" '[ $rc = 2 ] && echo "$out" | grep -q "not a key=value"'
+out="$(sl stage_codex_config "$(printf 'k=v\nk2=v2')")"; rc=$?
+t "codex config: a value with a newline is refused (exit 2)" '[ $rc = 2 ] && echo "$out" | grep -q "one line" && [ "$(wc -l < $RD/out/codex-config.txt)" = 1 ]'
+prep cp case-1
+out="$(sl stage_personal_conflict)"; rc=$?
+t "personal conflict: two settings and the roots file, different roots" '[ $rc = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && [ "$(sed -n 1p $RD/out/personal-roots.env | cut -d= -f2)" != "$(sed -n 2p $RD/out/personal-roots.env | cut -d= -f2)" ]'
+
 echo "stage-lib.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

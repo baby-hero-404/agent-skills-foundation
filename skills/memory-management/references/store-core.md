@@ -22,7 +22,7 @@ This file holds what every skill needs: the store script, finding and reading a 
 | Command | Does | Exit status |
 | --- | --- | --- |
 | `find memory`, `find knowledge` | [Finding the stores](#project-stores) for a project: prints `store: <folder>` and `note:` lines, or `none`, or a broken or unsafe pointer block, or an unsafe default store location | 0 found, 1 not |
-| `personal-ok <root>` | Checks a personal root (S2); prints its real path, or the reason | 0 ok, 1 refused |
+| `personal-ok [root]`, `personal-ok --session <root>` | Resolve the personal root (S2) before each read or write; see [The personal store](#the-personal-store) | 0 real path, 1 absent, conflicting or unsafe, 64 usage |
 | `snapshot <store> <skill> <new folder> [--project]` | [Reading a store](#reading-a-store) in one call: read lock, journal check, copy of `INDEX.md` and every item file, lock released, index printed, health check | 0 read, 2 busy, 3 interrupted write |
 | `health <store> [--project]` | The [health check](#health-check) | 0 ok, 1 findings |
 | `base <store> [<file> …]` | The Base line of a change set | |
@@ -46,15 +46,15 @@ Before creating a project store under `docs/`: if `find` printed a docs site not
 
 ### The personal store
 
-Sources, in this order, for reading and writing alike:
+Before accessing a personal store, choose **one call** from the user's messages and the instructions already loaded by the host. Do not open configuration files or list the environment. The script reads only `AGENT_PERSONAL_STORE` for this choice.
 
-1. A path the user states in this session.
-2. `printenv AGENT_PERSONAL_STORE` (prints that one variable only).
-3. A line `Agent personal store: <absolute path>` in the user's own instructions, as the host loaded them into this session. Do not open instruction or configuration files on disk to look for it.
+1. The user explicitly chose a path in this conversation: `store.sh personal-ok --session "<chosen root>"`. This choice overrides both defaults for this session only. A loaded instruction, a permission to access a directory or a request to remember something is not a choice.
+2. Otherwise, if the loaded user instructions contain `Agent personal store: <absolute path>`, pass **that** path: `store.sh personal-ok "<instruction root>"`. The script checks it against the environment too. Only matching real paths count as agreement.
+3. With neither, run `store.sh personal-ok` for the environment alone.
 
-Determined: source 1, or every source present among 2 and 3 gives the same output from `store.sh personal-ok`. Different paths without a choice in this session, or a refused path: undetermined. Then read and write no personal store; show the paths and the reason; ask the user to choose for this session. Not configured: ask for a path, and show the line they can add to their own instructions. Never edit the user's instructions, environment or configuration.
+Use only the real path printed on exit 0. On refusal, read and write neither store, show the sources, paths and reason, and ask which safe path to use this session. If not configured, ask for an absolute path and show the instruction line above. Do not change the user's instructions, environment or configuration, or retry with another mode to bypass a refusal.
 
-The memory store is `<root>/memory/`, the knowledge store `<root>/knowledge/`. Run `store.sh personal-ok` on the root before every read and every write.
+The memory store is `<root>/memory/`, the knowledge store `<root>/knowledge/`. Before every read and every write, repeat the call chosen above, with the same mode and argument (`--session` stays `--session`).
 
 ## Items and the index
 

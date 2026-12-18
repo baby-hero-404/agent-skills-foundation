@@ -232,6 +232,7 @@ build_prompt_file() {
 prepare_branch() {
   local b="$1" prep_out rd repo out session_dir skill_loc="" cases_dir="" cases_file="" skill_name="" skill_desc="" case_prompt="" target_prompt=""
   [ -f "$session_file" ] || refuse "no session: run session-start.sh first ($session_file)"
+  session_inputs_check "$session_file" || refuse "the skill or its cases differ from the session's snapshot; no run was prepared"
   prep_out="$(bash "$HERE/prepare-turn.sh" --case "$case_id" --branch "$b" --mode "$mode" --runner aicli --session-file "$session_file")" || exit $?
   rd="$(printf '%s\n' "$prep_out" | sed -n 's/^run_dir=//p' | head -n1)"
   repo="$(printf '%s\n' "$prep_out" | sed -n 's/^repo=//p' | head -n1)"
@@ -298,6 +299,9 @@ run_prepared_dir() {
     [[ "$turn_count" =~ ^[0-9]+$ ]] || turn_count=0
   fi
   [ -n "$sdir" ] || sdir="$rd/session"
+  # The prompt, the description and the hook's inputs come from the working tree: refuse before the model call if they are not
+  # the ones the session froze (a check after the turn would only discard a run that already mixed two versions).
+  if [ -f "$sfile" ]; then session_inputs_check "$sfile" || refuse "the skill or its cases differ from the session's snapshot; the model was not called"; fi
 
   if [ "$is_resume" -eq 1 ]; then
     local latest_manifest
@@ -353,6 +357,14 @@ run_prepared_dir() {
   for a in ${codex_extra[@]+"${codex_extra[@]}"}; do
     args+=(--codex-arg "$a")
   done
+  # Settings the case's stage.sh asked for (stage_codex_config): sent on every turn, their keys recorded in the manifest.
+  if [ -s "$rd/out/codex-config.txt" ]; then
+    local cfg
+    while IFS= read -r cfg || [ -n "$cfg" ]; do
+      [ -z "$cfg" ] || args+=(--codex-arg -c --codex-arg "$cfg")
+    done < "$rd/out/codex-config.txt"
+    args+=(--meta "stage_config=$(cut -d= -f1 "$rd/out/codex-config.txt" | paste -sd, -)")
+  fi
   [ -n "$sid" ] && args+=(--meta "skill=$sid")
   [ -n "$cid" ] && args+=(--meta "case=$cid")
   [ -n "$b" ] && args+=(--meta "branch=$b")

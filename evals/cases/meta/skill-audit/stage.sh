@@ -6,6 +6,7 @@ stage_args "$@"
 case "$CASE" in
   case-1|case-5|case-6) stage_nothing ;;
   case-2|case-3) stage_on_base case-3 ;;
+  case-7) stage_prepare_base case-5; stage_overlay case-7; stage_finish_base ;;   # case 5 plus one skill that has valid cases and no report
   case-4)
     # One skill at version 0.1.4 last changed on 2026-12-08, and a report of the same day that evaluated 0.1.0.
     stage_copy case-3/skills/release-notes skills/release-notes

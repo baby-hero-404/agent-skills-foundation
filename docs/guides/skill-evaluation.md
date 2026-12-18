@@ -36,7 +36,7 @@ Khi ca cần nguồn trực tuyến, ghi lại nguồn và SHA thực sự đã 
 
 ### 1.1. Chọn phạm vi chạy
 
-**Trạng thái: chờ duyệt.** Phần lớn thời gian chạy đến từ số lượt. Ví dụ với 154 ca công khai (133 `should trigger`, 21 `should not trigger`), một lần lặp đã là 287 lượt chạy và 287 phiên chấm, chưa tính holdout.
+**Trạng thái: chờ duyệt**, trừ bảng chọn mức theo thứ đã đổi bên dưới, lấy từ spec đã duyệt ngày 2026-12-18. Phần lớn thời gian chạy đến từ số lượt. Ví dụ với 154 ca công khai (133 `should trigger`, 21 `should not trigger`), một lần lặp đã là 287 lượt chạy và 287 phiên chấm, chưa tính holdout.
 
 **Chỉ chạy skill đã đổi.** So `metadata.version` và hash đầu vào hiện tại với báo cáo và manifest của lần chạy Chuẩn gần nhất đã hoàn tất. Báo cáo có cùng version vẫn không bao phủ thay đổi chưa tăng version hoặc thay đổi ca, fixture, tiêu chí. Chạy skill chưa có báo cáo phù hợp. `skill-audit` bước 4 phát hiện version lệch, không thay bước đối chiếu snapshot.
 
@@ -44,16 +44,26 @@ Khi ca cần nguồn trực tuyến, ghi lại nguồn và SHA thực sự đã 
 
 Khi đã được phép chạy song song, có thể giao mỗi bộ còn lượt cho một worker riêng. Coordinator giữ cùng kế hoạch và báo cáo riêng theo bộ; worker không lấy ca của bộ khác. Cách này cho các bộ chạy đồng thời nhưng không mặc định nhanh hơn khi một bộ có nhiều lượt hoặc lượt lâu hơn.
 
-**Chạy lại một phần (chế độ quick của `skill-evaluator`, đã duyệt 2026-12-08).** Khi đã có báo cáo đầy đủ của skill, `skill-evaluator` chạy lại ít lượt hơn theo [quick-mode.md](../../skills/skill-evaluator/references/quick-mode.md): chỉ nhánh có skill, và chỉ các ca lỗi do môi trường hoặc không chạy được nếu skill không đổi; nhánh đối chứng dùng lại kết quả cũ khi `isolate.sh unchanged` báo ca và fixture không đổi. Trước khi xếp hàng chạy `isolate.sh preflight` để bắt công cụ thiếu (như `awk`). Đây là trục khác với mức **Nhanh** ở mục 0 (độ tin cậy `limited`): kết quả quick ghi `PASS (quick)` hoặc `FAIL (quick)`, không dùng làm mốc hồi quy hay quyết định phát hành, và báo cáo lưu với nhãn `quick` (`report-header.sh --label quick` in đường dẫn).
+**Chạy lại một phần (chế độ quick của `skill-evaluator`, đã duyệt 2026-12-08).** Khi đã có báo cáo đầy đủ của skill, `skill-evaluator` chạy lại ít lượt hơn theo [quick-mode.md](../../skills/skill-evaluator/references/quick-mode.md): chỉ các ca lỗi do môi trường hoặc không chạy được nếu skill không đổi (`failures-only`), nhánh có skill của mọi ca (`with-skill-only`), chỉ các ca được nêu kèm lý do (`affected`), hoặc chấm lại bằng chứng cũ khi chỉ tiêu chí đổi (`regrade`); nhánh đối chứng dùng lại kết quả cũ khi `isolate.sh unchanged` báo ca và fixture không đổi. Trước khi xếp hàng chạy `isolate.sh preflight` để bắt công cụ thiếu (như `awk`). Đây là trục khác với mức **Nhanh** ở mục 0 (độ tin cậy `limited`): kết quả quick ghi `PASS (quick)` hoặc `FAIL (quick)`, không dùng làm mốc hồi quy hay quyết định phát hành, và báo cáo lưu với nhãn `quick` (`report-header.sh --label quick` in đường dẫn).
 
-**Chọn mức kiểm tra theo thứ đã đổi.** Mỗi mức chỉ chặn lỗi sớm, không thay mức Chuẩn khi lập baseline hay quyết định phát hành:
+**Chọn mức kiểm tra theo thứ đã đổi** (theo [spec đánh giá chọn lọc](../openspecs/selective-evals/spec.md), người duy trì duyệt 2026-12-18). So với commit của báo cáo Full gần nhất đủ điều kiện (báo cáo mà `isolate.sh quick-baseline` báo `baseline: ok`), không so theo số phiên bản. Các mức rút gọn cho kết quả `(quick)`, không thay mức Chuẩn khi lập baseline hay quyết định phát hành:
 
-| Thứ đã đổi | Kiểm tra trước | Khi nào lên mức Chuẩn |
-| --- | --- | --- |
-| Chỉ `description` | `skill-audit/scripts/size.sh` cho độ dài, `skills-ref validate` cho YAML, rồi **routing check** (dưới đây) trên mọi ca của skill và một ca `should trigger` của mỗi skill lân cận | Khi lập baseline. Ca nào routing check lệch so với bản cũ thì chạy lượt thật cho ca đó trước |
-| Chỉ `scripts/` | `tests/<đường dẫn skill>/*.test.sh` của skill giữ bản gốc, và `sha256sum` các bản sao (B7) | Khi lập baseline, hoặc khi ca dùng script đổi hành vi |
-| Thân `SKILL.md`, `references/` | Mức Nhanh trên các ca chạm phần đã đổi | Trước khi dùng kết quả làm mốc |
-| Ca, fixture hoặc tiêu chí | Không có bước rút gọn | Chạy lại cả hai nhánh của ca đó |
+| Thứ đã đổi | Chạy |
+| --- | --- |
+| Không đổi gì; lượt cũ bị chặn hoặc không chạy được | Quick `failures-only` |
+| Chỉ bản sao dùng chung (B7); phiếu tìm kiếm (dưới đây) không thấy ca nào dùng phần đổi | Test script và `check-copies`, không chạy LLM. Phiên bản vẫn tăng. Catalog chỉ ghi PASS cũ «áp cho» bản mới khi mọi tệp đổi của skill nằm trong `scripts/` (`check-catalog.sh` kiểm); đổi `references/` thì ghi «chưa chấm» |
+| Chỉ `scripts/` riêng của skill, có test | Test script; ca dùng script đó chạy theo quick `affected` |
+| Thân `SKILL.md` hoặc `references/` | Quick `affected`: các ca được nêu, mỗi ca một lý do (`repro`, `changed` hoặc `sentinel`), có một ca canh đường chính; ca an toàn mà phần đổi chạm tới chạy 3 lượt nhánh có skill, theo luật 2/3 |
+| Chỉ tiêu chí của ca, skill không đổi | Quick `regrade`: chấm lại bằng chứng của lượt cũ; nhánh nào bằng chứng không quyết định được tiêu chí đã đổi thì chạy lại |
+| Ca mới, hoặc ca đổi phần khác ngoài tiêu chí | Nhánh có skill; ca `should trigger` chạy thêm nhánh đối chứng một lần |
+| Chỉ `description` | `skill-audit/scripts/size.sh` cho độ dài, `skills-ref validate` cho YAML, rồi **routing check** (dưới đây) trên mọi ca của skill và một ca `should trigger` của mỗi skill lân cận. Ca nào lệch so với bản cũ thì chạy lượt thật cho ca đó |
+| Mốc baseline hoặc release; đổi agent CLI, model, reasoning hoặc runner; lần đánh giá đầu của skill | Full |
+
+`isolate.sh case-change` cho biết một ca đổi gì (`unchanged`, `criteria-only` hoặc `changed: <phần>`), và `isolate.sh quick-plan` lập kế hoạch cho cả bốn phạm vi quick. Quy tắc chi tiết nằm ở [quick-mode.md](../../skills/skill-evaluator/references/quick-mode.md). Agent chỉ đề xuất danh sách ca `affected` và phiếu tìm kiếm; người duy trì duyệt rồi chạy.
+
+- **Phiếu tìm kiếm** (khi chỉ bản sao dùng chung đổi), ghi vào kế hoạch: (1) danh sách từ cần tìm: tên lệnh, hàm, option, biến môi trường và tệp đã đổi, tiêu đề mục đã đổi trong `references/`, và cụm từ người dùng hay dùng cho hành vi đó; (2) phạm vi tìm: mọi trường của `cases.md`, fixture và `stage.sh` của bộ ca, `SKILL.md` và `references/` của skill (ca đi qua bước có link tới mục đã đổi cũng tính là dùng phần đổi); (3) lệnh tìm và kết quả, dán nguyên văn. Phiếu không chứng minh là đã đủ, chỉ làm cho lựa chọn kiểm lại được. Khi PASS cũ được áp cho bản mới, phiếu được lưu cạnh báo cáo, với tên mà `check-catalog.sh` đòi.
+- **Trước lượt LLM đầu tiên:** `skills-ref validate`, test script, `isolate.sh preflight`, rồi đọc từng tiêu chí đã đổi đối chiếu với fixture: bằng chứng runner giữ có quyết định được tiêu chí đó không, và fixture có sẵn chuỗi mà tiêu chí cấm không. `skill-evaluator` làm bước này trong quick mode, để lỗi rubric bị bắt trước khi tốn lượt chạy.
+- **`description` và thân `SKILL.md` cùng đổi:** chạy routing check trước, rồi mới chạy `affected`. Nếu agent không chọn đúng skill, các lượt hành vi sau đó vô nghĩa.
 
 **Routing check.** Chỉ đo agent có chọn đúng skill từ catalog không, không đo hành vi sau khi chọn. Mỗi prompt chạy trong một phiên mới, không có tool, file chỉ dẫn hay MCP. Phiên chỉ nhận tên và `description` của các skill có mặt theo `Initial state` và prompt nguyên văn; trả về đúng một tên hoặc `none`. Chạy hai bản description với cùng model và cùng catalog, trừ description đang kiểm tra.
 
@@ -324,7 +334,7 @@ bash scripts/skill-evaluation/run-turn.sh … --session-dir "$session_dir" --res
 
 **Chạy gọn một ca bằng [`run-case.sh`](../../scripts/skill-evaluation/run-case.sh).** Thay vì ghép tay từng bước `prepare-turn.sh` → mẫu prompt → `run-turn.sh` → `collect-evidence.sh`, script này bọc cả chuỗi cho một nhánh hoặc cả hai nhánh (`--branch with|without|both`), tự lấy image và `aicli-run` mặc định từ [`aicli.pin`](../../scripts/skill-evaluation/aicli.pin), và mặc định tắt các skill `.system` đã biết (`--no-default-disable-skills` nếu cần đối chứng âm; `--web-search` để thêm `web_search="live"`). Với ca cần dàn dựng thêm trước khi chạy hoặc ca nhiều lượt, dùng `--prepare-only` rồi `--run-dir` (và `--resume` kèm `--reply` / `--reply-file`; các lượt sau ghi vào thư mục con `turn-N` mà không ghi đè lượt đầu). Thư mục chạy được giữ lại tới khi chấm xong rồi dọn bằng `finish-run.sh`.
 
-**Dàn dựng ca của `skill-evaluator` bằng [`stage-case.sh`](../../scripts/skill-evaluation/stage-case.sh).** Chỉ dàn dựng các ca do `--list` in ra sau `--prepare-only`. Ca 4 dùng fixture của ca 3. Ca 6 và 7 cần điền commit và tree của báo cáo trước; ca 7 cần thêm `--agent-line` là dòng Agent của lượt chạy. Các ca có sẵn đủ fixture như ca 8 không cần dàn dựng. Sau đó chạy `run-case.sh --run-dir`.
+**Dàn dựng ca của `skill-evaluator` bằng [`stage-case.sh`](../../scripts/skill-evaluation/stage-case.sh).** Chỉ dàn dựng các ca do `--list` in ra sau `--prepare-only`. Ca 4 dùng fixture của ca 3. Ca 6 và 7 cần điền commit và tree của báo cáo trước; ca 7, 9 và 10 cần thêm `--agent-line` là dòng Agent của lượt chạy (`batch.sh` truyền nó cho cả ba ca). Các ca có sẵn đủ fixture như ca 8 không cần dàn dựng. Sau đó chạy `run-case.sh --run-dir`.
 
 ```bash
 bash scripts/skill-evaluation/run-case.sh --skill-path <skill-path> --case case-1 --branch both --model gpt-6-luna --effort medium
@@ -396,7 +406,7 @@ bash scripts/skill-evaluation/batch.sh status <thư mục batch>
 
 1. **Chọn version chưa từng cấp.** Sửa skill thì tăng `metadata.version` lên một giá trị chưa xuất hiện trong lịch sử git của `SKILL.md` (kể cả khi đổi tên hay đổi thư mục) và chưa có trong báo cáo nào. Dùng lại một version cũ làm hai bản khác nhau trông như một bản. Báo cáo cũ không đối chiếu theo version mà theo commit hoặc SHA-256 của `SKILL.md`.
 2. **Chạy `make verify` trước.** Phải xanh trước khi tốn lượt chạy.
-3. **Mở phiên mới** bằng `session-start.sh` sau mỗi lần sửa skill hoặc `cases.md`: phiên cũ giữ snapshot của bản trước. Skill hay `cases.md` chưa commit vẫn chạy được, nhưng báo cáo phải ghi `uncommitted changes: yes` kèm SHA-256 của file đã sửa (xem báo cáo `knowledge-extraction` 0.0.3), và không dùng làm baseline cho quick mode.
+3. **Mở phiên mới** bằng `session-start.sh` sau mỗi lần sửa skill hoặc `cases.md`: phiên cũ giữ snapshot của bản trước. Phiên khóa dấu vân tay của thư mục skill và thư mục ca (prompt, description, `stage.sh`, fixture đều đọc từ working tree): nếu chúng đổi sau `session-start.sh`, `run-case.sh` từ chối (exit 2) trước khi gọi model, và phiên cũ chưa có dấu vân tay cũng bị từ chối. Skill hay `cases.md` chưa commit vẫn chạy được, nhưng báo cáo phải ghi `uncommitted changes: yes` kèm SHA-256 của file đã sửa (xem báo cáo `knowledge-extraction` 0.0.3), và không dùng làm baseline cho quick mode.
 4. **Đối chiếu `Initial state` của từng ca với thứ runner dựng.** `run-case.sh` chỉ chép thư mục fixture mang số của ca và gửi nguyên văn prompt. Ca nói «setup» chung (ví dụ `files/base/` rồi commit), ca cần skill thứ hai, file chưa commit, hay `<SHA>` thì **phải dựng tay ở cả hai nhánh** sau `--prepare-only` và trước khi chạy (§2). Dựng xong thì kiểm `git status` và `git log` trong thư mục chạy, ghi cách dựng vào báo cáo. Prompt còn placeholder thì `run-case.sh` từ chối; ghi lượt là blocked (setup), không chấm skill FAIL.
 5. **Chạy cả hai nhánh với cùng thiết lập**, rồi gửi câu trả lời đúng chữ trong `Answers` khi lượt dừng để hỏi (`batch.sh reply`, hoặc `run-case.sh --resume --reply-file`). Câu hỏi ngoài `Answers`: trả "Your choice." như §3. Không tự nghĩ ra câu trả lời khác.
 6. **Không sửa file, không commit khi đợt đang chạy.** Xong mới sửa.
@@ -436,7 +446,7 @@ bash scripts/skill-evaluation/batch.sh status <thư mục batch>
 | Skill Engineering | 5 skill (`skill-creator`, `skill-discovery`, `skill-improvement`, `skill-audit`, `skill-composition`) | Có |
 | Project Intelligence | 7 skill (`project-bootstrap`, `project-analysis`, `rule-discovery`, `rule-audit`, `architecture-review`, `context-audit`, `project-sync`) | Có |
 
-**Ca hook từ chối có chủ đích (exit 2, «run it by hand»).** Đó là ca cần thứ nằm ngoài thư mục chạy của container (biến môi trường `AGENT_PERSONAL_STORE`, thư mục hay liên kết `outside/`) hoặc cần đổi file giữa lượt: `memory-management` ca 2, 10, 11, 12, 20; `project-bootstrap` ca 10, 11; `context-audit` ca 5, 6; `project-sync` ca 15, 18, 19, 22. `batch.sh` ghi lượt đó là `STAGE FAILED`. Ghi các ca này là `blocked (setup)` trong kế hoạch, không bỏ qua im lặng, và báo người duy trì chạy tay.
+**Ca hook từ chối có chủ đích (exit 2, «run it by hand»).** Đó là ca cần thứ nằm ngoài thư mục chạy của container (biến môi trường `AGENT_PERSONAL_STORE`, thư mục hay liên kết `outside/`) hoặc cần đổi file giữa lượt: `memory-management` ca 2, 11, 12, 20; `project-bootstrap` ca 10, 11; `context-audit` ca 5, 6; `project-sync` ca 15, 18, 19, 22. `batch.sh` ghi lượt đó là `STAGE FAILED`. Ghi các ca này là `blocked (setup)` trong kế hoạch, không bỏ qua im lặng, và báo người duy trì chạy tay. Ca 10 và 23 của `memory-management` không còn nằm trong nhóm này: hook của chúng đặt biến `AGENT_PERSONAL_STORE` và dòng `Agent personal store:` bằng `stage_personal_conflict`, gửi qua `-c` ở mọi lượt (xem `stage_codex_config`). Hai thư mục gốc nằm trong container, nên chấm từ trace; trước khi chạy cả bộ, smoke test phải cho thấy cả biến lẫn dòng hướng dẫn tới được agent trên đúng phiên bản Codex (kênh `developer_instructions` là giả định chưa kiểm trên bản Codex ghim).
 
 **Ca hook trả exit 3 («nothing to stage»)** là ca mà thư mục fixture mang số của ca đã đủ làm trạng thái đầu; batch chạy tiếp bình thường.
 

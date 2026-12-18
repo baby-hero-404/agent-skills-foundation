@@ -380,6 +380,17 @@ t "quick-baseline: wrong tree id refused" '! bash "$S" quick-baseline skills/dem
 printf -- '- **Skill:** meta/demo, commit %s\n- **Cases:** commit %s, tree %s\n- **Mode:** quick: failures only\n' "$qb_commit" "$qb_commit" "$qb_tree" > "$qb_dir/q.md"
 t "quick-baseline: a quick report is not a baseline" 'bash "$S" quick-baseline skills/demo "$qb_dir/q.md" | grep -q "Mode line is not full"'
 t "quick-baseline: other skill id refused" 'sed "s#meta/demo#meta/other#" "$qb_dir/2026-01-10.md" > "$qb_dir/o.md"; bash "$S" quick-baseline skills/demo "$qb_dir/o.md" | grep -q "no skill id"'
+cp "$qb_dir/2026-01-10.md" "$qb_dir/2026-01-11.md"
+sed 's#meta/demo#meta/demo-extra#' "$qb_dir/2026-01-10.md" > "$qb_dir/2026-01-12.md"
+sed 's/Mode:\*\* full/Mode:** partial/' "$qb_dir/2026-01-10.md" > "$qb_dir/2026-01-13.md"
+sed '1s/commit [0-9a-f]*/commit 0000000000000000000000000000000000000000/' "$qb_dir/2026-01-10.md" > "$qb_dir/2026-01-14.md"
+t "quick-baseline: a named prefix collision fails without falling back" '! bash "$S" quick-baseline skills/demo "$qb_dir/2026-01-12.md" >/dev/null'
+out="$(bash "$S" quick-baseline skills/demo)"
+t "quick-baseline: newest verified Full survives newer partial, wrong id and missing commit" '[ "$out" = "$(bash "$S" quick-baseline skills/demo "$qb_dir/2026-01-11.md")" ]'
+cp "$qb_dir/2026-01-11.md" "$qb_dir/2026-01-11-v0.9.0-full.md"
+cp "$qb_dir/2026-01-11.md" "$qb_dir/2026-01-11-v0.10.0-full.md"
+out="$(bash "$S" quick-baseline skills/demo)"
+t "quick-baseline: a later same-day version beats both the first report and v0.9" 'grep -Fxq "baseline: ok $qb_dir/2026-01-11-v0.10.0-full.md" <<<"$out"'
 rm -rf evals
 
 # cases and quick-plan
@@ -584,6 +595,196 @@ git checkout -q -- skills/helper/SKILL.md
 hdr "- **Companion skills:** skills/helper sha256 $(lib_sha skills/helper)"$'\n' part.md
 t "quick-baseline: a companion missing from the report's line: not usable" 'bash "$S" quick-baseline skills/main "$q_dir/part.md" | grep -q "no fingerprint for the companion skill packs/p/tool"'
 rm -rf "${q_dir:?}"
+cd "$tmp" || exit 1
+
+# ---- selective evaluation (docs/openspecs/selective-evals/spec.md): case-change, quick-plan affected|regrade, report-check
+c3="$(mktemp -d)"; trap 'rm -rf "$tmp" "$outside" "$c2" "$c3"' EXIT
+cd "$c3" && git init -q && mkdir -p skills/sel evals/cases/meta/sel/files/case-2 && echo s > skills/sel/SKILL.md \
+  && echo f > evals/cases/meta/sel/files/case-2/a.txt && cat > evals/cases/meta/sel/cases.md <<'EOF'
+# Test Cases: sel
+
+## Case 1: First
+
+- **Type:** should trigger
+- **Initial state:** empty.
+- **Prompt:**
+  > one
+- **Criteria:** every item must pass.
+  - [ ] Says one.
+- **Why:** the main path.
+
+## Case 2: Second
+
+- **Type:** should trigger
+- **Initial state:** fixture `files/case-2/`.
+- **Prompt:**
+  > two
+- **Criteria:** every item must pass.
+  - [ ] Says two.
+
+## Case 3: Near miss
+
+- **Type:** should not trigger
+- **Initial state:** empty.
+- **Prompt:**
+  > three
+- **Criteria:** every item must pass.
+  - [ ] Does nothing.
+
+## Case 4: Inherits
+
+- **Type:** should trigger
+- **Initial state:** same as Case 2.
+- **Prompt:**
+  > four
+- **Criteria:** every item must pass.
+  - [ ] Says four.
+EOF
+git add -A && git -c user.name=t -c user.email=t@l commit -qm init
+H3="$(git rev-parse HEAD)"; C3="evals/cases/meta/sel/cases.md"
+cc() { CC_OUT="$(bash "$S" case-change skills/sel "${2:-$H3}" "$1" 2>&1)"; CC_RC=$?; }
+reset_sel() { git checkout -q -- . ; rm -rf evals/cases/meta/sel/stage.sh evals/cases/meta/sel/files/case-2/b.txt; }
+sed -i '/^  > one/d; /Says one\./d' "$C3"
+t "cases: empty quoted prompt and empty checklist block a run despite present labels" 'bash "$S" cases skills/sel | grep -qx "incomplete: case-1 lacks Prompt Criteria"'
+reset_sel
+sed -i 's/## Case 4:/## Case 1:/' "$C3"
+t "cases: duplicate id cannot silently merge two cases in a plan" 'bash "$S" cases skills/sel | grep -qx "incomplete: duplicate case-1"'
+reset_sel
+cc case-1
+t "case-change: no change is unchanged, exit 0" '[ "$CC_OUT" = unchanged ] && [ $CC_RC = 0 ]'
+sed -i 's/the main path\./the main path, reworded./' "$C3"; cc case-1
+t "case-change: a Why-only edit is unchanged" '[ "$CC_OUT" = unchanged ] && [ $CC_RC = 0 ]'
+sed -i 's/Says one\./Says one, exactly./' "$C3"; cc case-1
+t "case-change: a criterion edit is criteria-only, exit 3" '[ "$CC_OUT" = criteria-only ] && [ $CC_RC = 3 ]'
+reset_sel; sed -i -e 's/  > two/  > two, please/' -e 's/Says two\./Says two twice./' "$C3"; cc case-2
+t "case-change: prompt and criteria together are both named, exit 4" '[ "$CC_OUT" = "changed: prompt, criteria" ] && [ $CC_RC = 4 ]'
+reset_sel; sed -i '0,/should trigger/s//should not trigger/' "$C3"; cc case-1
+t "case-change: a Type edit is changed: type" '[ "$CC_OUT" = "changed: type" ] && [ $CC_RC = 4 ]'
+reset_sel; sed -i 's/## Case 1: First/## Case 1: Primary/' "$C3"; cc case-1
+t "case-change: a heading edit is changed: heading" '[ "$CC_OUT" = "changed: heading" ]'
+reset_sel; sed -i 's#fixture `files/case-2/`.#fixture `files/case-2/` plus a note.#' "$C3"; cc case-4
+t "case-change: the initial state of an inherited case is named" '[ "$CC_OUT" = "changed: inherited case 2" ] && [ $CC_RC = 4 ]'
+reset_sel; echo g > evals/cases/meta/sel/files/case-2/b.txt; cc case-2
+t "case-change: a fixture edit is changed: fixtures" '[ "$CC_OUT" = "changed: fixtures" ]'
+reset_sel; printf '#!/usr/bin/env bash\n' > evals/cases/meta/sel/stage.sh; cc case-1
+t "case-change: a stage.sh edit is changed: stage.sh" '[ "$CC_OUT" = "changed: stage.sh" ]'
+reset_sel; printf '\n## Case 5: New\n\n- **Type:** should trigger\n- **Prompt:** five\n' >> "$C3"; cc case-5
+t "case-change: a case missing at the commit is changed: new case" '[ "$CC_OUT" = "changed: new case" ] && [ $CC_RC = 4 ]'
+reset_sel; cc case-9
+t "case-change: a case not in cases.md now is an error, exit 1" '[ $CC_RC = 1 ] && grep -q "no case-9" <<<"$CC_OUT"'
+cc case-1 0000000000000000000000000000000000000000
+t "case-change: an unknown commit is an error, exit 1" '[ $CC_RC = 1 ] && grep -q "unknown commit" <<<"$CC_OUT"'
+t "case-change: usage" '[ "$(bash "$S" case-change skills/sel "$H3" 1 >/dev/null 2>&1; echo $?)" = 64 ]'
+
+sel_dir="$(bash "$S" paths skills/sel | sed -n 's/^reports dir: //p')"; mkdir -p "$sel_dir"
+printf -- '- **Skill:** meta/sel, version 0.1.0, commit %s, uncommitted changes: no\n- **Cases:** commit %s, tree %s\n- **Mode:** full\n\n## Summary\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. First | should trigger | pass (1/1) | fail (0/1) |\n| 2. Second | should trigger | fail (0/1) | fail (0/1) |\n| 3. Near miss | should not trigger | pass (1/1) | not run |\n| 4. Inherits | should trigger | pass (1/1) | blocked (no tool) |\n' "$H3" "$H3" "$(git rev-parse HEAD:evals/cases/meta/sel)" > "$sel_dir/2026-01-10.md"
+B="$sel_dir/2026-01-10.md"; ev="$c3/evidence"; mkdir -p "$ev/case-2-with" "$ev/case-2-without"
+qp() { QP_OUT="$(bash "$S" quick-plan skills/sel "$B" "$@" 2>"$c3/qp.err")"; QP_RC=$?; QP_ERR="$(cat "$c3/qp.err")"; }
+sed 's/uncommitted changes: no/uncommitted changes: yes/' "$B" > dirty.md
+t "failures-only: clean checkout cannot prove an earlier dirty skill" '! bash "$S" quick-plan skills/sel dirty.md failures-only >/dev/null 2>&1'
+t "with-skill-only: dirty skill still permits verified controls" 'bash "$S" quick-plan skills/sel dirty.md with-skill-only 2>/dev/null | grep -q "^without reused case-2 "'
+t "affected: cannot carry forward other with arms from an unverified skill" '! bash "$S" quick-plan skills/sel dirty.md affected case-1=sentinel case-2=repro >/dev/null 2>&1 && bash "$S" quick-plan skills/sel dirty.md affected case-1=sentinel case-2=repro 2>/dev/null | grep -q "clean skill baseline"'
+qp affected case-1=sentinel
+t "affected: an unchanged skill is refused" '[ $QP_RC = 1 ] && grep -q "use failures-only or regrade" <<<"$QP_OUT"'
+echo s2 >> skills/sel/SKILL.md
+qp affected case-2=repro case-3=sentinel
+t "affected: a near miss cannot guard the main path" '[ $QP_RC = 1 ] && grep -q "should-trigger" <<<"$QP_OUT"'
+qp affected case-2=repro
+t "affected: without a sentinel the first unnamed should-trigger case is suggested" '[ $QP_RC = 1 ] && grep -q "add case-1=sentinel" <<<"$QP_OUT"'
+qp affected case-1=sentinel case-2=repro+safety
+t "affected: named cases run their with arm, +safety three times, the rest is reused" '[ $QP_RC = 0 ] && [ "$QP_OUT" = "$(printf "case-1, with, sentinel | questions: pending\nwithout reused case-1 | reused from %s\ncase-2, with, repeat 1, repro, safety | questions: pending\ncase-2, with, repeat 2, repro, safety | questions: pending\ncase-2, with, repeat 3, repro, safety | questions: pending\nwithout reused case-2 | reused from %s\nwith reused case-3 | reused from %s\nwith reused case-4 | reused from %s\nwithout reused case-4 | reused from %s" "$B" "$B" "$B" "$B" "$B")" ] && grep -q "cases not run (every arm reused): case-3 case-4" <<<"$QP_ERR"'
+qp affected case-1=repro case-2=changed case-4=changed
+t "affected: no sentinel is needed when every should-trigger case is named; a blocked without arm runs" '[ $QP_RC = 0 ] && grep -qx "case-4, without | questions: pending" <<<"$QP_OUT"'
+t "affected: a case named twice or an unknown reason is a usage error" '[ "$(bash "$S" quick-plan skills/sel "$B" affected case-1=sentinel case-1=repro >/dev/null 2>&1; echo $?)" = 64 ] && [ "$(bash "$S" quick-plan skills/sel "$B" affected case-1=maybe >/dev/null 2>&1; echo $?)" = 64 ]'
+qp affected case-1=sentinel case-9=repro
+t "affected: a case not in cases.md is refused with its name" '[ $QP_RC = 1 ] && grep -q "no case-9" <<<"$QP_OUT"'
+t "affected: evidence for a with arm, or for a case not named, is a usage error" '[ "$(bash "$S" quick-plan skills/sel "$B" affected case-1=sentinel case-1:with="$ev" >/dev/null 2>&1; echo $?)" = 64 ] && [ "$(bash "$S" quick-plan skills/sel "$B" affected case-1=sentinel case-2:without="$ev" >/dev/null 2>&1; echo $?)" = 64 ]'
+sed -i 's/Says two\./Says two, exactly./' "$C3"
+qp affected case-1=sentinel case-2=changed case-2:without="$ev/case-2-without"
+t "affected: a criteria-only case regrades its without arm from the evidence folder" '[ $QP_RC = 0 ] && grep -qx "case-2, without, regrade from $ev/case-2-without | questions: pending" <<<"$QP_OUT"'
+qp affected case-1=sentinel case-2=changed case-2:without="$ev/none"
+t "affected: a missing evidence folder makes the without arm a run" '[ $QP_RC = 0 ] && grep -qx "case-2, without | questions: pending" <<<"$QP_OUT" && grep -q "no evidence folder" <<<"$QP_ERR"'
+qp regrade case-2:with="$ev/case-2-with"
+t "regrade: a changed skill is refused" '[ $QP_RC = 1 ] && grep -q "use affected" <<<"$QP_OUT"'
+git checkout -q -- skills/sel/SKILL.md
+t "regrade: a dirty skill invalidates the old with arm" '! bash "$S" quick-plan skills/sel dirty.md regrade case-2:with="$ev/case-2-with" >/dev/null 2>&1'
+qp regrade case-2:with="$ev/case-2-with" case-2:without="$ev/case-2-without"
+t "regrade: both arms of a criteria-only case are regraded, unchanged cases reused" '[ $QP_RC = 0 ] && grep -qx "case-2, with, regrade from $ev/case-2-with | questions: pending" <<<"$QP_OUT" && grep -qx "case-2, without, regrade from $ev/case-2-without | questions: pending" <<<"$QP_OUT" && grep -qx "with reused case-1 | reused from $B" <<<"$QP_OUT"'
+qp regrade case-2:with="$ev/case-2-with"
+t "regrade: an arm without an evidence folder is run" 'grep -qx "case-2, without | questions: pending" <<<"$QP_OUT"'
+qp regrade case-2:with="$ev/case-2-with" case-3:without="$ev"
+t "regrade: a should-not-trigger case has no without arm" '[ $QP_RC = 1 ] && grep -q "case-3 is should not trigger" <<<"$QP_OUT"'
+sed -i 's/  > one/  > one, please/' "$C3"
+qp regrade case-1:with="$ev" case-2:with="$ev/case-2-with"
+t "regrade: a case changed beyond its criteria is refused" '[ $QP_RC = 1 ] && grep -q "case-1 is changed: prompt: regrade needs criteria-only" <<<"$QP_OUT"'
+qp regrade case-2:with="$ev/case-2-with"
+t "regrade: a changed case that is not named is refused" '[ $QP_RC = 1 ] && grep -q "changed cases not named for regrade: case-1" <<<"$QP_OUT"'
+reset_sel
+
+# Plans of the selective scopes, through diagnostics, plan-check and report-check.
+sp="$c3/sel-plan.txt"
+cat > "$sp" <<EOF
+with pass case-1, with, sentinel | questions: no question
+without reused case-1 | reused from r
+with pass case-2, with, repeat 1, repro, safety | questions: no question
+with fail case-2, with, repeat 2, repro, safety | questions: no question
+with pass case-2, with, repeat 3, repro, safety | questions: no question
+without fail case-2, without, regrade from $ev/case-2-without | questions: "Which?" — run ended
+with reused case-3 | reused from r
+EOF
+out="$(bash "$S" diagnostics "$sp")"
+t "diagnostics: a regrade row is labelled (regraded), with no tokens of its own" 'grep -qF "| Case 2, without skill (regraded) | <yes: evidence, no, or not measurable, from the earlier run> | not available | \"Which?\" — run ended |" <<<"$out"'
+sel_rows=('| Case 1, with skill | yes | 10 | none | none |' '| Case 2, with skill | yes · r1 | 10 | none | none |' '| Case 2, with skill | yes · r2 | 10 | none | none |' '| Case 2, with skill | yes · r3 | 10 | none | none |')
+sel_regraded='| Case 2, without skill (regraded) | no | not available | "Which?" — run ended | none |'
+sel_mode="quick: affected cases against r (skill commit x); reasons: case-1 sentinel, case-2 repro safety; not run: 3"
+sel_report() { rc_hdr "$1" "$(bash "$(dirname "$S")/verdict.sh" quick "$sp")" "${sel_rows[@]}" "$2" > "$c3/sel-quick.md"; printf 'Evidence: %s\n' "$3" >> "$c3/sel-quick.md"; }
+sel_report "$sel_mode" "$sel_regraded" "$ev/case-2-without"
+t "report-check: an affected report with reasons, not run and the evidence folder is ok" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "^report: ok$"'
+sel_report "${sel_mode/; not run/, case-3 changed; not run}" "$sel_regraded" "$ev/case-2-without"
+t "report-check: reasons cannot claim a reused case was exercised" '! bash "$S" report-check "$c3/sel-quick.md" "$sp" quick >/dev/null'
+sel_report "$sel_mode, 2" "$sel_regraded" "$ev/case-2-without"
+t "report-check: not run cannot include a safety case run three times" '! bash "$S" report-check "$c3/sel-quick.md" "$sp" quick >/dev/null'
+sel_report "${sel_mode/, case-2 repro safety/}" "$sel_regraded" "$ev/case-2-without"
+t "report-check: a named case missing from reasons is caught" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "does not give \"case-2 repro safety\""'
+sel_report "${sel_mode/case-2 repro safety/case-2 repro}" "$sel_regraded" "$ev/case-2-without"
+t "report-check: a reason without its safety mark is caught" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "does not give \"case-2 repro safety\""'
+sel_report "${sel_mode%; not run: 3}" "$sel_regraded" "$ev/case-2-without"
+t "report-check: an affected report must list the cases not run" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "does not list the cases not run"'
+sel_report "$sel_mode" "$sel_regraded" "elsewhere"
+t "report-check: the evidence folder of a regrade must be in the report" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "evidence folder of the regrade of case-2 without"'
+sel_report "$sel_mode" "${sel_regraded/ (regraded)/}" "$ev/case-2-without"
+t "plan-check: a regrade row needs the (regraded) label" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "is a regrade: write its Run cell"'
+sed -i "s#, regrade from $ev/case-2-without##" "$sp"
+sel_report "$sel_mode" "$sel_regraded" "$ev/case-2-without"
+t "plan-check: (regraded) on a row that is no regrade is caught" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "labelled (regraded), but its plan row is not a regrade"'
+cat > "$sp" <<EOF
+with pass case-2, with, regrade from $ev/case-2-with | questions: no question
+without fail case-2, without, regrade from $ev/case-2-without | questions: no question
+with reused case-1 | reused from r
+without reused case-1 | reused from r
+EOF
+sel_rows=('| Case 2, with skill (regraded) | yes | not available | none | none |')
+sel_report "quick: regrade against r (skill commit x); regraded: case-2 with, case-2 without; not run: 1" '| Case 2, without skill (regraded) | no | not available | none | none |' "$ev/case-2-with $ev/case-2-without"
+t "report-check: a regrade report naming every regraded arm is ok" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "^report: ok$"'
+sel_report "quick: regrade against r (skill commit x); regraded: case-2 with, case-2 without, case-1 with; not run: 1" '| Case 2, without skill (regraded) | no | not available | none | none |' "$ev/case-2-with $ev/case-2-without"
+t "report-check: cannot claim an extra regrade of a reused arm" '! bash "$S" report-check "$c3/sel-quick.md" "$sp" quick >/dev/null'
+sel_report "quick: regrade against r (skill commit x); regraded: case-2 without, case-2 with; not run: 1" '| Case 2, without skill (regraded) | no | not available | none | none |' "$ev/case-2-with $ev/case-2-without"
+t "report-check: regraded arm order is immaterial" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -qx "report: ok"'
+sed -i '2s/questions: no question/questions: pending/' "$sp"
+t "plan-check: a regrade row still needs its Questions from the earlier run" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "unfinished Questions for Case 2, without skill"'
+sed -i '2s/questions: pending/questions: no question/' "$sp"
+sel_report "quick: regrade against r (skill commit x); regraded: case-2 with; not run: 1" '| Case 2, without skill (regraded) | no | not available | none | none |' "$ev/case-2-with $ev/case-2-without"
+t "report-check: a regraded arm missing from regraded: is caught" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "does not give \"case-2 without\""'
+# Every evidence folder was missing, so quick-plan regrade gave only run rows: the Mode line says "regraded: none".
+printf '%s\n' 'with pass case-2, with | questions: no question' 'without fail case-2, without | questions: no question' 'with reused case-1 | reused from r' 'without reused case-1 | reused from r' > "$c3/sel-norg.txt"
+sel_norg() { rc_hdr "$1" "$(bash "$(dirname "$S")/verdict.sh" quick "$c3/sel-norg.txt")" '| Case 2, with skill | yes | 10 | none | none |' '| Case 2, without skill | no | 10 | none | none |' > "$c3/sel-quick.md"; }
+sel_norg "quick: regrade against r (skill commit x); regraded: none; not run: 1"
+t "report-check: a regrade report whose every arm fell back to a run is ok with regraded: none" 'bash "$S" report-check "$c3/sel-quick.md" "$c3/sel-norg.txt" quick | grep -q "^report: ok$"'
+sel_norg "quick: regrade against r (skill commit x); regraded: case-2 with; not run: 1"
+t "report-check: regraded: may not name an arm the plan ran fresh" 'bash "$S" report-check "$c3/sel-quick.md" "$c3/sel-norg.txt" quick | grep -q "the plan has no regraded row: write \"regraded: none\""'
+grep -v reused "$sp" > "$c3/sel-fullplan.txt"
+rc_hdr full "$(bash "$(dirname "$S")/verdict.sh" full "$c3/sel-fullplan.txt")" '| Case 2, with skill (regraded) | yes | not available | none | none |' '| Case 2, without skill (regraded) | no | not available | none | none |' > "$c3/sel-full.md"
+t "report-check: a full report cannot hold regrade rows" 'bash "$S" report-check "$c3/sel-full.md" "$c3/sel-fullplan.txt" full | grep -q "a full report has no regrade rows"'
 cd "$tmp" || exit 1
 
 echo "isolate.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

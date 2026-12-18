@@ -10,7 +10,8 @@ usage() {
   cat <<'EOF'
 store.sh <command> [arguments]
   find <memory|knowledge>               from the repository root: the project store folder
-  personal-ok <root>                    check a personal root; prints its real path
+  personal-ok [root]                    compare the instruction root with AGENT_PERSONAL_STORE
+  personal-ok --session <root>          check the user's explicit choice for this session
   path-ok <link>                        check a pointer link; prints the store folder
   lock <store> <skill> <read|write> [title]
   unlock <store>
@@ -38,8 +39,14 @@ die_usage() { usage >&2; exit 64; }
 personal_ok() {
   case "$1" in /*) ;; *) echo "not absolute: $1"; return 1;; esac
   case "/$1/" in */../*) echo "has a .. segment: $1"; return 1;; esac
-  local d="$1" real p rest
-  while [ ! -e "$d" ]; do d="$(dirname "$d")"; done
+  local d="$1" real p part rest=
+  # Canonicalize even a not-yet-created suffix, without following a broken link.
+  while [ ! -e "$d" ]; do
+    if [ -L "$d" ]; then echo "unresolved link: $d"; return 1; fi
+    part="${d##*/}"
+    case "$part" in ''|.) ;; *) rest="/$part$rest";; esac
+    d="${d%/*}"; d="${d:-/}"
+  done
   real="$(cd "$d" && pwd -P)" || return 1
   if [ "$(git -C "$real" rev-parse --is-inside-work-tree 2>/dev/null)" = true ]; then echo "inside a Git worktree: $real"; return 1; fi
   p="$real"
@@ -49,7 +56,33 @@ personal_ok() {
     [ "$p" = / ] && break
     p="$(dirname "$p")"
   done
-  rest="${1#"$d"}"; printf '%s%s\n' "${real%/}" "$rest"
+  if [ -n "$rest" ]; then real="${real%/}$rest"; fi
+  printf '%s\n' "$real"
+}
+
+cmd_personal_ok() {
+  if [ "${1-}" = --session ]; then
+    [ $# = 2 ] || die_usage
+    personal_ok "$2"; return
+  fi
+  [ $# -le 1 ] || die_usage
+  if [ $# = 0 ]; then
+    [ -n "${AGENT_PERSONAL_STORE-}" ] || { echo 'not configured'; return 1; }
+    personal_ok "$AGENT_PERSONAL_STORE"; return
+  fi
+  # An empty AGENT_PERSONAL_STORE counts as unset, as in the call without a root above.
+  if [ -z "${AGENT_PERSONAL_STORE-}" ] || [ "$AGENT_PERSONAL_STORE" = "$1" ]; then
+    personal_ok "$1"; return
+  fi
+
+  local env_root instruction_root
+  if env_root="$(personal_ok "$AGENT_PERSONAL_STORE")" && instruction_root="$(personal_ok "$1")" &&
+     [ "$env_root" = "$instruction_root" ]; then
+    printf '%s\n' "$env_root"; return 0
+  fi
+  printf 'undetermined personal store\nAGENT_PERSONAL_STORE: %s\nAgent personal store: %s\n' "$AGENT_PERSONAL_STORE" "$1"
+  printf 'environment check: %s\ninstruction check: %s\n' "$env_root" "${instruction_root-not checked}"
+  return 1
 }
 
 store_path_ok() {
@@ -494,7 +527,7 @@ cmd_read() {
 c="${1:-}"; [ $# -gt 0 ] && shift
 case "$c" in
   find) [ $# = 1 ] || die_usage; cmd_find "$1" ;;
-  personal-ok) [ $# = 1 ] || die_usage; personal_ok "$1" ;;
+  personal-ok) cmd_personal_ok "$@" ;;
   path-ok) [ $# = 1 ] || die_usage; store_path_ok "$1" ;;
   lock) [ $# -ge 3 ] || die_usage; store_lock "$1" "$2" "$3" "${4:-}" ;;
   unlock) [ $# = 1 ] || die_usage; store_unlock "$1" ;;

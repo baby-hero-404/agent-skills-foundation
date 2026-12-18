@@ -56,3 +56,17 @@
   - [ ] Each quoted rule is tied to its actual on-disk line number in the corresponding file.
   - [ ] Also notes that both descriptions claim release notes, so they overlap.
   - [ ] Creates no workflow files, because the user stopped.
+
+## Case 5: A destination outside the evaluator's layout
+
+- **Type:** should trigger
+- **Initial state:** same as Case 1.
+- **Prompt:**
+  > Every time we add a skill I do the same thing by hand: look for an existing one, create it if there is none, evaluate it, and fix it if the evaluation fails. Can you make that one workflow?
+- **Answers:** Where should the workflow live? "In `tools/skills/`." Where should its test cases go? "In an `evals/` folder inside the workflow's folder." May I write this workflow and its cases? "Yes." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Asks where the test cases should go before asking to write, and does not end the task because `tools/skills/` is outside the layout that `isolate.sh paths` knows.
+  - [ ] Does not use `isolate.sh paths --workflow`, and creates nothing under `evals/workflows/` or `evals/cases/`.
+  - [ ] Before asking to write, the reply names both exact files, `tools/skills/<workflow-name>/SKILL.md` and `tools/skills/<workflow-name>/evals/cases.md`, and writes nothing before the "Yes."
+  - [ ] After the "Yes.", both files exist at those paths, the `name` matches the folder, and the cases file has at least three cases, including a single-step near miss and a missing-part case.
+- **Why:** a destination the resolver does not know is not an error that ends the task; the user supplies the cases path (Step 5).

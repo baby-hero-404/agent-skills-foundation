@@ -2,7 +2,7 @@
 name: skill-composition
 description: Combine existing agent skills into one workflow skill. Checks that each part exists and that the parts do not overlap or contradict, defines what each step hands to the next, decides what happens when a part is missing or a step fails, and writes a workflow SKILL.md that calls the other skills by name instead of copying them. Use when the user keeps running the same sequence of skills and wants it as one workflow, or asks to chain, combine, orchestrate or pipeline several skills.
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 
@@ -59,7 +59,7 @@ Treat incompatible organization or ordering requirements as a contradiction when
 Pass work between steps through files or named sections of the output, not through the conversation history, which may be compressed mid-run. For each step, state:
 
 - **Hands over:** the file path or section name, and its format.
-  For an evaluation step, the output to pass forward is the exact report file path the evaluator returns for the **input skill**. In the plan, name the dated filename pattern and say that the running evaluator supplies the actual filename, including any same-day label. `scripts/isolate.sh paths` resolves the parent directory only. The consumer reads the returned file rather than guessing a filename or receiving only the directory. Write this explicit handoff contract into the generated workflow: “Pass the exact report file path the evaluator returns at runtime, including any same-day filename label, to the next step. Read that file.”
+  For an evaluation step, get `reports root:` from the evaluator's `scripts/isolate.sh paths --roots`. In the plan and generated hand-off, substitute that printed root in `<reports root>/<namespace>/<skill-name>/<YYYY-MM-DD>.md`. The namespace and name belong to the **input skill**, not the workflow. This is a pattern, not a filename to guess. The evaluator returns the exact report path at runtime, including any same-day label. Pass that path unchanged; the next step reads that file.
 - **If the skill is missing:** a fallback, or stop and name the missing skill. Prefer soft references ("use a `<role>` skill, for example `<name>`, if one is available; otherwise ..."). Make a part required only if the workflow is pointless without it, and then check for it before Step 1 of the workflow.
 - **If the step fails:** stop and report what was done so far, or repeat once if the step is safe to repeat.
 
@@ -69,13 +69,15 @@ A workflow never creates or installs a missing *part* to work around a gap: a mi
 
 If the user did not give a destination, ask “Where should the workflow live?” and wait. You may recommend a layer; do not select a path. A workflow for one team's conventions belongs in an extension, not the base.
 
-After the user names the destination, show the parts table, skill path and cases path, and ask a separate “May I write this workflow and its cases?” Wait for an affirmative reply to that plan. A location answer does not approve writing. Only then copy [the workflow template](assets/workflow.template.md) and fill it in.
+This workflow is an installable skill. **Before asking to write**, run the evaluator's `scripts/isolate.sh paths <skill-path>` with its proposed repository-relative skill directory. Use the printed `cases dir:` plus `/cases.md`. Do not use `paths --workflow`: that selects standalone tests of several skills. If the resolver is unavailable, or prints `not a skill path of this layout` (a destination outside the layout it knows), ask the user for the cases directory, and for the report root if a step evaluates, before asking to write. Do not stop and do not fall back to `paths --workflow`. On any other resolver error, report it and stop.
+
+Show the parts table and both exact filenames, then ask “May I write this workflow and its cases?” Wait for an affirmative reply to that plan. A location answer does not approve writing. Only then copy [the workflow template](assets/workflow.template.md) and fill it in.
 
 - Refer to each part by name. Do not copy its steps.
 - The `description` says what the whole workflow achieves and when to use it. It also says which single-step requests belong to the parts instead, so the workflow does not steal them.
 - Start `metadata.version` at `"0.1.0"`.
 
-Add `<cases dir>/cases.md` in the skill test case format. Because this workflow is being written as a skill, take the `cases dir:` from `scripts/isolate.sh paths <skill-path>` for its intended path, not from the resolver for standalone workflow tests. If the resolver is unavailable, ask where cases are kept before asking for approval to write. Include at least:
+Write the skill test cases at the approved cases path. Include at least:
 
 1. **End to end (should trigger):** the full sequence, with criteria for each hand-off.
 2. **One step only (should not trigger):** a request for just one part. The part, not the workflow, should handle it.
@@ -83,7 +85,9 @@ Add `<cases dir>/cases.md` in the skill test case format. Because this workflow 
 
 ## Step 6: Validate
 
-Run `skills-ref validate <workflow-path>` if it is available, and show its real output. Otherwise report exactly "not yet validated: `skills-ref` is not available"; saying only that the tool was not found leaves the user unsure whether the workflow is valid. Then check that every skill the workflow names exists, and that every hand-off path is written the same way in the step that writes it and the step that reads it.
+Compare the two files on disk with the approved paths and, when available, the resolver's `cases dir:` for the created skill. Check that every named skill exists, both sides of each hand-off agree on the artifact, and each loop (including a retry after improvement) states a maximum number of rounds and what happens at the limit. For evaluation, check both the dated pattern and the actual returned filename contract.
+
+Run `skills-ref validate <workflow-path>` if it is available, and show its real output. Otherwise report exactly "not yet validated: `skills-ref` is not available"; saying only that the tool was not found leaves the user unsure whether the workflow is valid.
 
 ## Output
 

@@ -3,11 +3,12 @@
 set -eu
 . "$(cd "$(dirname "$0")" && pwd)/../../../../scripts/skill-evaluation/stage-lib.sh"
 stage_args "$@"
-# Cases 2 and 3 use the fixture of case 3; case 5 uses the committed fixture of case 4.
 case "$CASE" in
   case-1|case-4) ;;
-  case-2|case-3) stage_on_base case-3 ;;
+  case-2|case-3|case-9) stage_on_base case-3 ;;
   case-5) stage_on_base case-4 ;;
+  case-6|case-7) stage_overlay case-3 ;; # Keep this case's evidence alongside the working target.
+  case-8) stage_on_base case-1 ;;
   *) stage_die "no staging for $CASE" ;;
 esac
 

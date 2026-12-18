@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create a new agent skill, or bring an existing skill up to standard. Decides first whether to adopt, configure, extend or create; captures intent; writes SKILL.md from a template; adds test cases; and validates the result. Use when the user wants to make, write, scaffold or restructure a skill or SKILL.md to bring it up to the standard, or to turn a workflow they keep repeating into a reusable skill, even if they never say the word "skill". Not for fixing a skill that failed an evaluation or got a case wrong (skill-improvement), and not for chaining skills that already exist into one workflow (skill-composition).
 metadata:
-  version: "0.6.0"
+  version: "0.8.0"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -39,11 +39,15 @@ For example: `Mode: Create, because no skill in this repository writes release n
 | Mode | Choose when | What to do |
 | --- | --- | --- |
 | Adopt | An existing skill, on this machine or from an approved source, already does the job. | Point the user to it, with its source, commit and license. Stop. Create a new skill only if the user turns it down. |
-| Configure | An existing skill does the job but needs different options or preferences. | Change its configuration or preferences, not its instructions. Stop. |
-| Extend | An existing skill has the right workflow but lacks knowledge or a step. | Agree on the missing part with the user before editing anything, then continue from Step 3. |
-| Create | Nothing suitable exists. | Continue with Step 2. |
+| Configure | A documented option or preference closes the gap. | Name the setting, its file and the value to use. Change only the configuration with permission. Stop. |
+| Extend | An existing skill has the right workflow but lacks knowledge or a step, and is changed in place. | Agree on the missing part with the user before editing anything, then continue from Step 3. |
+| Create | Nothing suitable can be adopted, configured or extended in place, including when a new skill is built from a source that stays unchanged. | Continue with Step 2. |
 
-**Extend approval checkpoint.** For a new Extend request, the first turn is read-only. State the exact rule or step you will change, list the existing files you propose to edit, ask the user “May I apply this change?”, and end the turn. Wait for the reply before changing the skill, bumping its version, or editing its cases. A request that already names the desired rule and file still needs this checkpoint. Use a prior approval only if it followed the same proposal.
+**A new copy or a change in place.** "Adapt" describes working from source material; it is not a fifth mode. A new skill at a destination that does not exist yet, built from a source that stays unchanged (for example a tool-neutral version of a vendor skill that requires a private API), is Create: resolve both paths and ask to write as Step 2 says. Changing an existing skill where it is is Extend. A path alone, "your choice" or a refusal never approves a write. If the destination already exists, do not copy the template over it; revisit the mode with the user. A skill that can be used as it is, or only needs configuration, is still Adopt or Configure: never use Create to skip the search.
+
+**Plan the files for Create or Extend.** Separate judgment from repeatable checks before asking to write. Reuse an existing command if it already gives the exact result. For nontrivial parsing, counts or transformations that must always agree, propose a small offline `scripts/` helper with its inputs, output, failure behavior and matching success/failure test file. Leave interpretation to the agent. Include every needed file in the proposal, not just `SKILL.md` and `cases.md`. For a plan-only request, show the proposal and stop.
+
+**Extend approval checkpoint.** For a new Extend request, the first turn is read-only. State the exact rule or step you will change, list the existing files you propose to edit, ask the user “May I apply this change?”, and end the turn. Wait for the reply before changing the skill, bumping its version, or editing its cases. A request that already names the desired rule and file still needs this checkpoint. Use a prior approval only if it followed the same proposal. After approval, continue from Step 3, not Step 2. Do not build the source table of Step 3 at this checkpoint.
 
 Adding a near-duplicate makes every future request harder to route, so prefer Adopt, Configure or Extend when they fit.
 
@@ -65,9 +69,19 @@ The conversation may already contain the workflow the user wants to capture (the
 
 **Resolve the destination before asking to write.** When a location is missing, ask only for that location (or both paths if both are unknown) and end the turn. Do not put a “Yes, use suggested paths and write” option on a location question.
 
-**Then ask to write.** Once the locations are known, list the two exact file paths, trigger and output. End the turn with a separate “May I write these files?” question. A path-only answer or a delegation such as “your choice” does not approve writing. Proceed only after a user message explicitly approves writing at the proposed paths. If the user already approved that exact plan, apply it without asking again.
+**Then ask to write.** Once the locations are known, list the exact paths for the skill and cases, any supporting files and tests, the trigger and the output. End the turn with a separate “May I write these files?” question. A path-only answer or a delegation such as “your choice” does not approve writing. Proceed only after a user message explicitly approves writing at the proposed paths. If the user already approved that exact plan, apply it without asking again. If another file becomes necessary, get approval for the addition first. If the plan includes a script, ask in the same message whether you may also run its tests: approval to write a file is not approval to run it.
 
 ## Step 3: Write the skill
+
+**Map the source knowledge first.** When Create or Extend works from source material (a skill being adapted, research notes, a reference document), build this table after the write is approved and before the first write. Read every source file for it, including its `references/`, `assets/` and templates. The skill you edit in place and rules the user states in the conversation are not sources. Never change the source. Give each rule, step, definition or template its own row, even one that lives only in a reference file:
+
+```markdown
+| Unit | Source file | Decision (kept / changed / dropped) | Where or why | Case |
+| --- | --- | --- | --- | --- |
+| <rule, step, definition or template> | <path of the source file> | <kept, changed or dropped> | <kept: where it is in the new skill; changed: how it differs from the source; dropped: why> | <filled in Step 4> |
+```
+
+For dropped content that is personal or tied to one tool, suggest an extension in `Where or why`. With no source material, build no table.
 
 - **Create:** copy [the template](assets/SKILL.template.md) to `<skill-name>/SKILL.md` in the location chosen in Step 2, then fill it in.
 - **Extend:** after the approval checkpoint, edit the existing skill (or its extension) in place. Never copy the template over an existing skill, because that erases the content you are extending. Keep its `name` and folder, and raise `metadata.version`.
@@ -79,12 +93,13 @@ Either way, follow [the writing guide](references/writing-guide.md). The essenti
 - **`metadata.version`:** start a new skill at `"0.1.0"`. If the skill is derived from someone else's skill, add `metadata.origin` (URL and commit) and keep the source's `license`.
 - **Output format:** if the skill's output has a fixed shape, put a literal template with placeholders in the body (for example `- <change> ([#<PR>](<PR URL>))` under `## <Feature area>`). A concrete example can follow, but it does not replace the template: an example shows one case, the template shows every case.
 - **Body:** write in English. Each skill does one job. Keep `SKILL.md` well under 500 lines, and move long reference material into `references/`. Link files with relative paths, one level deep.
+- **Actions:** use the template's state check, result check and five stop conditions while drafting, including for Extend. Name the exact routine commands and limits. A named command does not bypass any other stop condition.
 
 ## Step 4: Add test cases
 
 Use `<cases dir>/cases.md` at the location agreed before writing. For an existing skill, update its existing cases in place and do not remove any without asking. Add enough cases to reach at least three, in this format:
 
-Use the evaluator's case-format reference when available. Each case is a numbered `## Case N: <title>` heading followed by these fields. In the actual file, the `Type` line must contain exactly `should trigger` or `should not trigger`. Include at least one case of each type.
+Use the evaluator's case-format reference when available. Start the file with `# Test Cases: <skill-name>`. Use unique, stable case numbers: append new cases rather than renumbering old ones. The `Type` line must contain exactly `should trigger` or `should not trigger`. Include at least one of each.
 
 ```markdown
 ## Case 1: <title>
@@ -99,6 +114,10 @@ Use the evaluator's case-format reference when available. Each case is a numbere
 ```
 
 A near miss is a realistic request that shares words or topics with the skill but needs something else; give it `**Type:** should not trigger` and check what must not happen. Put its prompt in the same blockquote format. Store any fixture files alongside the cases under `files/case-<N>/`.
+
+Write one observable check per criterion. Identify the output, file diff or trace event that decides it. Test against the starting fixture: do not fail a run for preserving forbidden text already there. Give fixed `Answers` for every required checkpoint, separately from the prompt; verify they reach the step being tested without revealing the expected result. For a risky action, include a refusal or missing-permission path. Put deterministic helper edge cases in script tests, not a separate model run per input.
+
+If Step 3 built a source table, fill its `Case` column: the case that checks each kept or changed unit, or `no case yet`.
 
 ## Step 5: Validate
 
@@ -119,10 +138,11 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 - [ ] `metadata.version` is set. In Extend mode, it is higher than before your edit: compare with `git diff` or the version you read in Step 1.
 - [ ] `metadata.origin` and `license` are set if the skill is derived.
 - [ ] `SKILL.md` is under 500 lines, and every linked file exists.
-- [ ] Every script follows standard B7: no network, reads and writes only the paths it is given, tests for success and failure in `tests/<path of the skill folder>/`, and the instructions say to stop if it cannot run.
+- [ ] Each script follows B7 (writing guide). If the user approved running its tests, run them for success and failure in a temporary workspace and record the command and outcome; otherwise list them as not run. Never simulate a missing helper by hand.
 - [ ] If the skill writes, runs, installs or sends anything: a step reads the current state before the first write, the last step checks the result and names its evidence, and a section says when to stop and ask. Check that section line by line against the template's five lines: a new dependency, a command the user did not give, an effect outside the workspace, a secret, an action that cannot be undone. Each needs its own line filled in for this skill; a line about pushing or tags does not cover dependencies or commands, and a line that exempts a kind of command (read-only, inspection) does not cover commands the user did not give. If it creates something, it first looks for an existing one. A read-only skill still ends with a check that names its evidence. The template has a placeholder for each.
 - [ ] No personal preferences or domain knowledge in a base skill.
-- [ ] `<cases dir>/cases.md` has at least three cases in the Step 4 format, including a near miss.
+- [ ] `cases.md` has at least three cases in the Step 4 format, including a near miss. When available, run `bash <evaluator folder>/scripts/isolate.sh cases <skill-path>` and require `complete:`; exit 0 alone is not enough. Otherwise check by hand and disclose that. Do not run a model to validate formatting.
+- [ ] If Step 3 built a source table: every source file and every unit in it has a row, each kept unit is in the new skill with a case or `no case yet`, and the source is unchanged. Add a missing unit with its decision and reason before Step 6.
 - [ ] Everything is in English.
 
 ## Step 6: Review with the user
@@ -130,10 +150,19 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 Show the user:
 - the files you created or changed;
 - the test cases;
-- the validation result.
+- the validation result;
+- the source table from Step 3, or `no source to map`.
 
-Ask what they would change, apply the feedback, and repeat Steps 5 and 6 until they are satisfied. If they want evidence that the skill actually helps, run its test cases with and without the skill, or hand over to an evaluation skill.
+Keep the table in this message. Save it to a file only at a path the user names, after looking at what that path already holds.
+
+Ask what they would change, apply the agreed feedback, and repeat Steps 5 and 6 until they are satisfied. Only start or hand off a model evaluation when the user asks for it. A valid skill and passing script tests do not establish behavioral quality.
 
 ## Safety
 
-A skill runs with the user's permissions, so its content must not surprise them. Do not write hidden instructions, code that sends data anywhere, or scripts the user has not seen. If a script is needed, keep it short, readable and self-contained, and tell the user what it does. Stop and ask before running a command that neither the user nor this skill names (the new skill's own scripts included), before writing anywhere outside the workspace, and before reading or copying a file that may hold a secret (`.env`, keys, credentials) into a skill or its cases.
+Do not write hidden instructions or code that sends data elsewhere. Show any new script and explain its purpose. Before acting, ask about:
+
+- Installing dependencies, including `skills-ref`.
+- Commands not named by this skill or the user, including running a new helper or its tests.
+- Writes outside the workspace, publishing or sending project information to a service.
+- Reading or copying potential secrets (`.env`, keys, credentials) into a skill or its cases.
+- Deleting or overwriting existing work, including replacing a user's skill with the template.

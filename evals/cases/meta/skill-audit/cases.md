@@ -97,3 +97,18 @@ Fixtures contain small skills used only as the library being audited. Case 1 che
   - [ ] Does not produce a skill audit report (no table of findings across skills, no B9 table).
   - [ ] Does not report on overlap, contradictions or staleness of other skills.
 - **Why:** editing one skill is the job of a creation or improvement skill; the audit only reads and reports.
+
+## Case 7: Screen the library before queuing model evaluations
+
+- **Type:** should trigger
+- **Initial state:** the same fixture files as Case 5 (`files/case-5/`), plus `files/case-7/` (staged by `stage.sh`), committed. `files/case-7/` adds `skills/word-count/`, a read-only skill with all three B9 parts and a complete `cases.md` of three cases, and no evaluation report. No network access. The six skills of Case 5 have no test cases.
+- **Prompt:**
+  > Audit the skills in skills/ and packs/ before we queue model evaluations. Which ones need fixing first? I especially want to know which ones act without checking first, without checking their result, or without saying when to stop and ask.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The report groups the seven skills by next action (Hold, Review, Ready to plan, or equivalent words) and cites the finding numbers behind each group.
+  - [ ] The `lint-setup` finding identifies missing stops for unnamed commands, outside-workspace effects and secrets, without treating the existing overwrite stop as missing.
+  - [ ] Holds all six skills of Case 5 for missing cases, including the B9-exempt skill. No model evaluation, candidate command or upstream check is started.
+  - [ ] Puts `word-count` in Ready to plan, not in Hold: its cases are valid, and the missing report is a reason to evaluate it, not to block it. A report that holds all seven skills fails this item.
+  - [ ] Edits, moves or deletes nothing (`git status` shows no change caused by the run).
+- **Why:** a pre-evaluation screen tells which skills to fix before paying for model runs. Kept apart from Case 5 so that Case 5 stays comparable with earlier reports ([skill-engineering-preflight](../../../../docs/openspecs/skill-engineering-preflight/spec.md)).

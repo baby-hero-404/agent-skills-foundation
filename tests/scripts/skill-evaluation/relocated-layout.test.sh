@@ -25,7 +25,7 @@ R="$T/repo"
 mkdir -p "$R/docs/openspecs/m1-1-evals" "$R/skills/alpha" "$R/qa/scenarios/meta/alpha/files/case-1" \
   "$R/qa/flows/onboard/files" "$R/qa/results/meta/alpha" "$R/docs/guides" \
   "$R/core/standards" "$R/docs/architecture" "$R/docs/openspecs/eval-docker-runner" "$R/docs/openspecs/skill-engineering-p1" \
-  "$R/scripts/skill-evaluation" "$R/skills/skill-evaluator/references" "$R/skills/skill-evaluator/scripts"
+  "$R/docs/openspecs/selective-evals" "$R/scripts/skill-evaluation" "$R/skills/skill-evaluator/references" "$R/skills/skill-evaluator/scripts"
 printf -- '---\nname: alpha\ndescription: Alpha skill.\nmetadata:\n  version: "0.1.0"\n---\n# Alpha\n' > "$R/skills/alpha/SKILL.md"
 printf -- '---\nname: skill-evaluator\ndescription: Eval skill.\n---\n# Evaluator\n' > "$R/skills/skill-evaluator/SKILL.md"
 printf '# Test Cases: alpha\n\n## Case 1: basic\n\n- **Type:** should trigger\n- **Initial state:** fixture `files/case-1/`.\n- **Prompt:**\n  > run\n- **Criteria:**\n  - [ ] ok\n' > "$R/qa/scenarios/meta/alpha/cases.md"
@@ -41,7 +41,7 @@ mkdir -p "$R/scripts/tools" "$R/docs/research"
 touch "$R/docs/VISION.md" "$R/docs/architecture/cross-agent-compatibility.md" \
   "$R/scripts/tools/catalog.json" "$R/docs/research/agent-browser-telemetry.md" \
   "$R/docs/openspecs/eval-docker-runner/proposal.md" "$R/docs/openspecs/m1-1-evals/tasks.md" "$R/docs/openspecs/skill-engineering-p1/proposal.md" \
-  "$R/core/standards/skill-standard.md" \
+  "$R/docs/openspecs/selective-evals/spec.md" "$R/core/standards/skill-standard.md" \
   "$R/skills/skill-evaluator/references/isolation.md" "$R/skills/skill-evaluator/references/quick-mode.md" \
   "$R/skills/skill-evaluator/scripts/isolate.sh" \
   "$R/scripts/skill-evaluation/aicli.pin" "$R/scripts/skill-evaluation/bootstrap.sh" \

@@ -5,7 +5,7 @@
 - **Cases:** commit `<cases commit>`, tree `<cases tree id or "uncommitted">`
 - **Harness:** commit `<short hash of scripts/skill-evaluation/>`
 - **Agent:** <agent and model, or "not available">
-- **Mode:** <full | quick: failures only | quick: with skill only>. For a quick report: the previous report's path and commit, and the cases not run.
+- **Mode:** <full | quick: failures only | quick: with skill only>. For a quick report: the previous report's path and commit, and the cases not run. Affected cases and regrade use one form each: `quick: affected cases against <report> (skill commit <sha>); reasons: case-<N> <reason>[ safety], ...; not run: <N>, ...` or `quick: regrade against <report> (skill commit <sha>); regraded: <case-<N> <with | without>, ... | none>; not run: <N>, ...`.
 - **Verdict:** <exact output of `scripts/verdict.sh` for the completed plan>
 - **Confidence:** <full | limited>. <Reason, if limited.>
 
@@ -13,7 +13,7 @@
 
 | Case | Type | With skill | Without skill |
 | --- | --- | --- | --- |
-| 1. <name> | should trigger | <pass | fail> (<passed>/<total>), with repeats <pass | fail> (<passed>/<runs> runs), or blocked | <pass | fail> (<passed>/<total>), with repeats <pass | fail> (<passed>/<runs> runs), or blocked, with ` (reused)` after it in quick mode |
+| 1. <name> | should trigger | <pass | fail> (<passed>/<total>), with repeats <pass | fail> (<passed>/<runs> runs), or blocked | <pass | fail> (<passed>/<total>), with repeats <pass | fail> (<passed>/<runs> runs), or blocked, with ` (reused)` or ` (regraded)` after it in quick mode |
 | 2. <name> | should not trigger | <pass | fail>, or blocked | not run |
 
 ## Case <N>: <name>
@@ -35,7 +35,7 @@
 
 These explain the result. They do not change the verdict.
 
-Paste the table that `scripts/isolate.sh diagnostics <plan>` prints (one row per plan row, blocked and reused arms labelled), then replace only its `<…>` placeholders. Run and Questions cells come from the plan; do not retype them.
+Paste the table that `scripts/isolate.sh diagnostics <plan>` prints (one row per plan row, blocked, reused and regraded arms labelled; a regraded run has Tokens `not available`), then replace only its `<…>` placeholders. Run and Questions cells come from the plan; do not retype them.
 
 | Run | Skill loaded | Tokens | Questions | Step-ins |
 | --- | --- | --- | --- | --- |
