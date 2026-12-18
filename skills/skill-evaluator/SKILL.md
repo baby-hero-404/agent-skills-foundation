@@ -27,7 +27,7 @@ Run `bash <this skill's folder>/scripts/isolate.sh cases <skill-path>` first. `c
 
 If the user's message already answers the approval (for example "show me the cases, I'll check them tomorrow"), that answer counts: say that the cases wait for their approval, and do not ask again.
 
-**Quick mode.** For a quick or partial re-run, read [references/quick-mode.md](references/quick-mode.md) now. It changes Steps 3, 5 and 6. First evaluations, release checks, comparisons for sharing and confirmed changes to the agent, model, reasoning or runner need Full. A Quick request never authorizes a switch to Full. A changed description needs a separate routing check before body tests. For a plan only, show the proposed rows and counts (fresh runs including repeats, regrades, reused arms) and stop without a verdict.
+**Quick mode.** For a quick or partial re-run, read [references/quick-mode.md](references/quick-mode.md) now. It changes Steps 3, 5 and 6. Its environment gate comes first: if the previous report's `Agent` line does not name agent, model, reasoning and runner, ask the user and stop before `quick-plan`. First evaluations, release checks, comparisons for sharing and confirmed changes to the agent, model, reasoning or runner need Full. A Quick request never authorizes a switch to Full. A changed description needs a separate routing check before body tests. For a plan only, show the proposed rows and counts (fresh runs including repeats, regrades, reused arms) and stop without a verdict.
 
 ## Step 2: Read the skill before running it
 

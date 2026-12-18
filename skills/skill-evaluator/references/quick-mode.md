@@ -29,6 +29,7 @@ The user asks for a quick or partial re-run, or wants to re-run after a fix and 
    If a plan exceeds the request (for example a fresh run after an evidence-only request), list the extra arms and ask before running them. Never overwrite the earlier report or evidence.
 2. **`isolate.sh preflight`** passes (also in a full evaluation: SKILL.md, Step 2).
 3. Apply Step 2 of `SKILL.md` before the first run: validate, test the scripts, and check changed criteria against the fixture and retained evidence. For regrade, check the actual earlier folders, not just what a new run could capture.
+4. **Environment gate, before `quick-plan` and before any run.** Read the previous report's `Agent` line. It must name the agent, model, reasoning and runner, and they must be the ones you run in. `quick-baseline: ok` and `unchanged` only check the snapshot and the files, not the environment, so they never confirm it. If the line is generic (for example `sample agent`) or lacks any of the four, ask the user to confirm the environment or to agree on fresh controls, and stop on that question. Until they answer: no `quick-plan`, no run of either arm, no reused result, no report or verdict, and do not start Full yourself. The rule for reused results is under [Reusing the without-skill result](#reusing-the-without-skill-result).
 
 ## Pick the scope
 
