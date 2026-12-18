@@ -2,7 +2,7 @@
 name: project-analysis
 description: Explain an existing repository's stack, commands, layout and declared module boundaries with file and line evidence at one commit. Use for build, test and run instructions or project context sections. Read Git objects only; never run project code or write files. For cycles or design violations use architecture-review.
 metadata:
-  version: "0.4.4"
+  version: "0.4.5"
   origin: "Ideas from https://github.com/Aider-AI/aider/tree/5dc9490bb35f9729ef2c95d00a19ccd30c26339c (repo map, important files), https://github.com/github/awesome-copilot/tree/43a11657b19afaa96568f4736a14f80583b8f583/skills/acquire-codebase-knowledge and https://github.com/affaan-m/ecc/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/codebase-onboarding; rewritten, no text copied"
 ---
 

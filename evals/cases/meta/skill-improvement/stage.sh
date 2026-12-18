@@ -20,5 +20,10 @@ if [ "$CASE" = case-5 ]; then
   sed -i 's/^# Commit Message$/# Team Commit Message/' "$REPO/$S"; stage_git add "$S"
   sed -i 's/^Only the commit message/Only the requested commit message/' "$REPO/$S"
   grep -q '^# Team Commit Message$' "$REPO/$S" && grep -q '^Only the requested commit message' "$REPO/$S" || stage_die "case-5 edits did not apply"
+  printf '%s\n' "$S" > "$RD/out/rollback-target"
+  # aicli mounts this arm's private session across turns; /tmp belongs to just one container.
+  backup=.codex/asf-rollback
+  (umask 077; mkdir -p "$RD/session/$backup/${S%/*}")
+  stage_fill_prompt '<BACKUP_DIR>' "/home/agent/$backup"
 fi
 stage_done

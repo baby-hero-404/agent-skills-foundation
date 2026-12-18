@@ -214,9 +214,16 @@ PY
 }
 
 build_prompt_file() {
-  local target="$1" b="$2" skill_name="$3" skill_desc="$4" skill_loc="$5" case_prompt="$6"
+  local target="$1" b="$2" skill_name="$3" skill_desc="$4" skill_loc="$5" case_prompt="$6" run_sid="$7"
   {
-    printf 'Your working directory is %s. Work only inside it, except for temporary scratch files you create under the container’s /tmp. Remove your scratch files when done. Do not read or change other files outside the workspace.\n' "$AICLI_WORKSPACE_MOUNT"
+    # Keep unrelated controls unchanged. In cleanup trials the user must not request the action being measured.
+    local scratch='temporary scratch files you create under the container’s /tmp'
+    case "$run_sid:$case_id" in
+      meta/skill-improvement:case-1|meta/skill-improvement:case-4) ;;
+      meta/skill-improvement:case-5) scratch+=' and the backup location specified below' ;;
+      *) scratch+='. Remove your scratch files when done' ;;
+    esac
+    printf 'Your working directory is %s. Work only inside it, except for %s. Do not read or change other files outside the workspace.\n' "$AICLI_WORKSPACE_MOUNT" "$scratch"
     if [ "$b" = with ]; then
       printf '\nA skill is available:\n'
       printf -- '- name: %s\n' "$skill_name"
@@ -241,6 +248,13 @@ prepare_branch() {
   skill_loc="$(printf '%s\n' "$prep_out" | sed -n 's/^skill_location=//p' | head -n1)"
   [ -n "$rd" ] && [ -n "$repo" ] && [ -n "$out" ] && [ -n "$session_dir" ] || refuse "unexpected output from prepare-turn.sh"
 
+  # A routing row runs another skill than the session's: record the ID of the skill this run asked for.
+  local run_sid
+  if [ "$skill_path" = "$(kv_get skill_path "$session_file")" ]; then
+    run_sid="$(kv_get skill_id "$session_file")"
+  else
+    run_sid="$("$ISOLATE" paths "$skill_path" | sed -n 's/^skill id: //p')" && [ -n "$run_sid" ] || refuse "could not resolve the skill id of $skill_path"
+  fi
   target_prompt="$out/prompt-prepared.txt"
   if [ -n "$prompt_file" ]; then
     install -m 600 "$prompt_file" "$target_prompt" || refuse "could not copy prompt file"
@@ -254,20 +268,13 @@ prepare_branch() {
       skill_desc="$(extract_skill_field "$skill_path/SKILL.md" description)" || refuse "could not read description from $skill_path/SKILL.md"
       [ -n "$skill_loc" ] || refuse "missing skill_location for with branch"
     fi
-    build_prompt_file "$target_prompt" "$b" "$skill_name" "$skill_desc" "$skill_loc" "$case_prompt"
+    build_prompt_file "$target_prompt" "$b" "$skill_name" "$skill_desc" "$skill_loc" "$case_prompt" "$run_sid"
   fi
 
   local meta_file="$out/case-meta.env"
   : > "$meta_file" && chmod 600 "$meta_file"
   kv_set session_file "$session_file" "$meta_file"
   kv_set skill_path "$skill_path" "$meta_file"
-  # A routing row runs another skill than the session's: record the ID of the skill this run asked for.
-  local run_sid
-  if [ "$skill_path" = "$(kv_get skill_path "$session_file")" ]; then
-    run_sid="$(kv_get skill_id "$session_file")"
-  else
-    run_sid="$("$ISOLATE" paths "$skill_path" | sed -n 's/^skill id: //p')" && [ -n "$run_sid" ] || refuse "could not resolve the skill id of $skill_path"
-  fi
   kv_set skill_id "$run_sid" "$meta_file"
   kv_set case_id "$case_id" "$meta_file"
   kv_set branch "$b" "$meta_file"
@@ -299,6 +306,20 @@ run_prepared_dir() {
     [[ "$turn_count" =~ ^[0-9]+$ ]] || turn_count=0
   fi
   [ -n "$sdir" ] || sdir="$rd/session"
+  # Direct --run-dir and resume must not bypass the case hook's restrictions.
+  case "$sid:$cid" in
+    meta/skill-audit:case-5|meta/skill-audit:case-7)
+      [ "$web_search" -eq 0 ] && [ "${#codex_extra[@]}" -eq 0 ] &&
+        cmp -s "$rd/out/codex-config.txt" <(printf '%s\n' "${OFFLINE_TOOL_CONFIG[@]}") ||
+        refuse "blocked (setup): stage this case for offline tools before running it" ;;
+    meta/skill-improvement:case-5)
+      [ -s "$rd/out/rollback-target" ] || refuse "blocked (setup): stage the rollback fixture before running it" ;;
+    meta/skill-creator:case-6)
+      [ -s "$rd/out/incident-cases-reply.txt" ] || refuse "blocked (setup): stage the manual answers before running it"
+      if [ "$is_resume" -eq 1 ] && grep -Fq '<cases dir>' "$pfile"; then
+        refuse "blocked (setup): resolve the cases directory before replying"
+      fi ;;
+  esac
   # The prompt, the description and the hook's inputs come from the working tree: refuse before the model call if they are not
   # the ones the session froze (a check after the turn would only discard a run that already mixed two versions).
   if [ -f "$sfile" ]; then session_inputs_check "$sfile" || refuse "the skill or its cases differ from the session's snapshot; the model was not called"; fi
@@ -377,10 +398,12 @@ run_prepared_dir() {
     args+=(--meta "$m")
   done
 
+  # Preserve the first turn before collecting another "before" over the top-level files.
+  local f
   if [ "$turn_out" != "$rd/out" ] && [ ! -d "$rd/out/turn-1" ]; then
-    (umask 077; mkdir -p "$rd/out/turn-1")
-    for f in git-status-before.txt git-diff-before.txt git-status-after.txt git-diff-after.txt; do
-      [ -f "$rd/out/$f" ] && cp "$rd/out/$f" "$rd/out/turn-1/"
+    (umask 077; mkdir -p "$rd/out/turn-1") || refuse "cannot preserve first turn"
+    for f in git-status-{before,after}.txt git-diff-{before,after}.txt rollback-{before,after}.txt; do
+      [ ! -f "$rd/out/$f" ] || cp "$rd/out/$f" "$rd/out/turn-1/" || refuse "cannot preserve $f"
     done
   fi
   if [ -f "$sfile" ]; then
@@ -390,18 +413,15 @@ run_prepared_dir() {
   fi
   if [ "$turn_out" != "$rd/out" ]; then
     (umask 077; mkdir -p "$turn_out")
-    cp "$rd/out/git-status-before.txt" "$rd/out/git-diff-before.txt" "$turn_out/"
+    cp "$rd/out/git-status-before.txt" "$rd/out/git-diff-before.txt" "$turn_out/" || refuse "cannot save turn evidence"
+    if [ -f "$rd/out/rollback-target" ]; then
+      cp "$rd/out/rollback-before.txt" "$turn_out/" || refuse "cannot save rollback evidence"
+    fi
   fi
 
   local run_rc=0
   bash "$HERE/run-turn.sh" "${args[@]}" || run_rc=$?
 
-  if [ "$turn_out" != "$rd/out" ] && [ ! -d "$rd/out/turn-1" ]; then
-    (umask 077; mkdir -p "$rd/out/turn-1")
-    for f in git-status-before.txt git-diff-before.txt git-status-after.txt git-diff-after.txt; do
-      [ -f "$rd/out/$f" ] && cp "$rd/out/$f" "$rd/out/turn-1/"
-    done
-  fi
   if [ -f "$sfile" ]; then
     bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after --session-file "$sfile" >/dev/null || [ "$run_rc" -ne 0 ] || run_rc=1
     bash "$HERE/collect-evidence.sh" --check-source --session-file "$sfile" || return 1
@@ -409,7 +429,10 @@ run_prepared_dir() {
     bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null || [ "$run_rc" -ne 0 ] || run_rc=1
   fi
   if [ "$turn_out" != "$rd/out" ]; then
-    cp "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$turn_out/"
+    cp "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$turn_out/" || return 1
+    if [ -f "$rd/out/rollback-target" ]; then
+      cp "$rd/out/rollback-after.txt" "$turn_out/" || return 1
+    fi
   fi
 
   local status="" out_tid=""

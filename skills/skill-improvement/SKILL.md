@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.8.0"
+  version: "0.8.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 

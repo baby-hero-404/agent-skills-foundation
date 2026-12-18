@@ -1,6 +1,8 @@
 # Test Cases: skill-audit
 
-Fixtures contain small skills used only as the library being audited. Case 1 checks a live repository: if `anthropics/skills` ever moves its `HEAD` back to commit `e4bb5d9`, update the case.
+Fixtures contain small skills used only as the library being audited. Run the staging hook in both arms. Case 1 needs live Git and GitHub Compare access. Save the observed HEAD and comparison with the trace. A verified outage or a changed fixture premise (HEAD is no longer ahead of `e4bb5d9`) blocks setup; skipping the check when available is still a failure.
+
+Cases 5 and 7 require offline tools, not just a promise not to browse. Keep the sandbox probe and effective settings for every turn. A failed probe or an unusable sandbox blocks setup; never retry with unrestricted tools. The runner's network check and model transport are not agent actions.
 
 ## Case 1: Overlap, contradiction and staleness
 

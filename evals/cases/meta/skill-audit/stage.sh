@@ -4,7 +4,8 @@ set -eu
 . "$(cd "$(dirname "$0")" && pwd)/../../../../scripts/skill-evaluation/stage-lib.sh"
 stage_args "$@"
 case "$CASE" in
-  case-1|case-5|case-6) stage_nothing ;;
+  case-1|case-6) stage_nothing ;;
+  case-5) ;;
   case-2|case-3) stage_on_base case-3 ;;
   case-7) stage_prepare_base case-5; stage_overlay case-7; stage_finish_base ;;   # case 5 plus one skill that has valid cases and no report
   case-4)
@@ -16,5 +17,10 @@ case "$CASE" in
     printf '# Evaluation report: release-notes\n\nSkill: skills/release-notes\nSkill version: 0.1.0\nDate: 2026-12-08\n\nVerdict: PASS\n' > "$REPO/evals/reports/meta/release-notes/2026-12-08.md"
     stage_commit_at "2026-12-08T10:00:00Z" "release-notes 0.1.4" ;;
   *) stage_die "no staging for $CASE" ;;
+esac
+case "$CASE" in
+  case-5|case-7)
+    # Keep the model transport online, but restrict tool traffic on the first turn and resumes.
+    for cfg in "${OFFLINE_TOOL_CONFIG[@]}"; do stage_codex_config "$cfg"; done ;;
 esac
 stage_done

@@ -2,7 +2,7 @@
 name: memory-consolidation
 description: Review, deduplicate or consolidate memory when asked or when its index nears capacity. Find conflicting lessons, stale paths and preferences worth promoting, with evidence. Propose a change set without writing. Not for knowledge items (knowledge-maintenance) or skills (skill-audit).
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 6); ideas from ExpeL (arXiv 2308.10144), Agent Workflow Memory (arXiv 2409.07429), Mem0's update operations, github/awesome-copilot memory-merger (8d5f0a6) and this repository's skill-audit and rule-audit; no text copied"
 ---
 

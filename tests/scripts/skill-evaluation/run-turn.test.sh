@@ -15,10 +15,17 @@ printf 'do it\n' > "$T/prompt.md"
 MARKER="login-marker-value-never-read-9876"
 mkdir -p "$T/home/.codex"; printf '{"refresh_token":"%s"}\n' "$MARKER" > "$T/home/.codex/auth.json"
 
-# Fake docker: only "image inspect --format {{.Id}} IMAGE" for the image asf-eval:test.
+# Stand in for Docker's inspect and the isolated, credential-free CLI probe.
 cat > "$T/bin/docker" <<'EOF2'
 #!/usr/bin/env bash
 [ "$1 $2" = "image inspect" ] && [ "${@: -1}" = "asf-eval:test" ] && { echo sha256:fakeimageid; exit 0; }
+if [ "$1" = run ]; then
+  case "$FAKE_MODE" in
+    offline) echo "ASF_TOOL_NETWORK_DENIED"; exit 0 ;;
+    open) echo "socket creation permitted"; exit 0 ;;
+    unsupported) exit 1 ;;
+  esac
+fi
 exit 1
 EOF2
 # Fake aicli-run: records its arguments and environment, then behaves as FAKE_MODE says.
@@ -29,6 +36,10 @@ printf '%s\n' "$@" > "$FAKE_LOG.args"
 printf 'TMPDIR=%s\nTOOLS=%s\nPERM=%s\n' "$TMPDIR" "$AICLI_TOOLS_ROOT" "$(stat -c %a "$TMPDIR")" > "$FAKE_LOG.env"
 [ "$FAKE_MODE" = pre ] && { echo "aicli-run: login file is missing" >&2; exit 2; }
 out=; sdir=; prev=; for a in "$@"; do [ "$prev" = --out ] && out=$a; [ "$prev" = --session-dir ] && sdir=$a; prev=$a; done
+if [[ "$FAKE_MODE" = offline || "$FAKE_MODE" = open || "$FAKE_MODE" = unsupported ]]; then
+  echo "$FAKE_MODE" >> "$FAKE_LOG.dispatched"
+  FAKE_MODE=ok
+fi
 # A session directory keeps the state of the first turn; a resume without it fails as Codex does.
 if [ -n "$sdir" ]; then
   case " $* " in
@@ -79,6 +90,16 @@ t "still no aicli-run call" '[ ! -e "$T/fake.count" ]'
 # a case that needs the web overrides the default setting with a later one
 FAKE_MODE=ok bash "$S" "${base[@]}" --out "$T/out-web" --codex-arg -c --codex-arg 'web_search="live"' 2>/dev/null; rcweb=$?
 t "an extra web_search setting comes after the default one, so a case that needs the web can override it" '[ $rcweb -eq 0 ] && l1=$(grep -nx "web_search=\"disabled\"" "$T/fake.args" | cut -d: -f1) && l2=$(grep -nx "web_search=\"live\"" "$T/fake.args" | cut -d: -f1) && [ -n "$l1" ] && [ -n "$l2" ] && [ "$l2" -gt "$l1" ] && [ "$(sed -n "$((l2-1))p" "$T/fake.args")" = "-c" ]'
+
+offline_args=(--codex-arg -c --codex-arg 'default_permissions="offline"' --codex-arg -c --codex-arg 'permissions.offline.filesystem={":root"="write"}' --codex-arg -c --codex-arg 'permissions.offline.network.enabled=false' --codex-arg -c --codex-arg 'web_search="disabled"')
+for mode in open unsupported; do
+  run "$mode" "${offline_args[@]}"; rc=$?
+  t "offline tools: $mode cannot reach model dispatch" '[ "$rc" = 2 ] && [ ! -e "$FAKE_LOG.dispatched" ] && grep -q "blocked (setup)" "$T/err-$mode"'
+done
+run offline "${offline_args[@]}" --session-dir "$T/isolated"; rc=$?
+t "offline tools: one effective profile, no conflicting full-access flag, probe preserved" '[ "$rc" = 0 ] && grep -qx "offline" "$FAKE_LOG.dispatched" && grep -qx "ASF_TOOL_NETWORK_DENIED" "$T/out-offline/tool-network/trace.log" && grep -qxF "permissions.offline.network.enabled=false" "$FAKE_LOG.args" && ! grep -q "^sandbox_mode=" "$FAKE_LOG.args"'
+run open "${offline_args[@]}" --session-dir "$T/isolated" --resume t-1; rc=$?
+t "offline tools: resume cannot silently open the network" '[ "$rc" = 2 ] && [ "$(wc -l < "$FAKE_LOG.dispatched")" = 1 ]'
 
 # success path
 run ok --meta skill=brainstorm --meta case=case-1 --codex-arg -c --codex-arg 'skills.config=[]'; rc=$?

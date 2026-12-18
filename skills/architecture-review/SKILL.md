@@ -2,7 +2,7 @@
 name: architecture-review
 description: Review repository or diff architecture. Trace module cycles and violations of declared boundaries to import lines. For a branch or diff, identify affected files and tests. Ask before running project tools. Read-only. Not a code style review or refactor.
 metadata:
-  version: "0.3.5"
+  version: "0.3.6"
   origin: "Ideas from prompt_base architecture-audit (6e2c070: declared rules first, map before judging, cite the import lines); rewritten, no text copied. https://github.com/getsentry/warden/tree/3f45cf4126e5932b2ab43fff64eb8baf3cd7187b/.agents/skills/architecture-review was read and not used (numeric thresholds, FSL-1.1)"
 ---
 

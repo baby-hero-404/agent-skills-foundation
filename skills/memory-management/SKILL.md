@@ -2,7 +2,7 @@
 name: memory-management
 description: Use first to remember something for later, recall what we learned here, list, fix or forget memories, or apply a memory change set. Classify even a bare “Remember …” before writing. Store lessons and preferences; route facts and decisions to knowledge-management. Say why if nothing is stored. Not for a current task, a source note or a retro.
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 1); ideas from prompt_base init-memory and project-memory (0e9f41f), Claude Code auto memory documentation, anthropics/knowledge-work-plugins memory-management (93a4bd1) and github/awesome-copilot remember (8d5f0a6); no text copied"
 ---
 

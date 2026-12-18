@@ -2,7 +2,7 @@
 name: project-foundation
 description: Prepare a project before implementation. Answers what is being built, what is known or unknown, what to research, which foundation items it needs for its size and risk, and whether each gate passes, ending in READY, CONDITIONAL or BLOCKED with next steps. Works from notes alone or on a repository. Can draft missing foundation documents as proposals, one approved file at a time.
 metadata:
-  version: "0.2.4"
+  version: "0.2.5"
   origin: "Written for the Foundation from docs/research/notes/project-foundation.md and docs/VISION.md section 6 (stages, maturity levels, gates); merges the planned repository-lifecycle skill; no text copied"
 ---
 

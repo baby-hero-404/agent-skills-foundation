@@ -3,10 +3,11 @@
 # Spec: docs/openspecs/eval-docker-runner (D1, D3, D6, D7, D10, D11, D13, D14).
 # The workspace comes from skills/skill-evaluator/scripts/isolate.sh. This script reads no credential:
 # aicli-run reads the host Codex login and keeps it out of every output.
-# Needs bash, coreutils, git, python3, docker (only to read the image ID) and aicli-run (make tools in aicli).
-# Exit: 0 the turn succeeded; 1 it ran and did not succeed; 2 refused before any container; 64 usage.
+# Needs bash, coreutils, git, python3, docker (image ID and optional tool sandbox probe) and aicli-run (make tools in aicli).
+# Exit: 0 the turn succeeded; 1 it ran and did not succeed; 2 refused before the model call; 64 usage.
 
 set -u -o pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
   cat <<'EOF2'
@@ -60,11 +61,12 @@ if [ -n "$session_dir" ]; then [[ $session_dir = /* ]] || die_usage "--session-d
 if [ -n "$resume" ] && [ -z "$session_dir" ]; then die_usage "--resume needs --session-dir: a new container has no state of the earlier turn (use the directory of the first turn)"; fi
 if [ -n "$resume" ]; then [[ $resume =~ ^[A-Za-z0-9._-]+$ && $resume != -* ]] || die_usage "--resume has unsafe characters"; fi
 # A key=value Codex setting needs "-c" before it (--codex-arg -c --codex-arg 'key=value'); alone, Codex rejects it as a stray argument.
-prev_extra=
+prev_extra= offline_tools=0
 for a in ${codex_extra[@]+"${codex_extra[@]}"}; do
   if [[ $a =~ ^[A-Za-z_][A-Za-z0-9_.]*= ]] && [ "$prev_extra" != -c ] && [ "$prev_extra" != --config ]; then
     die_usage "--codex-arg '$a' needs -c before it: --codex-arg -c --codex-arg '$a'"
   fi
+  if [ "$a" = 'default_permissions="offline"' ]; then offline_tools=1; fi
   prev_extra=$a
 done
 for m in ${meta[@]+"${meta[@]}"}; do [[ $m =~ ^[a-z_]+=.*$ ]] || die_usage "--meta wants key=value with a lower-case key: $m"; done
@@ -108,10 +110,22 @@ run_tmp=$(mktemp -d "$tmp_root/run.XXXXXX") || refuse "cannot create a private t
 printf '%s\n' "$$" > "$run_tmp/pid"
 trap 'rm -rf -- "$run_tmp"' EXIT
 
-# D7: the whole command line is built here. Sandbox and approvals are off in Codex because the
-# container is the boundary (D4); search and integrations are off as in the guide (appendix A).
+# The named permission profile and the legacy sandbox_mode are mutually exclusive.
+boundary=(-c 'sandbox_mode="danger-full-access"')
+if [ "$offline_tools" = 1 ]; then
+  probe="$out/tool-network"
+  boundary=()
+  (umask 077; mkdir -p "$probe") || refuse "cannot create network probe"
+  payload="$(cd "$tools_root/codex/$codex_version" && pwd -P)" || refuse "cannot resolve Codex payload"
+  probe_offline_tools "$image_id" "$payload" > "$probe/trace.log" 2>&1 \
+    && grep -qxF 'ASF_TOOL_NETWORK_DENIED' "$probe/trace.log" ||
+    refuse "blocked (setup): cannot verify the offline tool sandbox; see $probe"
+fi
+
+# D7: the container is the default boundary (D4). A staged offline case overrides the
+# default sandbox setting below; the same configuration follows exec and exec resume.
 common=(--json --skip-git-repo-check --ignore-rules -m "$model"
-  -c "model_reasoning_effort=\"$effort\"" -c 'approval_policy="never"' -c 'sandbox_mode="danger-full-access"'
+  -c "model_reasoning_effort=\"$effort\"" -c 'approval_policy="never"' "${boundary[@]}"
   -c 'web_search="disabled"' -c 'features.skip_host_skill_discovery=true' -c 'features.apps=false' -c 'features.plugins=false')
 if [ -n "$resume" ]; then
   codex_args=(exec resume "${common[@]}" ${codex_extra[@]+"${codex_extra[@]}"} "$resume" -)

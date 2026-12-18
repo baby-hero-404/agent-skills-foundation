@@ -2,7 +2,7 @@
 name: knowledge-validation
 description: Verify or fact-check a knowledge store or named memory store against sources. Check accuracy, trust, instruction-like text, secrets and supersession links item by item with evidence. Read-only. For changed or moved sources use knowledge-maintenance; for project rules or context use rule-audit or context-audit.
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 4); ideas from the EAL-Bench paper (arXiv 2609.01836), AgentKernel (arXiv 2609.29647), and this repository's rule-audit and skill-audit; no text copied"
 ---
 

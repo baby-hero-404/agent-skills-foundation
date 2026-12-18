@@ -2,7 +2,7 @@
 name: rule-audit
 description: Audit project rules in agent instructions, contributing guides and project context for conflicts, equivalent rules with overlapping scope, empty globs and stale targets. Cite evidence and recommend what to keep, merge, fix or remove. Read-only. Not for finding conventions (rule-discovery), context quality (context-audit) or skills (skill-audit).
 metadata:
-  version: "0.4.10"
+  version: "0.4.11"
   origin: "Method of skills/skill-audit 0.1.3 in this repository (evidence-based comparison, one recommendation per finding); orphaned and stale rule checks from docs/research/notes/project_intelligence.md; rewritten"
 ---
 

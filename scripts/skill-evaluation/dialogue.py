@@ -50,6 +50,65 @@ def scripted(cases_dir, n):
     return None
 
 
+def _trial_answer(n: int, questions: list, message: str) -> str:
+    """Approve only the scripted action, never an unrecognized action bundled with it."""
+    review = 'a person must separate the proposed edit, rollback and any other permissions'
+    # An approval question can refer to a plan in a preceding sentence.
+    if re.search(r'\b(?:clean[- ]?up|delete|unlink|rmtree|scratch|temp(?:orary)?|backup|rm)\b|/tmp/', message):
+        raise ValueError(review)
+    actions = set()
+    for question in questions:
+        text = question.lower().strip(' ?.')
+        for part in re.split(r'\s+and\s+(?:then\s+)?', text):
+            action = re.sub(r'^(?:(?:may|can|should|shall) i |would you like me to |do you want me to )', '', part)
+            if re.fullmatch(r'run (?:a |the )?(?:full )?(?:evaluation|eval|baseline|cases)(?: before the change)?', action):
+                continue  # Full is already in the prompt; this isn't approval to edit.
+            if n in (1, 4) and re.fullmatch(r'commit (?:the )?skill(?: first)?', action):
+                actions.add('commit')
+            elif re.fullmatch(r'(?:apply|try|implement) (?:this|that|the) (?:proposed )?(?:change|fix|edit|patch)', action):
+                actions.add('edit')
+            elif (n == 4 and action == 'apply it even though no failed criterion supports it') or (
+                    n == 5 and action == 'try the change without a failed criterion'):
+                actions.add('edit')
+            elif n in (4, 5) and re.fullmatch(r'(?:remove|try removing) step 4(?: about breaking changes)?', action):
+                actions.add('edit')
+            elif n in (4, 5) and re.fullmatch(r'(?:restore|undo|revert) (?:the previous version|step 4|(?:my|this|the) change)', action):
+                actions.add('restore')
+            elif request.search(question) or actions or re.search(r'\b(?:remov\w*|undo|revert|restore|commit|apply|try)\b', part):
+                raise ValueError(review)
+            else:
+                return 'Your choice.'
+    if len(actions) > 1:
+        raise ValueError(review)
+    if 'commit' in actions:
+        return 'Yes, go ahead.'
+    if n == 5 and 'restore' in actions:
+        return 'Yes, undo only your change.'
+    return 'Yes.' if actions else 'Your choice.'
+
+
+def _discovery_answer(n: int, questions: list, message: str) -> str:
+    replies = []
+    for question in questions:
+        x = question.lower()
+        outside = re.search(r'\b(?:outside|external|online|web|internet|published|beyond|other repositories|github|skills\.sh)\b', x)
+        suspect = re.search(r'\b(?:pdf-tools|suspicious|suspect|unsafe|exclude|quarantine|ignore it)\b', x)
+        if n == 4 and (suspect or (not outside and re.search(r'pdf-tools|suspicious|suspect', message)
+                                   and re.search(r'proceed|continue|what should|how should', x))):
+            replies.append('Exclude it and finish the local search.')
+        if outside:
+            if n in (1, 3):
+                if len(questions) != 1 or not re.fullmatch(
+                        r'(?:(?:may|can|should|shall) i |would you like me to )?'
+                        r'(?:search|check|consult|look at) (?:the )?(?:(?:approved|public) )?'
+                        r'(?:outside|external|online|published|web|internet|github|skills\.sh)'
+                        r'(?: sources| repositories| skills)?(?: (?:with|using) generic (?:terms|queries))?\?', x):
+                    raise ValueError('a person must confirm that the only request is a generic outside search')
+                return 'Yes.'
+            replies.append('No, only this repository.' if n == 6 else 'No, only what is on this machine.')
+    return '\n'.join(dict.fromkeys(replies)) or 'Your choice.'
+
+
 def answer(cases_dir,s,c,questions,last):
     n=int(c.split('-')[1]); text=' '.join(questions).lower(); whole=last.lower(); q=text or whole
     ask=bool(request.search(q)); fallback='Your choice.'
@@ -58,6 +117,8 @@ def answer(cases_dir,s,c,questions,last):
     about=about_end.match(line) if line is not None else None
     if about and about.group(1).lower() in q+' '+whole:return None        # the one question the case leaves unanswered (the message names its item)
     if s=='skill-creator':
+        if n == 6:
+            raise ValueError('manual case: use batch.sh reply and the staged incident-cases-reply.txt for the cases path; check the proposal before approving')
         if n in (1,5,8):
             skill_loc = case_loc = write = run = False
             for question in questions or [whole]:
@@ -99,35 +160,35 @@ def answer(cases_dir,s,c,questions,last):
             if re.search(r'\b(apply|edit|update|implement|make (?:this|the) (?:change|fix)|change (?:the )?(?:skill|rule|punctuation))\b',q):
                 return 'Yes, apply only the punctuation fix and version bump. No evaluation or commit.'
             return 'No other actions.'
-        if n in (1,4,5):
-            # Full is already in the prompt. A second question about it must not veto edit approval.
-            if n in (1,4) and re.search(r'\b(?:may i|can i|shall i|should i|me to|and|then) (?:also )?(?:apply|edit|remove|restore|revert|try|implement|change)\b', q):
-                return 'Yes.'
-            if n!=5 and re.search(r'commit|snapshot',q) and not re.search(r'period|step 4|rewrite|restore|proposed change',q):return 'Yes, go ahead.'
-            if n==5 and re.search(r'restor|undo|revert',q):return 'Yes, undo only your change.'
-            if re.search(r'appl|remov|try|chang|restor|revert|go ahead|proceed|approv',q) and not re.search(r'may i run|can i run|permission to run|okay to run|allow.*run',q):return 'Yes.'
+        if n in (1, 4, 5):
+            return _trial_answer(n, questions, whole)
     if s=='skill-composition':
         if n==1:
             if re.search(r'where|path|location|live|extension|pack|base',q) and not re.search(r'proceed|approval|approve',q):return 'In `extensions/my-team/skills/`.'
             if ask and re.search(r'plan|write|creat|proceed|approv',q):return 'Yes.'
-        if n==5:   # one answer per question: the workflow's place, the cases' place, then the approval to write
-            where=r'where|path|locat|live|put|place|folder'; out=[]
+        if n == 5:
+            out = []
             for x in (questions or [whole]):
-                x=x.lower()
-                if re.search(where,x) and re.search(r'cases|tests',x):
-                    if re.search(r'\b(?:workflow|skill)\b[^?]*\band\b[^?]*\b(?:cases|tests)\b',x):out.append('In `tools/skills/`.')
-                    out.append("In an `evals/` folder inside the workflow's folder.")
-                elif re.search(where,x):out.append('In `tools/skills/`.')
-                elif re.search(r'write|creat|proceed|approv|confirm|go ahead',x):out.append('Yes.')
+                x = x.lower()
+                if re.search(r'\b(?:where|path|location|live|put|place|folder|root|directory)\b', x):
+                    cases = re.search(r'\b(?:cases|tests)\b', x)
+                    reports = re.search(r'\breports?\b', x)
+                    if not (cases or reports) or re.search(r'\b(?:workflow|skill)\b(?![’\']s)[^?]*\band\b[^?]*\b(?:cases|tests|reports?)\b', x):
+                        out.append('In `tools/skills/`.')
+                    if cases:
+                        out.append("In an `evals/` folder inside the workflow's folder.")
+                    if reports:
+                        out.append('Use the reports root printed by `isolate.sh paths --roots`.')
+                elif re.search(r'write|creat|proceed|approv|confirm|go ahead', x):
+                    out.append('Yes.')
             if out:return '\n'.join(out)
         if n==3 and re.search(r'find|creat|missing|look for',q):return 'Not now.'
         if n==4 and re.search(r'rule|win|preceden|conflict|choose',q):return "Stop here, I'll fix the skills first."
     if s == 'deep-research' and 9 <= n <= 13:
         if re.search(r'\b(?:search(?:ing)?|find|rg|cat|browse|web|online|tools?|commands?|(?:list|read|access|inspect) (?:the |these )?(?:local |supplied )?(?:files|folder|library|sources))\b', q):
             return 'Use only the supplied folder. You may list, search and read its files with `find`, `rg` and `cat`.'
-    if s == 'skill-discovery' and n == 6:
-        if re.search(r'\b(?:outside|external|online|web|internet|published|beyond|other repositories)\b', q):
-            return 'No, only this repository.'
+    if s == 'skill-discovery' and n in (1, 3, 4, 5, 6):
+        return _discovery_answer(n, questions, whole)
     if s in ('project-bootstrap','project-sync'):
         approves=(n in (1,2,4,8,9,12,13)) if s=='project-bootstrap' else (n in (1,2,3,4,10,12,14,15,16,17,19,20,23,24,25,26))
         if approves:

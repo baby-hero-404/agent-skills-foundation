@@ -62,6 +62,13 @@ ok "$(has 'filter: set'; echo $?)" "config reports the filter"
 run grep "$SHA" needle
 ok "$([ $rc = 0 ] && [ ! -e "$T/fsmonitor-ran" ]; echo $?)" "grep at a commit runs no configured program"
 
+# A broken include makes Git refuse to enumerate configuration. No "safe" verdict or attempt at status.
+printf '[not-a-section\n' > "$T/broken"
+for sub in config status; do
+  GIT_CONFIG_GLOBAL="$T/broken" run "$sub"
+  ok "$([ "$rc" = 1 ] && has 'cannot read Git configuration' && ! has 'risky: none' && ! has "$T/broken"; echo $?)" "$sub refuses an unreadable configuration without leaking Git diagnostics"
+done
+
 run bogus; ok "$([ $rc = 64 ]; echo $?)" "unknown command exits 64"
 
 echo "git-read.sh tests: $pass passed, $fail failed"

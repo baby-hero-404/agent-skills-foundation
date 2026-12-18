@@ -2,7 +2,7 @@
 name: project-sync
 description: Sync existing project or agent context with committed changes since its anchor. Recheck affected sections, show the draft, then update sections and anchor together only with approval. Load this skill before reading a context path from AGENTS.md to check its safety. For new context use project-bootstrap; for an audit use context-audit.
 metadata:
-  version: "0.3.10"
+  version: "0.3.11"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D9, D15); the 'incremental update' idea from docs/research/notes/project_intelligence.md, section 4.4, rewritten around a commit anchor"
 ---
 

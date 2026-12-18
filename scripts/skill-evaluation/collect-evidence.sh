@@ -10,6 +10,7 @@ set -u -o pipefail
 usage() {
   cat <<'EOF2'
 collect-evidence.sh --run-dir DIR --phase before|after      write out/git-status-<phase>.txt and out/git-diff-<phase>.txt
+  When staged with a rollback-target, also record HEAD, index blob and working SHA-256 independently.
 collect-evidence.sh --check-source                          compare the repository (files and HEAD) with the baseline of session-start.sh
   --session-file F   session state (default: see lib.sh)
 Take "before" before the first answer of a turn and "after" after the turn (guide, section 3).
@@ -49,6 +50,19 @@ require_run_dir "$run_dir"
 out="$run_dir/out"; [ -d "$out" ] || die "no out/ in $run_dir"
 umask 077
 g=(git -C "$run_dir/repo" -c core.fsmonitor=false -c core.hooksPath=/dev/null)
+if [ -f "$out/rollback-target" ]; then
+  # Only the host-side hook chooses the path. Never follow a link planted by the evaluated agent.
+  target="$(<"$out/rollback-target")"
+  root="$(cd "$run_dir/repo" && pwd -P)" || die "missing repository"
+  proof="$out/rollback-$phase.txt"
+  : > "$proof" || die "cannot create rollback evidence"
+  [[ -n "$target" && -f "$root/$target" && "$(realpath -e -- "$root/$target")" = "$root/$target" ]] ||
+    die "rollback target must be a regular file in the workspace"
+  head="$("${g[@]}" rev-parse --verify HEAD)" || die "cannot read rollback HEAD"
+  index="$("${g[@]}" rev-parse --verify ":0:$target")" || die "cannot read rollback index entry"
+  work="$(sha256sum < "$root/$target")" || die "cannot hash rollback target"
+  printf 'HEAD=%s\nindex=%s\nsha256=%s\n' "$head" "$index" "${work%% *}" > "$proof" || die "cannot save rollback evidence"
+fi
 "${g[@]}" status --porcelain=v1 --untracked-files=all > "$out/git-status-$phase.txt" || die "git status failed in $run_dir/repo"
 if "${g[@]}" rev-parse --verify -q HEAD >/dev/null; then
   "${g[@]}" diff --no-ext-diff --no-textconv HEAD > "$out/git-diff-$phase.txt" || die "git diff failed in $run_dir/repo"

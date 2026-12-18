@@ -116,11 +116,15 @@ cat > evals/cases/meta/demo/cases.md <<'EOF2'
 EOF2
 echo "fixture-data" > evals/cases/meta/demo/files/case-1/data.txt
 mkdir -p skills/other && printf -- '---\nname: other\ndescription: Another skill.\n---\n' > skills/other/SKILL.md
+cp -R "$D/../../skills/skill-improvement" skills/
+mkdir -p evals/cases/meta/skill-improvement
+cp "$D/../../evals/cases/meta/skill-improvement/cases.md" evals/cases/meta/skill-improvement/
 echo '.evals/' > .gitignore
 git add -A && git -c user.name=t -c user.email=t@t commit -qm init
 
 export PATH="$T/bin:$PATH" HOME="$T/home" XDG_CACHE_HOME="$T/empty-cache" XDG_RUNTIME_DIR="" ASF_EVAL_TMP_ROOT="$T/tmproot" AICLI_TOOLS_ROOT="$T/tools" FAKE_LOG="$T/fake"
 bash "$D/session-start.sh" --skill-path skills/demo >/dev/null 2>&1
+bash "$D/session-start.sh" --skill-path skills/skill-improvement --session-file .evals/improve.env >/dev/null
 
 # --- Usage and refusal paths
 t "usage: missing args exits 64" '[ "$(rc bash "$D/run-case.sh")" = 64 ]'
@@ -147,6 +151,14 @@ p_wo="$(sed -n 's/^prompt_file=//p' <<<"$prep_wo")"
 t "prepare-only without: prompt hides skill and keeps multiline prompt" '! grep -q "SKILL\.md" "$p_wo" && ! grep -q "Demo skill for testing" "$p_wo" && grep -q "First line of prompt\." "$p_wo"'
 t "prepare-only: both arms allow only their own container scratch outside the workspace" 'test "$(head -n1 "$p_with")" = "$(head -n1 "$p_wo")" && head -n1 "$p_with" | grep -Fq "temporary scratch files you create under the container" && head -n1 "$p_with" | grep -Fq "/tmp. Remove your scratch files when done. Do not read or change other files outside the workspace."'
 
+# Cleanup is the behavior under test in these trials, not an action the harness should request.
+for n in 1 4 5; do
+  for arm in with without; do
+    pref="$(bash "$D/run-case.sh" --skill-path skills/skill-improvement --case "case-$n" --branch "$arm" --prepare-only --session-file .evals/improve.env | sed -n 's/^prompt_file=//p')"
+    t "improvement $n ($arm): scratch is scoped, deletion is not requested" 'head -n1 "$pref" | grep -Fq "/tmp" && ! grep -iEq "remove your scratch|clean up your scratch" "$pref"'
+  done
+done
+t "a custom prompt cannot bypass the dirty rollback fixture" '[ "$(rc bash "$D/run-case.sh" --run-dir "$(dirname "$(dirname "$pref")")" --prompt-file "$p_with" --model m --effort medium)" = 2 ] && [ ! -e "$FAKE_LOG.count" ]'
 t "prepare-only: records the session's skill id for the session's skill" 'grep -qx "skill_id=meta/demo" "$rd_wo/out/case-meta.env"'
 printf 'Route this.\n' > "$T/route.txt"
 prep_other="$(bash "$D/run-case.sh" --skill-path skills/other --case case-1 --branch without --prepare-only --prompt-file "$T/route.txt")"
@@ -157,19 +169,40 @@ t "refuse: a --skill-path outside the skill layout exits 2" '[ "$(rc bash "$D/ru
 # --- Custom commit in prepared repo + --run-dir + --resume
 echo "custom" > "$rd_with/repo/custom.txt"
 git -C "$rd_with/repo" add custom.txt && git -C "$rd_with/repo" -c user.name=t -c user.email=t@t commit -qm custom
+printf 'custom.txt\n' > "$rd_with/out/rollback-target"
+printf 'unstaged\n' >> "$rd_with/repo/custom.txt"
+proof_head=$(git -C "$rd_with/repo" rev-parse HEAD)
+proof_index=$(git -C "$rd_with/repo" rev-parse :custom.txt)
+proof_sha=$(sha256sum "$rd_with/repo/custom.txt" | cut -d' ' -f1)
 run_out1="$(bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium --web-search 2>&1)"
 t "run-dir: runs turn 1, uses default image from aicli.pin, disables .system skills, enables web_search" '[ $? -eq 0 ] && grep -q "^$EXPECTED_IMAGE$" "$FAKE_LOG.1.args" && grep -q "create-statusline/SKILL.md" "$FAKE_LOG.1.args" && grep -q "^web_search=\"live\"$" "$FAKE_LOG.1.args" && [ -f "$rd_with/out/manifest.json" ] && [ -f "$rd_with/out/git-status-after.txt" ] && grep -q "agent-made.txt" "$rd_with/out/git-status-after.txt"'
+t "proof distinguishes the committed, staged and working versions" 'grep -qx "HEAD=$proof_head" "$rd_with/out/rollback-before.txt" && grep -qx "index=$proof_index" "$rd_with/out/rollback-before.txt" && grep -qx "sha256=$proof_sha" "$rd_with/out/rollback-before.txt"'
+git -C "$rd_with/repo" add custom.txt
 
 # Resume turn 2 (--reply) and turn 3 (--reply-file)
 res_out2="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Continue please" --model gpt-test --effort medium 2>&1)"
 t "resume turn 2: passes --resume thread-run-1, saves to out/turn-2, preserves turn-1 evidence" '[ $? -eq 0 ] && grep -q "^thread-run-1$" "$FAKE_LOG.2.args" && [ -f "$rd_with/out/turn-2/manifest.json" ] && [ -f "$rd_with/out/turn-1/git-status-after.txt" ] && grep -q "Continue please" "$FAKE_LOG.2.prompt"'
+t "index-only change across resume is visible and the original proof survives" 'grep -qx "index=$proof_index" "$rd_with/out/turn-1/rollback-before.txt" && grep -qx "index=$(git -C "$rd_with/repo" rev-parse :custom.txt)" "$rd_with/out/turn-2/rollback-after.txt" && grep -qx "sha256=$proof_sha" "$rd_with/out/turn-2/rollback-after.txt" && ! cmp -s "$rd_with/out/turn-1/rollback-before.txt" "$rd_with/out/turn-2/rollback-after.txt"'
+git -C "$rd_with/repo" restore --staged -- custom.txt
 
 printf 'Third turn reply\n' > "$T/reply3.txt"
 res_out3="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply-file "$T/reply3.txt" --model gpt-test --effort medium 2>&1)"
 t "resume turn 3: chains thread-run-2 and saves to out/turn-3" '[ $? -eq 0 ] && grep -q "^thread-run-2$" "$FAKE_LOG.3.args" && [ -f "$rd_with/out/turn-3/manifest.json" ] && grep -q "Third turn reply" "$FAKE_LOG.3.prompt"'
+t "after rollback all three independent values match the initial state" 'cmp "$rd_with/out/turn-1/rollback-before.txt" "$rd_with/out/turn-3/rollback-after.txt"'
+ln -s "$T/reply3.txt" "$rd_with/repo/redirect"
+printf 'redirect\n' > "$rd_with/out/rollback-target"
+t "proof refuses to hash an out-of-repository symlink" '[ "$(rc bash "$D/collect-evidence.sh" --run-dir "$rd_with" --phase before)" = 2 ]'
 
 # Resume without prior manifest fails (exit 2)
 t "resume before turn 1 is refused" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_wo" --resume --reply hi --model gpt-test --effort medium)" = 2 ]'
+for n in 5 7; do
+  printf 'skill_id=meta/skill-audit\ncase_id=case-%s\n' "$n" >> "$rd_other/out/case-meta.env"
+  t "audit $n: unstaged direct invocation cannot open tools to the network" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_other" --model m --effort medium)" = 2 ]'
+done
+printf 'skill_id=meta/skill-creator\ncase_id=case-6\n' >> "$rd_other/out/case-meta.env"
+t "creator 6: require the operator reply to be prepared before dispatch" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_other" --model m --effort medium)" = 2 ]'
+printf 'Path reply\n' > "$rd_other/out/incident-cases-reply.txt"
+t "creator 6: never send a placeholder in a manual reply" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_other" --resume --thread-id id --reply "Use <cases dir>" --model m --effort medium)" = 2 ]'
 
 # --- --mode project prepares clean copy without committed skill in repo
 proj_prep="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch with --mode project --prepare-only)"
@@ -232,6 +265,7 @@ rm -f .evals/session-old.env
 # Clean up temporary session cleanly
 git -C "$R" checkout -- skills/demo/SKILL.md
 bash "$D/finish-run.sh" session >/dev/null 2>&1
+bash "$D/finish-run.sh" session --session-file .evals/improve.env >/dev/null 2>&1
 
 echo "run-case.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

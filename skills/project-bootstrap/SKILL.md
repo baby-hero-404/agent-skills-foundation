@@ -2,7 +2,7 @@
 name: project-bootstrap
 description: Create or regenerate project or agent context at a fixed commit. Draft docs/project-context.md and its AGENTS.md pointer, preserve manual text, and ask for approval of the draft and each inferred rule before writing. Load this skill before opening any context path linked from AGENTS.md to check its safety. For incremental updates use project-sync.
 metadata:
-  version: "0.4.1"
+  version: "0.4.2"
   origin: "Ideas from prompt_base init-memory and init-context (6e2c070), and from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver (report first, then show each change as a diff); rewritten, no text copied"
 ---
 

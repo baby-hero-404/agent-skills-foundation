@@ -17,6 +17,31 @@ EVAL_SESSION_FILE="$EVAL_TMP_DIR/session.env"
 AICLI_WORKSPACE_MOUNT=/workspace
 EVAL_SKILL_DIR=.eval-skill
 
+# Keep Docker as the filesystem boundary. Restricting the filesystem again would require
+# nested bubblewrap; the network-only profile can deny sockets without a user namespace.
+OFFLINE_TOOL_CONFIG=('default_permissions="offline"' 'permissions.offline.filesystem={":root"="write"}'
+  'permissions.offline.network.enabled=false' 'web_search="disabled"')
+
+# Docker --network none removes routes but permits socket creation. Require an explicit
+# permission denial in the real CLI sandbox without mounting the login, workspace or session.
+probe_offline_tools() {
+  local image="$1" payload="$2" cfg
+  local -a args=()
+  for cfg in "${OFFLINE_TOOL_CONFIG[@]}"; do args+=(-c "$cfg"); done
+  docker run --rm --pull=never --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 \
+    --mount "type=bind,src=$payload,dst=/probe,readonly" --entrypoint /probe/bin/codex "$image" \
+    sandbox "${args[@]}" -- python3 -I -c '
+import socket, sys
+for family in (socket.AF_INET, socket.AF_INET6):
+    for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+        try:
+            with socket.socket(family, kind):
+                sys.exit("socket creation permitted")
+        except PermissionError:
+            pass
+print("ASF_TOOL_NETWORK_DENIED")'
+}
+
 die() { echo "$*" >&2; exit 2; }
 
 # A new session file must be a *.env directly in the evaluation temp folder: that is the only place `finish-run.sh all`

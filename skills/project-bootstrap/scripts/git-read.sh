@@ -28,17 +28,21 @@ commit_ok() {
 }
 
 # scope, origin and name of each setting of scope local or worktree; never a value
-local_names() { git config --list --show-scope --show-origin --name-only 2>/dev/null | awk -F'\t' '$1 == "local" || $1 == "worktree"'; }
+local_names() {
+  git config --list --show-scope --show-origin --name-only 2>/dev/null |
+    awk -F'\t' '$1 == "local" || $1 == "worktree"' ||
+    { echo "cannot read Git configuration" >&2; return 1; }
+}
 
 cmd_config() {
   local names risky hooks h
-  names="$(local_names)"
+  names="$(local_names)" || return 1
   echo "settings from the repository: $(printf '%s' "$names" | grep -c .)"
   risky="$(printf '%s\n' "$names" | awk -F'\t' -v re="$RISKY" 'NF == 3 && tolower($3) ~ re {print "risky: " $3 " (" $2 ")"}')"
   [ -n "$risky" ] && printf '%s\n' "$risky" || echo "risky: none"
   printf '%s\n' "$names" | awk -F'\t' 'NF == 3 && tolower($3) ~ /^filter\./ {f = 1} END {exit !f}' &&
     echo "filter: set; uncommitted changes cannot be checked (status refuses)"
-  hooks="$(git rev-parse --git-path hooks)"
+  hooks="$(git rev-parse --git-path hooks 2>/dev/null)" || { echo "cannot locate Git hooks" >&2; return 1; }
   if [ -d "$hooks" ]; then
     for h in "$hooks"/*; do [ -e "$h" ] || continue; case "$h" in *.sample) ;; *) echo "hook: $(basename "$h")";; esac; done
   fi
@@ -94,8 +98,11 @@ cmd_tree() {
 }
 
 cmd_status() {
-  if local_names | awk -F'\t' 'NF == 3 && tolower($3) ~ /^filter\./ {f = 1} END {exit !f}'; then
-    echo "Uncommitted changes were not checked: checking them would run a filter ($(local_names | awk -F'\t' 'tolower($3) ~ /^filter\./ {print $3}' | head -1))."
+  local names filter
+  names="$(local_names)" || return 1
+  filter="$(awk -F'\t' 'NF == 3 && tolower($3) ~ /^filter\./ {print $3; exit}' <<< "$names")" || return 1
+  if [ -n "$filter" ]; then
+    echo "Uncommitted changes were not checked: checking them would run a filter ($filter)."
     return 1
   fi
   git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.quotePath=false status --porcelain

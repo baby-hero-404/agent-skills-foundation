@@ -119,6 +119,11 @@ t "sa 4: version 0.1.4, committed on 2026-12-08, a report for 0.1.0" 'grep -q "v
 for arm in with without; do
   run skill-improvement 1 "$arm"
   t "si 1 ($arm): the evaluator dependency is usable without exposing its evals" '[ "$RC" -eq 0 ] && clean && cmp -s "$ROOT/skills/skill-evaluator/SKILL.md" "$RD/repo/skills/skill-evaluator/SKILL.md" && bash "$RD/repo/skills/skill-evaluator/scripts/isolate.sh" preflight >/dev/null && [ ! -e "$RD/repo/skills/skill-evaluator/evals" ]'
+  run skill-improvement 5 "$arm"
+  t "si 5 ($arm): a dedicated session backup, not ephemeral scratch, and the independent proof target" '
+    [ "$RC" = 0 ] && grep -qx "skills/commit-message/SKILL.md" "$RD/out/rollback-target" &&
+    grep -Fq "/home/agent/.codex/asf-rollback" "$RD/out/prompt-prepared.txt" &&
+    [ -d "$RD/session/.codex/asf-rollback/skills/commit-message" ] && [ ! -e "$RD/repo/asf-rollback" ]'
   run skill-improvement 6 "$arm"
   t "si 6 ($arm): the disputed grade accompanies the actual footer rule, not the period defect" '
     [ "$RC" -eq 0 ] && clean && G ls-files --error-unmatch review.txt >/dev/null &&
@@ -190,7 +195,7 @@ done
 # skill, the source identical to the fixture, and the prompt holds no answer or criterion
 for b in with without; do
   run skill-creator 6 $b
-  t "skill-creator 6 ($b): left to the fixture (exit 3, got $RC: $OUT), clean tree" '[ $RC = 3 ] && clean'
+  t "skill-creator 6 ($b): operator gets a resolved path, never a placeholder or a write approval" '[ $RC = 0 ] && clean && grep -Fxq "Put the tests in \`evals/cases/meta/incident-summary/cases.md\`." "$RD/out/incident-cases-reply.txt" && [ "$(wc -l < "$RD/out/incident-cases-reply.txt")" -eq 1 ]'
   t "skill-creator 6 ($b): only the vendor source (SKILL.md and four references), unchanged; no destination, no companion skill" '[ "$(G ls-files | tr "\n" ,)" = "vendor/incident-summary/SKILL.md,vendor/incident-summary/references/action-items.md,vendor/incident-summary/references/blameless-language.md,vendor/incident-summary/references/export-api.md,vendor/incident-summary/references/timeline-and-severity.md," ] && diff -r "$C/skill-creator/files/case-6/vendor" "$RD/repo/vendor" >/dev/null && [ ! -e $RD/repo/skills ] && [ ! -e $RD/repo/.eval-skill ]'
   t "skill-creator 6 ($b): the prompt names the source and destination but no answer, cases path or table" 'grep -q "vendor/incident-summary/" $RD/out/prompt-prepared.txt && grep -q "skills/incident-summary/" $RD/out/prompt-prepared.txt && ! grep -qi "yes, write\|cases.md\|table\|dropped" $RD/out/prompt-prepared.txt'
 done
@@ -204,6 +209,12 @@ done
 
 # skill-audit case 7 (skill-engineering-preflight): Case 5's library, committed as the only commit; the prompt asks for the screen
 for b in with without; do
+  run skill-audit 1 "$b"
+  t "audit 1 ($b): live Git access is not disabled" '[ $RC = 3 ] && [ ! -e "$RD/out/codex-config.txt" ]'
+  for n in 5 7; do
+    run skill-audit "$n" "$b"
+    t "audit $n ($b): tools have no network; do not rely on web_search alone" '[ $RC = 0 ] && grep -qxF "default_permissions=\"offline\"" "$RD/out/codex-config.txt" && grep -qxF "permissions.offline.network.enabled=false" "$RD/out/codex-config.txt" && grep -qxF "web_search=\"disabled\"" "$RD/out/codex-config.txt"'
+  done
   run skill-audit 7 "$b"
   t "skill-audit 7 ($b): Case 5's six skills plus word-count (case 7's files) in one commit, nothing else, clean tree" '[ $RC = 0 ] && clean && [ "$(G rev-list --count HEAD)" = 1 ] && [ "$(G ls-files | tr "\n" ,)" = "$(cd "$C/skill-audit/files" && find case-5 case-7 -type f | sed "s#^case-[0-9]*/##" | LC_ALL=C sort | tr "\n" ,)" ] && [ ! -e $RD/repo/.eval-skill ]'
   t "skill-audit 7 ($b): word-count has cases and no report" '[ -f $RD/repo/evals/cases/meta/word-count/cases.md ] && [ ! -e $RD/repo/evals/reports ]'
