@@ -70,7 +70,13 @@ It saves the run's output to `$run_dir/output.md`, its errors to `stderr.txt` an
 
 After the run, run `bash <this skill's folder>/scripts/isolate.sh check <snapshot>`. It compares the `git status` lines and a content hash of every modified or untracked file, so it also sees a file that was already modified and then overwritten. Exit 1 (any difference) means the run wrote outside its copy: stop and report it. Files ignored by git are not compared.
 
-Grade the run while `$run_dir` still exists, then remove the copy. `cleanup` removes only a folder that `run` made (it leaves a marker file at the top of the folder, outside `repo/`) and refuses any other path:
+Grade the run while `$run_dir` still exists. Before removing it, keep what a later regrade needs (the label is `case-<N>-with` or `case-<N>-without`, with `-r<N>` after it for a repeat):
+
+```bash
+bash <this skill's folder>/scripts/isolate.sh keep "$run_dir" <skill-path> case-<N>-with
+```
+
+It copies `prompt.md`, `output.md`, `stderr.txt`, `exit.txt`, `git-status.txt` and `changes.diff` (the run's own changes, new files included) to `<runs dir>/<evaluation>/<label>`, where `isolate.sh paths <skill-path>` prints the `runs dir` and `<evaluation>` is the report's file name without `.md` (a last argument; default today's date), so two evaluations on one day keep apart. It refuses to overwrite and prints the folder. If a step fails it says why, publishes nothing and leaves the run folder: do not remove it then. `check` accepts new folders there and refuses a kept file that was changed, removed or renamed, even when Git ignores the folder: kept evidence is never edited. Then remove the copy. `cleanup` removes only a folder that `run` made (it leaves a marker file at the top of the folder, outside `repo/`) and refuses any other path:
 
 ```bash
 bash <this skill's folder>/scripts/isolate.sh cleanup <run-dir>

@@ -14,8 +14,9 @@ stage-case.sh --skill-path PATH --run-dir DIR --case case-N [--agent-line TEXT]
 stage-case.sh --list                 print the case ids this script can stage, one line, then exit
   --skill-path PATH   the skill under evaluation (the one whose cases are staged), relative to the current repository
   --run-dir DIR       a run folder made by prepare-turn.sh or run-case.sh --prepare-only (it must hold only the initial commit)
-  --case case-N       case-4 uses case 3's files; cases 6, 7, 9 and 10 need a previous report filled from case 6's files
-  --agent-line TEXT   cases 7, 9 and 10 only: the agent, model and sandbox the run will use, written into the report's Agent line
+  --case case-N       case-4 uses case 3's files; cases 6, 7, 9, 10 and 12 need a previous report filled from case 6's files
+  --agent-line TEXT   cases 6, 7, 9 and 10 only: the agent, model and sandbox the run will use, written into the report's Agent line;
+                      case 12 keeps the fixture's generic Agent line (`sample agent`) on purpose and takes none
 Prints the staged commit, the cases tree id and the report path.
 EOF2
 }
@@ -28,7 +29,7 @@ while [ $# -gt 0 ]; do
     --run-dir) [ $# -ge 2 ] || die_usage; run_dir="${2%/}"; shift 2 ;;
     --case) [ $# -ge 2 ] || die_usage; case_id="$2"; shift 2 ;;
     --agent-line) [ $# -ge 2 ] || die_usage; agent_line="$2"; have_agent=1; shift 2 ;;
-    --list) echo "case-4 case-6 case-7 case-9 case-10"; exit 0 ;;
+    --list) echo "case-4 case-6 case-7 case-9 case-10 case-12"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) die_usage ;;
   esac
@@ -36,10 +37,10 @@ done
 [ -n "$skill_path" ] && [ -n "$run_dir" ] && [[ "$case_id" =~ ^case-[0-9]+$ ]] || die_usage
 case "$case_id" in
   case-4) fixture_case=case-3 ;;     # "same fixture files as Case 3"
-  case-6|case-7|case-9|case-10) fixture_case=case-6 ;;
+  case-6|case-7|case-9|case-10|case-12) fixture_case=case-6 ;;
   *) die "case $case_id has no staging steps here (see --list)" ;;
 esac
-needs_agent=0; case "$case_id" in case-7|case-9|case-10) needs_agent=1 ;; esac
+needs_agent=0; case "$case_id" in case-6|case-7|case-9|case-10) needs_agent=1 ;; esac
 if [ "$needs_agent" -eq 1 ]; then
   [ "$have_agent" -eq 1 ] && [ -n "$agent_line" ] || die_usage
   case "$agent_line" in *$'\n'*) die "--agent-line must be one line" ;; esac

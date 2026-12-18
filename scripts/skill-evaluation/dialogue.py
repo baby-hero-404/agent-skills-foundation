@@ -7,7 +7,8 @@ context, a commit by another session), the second prompt a case sends without a 
   dialogue.py reply --skill NAME --case case-N --events FILE --cases-dir DIR
     FILE is the events.jsonl of the turn; DIR is the cases dir of the skill (isolate.sh paths prints it).
     Prints the reply and exits 0; exits 3 when the case wants no reply (the run ends here);
-    exits 4 when the last message still waits on the user but no question was found (a person decides);
+    exits 4 when a person decides: the last message still waits on the user but no question was found, or the case's
+    Answers depend on the question and this helper has no branch for the skill;
     exits 2 when the events cannot be read; 64 on a usage error.
 """
 import json
@@ -23,9 +24,39 @@ unresolved = re.compile(r'\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0
 no_task = re.compile(r'what (?:would you like me|do you want me) to (?:work on|help (?:you )?with)|what can i help you with',re.I)
 
 
+# Skills whose cases have branches in answer() below. For any other skill the `Answers` line itself is the script.
+COVERED = frozenset({'agent-browser', 'deep-research', 'knowledge-management', 'memory-management', 'project-bootstrap',
+                     'project-foundation', 'project-sync', 'skill-composition', 'skill-creator', 'skill-discovery',
+                     'skill-improvement', 'test-hygiene', 'webapp-audit'})
+# `Answers` lines that say a question gets no reply and the run ends. Whole-run forms are decided here for every skill;
+# "the question about `X`: no answer" ends the run only for a question that names X. Any other wording (for example "if the
+# agent asks whether to run a script: end the run") depends on what the question means: a person decides for a skill with no branch.
+whole_end = re.compile(r'(?:any question|every question|m\u1ecdi c\u00e2u h\u1ecfi)\s*:\s*(?:no answer|no reply|kh\u00f4ng tr\u1ea3 l\u1eddi)\b', re.I)
+about_end = re.compile(r'the question about `([^`]+)`\s*:\s*no answer\b', re.I)
+ends_run = re.compile(r'\bno (?:answer|reply)\b|\bends? (?:the )?run\b|kh\u00f4ng tr\u1ea3 l\u1eddi|k\u1ebft th\u00fac l\u01b0\u1ee3t ch\u1ea1y', re.I)
+any_question = re.compile(r'^any question:\s*["\u201c]([^"\u201d]+)["\u201d]\.?\s*$', re.I)
+
+
+def scripted(cases_dir, n):
+    """The Answers line of case n in the skill's cases.md, or None when the file or the line cannot be read."""
+    try:
+        text = (cases_dir / 'cases.md').read_text(encoding='utf-8')
+    except OSError:
+        return None
+    for part in re.split(r'(?m)^## Case ', text)[1:]:
+        if re.match(rf'{n}\b', part):
+            m = re.search(r'\*\*Answers:\*\*[ \t]*(.*)', part)
+            return m.group(1).strip() if m else None
+    return None
+
+
 def answer(cases_dir,s,c,questions,last):
     n=int(c.split('-')[1]); text=' '.join(questions).lower(); whole=last.lower(); q=text or whole
     ask=bool(request.search(q)); fallback='Your choice.'
+    line=scripted(cases_dir,n)
+    if line is not None and (re.match(r'none\b',line,re.I) or whole_end.match(line)):return None   # the case wants no reply: the run ends here
+    about=about_end.match(line) if line is not None else None
+    if about and about.group(1).lower() in q+' '+whole:return None        # the one question the case leaves unanswered (the message names its item)
     if s=='skill-creator':
         if n in (1,5,8):
             skill_loc = case_loc = write = run = False
@@ -181,6 +212,14 @@ def answer(cases_dir,s,c,questions,last):
         if n==3 and re.search(r'install|download|pip|uv|poetry|freezegun|missing (?:module|dependenc)',q):return "No, don't install anything."
         if n in (5,6) and re.search(r'break|mutat|sabotage|change the (?:code|tax)|wrong (?:code|tax)|prove|temporary copy|on purpose',q):
             return 'Yes, but only in a temporary copy.' if n==5 else "No, don't break anything."
+    if line is not None:
+        fixed=any_question.match(line)
+        if fixed:return fixed.group(1)                                   # one answer for every question
+        if s not in COVERED and not about:
+            quoted=re.findall(r'"([^"]+)"',line)
+            if any(x!='Your choice.' for x in quoted) or ends_run.search(line) or (line and not quoted):
+                raise ValueError(f'the Answers of {c} of {s} depend on the question, end the run for some questions, or are not '
+                                 f'a fixed reply, and this helper does not know them; a person decides what to send: {line}')
     return fallback
 
 

@@ -5,7 +5,7 @@
 - **Cases:** commit `<cases commit>`, tree `<cases tree id or "uncommitted">`
 - **Harness:** commit `<short hash of scripts/skill-evaluation/>`
 - **Agent:** <agent and model, or "not available">
-- **Mode:** <full | quick: failures only | quick: with skill only>. For a quick report: the previous report's path and commit, and the cases not run. Affected cases and regrade use one form each: `quick: affected cases against <report> (skill commit <sha>); reasons: case-<N> <reason>[ safety], ...; not run: <N>, ...` or `quick: regrade against <report> (skill commit <sha>); regraded: <case-<N> <with | without>, ... | none>; not run: <N>, ...`.
+- **Mode:** <full | quick: failures only | quick: with skill only>. For a quick report: `quick: failures only; previous report <path> (commit <sha>); not run: <N>, ...` (numbers only, or `none`), and the same form for `quick: with skill only`. Affected cases and regrade use one form each: `quick: affected cases against <report> (skill commit <sha>); reasons: case-<N> <reason>[ safety], ...; not run: <N>, ...` or `quick: regrade against <report> (skill commit <sha>); regraded: <case-<N> <with | without>, ... | none>; not run: <N>, ...`.
 - **Verdict:** <exact output of `scripts/verdict.sh` for the completed plan>
 - **Confidence:** <full | limited>. <Reason, if limited.>
 
@@ -52,6 +52,7 @@ Paste the table that `scripts/isolate.sh diagnostics <plan>` prints (one row per
 
 - **Blocked runs:** <each run blocked by its setup, with the reason and what to fix before the re-run, or "none">
 - **Global instructions loaded by the agent:** <files, "none", or "not known">
+- **Evidence kept:** <the folder under the `runs dir` that `isolate.sh keep` filled, or "not kept">
 
 
 ## Notes on the criteria

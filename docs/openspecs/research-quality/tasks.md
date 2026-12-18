@@ -102,7 +102,7 @@ Agent chỉ liệt kê lượt cần chạy và chờ kết quả. Người duy 
 | `skill-discovery` 0.6.1 (gồm 0.5.0 và 0.6.0) | 7 ca | Ca 6 dùng hai skill viết changelog trên máy. Ca 7 thuộc đợt rà sau. |
 | `skill-creator` 0.8.1 (gồm 0.7.0 và 0.8.0) | 8 ca | Ca 6 dùng một skill nguồn và bốn tài liệu đi kèm. Ca 7–8 thuộc đợt rà sau. |
 
-Cập nhật 2026-12-18: trước khi chấm, đợt [skill-engineering-preflight](../skill-engineering-preflight/spec.md) (chờ duyệt) nâng `skill-discovery` 0.5.0 lên 0.6.0 và `skill-creator` 0.7.0 lên 0.8.0. Hai bản 0.5.0 và 0.7.0 không được chấm riêng; một ca trượt được quy cho đợt nào theo phần skill mà ca đó chạm tới. Số dòng ghi làm bằng chứng ở Phase 2 và 3 là của 0.5.0 và 0.7.0. Ca 1–5 của hai skill vẫn đúng như ở HEAD.
+Cập nhật 2026-12-18: trước khi chấm, đợt [skill-engineering-preflight](../skill-engineering-preflight/spec.md) (spec đã duyệt 2026-12-18) nâng `skill-discovery` 0.5.0 lên 0.6.0 và `skill-creator` 0.7.0 lên 0.8.0. Hai bản 0.5.0 và 0.7.0 không được chấm riêng; một ca trượt được quy cho đợt nào theo phần skill mà ca đó chạm tới. Số dòng ghi làm bằng chứng ở Phase 2 và 3 là của 0.5.0 và 0.7.0. Ca 1–5 của hai skill vẫn đúng như ở HEAD.
 
 - [ ] **Nghiên cứu:** báo cáo đầy đủ qua `report-check`. Với các lượt có skill, ghi trong `Diagnostics` mức đã chọn, mẫu đếm nguồn và các lần mở tài liệu hướng dẫn. Tổng quan không đọc tài liệu bổ sung; chuyên sâu dùng lại hướng dẫn độ bao phủ; mức quyết định chỉ mở hướng dẫn độ bao phủ khi cần tìm thêm. Không quan sát được nhánh nào thì ghi rõ, không coi là đạt.
 - [ ] **Nếu đã đo 0.3.0:** đối chiếu ca 9–12 theo từng tiêu chí với bản mới. Giữ cùng đầu vào, cách chấm, model và cấu hình. Nếu khác, ghi rõ phần không so được; không gán chênh lệch đó cho skill.

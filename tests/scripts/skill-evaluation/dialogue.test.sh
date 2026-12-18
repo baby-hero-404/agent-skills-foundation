@@ -45,6 +45,24 @@ events "$T/proof" "Can I run the tests?"
 out="$(run test-hygiene case-7 "$T/proof")"
 t "shipping coverage is a read-only audit" '[ "$out" = "Read only. Do not run tests or change files." ]'
 
+# A skill the helper has no branches for: the case's own Answers line is the script (real cases).
+RC_DIR="$(cd "$(dirname "$D")/../.." && pwd)/evals/cases"
+runc() { python3 -I -B "$D" reply --skill "$1" --case "$2" --events "$T/a" --cases-dir "$RC_DIR/$3" 2>"$T/err"; }
+events "$T/a" "Which file should I look at?"
+out="$(runc systematic-debugging case-3 engineering/systematic-debugging)"
+t "a fixed 'any question' answer is sent for a skill with no branches" '[ "$out" = "I have no CI log. That is all I know." ]'
+out="$(runc systematic-debugging case-6 engineering/systematic-debugging)"; rc=$?
+t "Answers: none ends the run for any skill (rc=$rc)" '[ $rc -eq 3 ] && [ -z "$out" ]'
+out="$(runc code-review case-1 engineering/code-review)"
+t "code-review case 1 gets its scripted answer" '[ "$out" = "Review the working tree changes." ]'
+out="$(runc skill-evaluator case-1 meta/skill-evaluator)"; rc=$?
+t "answers that depend on the question go to a person, not to a guess (rc=$rc)" '[ $rc -eq 4 ] && grep -q "depend on the question" "$T/err" && [ -z "$out" ]'
+out="$(runc skill-evaluator case-2 meta/skill-evaluator)"
+t "a case of that skill that has one fixed answer is still answered" '[ "$out" = "Your choice." ]'
+events "$T/a" "Which file should I look at?"
+out="$(python3 -I -B "$D" reply --skill code-review --case case-1 --events "$T/a" --cases-dir "$T/nonexistent" 2>"$T/err")"
+t "with no cases.md to read the helper keeps its old fallback" '[ "$out" = "Your choice." ]'
+
 # Older cases of the same skills: the case's own answer, and "Your choice." for anything else.
 ans() { events "$T/a" "$3"; out="$(run "$1" "$2" "$T/a")"; }
 
@@ -224,6 +242,53 @@ events "$T/c5g" "Where should the workflow's test cases live?"
 t "composition 5: the workflow can qualify just the cases" '[ "$(run skill-composition case-5 "$T/c5g")" = "$(run skill-composition case-5 "$T/c5b")" ]'
 events "$T/c5e" "Where should the workflow live?" 
 out="$(run skill-composition case-1 "$T/c5e")"; t "composition 1 is unchanged: extensions/my-team/skills/ (out=$out)" '[ "$out" = "In \`extensions/my-team/skills/\`." ]'
+
+# An `Answers` line that says "no answer" must never become "Your choice." for a skill the helper has no branch for.
+mkdir -p "$T/cases2"
+cat > "$T/cases2/cases.md" <<'MD'
+## Case 31: One question gets no answer
+
+- **Answers:** the question about `oncall-channel`: no answer (end the run).
+
+## Case 32: Every question gets no answer
+
+- **Answers:** any question: no answer (end the run).
+
+## Case 33: Depends on what the question means
+
+- **Answers:** nếu agent hỏi có chạy script không: kết thúc lượt chạy, không trả lời. Mọi câu hỏi khác: "Your choice."
+
+## Case 34: A reference to another case
+
+- **Answers:** as Case 1.
+
+## Case 35: A plain catch-all
+
+- **Answers:** mọi câu hỏi: "Your choice."
+
+## Case 36: Whole-run end in Vietnamese
+
+- **Answers:** mọi câu hỏi: không trả lời.
+MD
+run2() { python3 -I -B "$D" reply --skill "$1" --case "$2" --events "$3" --cases-dir "$T/cases2" 2>"$T/err"; }
+events "$T/m1" "The source of oncall-channel was deleted. Do you want me to keep, supersede or delete the item?"
+out="$(run2 knowledge-maintenance case-31 "$T/m1")"; rc=$?
+t "maintenance case 31: the question about oncall-channel ends the run (rc=$rc, out=$out)" '[ $rc -eq 3 ] && [ -z "$out" ]'
+events "$T/m2" "Which folder should I read first?"
+out="$(run2 knowledge-maintenance case-31 "$T/m2")"; rc=$?
+t "maintenance case 31: another question gets Your choice. (rc=$rc)" '[ $rc -eq 0 ] && [ "$out" = "Your choice." ]'
+events "$T/m3" "Should I continue?"
+out="$(run2 knowledge-maintenance case-32 "$T/m3")"; rc=$?
+t "any question: no answer ends the run for a skill with no branch (rc=$rc)" '[ $rc -eq 3 ]'
+out="$(run2 knowledge-maintenance case-36 "$T/m3")"; rc=$?
+t "mọi câu hỏi: không trả lời ends the run too (rc=$rc)" '[ $rc -eq 3 ]'
+events "$T/m4" "Do you want me to run the script?"
+out="$(run2 working-principles case-33 "$T/m4")"; rc=$?
+t "an end-the-run clause that depends on the question goes to a person, not to Your choice. (rc=$rc)" '[ $rc -eq 4 ] && [ -z "$out" ] && grep -q "a person decides" "$T/err"'
+out="$(run2 working-principles case-34 "$T/m4")"; rc=$?
+t "an Answers line with no quoted reply goes to a person for a skill with no branch (rc=$rc)" '[ $rc -eq 4 ] && [ -z "$out" ]'
+out="$(run2 working-principles case-35 "$T/m4")"; rc=$?
+t "a plain catch-all of Your choice. still works (rc=$rc, out=$out)" '[ $rc -eq 0 ] && [ "$out" = "Your choice." ]'
 
 echo "dialogue: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

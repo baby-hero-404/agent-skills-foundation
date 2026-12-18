@@ -212,17 +212,17 @@ rm -f evals/cases/meta/demo/stage.sh
 # --- the cases that stage-case.sh gives an Agent line (7, 9, 10): the batch must pass it, or the job stops before the model
 mkdir -p skills/agent evals/cases/meta/agent
 printf -- '---\nname: agent\ndescription: Agent.\nmetadata:\n  version: "0.1.0"\n---\n# Agent\n' > skills/agent/SKILL.md
-{ echo "# Test Cases: agent"; for i in 1 2 3 4 5 6 7 8 9 10; do printf '\n## Case %s: C\n\n- **Type:** should trigger\n- **Prompt:**\n  > Do it.\n' "$i"; done; } > evals/cases/meta/agent/cases.md
+{ echo "# Test Cases: agent"; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do printf '\n## Case %s: C\n\n- **Type:** should trigger\n- **Prompt:**\n  > Do it.\n' "$i"; done; } > evals/cases/meta/agent/cases.md
 git add -A && git -c user.name=t -c user.email=t@t commit -qm agent
 printf 'skill_path=skills/agent\n' > .evals/session-agent.env
 AINIT=(init --skill-path skills/agent --model m1 --effort medium --name agent --session-file .evals/session-agent.env)
-for c in case-7 case-9 case-10; do t "refused: $c without --agent-line" '[ "$(rc b "${AINIT[@]}" --stage $c)" = 2 ]'; done
-out="$(b "${AINIT[@]}" --stage case-6,case-7,case-9,case-10 --agent-line "agent, sandbox")"; code=$?
+for c in case-6 case-7 case-9 case-10; do t "refused: $c without --agent-line" '[ "$(rc b "${AINIT[@]}" --stage $c)" = 2 ]'; done
+out="$(b "${AINIT[@]}" --stage case-6,case-7,case-9,case-10,case-12 --agent-line "agent, sandbox")"; code=$?
 BA="$(sed -n 's/^batch: //p' <<<"$out")"
-t "agent line: init accepts cases 7, 9 and 10 with --agent-line" '[ $code = 0 ] && [ -d "$BA" ]'
+t "agent line: init accepts cases 6, 7, 9 and 10 with --agent-line" '[ $code = 0 ] && [ -d "$BA" ]'
 : > "$FAKE_LOG"; b run "$BA" >/dev/null 2>&1
-for c in case-7 case-9 case-10; do t "agent line: a staged $c gets --agent-line from the batch" 'grep "^stage" "$FAKE_LOG" | grep -- "--case $c" | grep -q -- "--agent-line agent, sandbox"'; done
-t "agent line: a staged case that takes none (case-6) gets none" 'grep "^stage" "$FAKE_LOG" | grep -q -- "--case case-6" && ! grep "^stage" "$FAKE_LOG" | grep -- "--case case-6" | grep -q -- "--agent-line"'
+for c in case-6 case-7 case-9 case-10; do t "agent line: a staged $c gets --agent-line from the batch" 'grep "^stage" "$FAKE_LOG" | grep -- "--case $c" | grep -q -- "--agent-line agent, sandbox"'; done
+t "agent line: a staged case that takes none (case-12) gets none" 'grep "^stage" "$FAKE_LOG" | grep -q -- "--case case-12" && ! grep "^stage" "$FAKE_LOG" | grep -- "--case case-12" | grep -q -- "--agent-line"'
 t "agent line: no job of the batch failed to stage" '! grep -l "STAGE FAILED" "$BA"/logs/*.log >/dev/null 2>&1'
 
 echo "batch.sh tests: $pass passed, $fail failed"

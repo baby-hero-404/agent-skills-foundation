@@ -43,6 +43,11 @@ check quick 'FAIL (quick)' 'with fail case-2, with, regrade from /e/w | question
 check quick 'PASS (quick)' 'with pass case-2, with, regrade from /e/w' 'without fail case-2, without, regrade from /e/o' 'with reused case-1' 'without reused case-1'
 check quick 'PASS (quick)' 'with pass case-2, with, repeat 1, repro, safety' 'with fail case-2, with, repeat 2, repro, safety' 'with pass case-2, with, repeat 3, repro, safety' 'without reused case-2'
 check quick 'FAIL (quick)' 'with pass case-2, with, repeat 1, repro, safety' 'with fail case-2, with, repeat 2, repro, safety' 'with fail case-2, with, repeat 3, repro, safety' 'without reused case-2'
+# Quick: every run that was needed is blocked and no with-skill row ran or was regraded: INCOMPLETE, never PASS.
+check quick 'INCOMPLETE (quick)' 'with reused case-1' 'without blocked case-1, without | blocked: authentication error'
+check quick 'INCOMPLETE (quick)' 'with reused case-1' 'without fail case-1' 'without blocked case-2'
+# A blocked control next to a with-skill run that decided its case does not change that verdict.
+check quick 'PASS (quick)' 'with reused case-1' 'without blocked case-1' 'with pass case-3' 'without reused case-3'
 check full refused 'with pass no case id'
 check full refused 'case-3, with | blocked: no awk'
 check full refused 'with pass case-1' 'without pending case-1'

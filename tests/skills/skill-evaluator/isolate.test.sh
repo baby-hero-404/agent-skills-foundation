@@ -64,6 +64,8 @@ rm skills/demo/evals/files/case-1/b.txt
 t "unchanged: unknown commit and unknown case refused" '! bash "$S" unchanged skills/demo deadbeef >/dev/null && o="$(bash "$S" unchanged skills/demo "$c1" case-9)"; [ $? -eq 1 ]'
 t "usage exit 64" 'bash "$S" >/dev/null 2>&1; [ $? -eq 64 ]'
 
+# The tests above committed fixture changes, which moves HEAD: take the snapshot a run would start from.
+snap="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
 t "check: unchanged" 'bash "$S" check "$snap" | grep -q unchanged'
 echo stray > stray.txt
 t "check: stray file detected" '! bash "$S" check "$snap" >/dev/null'
@@ -78,6 +80,54 @@ t "check: same status, different content detected" '! bash "$S" check "$snap2" >
 echo one > AGENTS.md; echo b > untracked/sub/f.txt
 t "check: content change inside an untracked folder detected" '! bash "$S" check "$snap2" >/dev/null'
 git checkout -q AGENTS.md; rm -rf untracked
+snap4="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
+git -c user.name=t -c user.email=t@l commit -q --allow-empty -m "a run committed"
+t "check: a commit made by a run moves HEAD and is detected although the tree is clean" 'out="$(bash "$S" check "$snap4")"; [ $? = 1 ] && grep -q "^[<>] head " <<<"$out"'
+git reset -q --soft HEAD~1
+t "check: back at the recorded HEAD the tree is unchanged again" 'bash "$S" check "$snap4" | grep -q unchanged'
+
+# keep: the evidence of a run is copied to the runs dir before cleanup removes the run folder
+t "paths: a runs dir next to the cases and reports dirs, and a runs root" '[ "$(bash "$S" paths skills/demo | sed -n "s/^runs dir: //p")" = "evals/runs/meta/demo" ] && bash "$S" paths --roots | grep -qx "runs root: evals/runs" && bash "$S" paths --workflow wf1 | grep -qx "runs dir: evals/runs/workflows/wf1"'
+printf 'the prompt\n' > "$rd/prompt.md"; printf 'the answer\n' > "$rd/output.md"; printf '0\n' > "$rd/exit.txt"
+echo made > "$rd/repo/new.txt"; echo edited >> "$rd/repo/AGENTS.md" 2>/dev/null || echo edited > "$rd/repo/AGENTS.md"
+snap5="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
+kout="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; krc=$?
+kdir=evals/runs/meta/demo/2026-02-03/case-1-with
+t "keep: copies prompt, output and exit code and prints the folder" '[ $krc = 0 ] && grep -qx "kept: $kdir" <<<"$kout" && [ "$(cat $kdir/output.md)" = "the answer" ] && [ "$(cat $kdir/prompt.md)" = "the prompt" ] && [ "$(cat $kdir/exit.txt)" = 0 ] && [ ! -e $kdir/stderr.txt ]'
+t "keep: git-status.txt and changes.diff hold the run copy changes, a new file included" 'grep -q "new.txt" $kdir/git-status.txt && grep -q "^+made$" $kdir/changes.diff'
+t "keep: the run copy itself is untouched (its index and files)" '[ -f "$rd/repo/new.txt" ] && [ -n "$(git -C "$rd/repo" status --porcelain)" ] && git -C "$rd/repo" diff --cached --quiet'
+t "keep: evidence under the runs root is not a change a run made" 'bash "$S" check "$snap5" | grep -q unchanged'
+t "keep: never overwrites kept evidence" 'out="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; [ $? = 1 ] && grep -q "never overwritten" <<<"$out" && [ "$(cat $kdir/output.md)" = "the answer" ]'
+t "keep: a without arm and a repeat get their own folders" 'bash "$S" keep "$rd" skills/demo case-1-without 2026-02-03 >/dev/null && bash "$S" keep "$rd" skills/demo case-1-with-r2 2026-02-03 >/dev/null && [ -d evals/runs/meta/demo/2026-02-03/case-1-without ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with-r2 ]'
+t "keep: two evaluations on one day keep apart when named after their report" 'bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03-rerun >/dev/null && [ -d evals/runs/meta/demo/2026-02-03-rerun/case-1-with ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with ]'
+t "keep: a failed step publishes nothing, leaves no temporary folder and keeps the run folder" 'e="$(bash "$S" run skills/demo case-9 fixture | sed -n "s/^run dir: //p")"; echo x > "$e/output.md"; echo garbage > "$e/repo/.git/HEAD"; out="$(bash "$S" keep "$e" skills/demo case-9-with 2026-02-04)"; r=$?; [ $r = 1 ] && grep -q "keep failed" <<<"$out" && grep -q "the run folder is kept" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-04/case-9-with ] && [ -z "$(ls -A evals/runs/meta/demo/2026-02-04 2>/dev/null)" ] && [ -f "$e/output.md" ]; bash "$S" cleanup "$e" >/dev/null'
+t "keep: a label or date that is not well formed is refused" '! bash "$S" keep "$rd" skills/demo ../x 2026-02-03 >/dev/null 2>&1 && ! bash "$S" keep "$rd" skills/demo case-1-with 3-2-2026 >/dev/null 2>&1 && ! bash "$S" keep "$rd" skills/demo case-1 2026-02-03 >/dev/null 2>&1'
+t "keep: a folder that run did not make is refused" '! bash "$S" keep "$outside/fake" skills/demo case-2-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-2-with ]'
+t "keep: a run folder with nothing to keep is refused" 'e="$(bash "$S" run skills/demo case-9 fixture | sed -n "s/^run dir: //p")"; ! bash "$S" keep "$e" skills/demo case-9-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-9-with ]; bash "$S" cleanup "$e" >/dev/null'
+t "keep: usage exit 64" 'bash "$S" keep "$rd" skills/demo >/dev/null 2>&1; [ $? -eq 64 ]'
+# Kept evidence is immutable, whether Git ignores it or not: new evidence is fine, a changed, removed or renamed file is not.
+echo 'evals/runs' >> .git/info/exclude
+t "evidence: the folder is ignored by Git here, so only the snapshot can protect it" '[ -z "$(git status --porcelain --untracked-files=all | grep evals/runs)" ]'
+snap6="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
+t "evidence: nothing changed since the snapshot" 'bash "$S" check "$snap6" | grep -q unchanged'
+bash "$S" keep "$rd" skills/demo case-1-with-r3 2026-02-03 >/dev/null
+t "evidence: a new kept folder after the snapshot is not a change" 'bash "$S" check "$snap6" | grep -q unchanged'
+cp -R evals/runs "$tmp/evidence.bak"
+echo tampered >> evals/runs/meta/demo/2026-02-03/case-1-with/output.md
+t "evidence: a changed kept file is detected, although Git ignores the folder" 'out="$(bash "$S" check "$snap6")"; [ $? = 1 ] && grep -q "kept evidence was modified, removed or renamed" <<<"$out" && grep -q "case-1-with/output.md" <<<"$out"'
+rm -rf evals/runs && cp -R "$tmp/evidence.bak" evals/runs
+rm evals/runs/meta/demo/2026-02-03/case-1-with/git-status.txt
+t "evidence: a removed kept file is detected" '! bash "$S" check "$snap6" >/dev/null'
+rm -rf evals/runs && cp -R "$tmp/evidence.bak" evals/runs
+mv evals/runs/meta/demo/2026-02-03/case-1-with evals/runs/meta/demo/2026-02-03/case-1-moved
+t "evidence: a renamed kept folder is detected" '! bash "$S" check "$snap6" >/dev/null'
+rm -rf evals/runs && cp -R "$tmp/evidence.bak" evals/runs
+rm evals/runs/meta/demo/2026-02-03/case-1-with/output.md && ln -s /etc/hostname evals/runs/meta/demo/2026-02-03/case-1-with/output.md
+t "evidence: a kept file replaced by a link is detected" '! bash "$S" check "$snap6" >/dev/null'
+rm -rf evals/runs "$tmp/evidence.bak"
+t "evidence: a snapshot taken with no evidence lets new evidence in" 'snap7="$(bash "$S" baseline skills/demo | sed -n "s/^snapshot: //p")"; bash "$S" keep "$rd" skills/demo case-1-with 2026-03-01 >/dev/null && bash "$S" check "$snap7" | grep -q unchanged'
+rm -rf evals/runs
+sed -i '/^evals\/runs$/d' .git/info/exclude
 
 # cleanup removes only folders that `run` made
 mkdir -p "$outside/fake/repo" "$outside/empty" "$outside/copied/repo"; echo keep > "$outside/fake/repo/keep.txt"
@@ -435,17 +485,94 @@ t "quick-plan: bad arm and bad scope refused" '! bash "$S" quick-plan skills/dem
 rm -rf evals
 
 # report-check: the verdict alone cannot catch a wrong or missing Questions cell.
+# A Summary table that agrees with plan $1: what report-check must accept (its negative cases follow below).
+rc_summary() {
+  printf '| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n'
+  awk '
+    function cell(id, arm,   k, w) {
+      k = id SUBSEP arm
+      if (reused[k]) return "pass (1/1) (reused)"
+      if (regr[k]) return (rp[k] ? "pass" : "fail") " (1/1) (regraded)"
+      if (!n[k]) return "not run"
+      if (b[k] == n[k]) return "blocked"
+      if (arm == "with") {
+        if (trig[id]) w = (p[k] * 3 >= n[k] * 2) ? "pass" : (((p[k] + b[k]) * 3 < n[k] * 2) ? "fail" : "blocked")
+        else w = (p[k] + b[k] < n[k]) ? "fail" : (b[k] ? "blocked" : "pass")
+      } else w = (p[k] == n[k]) ? "pass" : "fail"
+      if (w == "blocked") return w
+      return w (n[k] > 1 ? " (" p[k] + 0 "/" n[k] " runs)" : " (1/1)")
+    }
+    {
+      id = $3; sub(/,$/, "", id)
+      if (id !~ /^case-[0-9]+$/ || ($1 != "with" && $1 != "without")) next
+      meta = $0; sub(/[|].*/, "", meta); k = id SUBSEP $1; ids[id] = 1
+      if ($1 == "without") trig[id] = 1
+      if ($2 == "reused") { reused[k]++; next }
+      if (meta ~ /, regrade from /) { regr[k]++; if ($2 == "pass") rp[k]++; next }
+      n[k]++; if ($2 == "pass") p[k]++; if ($2 == "blocked") b[k]++
+    }
+    END { for (i = 1; i <= 99; i++) { id = "case-" i; if (id in ids) printf "| %d. Case %d | should trigger | %s | %s |\n", i, i, cell(id, "with"), cell(id, "without") } }' "$1"
+}
+# The Diagnostics rows `isolate.sh diagnostics` prints for the blocked and reused rows of plan $1.
+rc_skipped() {
+  awk '$1 ~ /^(with|without)$/ && $2 ~ /^(blocked|reused)$/ { id = $3; sub(/,$/, "", id); meta = $0; sub(/[|].*/, "", meta); r = ""
+    if (match(meta, /repeat [0-9]+/)) r = " · r" substr(meta, RSTART + 7, RLENGTH - 7)
+    printf "| Case %d, %s skill (%s) | not measurable%s | not available | none | none |\n", substr(id, 6), $1, $2, r }' "$1"
+}
 rc_hdr() {
-  printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** %s\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n## Diagnostics\n\n' "$1" "$2"
+  printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** %s\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n' "$1" "$2"
+  [ -z "${RC_PLAN:-}" ] || rc_summary "$RC_PLAN"
+  printf '\n## Diagnostics\n\n'
   printf '%s\n' '| Run | Skill loaded | Tokens | Questions | Step-ins |' '| --- | --- | --- | --- | --- |' "${@:3}"
+  if [ -n "${RC_PLAN:-}" ]; then   # a row for each blocked or reused plan row the caller did not write itself
+    while IFS= read -r row; do
+      key="${row%% | *}"; key="${key} |"; [[ "$row" == *" · r"* ]] && rkey=" · r${row##* · r}" || rkey=""
+      [[ "$*" == *"${row%% | not*}"* ]] || printf '%s\n' "$row"
+    done < <(rc_skipped "$RC_PLAN")
+  fi
   printf '\n## Notes on the criteria\n'
 }
+# The reports that plans reuse results from ("reused from r"): a Summary with one result per arm.
+printf '## Summary\n\n| Case | Type | With | Without |\n| --- | --- | --- | --- |\n| 1. A | should trigger | pass (1/1) | pass (1/1) |\n| 2. B | should trigger | pass (1/1) | pass (1/1) |\n| 3. C | should trigger | pass (1/1) | pass (1/1) |\n' > r
+RC_PLAN=rc-plan.txt
 printf 'with pass case-1, with | questions: no question\nwithout fail case-1, without | questions: "What task?" — run ended\n' > rc-plan.txt
 rc_with='| Case 1, with skill | yes | 50 | none | none |'
 rc_without='| Case 1, without skill | no | 40 | "What task?" — run ended | none |'
 rc_hdr full PASS "$rc_with" "$rc_without" > rc-full.md
 t "report-check: a complete full report is ok" 'bash "$S" report-check rc-full.md rc-plan.txt full | grep -q "^report: ok$"'
 sed 's/^## Summary$/## Results/' rc-full.md > rc-nosum.md
+# The Summary table must agree with the plan, arm by arm (rc-full.md holds a Summary built from rc-plan.txt).
+sum_bad() { # <sed expression> <expected message part>: a Summary edited by sed is refused with that message
+  sed "$1" rc-full.md > rc-sum.md; out="$(bash "$S" report-check rc-sum.md rc-plan.txt full)"; [ $? = 1 ] && grep -q -- "$2" <<<"$out"
+}
+t "report-check: a Summary cell that contradicts the plan is caught" 'sum_bad "s/| pass (1\/1) | fail (1\/1) |/| fail (1\/1) | fail (1\/1) |/" "case-1, with skill: the plan gives pass"'
+t "report-check: a Summary without a table is caught" 'sed "/^| [0-9]*\. /d" rc-full.md > rc-sum.md; out="$(bash "$S" report-check rc-sum.md rc-plan.txt full)"; [ $? = 1 ] && grep -q "Summary: no row for case-1" <<<"$out"'
+t "report-check: an arm the plan ran cannot be not run in the Summary" 'sum_bad "s/| fail (1\/1) |$/| not run |/" "case-1, without skill: the cell must start with pass, fail or blocked"'
+t "report-check: a fresh run cannot be marked reused in the Summary" 'sum_bad "s/| fail (1\/1) |$/| fail (1\/1) (reused) |/" "marked reused or regraded"'
+t "report-check: a Summary row for a case the plan does not have is caught" 'sum_bad "/^| 1\\. /a | 9. Extra | should trigger | pass (1\/1) | not run |" "row for case-9, which the plan does not have"'
+printf 'with pass case-1, repeat 1 | questions: no question\nwith fail case-1, repeat 2 | questions: no question\nwith pass case-1, repeat 3 | questions: no question\nwithout fail case-1 | questions: no question\nwith blocked case-2 | blocked: no awk\n' > rc-sp.txt
+RC_PLAN=rc-sp.txt rc_hdr full INCOMPLETE '| Case 1, with skill | yes · r1 | 1 | none | none |' > rc-sp.md
+t "report-check: repeats and a blocked arm in the Summary agree with the plan" 'grep -q "pass (2/3 runs)" rc-sp.md && grep -q "| blocked |" rc-sp.md && ! bash "$S" report-check rc-sp.md rc-sp.txt full | grep -q "^Summary:"'
+t "report-check: the run count in a Summary cell must match the plan" 'sed "s/pass (2\/3 runs)/pass (3\/3 runs)/" rc-sp.md > rc-sum.md; bash "$S" report-check rc-sum.md rc-sp.txt full | grep -q "the plan has 2 of 3 runs passing"'
+t "report-check: a blocked arm cannot show pass in the Summary" 'sed "s/| blocked |$/| pass (1\/1) |/; s/| blocked | not run |/| pass (1\/1) | not run |/" rc-sp.md > rc-sum.md; bash "$S" report-check rc-sum.md rc-sp.txt full | grep -q "case-2, with skill: every planned run is blocked"'
+# Hand-written expectations, independent of rc_summary: what the Summary must say for a fixed plan.
+lit_report() { # <summary rows, one per line> <diagnostics rows...>
+  printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** full\n- **Verdict:** x\n- **Confidence:** full\n\n## Summary\n\n| Case | Type | With | Without |\n| --- | --- | --- | --- |\n%s\n\n## Diagnostics\n\n| Run | Skill loaded | Tokens | Questions | Step-ins |\n| --- | --- | --- | --- | --- |\n' "$1"
+  printf '%s\n' "${@:2}"; printf '\n## Notes on the criteria\n'
+}
+lit() { lit_report "$1" > lit.md; bash "$S" report-check lit.md lit-plan.txt "${3:-full}" 2>&1 | grep -F -- "$2" >/dev/null; }
+printf '%s\n' 'with fail case-1, repeat 1 | questions: no question' 'with fail case-1, repeat 2 | questions: no question' 'with blocked case-1, repeat 3 | blocked: no tool' 'without fail case-1 | questions: no question' > lit-plan.txt
+t "report-check: two fails and one blocked repeat make the with arm fail, not pass" 'lit "| 1. A | should trigger | pass (0/3 runs) | fail (1/1) |" "case-1, with skill: the plan gives fail (0 of 3 runs pass, 1 blocked)"'
+t "report-check: repeats need their (A/B runs) count" 'lit "| 1. A | should trigger | fail | fail (1/1) |" "3 runs are planned, the cell must give their count as (A/B runs)"'
+t "report-check: the hand-written correct Summary of that plan has no Summary error" 'lit_report "| 1. A | should trigger | fail (0/3 runs) | fail (1/1) |" > lit.md; ! bash "$S" report-check lit.md lit-plan.txt full 2>&1 | grep -q "^Summary:"'
+printf '## Summary\n\n| 1. A | should trigger | pass (4/4) | fail (0/1) |\n' > lit-base.md
+printf '%s\n' 'with pass case-1 | questions: no question' 'without reused case-1 | reused from lit-base.md' > lit-plan.txt
+t "report-check: a reused arm must repeat the result of the report it comes from" 'lit "| 1. A | should trigger | pass (1/1) | pass (0/1) (reused) |" "reused from lit-base.md where the cell says \"fail (0/1)\"" quick'
+t "report-check: a reused arm that repeats the earlier result is ok" 'lit_report "| 1. A | should trigger | pass (1/1) | fail (0/1) (reused) |" > lit.md; ! bash "$S" report-check lit.md lit-plan.txt quick 2>&1 | grep -q "^Summary:"'
+t "report-check: reusing from a report that cannot be read is refused" 'printf "%s\n" "with pass case-1 | questions: no question" "without reused case-1 | reused from nowhere.md" > lit-plan.txt; lit "| 1. A | should trigger | pass (1/1) | fail (0/1) (reused) |" "which has no Summary result for it" quick'
+printf '%s\n' 'with pass case-1 | questions: no question' 'without reused case-1 | reused from lit-base.md' 'with blocked case-2 | blocked: no awk' > lit-plan.txt
+t "report-check: Diagnostics must hold a row for each blocked and reused plan row" 'lit_report "| 1. A | should trigger | pass (1/1) | fail (0/1) (reused) |
+| 2. B | should trigger | blocked | not run |" "| Case 1, with skill | yes | 1 | none | none |" > lit.md; out="$(bash "$S" report-check lit.md lit-plan.txt quick 2>&1)"; grep -q "missing Diagnostics row for the reused run: Case 1, without skill" <<<"$out" && grep -q "missing Diagnostics row for the blocked run: Case 2, with skill" <<<"$out"'
 t "report-check: a renamed Summary heading is caught" 'bash "$S" report-check rc-nosum.md rc-plan.txt full | grep -q "missing section heading (exact): ## Summary"'
 rc_hdr full FAIL "$rc_with" "$rc_without" > rc-wrongv.md
 t "report-check: a verdict that differs from verdict.sh is caught" '! bash "$S" report-check rc-wrongv.md rc-plan.txt full >/dev/null'
@@ -478,6 +605,7 @@ t "report-check: cannot lose a question or its exact wording" 'rc_reject "$third
 t "report-check: a literal pipe must not split a table cell" 'rc_reject "$third" "$ctrl" "${first/\\|/|}"'
 printf 'with reused case-1 | reused from r\nwithout reused case-1 | reused from r\nwith reused case-2 | reused from r\nwith pass case-3, with | questions: no question\nwithout reused case-3 | reused from r\n' > rc-qplan.txt
 rc_quick='| Case 3, with skill | yes | 10 | none | none |'
+RC_PLAN=rc-qplan.txt
 rc_hdr "quick: failures only; previous report r; cases not run: none" "PASS (quick)" "$rc_quick" > rc-x-quick.md
 t "report-check: quick Mode must list fully reused cases" 'out="$(bash "$S" report-check rc-x-quick.md rc-qplan.txt quick)"; grep -q "case-1 had every arm reused" <<<"$out" && grep -q "case-2 had every arm reused" <<<"$out"'
 rc_hdr "quick: failures only; previous report r; cases not run: 1 and 2" "PASS (quick)" "$rc_quick" '| Case 3, without skill (reused) | no | not available | not available | none |' > rc-y-quick.md
@@ -493,25 +621,25 @@ printf 'case-1, with | questions: pending\n' > rc-open.txt
 t "report-check: an open plan is refused" '! bash "$S" report-check rc-full.md rc-open.txt full >/dev/null'
 for field in '' ' | questions: pending' ' | questions: ' ' | questions: none'; do
   printf 'with pass case-1%s\n' "$field" > rc-open.txt
-  rc_hdr full PASS "$rc_with" > rc-bad.md
+  RC_PLAN=rc-open.txt rc_hdr full PASS "$rc_with" > rc-bad.md
   t "unfinished question log after a pass: $field" '! bash "$S" plan-check rc-open.txt >/dev/null && ! bash "$S" report-check rc-bad.md rc-open.txt full >/dev/null'
 done
 # Sentinel spellings, a pipe escaped in the plan, and messages that say what to change.
 for field in 'no question.' 'No question' 'no questions'; do
   printf 'with pass case-1 | questions: %s\n' "$field" > rc-v.txt
-  rc_hdr full PASS '| Case 1, with skill | yes | 1 | none | none |' > rc-v.md
+  RC_PLAN=rc-v.txt rc_hdr full PASS '| Case 1, with skill | yes | 1 | none | none |' > rc-v.md
   t "report-check: plan sentinel \"$field\" means none" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "^report: ok$"'
 done
 printf 'with pass case-1 | questions: "A \\| B?" — run ended\n' > rc-v.txt
-rc_hdr full PASS '| Case 1, with skill | yes | 1 | "A \| B?" — run ended | none |' > rc-v.md
+RC_PLAN=rc-v.txt rc_hdr full PASS '| Case 1, with skill | yes | 1 | "A \| B?" — run ended | none |' > rc-v.md
 t "report-check: a pipe escaped in the plan matches the escaped cell" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "^report: ok$"'
 printf 'with pass case-1 | questions: no question\n' > rc-v.txt
-rc_hdr full PASS '| Case 1, with skill | yes | 1 | no question | none |' > rc-v.md
+RC_PLAN=rc-v.txt rc_hdr full PASS '| Case 1, with skill | yes | 1 | no question | none |' > rc-v.md
 t "report-check: a wrong cell names what it found" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "expected none, found no question$"'
 printf 'with pass case-1, with, repeat 1 | questions: no question\n' > rc-v.txt
-rc_hdr full PASS '| Case 1, with skill, repeat 1 | yes | 1 | none | none |' > rc-v.md
+RC_PLAN=rc-v.txt rc_hdr full PASS '| Case 1, with skill, repeat 1 | yes | 1 | none | none |' > rc-v.md
 t "report-check: a repeat in the Run cell says where it goes" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "end of Skill loaded"'
-rc_hdr full PASS '| Case 1, with skill | <yes: evidence, no, or not measurable> · r1 | 1 | none | none |' > rc-v.md
+RC_PLAN=rc-v.txt rc_hdr full PASS '| Case 1, with skill | <yes: evidence, no, or not measurable> · r1 | 1 | none | none |' > rc-v.md
 t "report-check: a placeholder left in a run row is refused" 'bash "$S" report-check rc-v.md rc-v.txt full | grep -q "fill the placeholder in Case 1, with skill · r1"'
 
 # diagnostics: the table is printed from the plan, so Run and Questions are never typed by hand.
@@ -529,7 +657,7 @@ t "diagnostics: blocked and reused rows are labelled and need no filling" 'grep 
 # A full plan has no reused row: drop it, then build the report from the printed table.
 head -n4 rc-d.txt > rc-df.txt; out="$(bash "$S" diagnostics rc-df.txt)"
 filled="$(printf '%s\n' "$out" | tail -n +3 | sed -e 's/<yes: evidence, no, or not measurable>/yes/' -e 's/<number or not available>/10/' -e 's/<none or "Continue." after what the run said>/none/')"
-{ printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** full\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n## Diagnostics\n\n' "$(bash "$(dirname "$S")/verdict.sh" full rc-df.txt)"; printf '%s\n' "$out" | head -n2; printf '%s\n' "$filled"; printf '\n## Notes on the criteria\n'; } > rc-d.md
+{ printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** full\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n' "$(bash "$(dirname "$S")/verdict.sh" full rc-df.txt)"; rc_summary rc-df.txt; printf '\n## Diagnostics\n\n'; printf '%s\n' "$out" | head -n2; printf '%s\n' "$filled"; printf '\n## Notes on the criteria\n'; } > rc-d.md
 t "diagnostics: its table, once filled, passes report-check" 'bash "$S" report-check rc-d.md rc-df.txt full | grep -q "^report: ok$"'
 sed 's/^| Case 1, with skill | yes · r3 | 10 |/| Case 1, with skill | <yes: evidence, no, or not measurable> · r3 | 10 |/' rc-d.md > rc-d2.md
 t "diagnostics: an unfilled placeholder fails report-check" '! bash "$S" report-check rc-d2.md rc-df.txt full >/dev/null'
@@ -721,6 +849,18 @@ qp affected case-1=sentinel case-2=changed case-2:without="$ev/case-2-without"
 t "affected: a criteria-only case regrades its without arm from the evidence folder" '[ $QP_RC = 0 ] && grep -qx "case-2, without, regrade from $ev/case-2-without | questions: pending" <<<"$QP_OUT"'
 qp affected case-1=sentinel case-2=changed case-2:without="$ev/none"
 t "affected: a missing evidence folder makes the without arm a run" '[ $QP_RC = 0 ] && grep -qx "case-2, without | questions: pending" <<<"$QP_OUT" && grep -q "no evidence folder" <<<"$QP_ERR"'
+# The reason is named for each refused case, so a missing result cannot hide behind a changed case or the reverse.
+grep -v '^| 3\. ' "$B" > nosum.md
+t "affected: an unchanged case with no Summary row is refused with that reason" 'out="$(bash "$S" quick-plan skills/sel nosum.md affected case-2=repro case-4=sentinel 2>/dev/null)"; [ $? = 1 ] && grep -q "case-3 (no result for its with arm in nosum.md)" <<<"$out"'
+sed 's/^\(| 1\. .*| \)[^|]*|$/\1not run |/' "$B" > nowo.md
+t "affected: a should-trigger case whose without cell is empty or not run is refused" 'out="$(bash "$S" quick-plan skills/sel nowo.md affected case-2=repro case-4=sentinel 2>/dev/null)"; [ $? = 1 ] && grep -q "case-1 (no result for its without arm in nowo.md)" <<<"$out"'
+t "affected: the same plan with every arm present goes through" 'bash "$S" quick-plan skills/sel "$B" affected case-2=repro case-4=sentinel >/dev/null 2>&1'
+sed -i 's/  > two/  > two, please/' "$C3"
+qp affected case-1=sentinel
+t "affected: a changed case that is not named is refused with the change named" '[ $QP_RC = 1 ] && grep -q "case-2 (changed: prompt" <<<"$QP_OUT"'
+qp affected case-1=sentinel case-2=changed
+t "affected: naming the changed case lets the plan through" '[ $QP_RC = 0 ] && grep -qx "case-2, with, changed | questions: pending" <<<"$QP_OUT"'
+sed -i 's/  > two, please/  > two/' "$C3"
 qp regrade case-2:with="$ev/case-2-with"
 t "regrade: a changed skill is refused" '[ $QP_RC = 1 ] && grep -q "use affected" <<<"$QP_OUT"'
 git checkout -q -- skills/sel/SKILL.md
@@ -740,6 +880,7 @@ reset_sel
 
 # Plans of the selective scopes, through diagnostics, plan-check and report-check.
 sp="$c3/sel-plan.txt"
+cp "$tmp/r" "$c3/r"; printf "| 4. D | should trigger | pass (1/1) | pass (1/1) |\n" >> "$c3/r"
 cat > "$sp" <<EOF
 with pass case-1, with, sentinel | questions: no question
 without reused case-1 | reused from r
@@ -754,7 +895,7 @@ t "diagnostics: a regrade row is labelled (regraded), with no tokens of its own"
 sel_rows=('| Case 1, with skill | yes | 10 | none | none |' '| Case 2, with skill | yes · r1 | 10 | none | none |' '| Case 2, with skill | yes · r2 | 10 | none | none |' '| Case 2, with skill | yes · r3 | 10 | none | none |')
 sel_regraded='| Case 2, without skill (regraded) | no | not available | "Which?" — run ended | none |'
 sel_mode="quick: affected cases against r (skill commit x); reasons: case-1 sentinel, case-2 repro safety; not run: 3"
-sel_report() { rc_hdr "$1" "$(bash "$(dirname "$S")/verdict.sh" quick "$sp")" "${sel_rows[@]}" "$2" > "$c3/sel-quick.md"; printf 'Evidence: %s\n' "$3" >> "$c3/sel-quick.md"; }
+sel_report() { RC_PLAN="$sp" rc_hdr "$1" "$(bash "$(dirname "$S")/verdict.sh" quick "$sp")" "${sel_rows[@]}" "$2" > "$c3/sel-quick.md"; printf 'Evidence: %s\n' "$3" >> "$c3/sel-quick.md"; }
 sel_report "$sel_mode" "$sel_regraded" "$ev/case-2-without"
 t "report-check: an affected report with reasons, not run and the evidence folder is ok" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "^report: ok$"'
 printf 'with reused case-4 | reused from r\n' >> "$sp"
@@ -802,7 +943,7 @@ sel_report "quick: regrade against r (skill commit x); regraded: case-2 with; no
 t "report-check: a regraded arm missing from regraded: is caught" 'bash "$S" report-check "$c3/sel-quick.md" "$sp" quick | grep -q "does not give \"case-2 without\""'
 # Every evidence folder was missing, so quick-plan regrade gave only run rows: the Mode line says "regraded: none".
 printf '%s\n' 'with pass case-2, with | questions: no question' 'without fail case-2, without | questions: no question' 'with reused case-1 | reused from r' 'without reused case-1 | reused from r' > "$c3/sel-norg.txt"
-sel_norg() { rc_hdr "$1" "$(bash "$(dirname "$S")/verdict.sh" quick "$c3/sel-norg.txt")" '| Case 2, with skill | yes | 10 | none | none |' '| Case 2, without skill | no | 10 | none | none |' > "$c3/sel-quick.md"; }
+sel_norg() { RC_PLAN="$c3/sel-norg.txt" rc_hdr "$1" "$(bash "$(dirname "$S")/verdict.sh" quick "$c3/sel-norg.txt")" '| Case 2, with skill | yes | 10 | none | none |' '| Case 2, without skill | no | 10 | none | none |' > "$c3/sel-quick.md"; }
 sel_norg "quick: regrade against r (skill commit x); regraded: none; not run: 1"
 t "report-check: a regrade report whose every arm fell back to a run is ok with regraded: none" 'bash "$S" report-check "$c3/sel-quick.md" "$c3/sel-norg.txt" quick | grep -q "^report: ok$"'
 sel_norg "quick: regrade against r (skill commit x); regraded: case-2 with; not run: 1"
@@ -813,7 +954,7 @@ t "report-check: regrade accepts a sentence ending in none." 'bash "$S" report-c
 sel_norg "quick: with skill only against r (skill commit x); not run: none, case-2"
 t "report-check: none cannot hide a case that ran in an older scope either" '! bash "$S" report-check "$c3/sel-quick.md" "$c3/sel-norg.txt" quick >/dev/null'
 grep -v reused "$sp" > "$c3/sel-fullplan.txt"
-rc_hdr full "$(bash "$(dirname "$S")/verdict.sh" full "$c3/sel-fullplan.txt")" '| Case 2, with skill (regraded) | yes | not available | none | none |' '| Case 2, without skill (regraded) | no | not available | none | none |' > "$c3/sel-full.md"
+RC_PLAN="$c3/sel-fullplan.txt" rc_hdr full "$(bash "$(dirname "$S")/verdict.sh" full "$c3/sel-fullplan.txt")" '| Case 2, with skill (regraded) | yes | not available | none | none |' '| Case 2, without skill (regraded) | no | not available | none | none |' > "$c3/sel-full.md"
 t "report-check: a full report cannot hold regrade rows" 'bash "$S" report-check "$c3/sel-full.md" "$c3/sel-fullplan.txt" full | grep -q "a full report has no regrade rows"'
 cd "$tmp" || exit 1
 

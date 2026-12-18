@@ -4,3 +4,4 @@
 .evals/
 # Python bytecode (also created when eval fixtures are run locally)
 __pycache__/
+evals/runs

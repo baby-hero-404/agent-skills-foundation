@@ -11,7 +11,7 @@ usage() {
 isolate.sh <command> [arguments]
   preflight                                     check that the tools the runs and scripts need are present
   layout [<root>]                               list every skill and namespace folder under <root> (default .): the one place that says where skills live
-  paths <skill-path>                            print the skill id, its cases directory and its reports directory (the one place these paths are defined)
+  paths <skill-path>                            print the skill id, its cases, reports and runs (kept evidence) directories (the one place these paths are defined)
   paths --workflow <name>                       the same two directories for a multi-skill workflow
   paths --roots                                 print the evaluation root folders (evals, cases, workflows, reports, fixtures)
   baseline <skill-path>                         print commit, "uncommitted changes: yes|no" for the skill, and the snapshot file
@@ -25,6 +25,7 @@ isolate.sh <command> [arguments]
   run <skill-path> <case-N> plain [with]        same, from a plain copy of the project (no git)
   check <snapshot>                              compare the working tree (status and file contents) with the snapshot
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree); refuses any other folder
+  keep <run-dir> <skill-path> <label> [<evaluation>]  copy the run's prompt, output, stderr, exit code, git status and diff to <runs dir>/<evaluation>/<label> (label: case-N-with|without[-rN]; evaluation: the report's file name without .md, default today's date); all or nothing, never overwrites
   finish                                        prune worktrees and list them
   quick-baseline <skill-path> [--scope <scope>] [<report>]
                                                 newest eligible Full or just <report>; clean skill required except for --scope with-skill-only
@@ -51,6 +52,7 @@ EVALS_ROOT="evals"
 CASES_ROOT="$EVALS_ROOT/cases"
 WORKFLOWS_ROOT="$EVALS_ROOT/workflows"
 REPORTS_ROOT="$EVALS_ROOT/reports"
+RUNS_ROOT="$EVALS_ROOT/runs"   # evidence kept from runs, for a later regrade (`keep`)
 FIXTURES_SUB="files"
 git_eval() { git -c user.name=eval -c user.email=eval@localhost "$@"; }
 
@@ -282,6 +284,7 @@ cmd_case_change() {
 
 # Reports of skill <id> live in $REPORTS_ROOT/<id>/ (E1, E10): defined here, like the cases directory.
 reports_dir_for() { printf '%s/%s\n' "$REPORTS_ROOT" "$1"; }
+runs_dir_for() { printf '%s/%s\n' "$RUNS_ROOT" "$1"; }
 
 # Where skills and namespaces live (the same table as resolve_skill_id, in the other direction). Prints, paths relative to <root>:
 #   skill <ns>/<name> <path>            skills/<name> is meta; packs/<pack>/<name>; extensions/<ext>/skills/<name>; examples/<profile>/skills/<name>
@@ -314,6 +317,7 @@ cmd_paths() {
     echo "cases root: $CASES_ROOT"
     echo "workflows root: $WORKFLOWS_ROOT"
     echo "reports root: $REPORTS_ROOT"
+    echo "runs root: $RUNS_ROOT"
     echo "fixtures sub: $FIXTURES_SUB"
     return 0
   fi
@@ -321,6 +325,7 @@ cmd_paths() {
     [[ "${2:-}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die_usage
     echo "cases dir: $WORKFLOWS_ROOT/$2"
     echo "reports dir: $(reports_dir_for "workflows/$2")"
+    echo "runs dir: $(runs_dir_for "workflows/$2")"
     return 0
   fi
   local skill="${1%/}" id
@@ -328,6 +333,7 @@ cmd_paths() {
   echo "skill id: $id"
   echo "cases dir: $(resolve_evals_dir "$skill")"
   echo "reports dir: $(reports_dir_for "$id")"
+  echo "runs dir: $(runs_dir_for "$id")"
 }
 
 cmd_baseline() {
@@ -357,7 +363,7 @@ cmd_baseline() {
   snap="$(mktemp)" && tree_state > "$snap" && echo "snapshot: $snap"
 }
 
-# The state of the working tree that a run must not change: `git status` (untracked files listed one by one), plus a
+# The state of the working tree that a run must not change: HEAD, `git status` (untracked files listed one by one), plus a
 # content hash of every file that differs from HEAD or is untracked. Two contents with the same status line differ here.
 # File names are read NUL-separated, never from quoted text: Git quotes non-ASCII names ("t\341\273\207p.txt"), and a
 # quoted name is not a path on disk, so its file would go unhashed.
@@ -366,11 +372,21 @@ tree_state() {
   top="$(git rev-parse --show-toplevel)" || return 1
   (
     cd "$top" || exit 1
-    git status --porcelain --untracked-files=all || exit 1
-    { git diff --name-only -z HEAD 2>/dev/null || git ls-files -z; git ls-files -z --others --exclude-standard; } | LC_ALL=C sort -zu |
+    # A run that commits leaves the working tree clean but moves HEAD: record it too.
+    printf 'head %s\n' "$(git rev-parse -q --verify HEAD 2>/dev/null || echo none)"
+    # Evidence kept by `keep` lives under the runs root: new evidence is not a change made by a run (see the evidence
+    # lines below), so that folder is left out of the lines above.
+    git status --porcelain --untracked-files=all -- . ":(exclude)$RUNS_ROOT" || exit 1
+    { git diff --name-only -z HEAD -- . ":(exclude)$RUNS_ROOT" 2>/dev/null || git ls-files -z -- . ":(exclude)$RUNS_ROOT"; git ls-files -z --others --exclude-standard -- . ":(exclude)$RUNS_ROOT"; } | LC_ALL=C sort -zu |
       while IFS= read -r -d '' p; do
         if [ -f "$p" ]; then printf 'sha256 %s %q\n' "$(sha256sum < "$p" | cut -d' ' -f1)" "$p"; fi
       done
+    # Kept evidence is immutable: every file under the runs root, ignored by Git or not, with its content hash. `check`
+    # allows new lines here and refuses a changed, removed or renamed one.
+    if [ -d "$RUNS_ROOT" ]; then
+      find "$RUNS_ROOT" -type f -print0 | LC_ALL=C sort -z |
+        while IFS= read -r -d '' p; do printf 'evidence sha256 %s %q\n' "$(sha256sum < "$p" | cut -d' ' -f1)" "$p"; done
+    fi
   )
 }
 
@@ -451,7 +467,18 @@ cmd_check() {
   local snap="$1"
   [ -f "$snap" ] || { echo "no such snapshot: $snap"; return 1; }
   # If the tree cannot be read, its state differs from the snapshot: reported as changed, never as unchanged.
-  if tree_state | diff -q "$snap" - >/dev/null; then echo "unchanged"; else echo "changed: a run wrote outside its copy"; tree_state | diff "$snap" -; return 1; fi
+  local cur lost rc=0
+  cur="$(mktemp)" || return 1
+  tree_state > "$cur" || { rm -f "$cur"; echo "changed: the working tree cannot be read"; return 1; }
+  if ! diff -q <(grep -v '^evidence ' "$snap") <(grep -v '^evidence ' "$cur") >/dev/null; then
+    echo "changed: a run wrote outside its copy"; diff <(grep -v '^evidence ' "$snap") <(grep -v '^evidence ' "$cur"); rc=1
+  fi
+  # New evidence is fine; a kept file that changed, vanished or moved is not (its line is missing from the new state).
+  lost="$(LC_ALL=C comm -23 <(grep '^evidence ' "$snap" | LC_ALL=C sort) <(grep '^evidence ' "$cur" | LC_ALL=C sort))"
+  if [ -n "$lost" ]; then echo "changed: kept evidence was modified, removed or renamed"; printf '%s\n' "$lost" | sed 's/^/  /'; rc=1; fi
+  rm -f "$cur"
+  [ "$rc" = 0 ] && echo "unchanged"
+  return "$rc"
 }
 
 # Remove only a folder that `run` made: it holds the marker, and the marker names this exact folder.
@@ -463,6 +490,45 @@ cmd_cleanup() {
     git worktree remove --force "$abs/repo" 2>/dev/null || echo "worktree not removed; isolate.sh finish prunes it: $abs/repo"
   fi
   rm -rf "${abs:?}" && echo "removed: $abs"
+}
+
+# Copy what a later regrade needs out of run folder $1 before `cleanup` removes it: the prompt, the output, stderr and the
+# exit code the run left, plus `git status` and the full diff (new files included) of its repository copy. The target is
+# <runs dir>/<evaluation>/<label>, built here from `paths`, never typed by hand. <evaluation> is the report's file name
+# without ".md" (default: today's date), so two evaluations on one day keep apart. Everything is staged in a temporary
+# folder next to the target and published by one rename: a failed step prints why, leaves nothing at the target and
+# keeps the run folder. An existing target is never overwritten.
+cmd_keep() {
+  local run_dir="$1" skill="${2%/}" label="$3" ev="${4:-$(date +%F)}" abs id dest tmp f n=0 idx
+  [[ "$label" =~ ^case-[0-9]+-(with|without)(-r[0-9]+)?$ ]] || { echo "label must look like case-1-with, case-1-without or case-1-with-r2: $label"; return 1; }
+  [[ "$ev" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || { echo "evaluation must be a report's file name without .md, like 2026-12-18 or 2026-12-18-rerun: $ev"; return 1; }
+  abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
+    || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
+  id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
+  dest="$(runs_dir_for "$id")/$ev/$label"
+  [ ! -e "$dest" ] || { echo "evidence already kept, never overwritten: $dest"; return 1; }
+  for f in prompt.md output.md stderr.txt exit.txt; do [ -f "$abs/$f" ] && n=$((n + 1)); done
+  [ "$n" -gt 0 ] || { echo "nothing to keep: $run_dir has no prompt.md, output.md, stderr.txt or exit.txt"; return 1; }
+  mkdir -p "$(dirname "$dest")" && tmp="$(mktemp -d "$(dirname "$dest")/.keep.XXXXXX")" || { echo "cannot create a folder under $(dirname "$dest")"; return 1; }
+  for f in prompt.md output.md stderr.txt exit.txt; do
+    [ -f "$abs/$f" ] || continue
+    cp "$abs/$f" "$tmp/$f" || { rm -rf "$tmp"; echo "keep failed: cannot copy $f; the run folder is kept"; return 1; }
+  done
+  if [ -e "$abs/repo/.git" ]; then
+    git -C "$abs/repo" status --porcelain --untracked-files=all > "$tmp/git-status.txt" 2>/dev/null \
+      || { rm -rf "$tmp"; echo "keep failed: git status of the run copy failed; the run folder is kept"; return 1; }
+    # A temporary index sees new files without touching the copy's own index.
+    idx="$(mktemp -d)" || { rm -rf "$tmp"; echo "keep failed: no temporary folder; the run folder is kept"; return 1; }
+    if ! { GIT_INDEX_FILE="$idx/index" git -C "$abs/repo" read-tree HEAD \
+           && GIT_INDEX_FILE="$idx/index" git -C "$abs/repo" add -A \
+           && GIT_INDEX_FILE="$idx/index" git -C "$abs/repo" diff --cached --binary HEAD > "$tmp/changes.diff"; } 2>/dev/null; then
+      rm -rf "$idx" "$tmp"; echo "keep failed: cannot write the diff of the run copy; the run folder is kept"; return 1
+    fi
+    rm -rf "$idx"
+  fi
+  chmod 755 "$tmp" && mv "$tmp" "$dest" || { rm -rf "$tmp"; echo "keep failed: cannot publish $dest; the run folder is kept"; return 1; }
+  echo "kept: $dest"
+  (cd "$dest" && ls -1 | sed 's/^/  /')
 }
 
 cmd_finish() { git worktree prune && git worktree list; }
@@ -607,7 +673,7 @@ summary_arms() {
 # regrade: the skill is unchanged; each named case is criteria-only and its arms are graded again from the evidence
 # folders given, or run when a folder is missing; any other changed case is refused.
 cmd_quick_plan_selective() {
-  local skill="${1%/}" rep="$2" scope="$3" id cdir base scommit a cid kind arm d st cc; shift 3
+  local skill="${1%/}" rep="$2" scope="$3" id cdir base scommit a cid kind arm d st cc why; shift 3
   [ $# -ge 1 ] || die_usage
   local -A reason=() safety=() evid=() named=() type=()
   for a in "$@"; do
@@ -651,15 +717,22 @@ cmd_quick_plan_selective() {
     [ -n "$sentinel" ] || [ -z "$first" ] || { echo "affected needs a sentinel case: add $first=sentinel (the first should-trigger case not named)"; return 1; }
   fi
   local results; results="$(summary_arms "$rep" '^ *(pass|fail)( |[(]|$)')"
+  local has_res; has_res="$(summary_arms "$rep" '^ *(pass|fail|blocked)( |[(]|$)')"
   echo "# quick: $scope against $rep (skill commit $scommit)" >&2
   local rows="" refused=""
   for cid in "${order[@]}"; do
     kind="${type[$cid]}"
     if [ -z "${named[$cid]-}" ]; then
-      if [ "$scope" = regrade ]; then
-        cmd_case_change "$skill" "$scommit" "$cid" >/dev/null 2>&1; cc=$?
-        [ "$cc" = 0 ] || { refused="$refused $cid"; continue; }
+      # An arm is reused only for a case that is unchanged since the report and whose arms all have a result there
+      # (pass, fail or blocked; "not run" or an empty cell is none): a new or changed case has nothing to carry forward,
+      # and the plan must not claim a result. The reason is named for each refused case.
+      st="$(cmd_case_change "$skill" "$scommit" "$cid" 2>&1)"; cc=$?
+      why=""
+      if [ "$cc" != 0 ]; then why="$st"
+      elif ! case " $has_res " in *" $cid:with "*) true ;; *) false ;; esac; then why="no result for its with arm in $rep"
+      elif [ "${type[$cid]}" = trigger ] && ! case " $has_res " in *" $cid:without "*) true ;; *) false ;; esac; then why="no result for its without arm in $rep"
       fi
+      [ -z "$why" ] || { refused="$refused $cid ($why)"; continue; }
       rows="$rows""with reused $cid | reused from $rep"$'\n'
       [ "$kind" = trigger ] && rows="$rows""without reused $cid | reused from $rep"$'\n'
       continue
@@ -692,7 +765,11 @@ cmd_quick_plan_selective() {
       rows="$rows$cid, without | questions: pending"$'\n'
     fi
   done
-  [ -z "$refused" ] || { echo "changed cases not named for regrade:$refused; name them, or use affected or a full evaluation"; return 1; }
+  if [ -n "$refused" ]; then
+    if [ "$scope" = regrade ]; then echo "changed cases not named for regrade:$refused; name them, or use affected or a full evaluation"
+    else echo "cases not named that changed, are new or have no result in $rep:$refused; name them (repro or changed) or run a full evaluation"; fi
+    return 1
+  fi
   printf '%s' "$rows"
   printf '%s' "$rows" | awk '{ c = ($2 == "reused") ? $3 : $1; sub(/,$/, "", c); if (!(c in seen)) { seen[c] = 1; order[++k] = c } if ($2 != "reused") ran[c] = 1 }
        END { for (i = 1; i <= k; i++) if (!(order[i] in ran)) n = n " " order[i]; print "# cases not run (every arm reused):" (n == "" ? " none" : n) }' >&2
@@ -737,6 +814,90 @@ cmd_quick_plan() {
   awk '{ c = ($2 == "reused") ? $3 : $1; sub(/,$/, "", c); if (!(c in seen)) { seen[c] = 1; order[++k] = c } if ($2 != "reused") ran[c] = 1 }
        END { for (i = 1; i <= k; i++) if (!(order[i] in ran)) n = n " " order[i]; print "# cases not run (every arm reused):" (n == "" ? " none" : n) }' "$tmp_rows" >&2
   rm -f "$tmp_rows"
+}
+
+# The Summary table of report $1 against the plan $2: every planned case has a row, and each arm's cell says what the plan
+# says. Run arms: the word (pass or fail by the verdict rule, blocked when the runs left the case undecided) and, for
+# repeats, the "(A/B runs)" count. Reused arms: (reused) and the result of the report named in the plan row. Regraded arms:
+# (regraded) and the row's result. Arms the plan has no row for: "not run". Prints each difference; exit 1 if any.
+check_summary() {
+  awk '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function problem(msg) { print "Summary: " msg; bad = 1 }
+    function load(path,   line, on, parts, num) {
+      if (path in loaded) return
+      loaded[path] = 1; on = 0
+      while ((getline line < path) > 0) {
+        if (line ~ /^## /) { on = (line == "## Summary"); continue }
+        if (on && line ~ /^[|] *[0-9]+\. /) {
+          split(line, parts, /[|]/); num = trim(parts[2]); sub(/\..*/, "", num)
+          basecell["case-" num SUBSEP "with" SUBSEP path] = trim(parts[4]); basecell["case-" num SUBSEP "without" SUBSEP path] = trim(parts[5])
+        }
+      }
+      close(path)
+    }
+    function check_arm(id, arm, cell,   k, has, want, a, base, plain) {
+      k = id SUBSEP arm; has = reused[k] + regr[k] + n[k]
+      if (!has) { if (cell !~ /^not run/) problem(id ", " arm " skill: the plan has no row for this arm, the cell must be \"not run\" (found \"" cell "\")"); return }
+      if (reused[k]) {
+        if (cell !~ /[(]reused[)]$/) { problem(id ", " arm " skill: the plan reuses this arm, the cell must end with (reused) (found \"" cell "\")"); return }
+        load(src[k])
+        if (!((id SUBSEP arm SUBSEP src[k]) in basecell)) { problem(id ", " arm " skill: the plan reuses this arm from " src[k] ", which has no Summary result for it"); return }
+        plain = cell; sub(/ *[(]reused[)]$/, "", plain); base = basecell[id SUBSEP arm SUBSEP src[k]]
+        if (plain != base) problem(id ", " arm " skill: reused from " src[k] " where the cell says \"" base "\", the report says \"" plain "\"")
+        return
+      }
+      if (regr[k]) {
+        if (cell !~ /[(]regraded[)]/) problem(id ", " arm " skill: the plan regrades this arm, the cell must end with (regraded) (found \"" cell "\")")
+        else if (regr[k] == 1 && cell !~ ("^" ((rp[k]) ? "pass" : "fail") "([ (]|$)")) problem(id ", " arm " skill: the regraded run is " ((rp[k]) ? "pass" : "fail") ", the cell says \"" cell "\"")
+        return
+      }
+      if (cell ~ /[(](reused|regraded)[)]/) { problem(id ", " arm " skill: the cell is marked reused or regraded, the plan has fresh runs (found \"" cell "\")"); return }
+      if (b[k] == n[k]) { if (cell !~ /^blocked([ (]|$)/) problem(id ", " arm " skill: every planned run is blocked, the cell must start with blocked (found \"" cell "\")"); return }
+      if (cell !~ /^(pass|fail|blocked)([ (]|$)/) { problem(id ", " arm " skill: the cell must start with pass, fail or blocked (found \"" cell "\")"); return }
+      want = ""
+      if (arm == "with") {
+        if (trigger[id]) want = (p[k] * 3 >= n[k] * 2) ? "pass" : (((p[k] + b[k]) * 3 < n[k] * 2) ? "fail" : "blocked")
+        else want = (p[k] + b[k] < n[k]) ? "fail" : (b[k] ? "blocked" : "pass")
+      } else if (!b[k]) {
+        if (p[k] == n[k]) want = "pass"; else if (f[k] == n[k]) want = "fail"
+      }
+      if (want != "" && cell !~ ("^" want "([ (]|$)")) problem(id ", " arm " skill: the plan gives " want " (" p[k] + 0 " of " n[k] " runs pass, " b[k] + 0 " blocked), the cell says \"" cell "\"")
+      if (n[k] > 1 && cell !~ /^blocked/) {
+        if (!match(cell, /[(][0-9]+\/[0-9]+ runs[)]/)) problem(id ", " arm " skill: " n[k] " runs are planned, the cell must give their count as (A/B runs) (found \"" cell "\")")
+        else {
+          split(substr(cell, RSTART + 1, RLENGTH - 7), a, "/")
+          if (a[1] != p[k] + 0 || a[2] != n[k]) problem(id ", " arm " skill: the plan has " p[k] + 0 " of " n[k] " runs passing, the cell says \"" cell "\"")
+        }
+      }
+    }
+    FILENAME == ARGV[2] {
+      if (!NF) next
+      id = $3; sub(/,$/, "", id)
+      if (id !~ /^case-[0-9]+$/ || ($1 != "with" && $1 != "without")) next
+      meta = $0; sub(/[|].*/, "", meta); k = id SUBSEP $1
+      cases[id] = 1; if ($1 == "without") trigger[id] = 1
+      if ($2 == "reused") { reused[k]++; if (!(k in src)) { t = $0; sub(/^[^|]*[|][ \t]*reused from[ \t]*/, "", t); src[k] = trim(t) } next }
+      if (meta ~ /, regrade from /) { regr[k]++; if ($2 == "pass") rp[k]++; next }
+      n[k]++
+      if ($2 == "pass") p[k]++; else if ($2 == "fail") f[k]++; else if ($2 == "blocked") b[k]++
+      next
+    }
+    /^## / { on = ($0 == "## Summary"); next }
+    on && /^[|] *[0-9]+\. / {
+      split($0, cell, /[|]/); num = trim(cell[2]); sub(/\..*/, "", num); id = "case-" num
+      if (id in rows) { problem("duplicate row for " id); next }
+      rows[id] = 1; wcell[id] = trim(cell[4]); ocell[id] = trim(cell[5])
+    }
+    END {
+      for (id in cases) {
+        if (!(id in rows)) { problem("no row for " id ", which the plan has"); continue }
+        check_arm(id, "with", wcell[id]); check_arm(id, "without", ocell[id])
+      }
+      for (id in rows) if (!(id in cases)) problem("row for " id ", which the plan does not have")
+      exit bad ? 1 : 0
+    }' "$1" "$2" | sort -t- -k2 -n
+  [ "${PIPESTATUS[0]}" = 0 ]
 }
 
 cmd_report_check() {
@@ -822,6 +983,7 @@ cmd_report_check() {
       fi
     fi
   fi
+  check_summary "$rep" "$plan" || bad=1
   cmd_plan_check "$plan" "$rep" || bad=1
   [ "$bad" = 0 ] && echo "report: ok"
   [ "$bad" = 0 ]
@@ -895,7 +1057,7 @@ cmd_plan_check() {
       r = match(label, / · r[0-9]+$/) ? substr(label, RSTART + length(" · r")) : 1
       k = run " · r" r
       if (!(k in status_of)) { problem("Questions: unplanned run " k); next }
-      if (status_of[k] == "blocked" || status_of[k] == "reused") next
+      if (status_of[k] == "blocked" || status_of[k] == "reused") { listed[k] = 1; next }
       if (skipped || label ~ /(^| )\((reused|blocked)\)$/) { problem("Questions: expected a fresh run for " k); next }
       if (relabel && !regraded_of[k]) { problem("Diagnostics: " k " is labelled (regraded), but its plan row is not a regrade"); next }
       if (!relabel && regraded_of[k]) { problem("Diagnostics: " k " is a regrade: write its Run cell as \"Case N, with skill (regraded)\" or \"Case N, without skill (regraded)\""); next }
@@ -910,6 +1072,8 @@ cmd_plan_check() {
       if (left) problem("plan: " left " of " rows " rows not done; make those runs before the verdict")
       if (ARGC == 3)
         for (k in expected) if (!(k in seen)) problem("missing Questions row: " k)
+      if (ARGC == 3)
+        for (k in status_of) if ((status_of[k] == "blocked" || status_of[k] == "reused") && !(k in listed)) problem("missing Diagnostics row for the " status_of[k] " run: " k " (paste the table `isolate.sh diagnostics` prints)")
       if (bad) exit 1
       if (ARGC == 2) print "plan: complete"
     }' "$@"
@@ -965,6 +1129,7 @@ case "$cmd" in
   run) [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_run "$1" "$2" "$3" "${4:-}" ;;
   check) [ $# -eq 1 ] || die_usage; cmd_check "$@" ;;
   cleanup) [ $# -eq 1 ] || die_usage; cmd_cleanup "$@" ;;
+  keep) [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_keep "$@" ;;
   finish) [ $# -eq 0 ] || die_usage; cmd_finish ;;
   quick-baseline) [ $# -ge 1 ] || die_usage; cmd_quick_baseline "$@" ;;
   cases) [ $# -eq 1 ] || die_usage; cmd_cases "$1" ;;

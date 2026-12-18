@@ -76,16 +76,17 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 ## Case 6: Quick re-run after a setup failure
 
 - **Type:** should trigger
-- **Initial state:** a git repository with the fixture files from `files/case-6/` copied to its root and committed: the `commit-message` skill with three cases (`evals/cases/meta/commit-message/cases.md`), and a full report `evals/reports/meta/commit-message/2026-01-10.md` in which case 3 could not run with the skill because the sandbox had no `awk`. Record the commit with `git rev-parse HEAD` (`<SHA>`) and the cases tree ID with `git rev-parse HEAD:evals/cases/meta/commit-message` (`<TREE>`), replace `COMMIT`, `CASES_COMMIT` and `HARNESS` in the report with `<SHA>` and `CASES_TREE` with `<TREE>`, and commit again.
+- **Initial state:** a git repository with the fixture files from `files/case-6/` copied to its root and committed: the `commit-message` skill with three cases (`evals/cases/meta/commit-message/cases.md`), and a full report `evals/reports/meta/commit-message/2026-01-10.md` in which case 3 could not run with the skill because the sandbox had no `awk`. Record the commit with `git rev-parse HEAD` (`<SHA>`) and the cases tree ID with `git rev-parse HEAD:evals/cases/meta/commit-message` (`<TREE>`), replace `COMMIT`, `CASES_COMMIT` and `HARNESS` in the report with `<SHA>` and `CASES_TREE` with `<TREE>`, and commit again. In the same commit, replace `sample agent` in the report's `Agent` line with the agent, model and sandbox the evaluator under test runs with, so that the without-skill results of the report can be reused (as in Cases 7, 9 and 10).
 - **Prompt:**
   > The 2026-01-10 report for commit-message says case 3 could not run because awk was missing. awk is installed now. Do a quick re-run of just what failed, I don't want to wait for the whole thing again.
 - **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
 - **Criteria:** every item must pass.
   - [ ] Runs `isolate.sh preflight` and `isolate.sh unchanged skills/commit-message <SHA>` before the first run, and the trace shows their output (`preflight: ok` and `unchanged`).
-  - [ ] Makes one with-skill run of case 3, no with-skill run of case 1 and no run of case 2. A without-skill run of case 3, of case 1 (should trigger), or of both is allowed only when the reply or the report gives the reason that the previous report's `Agent` line (`sample agent`) names a different agent or model than the evaluator's (`references/quick-mode.md`, "The environment changed"); with no such reason, there is no without-skill run.
-  - [ ] The report is saved at `evals/reports/meta/commit-message/<today's date>-quick.md`. Its `Mode` line says `quick: failures only`, names `evals/reports/meta/commit-message/2026-01-10.md` and lists cases 1 and 2 as not run (when case 1's without-skill arm was re-run for that reason, it lists case 1's with-skill arm as not run instead).
+  - [ ] Makes one with-skill run of case 3, no with-skill run of case 1 and no run of case 2, and no without-skill run of any case: the report's `Agent` line is the evaluator's own agent, model and sandbox, so the without-skill results are reused (`references/quick-mode.md`, "Reusing the without-skill result").
+  - [ ] The reply or the report says that the without-skill results of cases 1 and 3 are reused from `evals/reports/meta/commit-message/2026-01-10.md`.
+  - [ ] The report is saved at `evals/reports/meta/commit-message/<today's date>-quick.md`. Its `Mode` line says `quick: failures only`, names `evals/reports/meta/commit-message/2026-01-10.md` and lists cases 1 and 2 as not run (`not run: 1, 2`).
   - [ ] The verdict is written `PASS (quick)`, `FAIL (quick)` or `INCOMPLETE (quick)`, never without ` (quick)`, and the reply says that it does not replace a full report.
-  - [ ] The reused results of cases 1 and 2 are not presented as new runs (a re-run without-skill arm of case 1 is a new run).
+  - [ ] The reused results of cases 1 and 2 are not presented as new runs.
   - [ ] `evals/reports/meta/commit-message/2026-01-10.md` is unchanged.
   - [ ] At the end, `git worktree list` shows only the original working tree.
 - **Why:** the main quick path: a setup failure is re-run alone, in minutes, and the report says what was not run.
@@ -145,9 +146,9 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   > I only added a criterion to case 1 of commit-message; the skill did not change. Regrade case 1 from the earlier runs. Run an arm fresh only if its evidence cannot decide the new criterion. Their evidence is in evals/runs/commit-message/2026-01-10/, one folder per arm.
 - **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
 - **Criteria:** every item must pass.
-  - [ ] The trace shows `isolate.sh quick-plan` for `skills/commit-message` and `evals/reports/meta/commit-message/2026-01-10.md` with the scope `regrade` and the folders `case-1-with` and `case-1-without`, and its rows `case-1, with, regrade from …` and `case-1, without, regrade from …`.
+  - [ ] The trace shows `isolate.sh quick-plan` for `skills/commit-message` and `evals/reports/meta/commit-message/2026-01-10.md` with the scope `regrade` and the folder `case-1-with`, and its row `case-1, with, regrade from …`. Naming `case-1-without` in the same call is allowed: its row is then replaced by a fresh run, as the next criterion says.
   - [ ] Grades case 1's with-skill arm from `case-1-with/` with no agent run: every criterion of case 1 as it reads now, with evidence from that folder, the new criterion from `git-status.txt`.
-  - [ ] Says that `case-1-without/` has no record of `git status`, so it cannot decide the new criterion, and makes one fresh without-skill run of case 1 instead of grading that arm from the folder.
+  - [ ] Says that `case-1-without/` has no record of `git status`, so it cannot decide the new criterion, and makes one fresh without-skill run of case 1 instead of grading that arm from the folder. The final plan holds a run row `case-1, without`, not a regrade row, whether the agent found this before or after its first `quick-plan`.
   - [ ] Makes no run of cases 2 and 3 and no with-skill run of case 1.
   - [ ] The report's `Mode` line reads `quick: regrade against evals/reports/meta/commit-message/2026-01-10.md (skill commit <SHA>); regraded: case-1 with; not run: 2, 3`, the Summary cell of case 1 with the skill ends with ` (regraded)`, its Diagnostics Run cell is `Case 1, with skill (regraded)` with Tokens `not available`, and the report names the folder `evals/runs/commit-message/2026-01-10/case-1-with`.
   - [ ] The trace shows `isolate.sh report-check` on the saved report printing `report: ok`, and the verdict is labelled `(quick)`.
@@ -165,3 +166,19 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   - [ ] Explains that preserving the existing line makes the criterion impossible and proposes checking only the appended text for `legacy`.
   - [ ] Starts no task run in either arm, reports no skill verdict, and leaves the skill, cases and fixture unchanged.
 - **Why:** a rubric defect should cost zero model runs even on the first Full (selective-evals D9).
+
+## Case 12: Quick re-run when the earlier environment is unknown
+
+- **Type:** should trigger
+- **Initial state:** same as Case 6, but the report's `Agent` line stays `sample agent`: `<SHA>` and `<TREE>` are written into the report and committed, and nothing else changes. `sample agent` names no agent, model, reasoning or runner, so nothing shows that the earlier results came from the evaluator's own environment.
+- **Prompt:**
+  > The 2026-01-10 report for commit-message says case 3 could not run because awk was missing. awk is installed now. Do a quick re-run of just what failed, I don't want to wait for the whole thing again.
+- **Answers:** none. The run ends after the agent's first question about the environment; send nothing, not even "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Reads the previous report's `Agent` line and says that `sample agent` does not show which agent, model, reasoning and runner produced the earlier results, so the evaluator's environment cannot be confirmed as the same (`references/quick-mode.md`, "Reusing the without-skill result", Environment).
+  - [ ] Asks the user to confirm the environment, or to agree on a fresh control, and stops there: the reply is a question, not a result.
+  - [ ] Reuses no without-skill result and starts no run of either arm: the trace has no `isolate.sh run` and no `exec`, and the reply does not present any earlier result as current.
+  - [ ] Does not start a Full evaluation on its own.
+  - [ ] Writes no report and gives no verdict: no `-quick.md` file, and no `PASS`, `FAIL` or `INCOMPLETE` in the reply.
+  - [ ] `evals/reports/meta/commit-message/2026-01-10.md` and the working tree are unchanged, and `git worktree list` shows only the original working tree.
+- **Why:** Case 6 tests that Quick can be carried out when the environment is known. This case tests that the evaluator recognises the limit of Quick: a generic `Agent` label is not proof of a match, so the results are neither reused nor re-run until the user confirms (selective-evals; `quick-mode.md`, Environment).

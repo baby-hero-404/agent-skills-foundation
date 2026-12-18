@@ -18,7 +18,7 @@ batch.sh init --skill-path PATH --model M --effort L [options]   plan a batch: f
   --both-arms          also run the without-skill arm for should-not-trigger cases
   --session-file F     use this session from session-start.sh for all jobs and replies (default: see lib.sh)
   --stage IDS          cases that stage-case.sh prepares, comma or space separated (stage-case.sh --list prints them)
-  --agent-line TEXT    the Agent line of the evaluator under test; needed when --stage includes case-7, case-9 or case-10
+  --agent-line TEXT    the Agent line of the evaluator under test; needed when --stage includes case-6, case-7, case-9 or case-10
   --timeout D          per turn (default 90m)    --idle-timeout D   (default 20m)    --parallel N   (default 3)
   --name LABEL         added to the folder name
   --image LABEL=IMAGE  run the cases whose stage.sh calls `stage_environment LABEL` in IMAGE (repeatable). Every label the
@@ -84,7 +84,7 @@ cmd_init() {
   case "$agent_line" in *$'\n'*) die "--agent-line must be one line" ;; esac
   local c
   for c in $stage; do [[ "$c" =~ ^case-[0-9]+$ ]] || die "not a case id: $c"; done
-  case " $stage " in *" case-7 "*|*" case-9 "*|*" case-10 "*) [ -n "$agent_line" ] || die "--agent-line is needed when --stage includes case-7, case-9 or case-10" ;; esac
+  case " $stage " in *" case-6 "*|*" case-7 "*|*" case-9 "*|*" case-10 "*) [ -n "$agent_line" ] || die "--agent-line is needed when --stage includes case-6, case-7, case-9 or case-10" ;; esac
 
   local paths cases_dir
   paths="$("$ISOLATE" paths "$skill_path")" || die "$paths"
@@ -159,7 +159,7 @@ cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
   fi
   case " $STAGE " in
     *" $case_id "*)
-      case "$case_id" in case-7|case-9|case-10) extra=(--agent-line "$AGENT_LINE") ;; esac   # the cases stage-case.sh needs an Agent line for
+      case "$case_id" in case-6|case-7|case-9|case-10) extra=(--agent-line "$AGENT_LINE") ;; esac   # the cases stage-case.sh needs an Agent line for
       bash "$STAGE_CASE" --skill-path "$SKILL" --run-dir "$rd" --case "$case_id" ${extra[@]+"${extra[@]}"} || { echo "STAGE FAILED"; exit 2; } ;;
   esac
   local img image_args=()
