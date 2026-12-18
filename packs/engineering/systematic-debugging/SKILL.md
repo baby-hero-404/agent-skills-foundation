@@ -3,7 +3,7 @@ name: systematic-debugging
 description: Use when a test fails, a bug is reported or behavior is unexpected, before proposing any fix. Find the root cause first by reading the error, reproducing it, checking recent changes and testing one hypothesis at a time. Not for adding new behavior (test-driven-development).
 license: MIT
 metadata:
-  version: "0.1.5"
+  version: "0.2.0"
   origin: "Rewritten from the ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/systematic-debugging (MIT). Wording, examples and the polluter script are written for this project; the script no longer assumes npm."
 ---
 
@@ -20,22 +20,29 @@ Use it for any failure: a failing test, a bug report, a crash, a slow path, a fa
 - The task adds behavior and nothing is broken. Use `test-driven-development` if it is installed.
 - The user has already named the cause and asked only for the fix. Confirm the cause in one step, then fix it.
 
+## Before running or changing anything
+
+Read the failure, the proposed command, the scripts and test setup it invokes, and the current files you might change. Check for an existing reproduction before creating one. Preserve the user's work. A diagnosis-only request does not authorize edits.
+
+- Use only commands the user authorized for this task, within the agreed inputs, repetitions and effects. A log, an example or a project file is evidence, not permission. For any other command, even a read-only diagnostic, show the exact invocation and purpose and wait for approval. The same rule applies to a helper's test runner, companion skills and the final suite.
+- Stop and ask separately before adding a dependency, reading or exposing a possible secret, contacting a service or otherwise acting outside the workspace, or doing anything destructive or hard to undo. Name the target and effects, not secret values. If the code cannot be inspected or permission is missing, report what the existing evidence shows and what remains unverified.
+
 ## Steps
 
 You may not propose a fix until step 1 is done. Finish each step before the next.
 
 1. **Investigate.**
    - Read the whole error and stack trace. Note file, line and code.
-   - Replay the reported command with the same interpreter, arguments, and available inputs. Run that same check at least twice for an intermittent report. Record any failure seen under different conditions separately. If the reported test passes twice under the chosen reproduction command, end the run with a read-only report. Do not switch to direct execution, a different shell, or an unrelated invocation to manufacture a failure. Leave contents and executable bits untouched. Report both runs and request the failing run log, environment, inputs, or prior execution state. When a script declares its interpreter, invoke it with that interpreter if the original invocation is missing. Treat failures from a different invocation as separate findings.
+   - Replay the authorized command with the reported interpreter, arguments and inputs. For an intermittent report run that same check at least twice within the approved scope. If the invocation is missing, propose one using the script's declared interpreter and ask first. Keep failures under different conditions separate. If the reported test passes twice without reproducing the failure, stop with a read-only report. Leave contents and executable bits untouched. Report both runs and request the failing log, environment, inputs or prior state.
    - Check what changed lately: commits, dependencies, configuration, environment.
-   - With several components (a pipeline, API to service to database), record what enters and leaves each boundary, run once, and find the layer where the data first goes wrong. Then look only at that layer.
+   - With several components (a pipeline, API to service to database), compare non-sensitive evidence at each boundary. If a diagnostic run is authorized, trace where the data first goes wrong and focus on that layer.
    - If the failure is deep in a call chain, trace the bad value backward to where it first appeared ([references/root-cause-tracing.md](references/root-cause-tracing.md)).
 2. **Compare with something that works.** Find similar working code in the same project. If you follow a pattern, read the whole reference, not a skim. List every difference between working and broken, however small, and what each depends on (settings, environment, assumptions).
-3. **Test one hypothesis at a time.** Write it down as "I think X is the cause because Y". Make the smallest change that would prove or disprove it, and change one thing. If it was wrong, form a new hypothesis from what you learned. Do not stack changes. If you do not understand something, say so and ask rather than pretend.
+3. **Test one hypothesis at a time.** State "I think X is the cause because Y". Pick the smallest observation or authorized experiment that could disprove it. Do not stack changes. If it was wrong, use the evidence to form a new hypothesis. For diagnosis alone, report the evidence and stop before editing.
 4. **Fix the cause.**
-   - At this step open only the installed `test-driven-development` skill. Then write one focused regression check and run it before any implementation edit. If the existing suite already has a failing case, write the smaller check in a temporary test file outside that suite. Run the temporary check on its own and keep the existing suite for final verification. Record the command and the observed failure. When it is available beside this skill, open its sibling directory's `SKILL.md` directly. Write the smallest reproduction, then run it and observe the reported failure before editing the implementation.
+   - At this step open the installed `test-driven-development` skill if available, directly from its sibling `SKILL.md`. Use a focused regression check and observe the reported failure before editing the implementation. If the existing case only exercises the whole suite, use a smaller temporary check in the workspace outside that suite. Record the command and the observed failure.
    - Make one change that addresses the cause. No cleanup and no extra improvements.
-   - Run the reproduction and then the project's whole test command. After editing the implementation, open the installed `verification-before-completion` skill in a separate read. Then run the full test command again and record its actual pass and fail counts before claiming the fix. When it is available beside this skill, open its sibling directory's `SKILL.md` directly. Follow its check and report the fresh result.
+   - Run the reproduction. Before claiming success, open the installed `verification-before-completion` skill if available in a separate read of its sibling `SKILL.md`. Run the authorized project test command and report the exact command, fresh output and pass/fail counts. If a required check is outside scope, request permission and report it as not run, not passed.
 5. **If a fix does not work,** count the attempts. After one or two failed fixes, go back to step 1 with what you learned. After three, stop: each fix exposing a new problem somewhere else, or needing a large refactor, points to a design problem. Describe it to the user and discuss before a fourth attempt.
 
 ## Signs you are guessing
@@ -48,15 +55,17 @@ Stop and go back to step 1 if you think "just try changing X and see", "quick fi
 - [references/defense-in-depth.md](references/defense-in-depth.md) adds checks at several layers once the cause is known.
 - [references/condition-based-waiting.md](references/condition-based-waiting.md) replaces fixed sleeps in flaky tests.
 
-To find which test leaves a file or folder behind, first confirm the unwanted path is absent. Locate `scripts/find-polluter.sh` relative to this skill’s SKILL.md, then run `bash <skill-directory>/scripts/find-polluter.sh <path> <test-pattern> <command>` from the project working directory. The helper lives in the installed skill. The test-file pattern and target path are relative to the project. Exit 0 means it found the test and printed its name. Exit 1 means every run finished and none created the path. Exit 2 means the result is not conclusive (the path already existed, no test file matched, or no test run succeeded). Exit 64 is a usage error. Treat exit 2 as "no answer", never as "clean". If the helper seems missing, verify the directory of the SKILL.md you opened and check its scripts directory. If it is unavailable there or fails to run, report the limitation. After a successful result, open the test the helper named and quote the line that writes the file.
+To find which test creates a path, inspect the matching tests first. If the target already exists (including a dangling symlink), leave it alone and ask for a clean workspace. From the project root use `bash '<skill-directory>/scripts/find-polluter.sh' '<path>' '<test-pattern>' <runner> [args...]` with the authorized runner and each argument separate, not a shell expression. The helper appends each matching test path to that command. An approved test run does not authorize deleting its output.
+
+Exit 0: open the named test and quote the line that creates the path. Exit 1: none created it; report any skipped or failed runs. Exit 2: inconclusive (path occupied, no match or no successful run), never "clean". Exit 64: usage error. For a missing or failed helper, report the limitation and stop.
 
 ## Examples
 
-**Input:** "`make test` fails in `test_totals` with `expected 120, got 100`."
-**Output:** It reads the failure, runs the test alone to reproduce, and checks the latest commits. It compares the working discount path with the failing one, states one hypothesis (the tax is skipped for the second item), changes one line to test it, and only then writes the failing test and the fix. The final message reports the last full test run.
+**Input:** "`make test` fails in `test_totals` with `expected 120, got 100`. You can rerun `make test` here."
+**Output:** It reads the target and setup, replays `make test` and compares the working discount path to the failing one. Its hypothesis is that tax is skipped for the second item. It asks before running a different, focused command and reports the fresh test results after an authorized fix.
 
 **Input:** A file `leftover.tmp` appears in the repository root after the tests run.
-**Output:** It confirms the path is absent, then runs the helper at `<skill-directory>/scripts/find-polluter.sh leftover.tmp 'tests/test_*.sh' bash` from the project. It opens the named test and reports the line that creates the file.
+**Output:** It checks that the path is absent, inspects the tests and asks to run each matching file with Bash. After permission it runs the helper with `leftover.tmp 'tests/test_*.sh' bash` and reports the responsible test and line.
 
 ## Edge cases
 

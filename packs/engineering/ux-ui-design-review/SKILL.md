@@ -1,9 +1,9 @@
 ---
 name: ux-ui-design-review
-description: Designs screens and reviews UI source for usability and accessibility on the web, iOS, Android and desktop (Windows, macOS), using each platform's own units and thresholds. Use for screen flows, forms, empty states, design-system fit, or a static HTML/CSS or native UI review. Returns a design or prioritized findings in the reply, not file edits. For QA in a running browser use webapp-audit. Not for backend work or brand identity.
+description: Design screens and flows or review UI source for usability, accessibility and design-system fit on web, iOS, Android, Windows or macOS. Apply platform-specific units and thresholds. Return a design or prioritized findings without editing. For QA on a running site use webapp-audit. Not for backend code or brand identity.
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
   origin: "Adapted from ideas in https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/9ea32acb021f2a8cc1389cc941f9219c75d16e8e/.claude/skills/ui-ux-pro-max/SKILL.md (MIT). The industry palettes, style catalog and search tool are not carried over."
 ---
 

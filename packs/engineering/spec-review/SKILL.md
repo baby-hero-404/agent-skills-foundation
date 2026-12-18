@@ -1,9 +1,9 @@
 ---
 name: spec-review
-description: Reviews a written OpenSpec set before implementation. Reads every file and lists problems with file and line, such as vague wording, missing failure paths, files that disagree, steps nobody can check, referenced files that do not exist, and a set the approver cannot decide from without the conversation, decision codes or other documents. Edits nothing. Use for "review this spec" or "check the proposal before I approve". Not for writing specs (spec-authoring) or code (code-review).
+description: Review a written spec, proposal or OpenSpec set before approval. Read all files and cite lines for vague requirements, contradictions, missing failures or references, untestable steps and decisions that need outside context. Read-only. For writing specs use spec-authoring; for a code diff use code-review.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   origin: "Adapted from ideas in https://github.com/github/spec-kit/blob/559316d161d387759b96a005ca902c24022a03fe/templates/commands/analyze.md (MIT)"
 ---
 

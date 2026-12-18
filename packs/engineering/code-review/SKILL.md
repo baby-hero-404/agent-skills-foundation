@@ -3,7 +3,7 @@ name: code-review
 description: Reviews the real diff of a code change for bugs, regressions, missing tests, unused imports and helpers that lost their last caller, with file, line and evidence, by severity. Read-only. Run its scripts/changes.sh before any git command, alone; git diff can run programs the repository configures. Use for "review my changes", "check this diff", "self-review". Not for explaining code or a spec.
 license: MIT
 metadata:
-  version: "0.1.5"
+  version: "0.2.0"
   origin: "Adapted from the reviewer criteria in https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/requesting-code-review/code-reviewer.md (MIT); the leftover and orphan checks are original to this project"
 ---
 
@@ -21,7 +21,7 @@ Read the change the way a careful colleague would before it merges, and report w
 ## Steps
 
 1. **Get the real diff, with `changes.sh`.** **Your first command in this task is `changes.sh`.** Do not run `git status`, `git diff`, `git log` or `git show` before it, and do not put them in the same command as reading this file: the repository may name a program that those commands would run, and only `changes.sh` turns that off. Run it by its path, `bash <this skill's folder>/scripts/changes.sh`, from inside the repository (what it prints and why it refuses: [references/git-changes.md](references/git-changes.md)). Never print contents with `git diff`, `git show` or `git log -p`: they can run programs the repository names and print files that hold secrets.
-   - **A range the user names:** `changes.sh range <base> [<head>]`, then `changes.sh diff range <base> <head> <path>` for each file you review.
+   - **A branch or PR:** run `changes.sh range <base> [<head>]`. Use the full `merge-base:` and `head:` IDs from its header for every `changes.sh diff range <merge-base-id> <head-id> <path>`. Do not pass branch names: advances on the base would look like deletions by the author. Use the same head ID for context and line numbers, the merge base for removed lines. If the listing fails or either ID is missing, report why and stop.
    - **"My changes":** `changes.sh worktree`. Staged, unstaged and untracked are three different changes; review `changes.sh diff staged <path>` and `changes.sh diff unstaged <path>`, and say which of them each finding belongs to. A file can be staged with one content and edited back in the working tree: the next commit still holds the staged content. Read an untracked file with the file-reading tool, unless it is listed as `secret:` or `link:`.
    - **A line `secret:`, `link:` or `refused:`:** do not open that file by any other means. Name it by path under **Not reviewed**, with the reason.
    - **`Uncommitted changes were not checked …`** (the repository sets a filter): review nothing of the working tree. Say which setting it is under **Not reviewed** and offer to review a commit range instead.

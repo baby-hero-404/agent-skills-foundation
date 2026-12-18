@@ -1,9 +1,9 @@
 ---
 name: test-hygiene
-description: Audits existing tests for whether they would catch a real bug. Finds assertions that only echo a mock, tests with no real assertion, duplicates, timing or date flakiness, stale tests and tests tied to implementation details, each with file, line, evidence and one proposal. Read-only by default. Use when asked whether tests are meaningful, which tests are useless, or to clean up a test suite. Not for writing a test for a bug (test-driven-development), reviewing a diff (code-review) or finding why a test fails (systematic-debugging).
+description: Audit or clean up existing tests. Identify useless assertions, mock echoes, duplicates, timing risks, stale tests, misleading names and implementation coupling with file and line evidence. Read-only by default. Not for writing a failing test, reviewing a diff or diagnosing the cause of a failure.
 license: MIT
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
   origin: "Written for this project. The problem categories follow the ideas of skills/test-hygiene in https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b/skills/test-hygiene and the rule for expected values follows https://github.com/alemtuzlak/skills/blob/3a54b3ba6dc2a52f47e3e1f56d9da931879e5695/skills/test-hygiene/SKILL.md; neither states a license, so no text was copied."
 ---
 

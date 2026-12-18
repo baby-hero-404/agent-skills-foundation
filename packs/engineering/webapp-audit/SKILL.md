@@ -1,10 +1,10 @@
 ---
 name: webapp-audit
-description: Audits a running web app in a real browser. Lists the routes first, then opens each at 1440, 1024, 768 and 390 px and records console errors, failed requests, layout overflow, keyboard access, accessibility, and loading, empty and error states. Each finding has observed evidence and one proposed fix. It only observes, so it submits no forms that change data and edits no code. Asks before opening production or out-of-scope URLs, and reports what it could not open. Use for a QA pass or pre-ship check of an app at a URL. Not for reviewing UI source without running it (ux-ui-design-review) or for writing browser tests.
+description: Run a read-only QA or pre-ship audit of a web app in a browser. List routes, test four widths and check console, requests, overflow, keyboard access, accessibility and page states. Report evidence, fixes and gaps. Ask before production or out-of-scope URLs. No submissions or edits. Not for static UI review or writing tests.
 license: MIT
 compatibility: Needs a browser tool the user already has (for example the agent-browser skill and CLI) and an app reachable at the given URL. The skill never installs a browser or audit tools.
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
   origin: "Written for this project from S7 of docs/openspecs/prompt-base-lessons. The read-only default, test-only credentials, redaction, and the rule that an automated accessibility pass proves nothing on its own follow skills/browser-qa in https://github.com/affaan-m/ecc/blob/c4c62511b968f32cba284b51437eff9eb7d5935f/skills/browser-qa/SKILL.md (MIT); no text was copied. Listing routes first and the four widths follow packs/pack-web/skills/webapp-audit in https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b, which states no license, so no text was copied."
 ---
 

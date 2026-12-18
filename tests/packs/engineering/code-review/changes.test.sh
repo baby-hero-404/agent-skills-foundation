@@ -90,6 +90,27 @@ ok "$([ $rc = 1 ] && has 'refused: lfs pointer'; echo $?)" "diff range: a git-lf
 run diff range feature nope a.txt
 ok "$([ $rc = 1 ] && has 'not a commit: nope'; echo $?)" "diff range: a revision that is not a commit is refused (got: $out)"
 
+# Both tips changed the same file. Even if the branch moves after the listing,
+# the advertised revisions must describe only the original PR.
+new_repo diverged
+printf 'first\nsecond\n' > "$R/both.txt"; G add both.txt; G commit -qm common
+fork="$(G rev-parse HEAD)"
+G checkout -qb topic
+printf 'first\ntopic\n' > "$R/both.txt"; G commit -qam topic
+tip="$(G rev-parse HEAD)"
+G checkout -q main
+printf 'upstream\nsecond\n' > "$R/both.txt"; G commit -qam upstream
+G checkout -q topic
+run range main
+from="$(awk '$1=="merge-base:" {print $2}' <<<"$out")"
+to="$(awk '$1=="head:" {print $2}' <<<"$out")"
+ok "$([ $rc = 0 ] && [ "$from" = "$fork" ] && [ "$to" = "$tip" ] && hasx "M${TAB}both.txt"; echo $?)" "range: names both exact PR endpoints (got: $out)"
+printf 'first\nlater\n' > "$R/both.txt"; G commit -qam later
+run diff range "$from" "$to" both.txt
+ok "$([ $rc = 0 ] && hasx '-second' && hasx '+topic' && ! has 'upstream' && ! has 'later'; echo $?)" "PR diff: neither upstream edits nor later commits belong to the listed change (got: $out)"
+run show range "$to" both.txt
+ok "$([ $rc = 0 ] && has "2${TAB}topic" && ! has 'later'; echo $?)" "PR line numbers: read the listed head, not the current checkout (got: $out)"
+
 # ---- the working tree has three scopes
 new_repo w
 printf 'A\n' > "$R/f.txt"; printf 'keep\n' > "$R/g.txt"; G add -A; G commit -qm base

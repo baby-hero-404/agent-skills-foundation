@@ -3,7 +3,7 @@
 # say they may hold secrets. Every git command runs with fsmonitor and hooks off, no pager, no external diff, no textconv;
 # the contents of a file are compared as blobs, never printed through `git diff`.
 # Run from inside the repository. Reads only; never writes, never uses the network. Needs bash, coreutils, awk, grep, git.
-#   changes.sh range <base> [<head>]            commits and changed files from the merge base of <base> and <head> (default HEAD)
+#   changes.sh range <base> [<head>]            exact merge-base and head IDs, commits and changed files (default head: HEAD)
 #   changes.sh worktree                         three scopes: staged (HEAD to index), unstaged (index to working tree), untracked
 #   changes.sh diff staged <path>               HEAD to index, for one file
 #   changes.sh diff unstaged <path>             index to working tree, for one file
@@ -38,7 +38,8 @@ has_control() { [ "$(clean "$1")" != "$1" ]; }
 top="$("${G[@]}" rev-parse --show-toplevel 2>/dev/null)" || { echo "refused: not a git repository"; exit 1; }
 cd "$top" || exit 1; top="$(pwd -P)"
 
-is_commit() { case "$1" in -*|'') return 1 ;; esac; "${G[@]}" rev-parse --verify --quiet "$1^{commit}" >/dev/null 2>&1; }
+commit_id() { case "$1" in -*|'') return 1 ;; esac; "${G[@]}" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null; }
+is_commit() { commit_id "$1" >/dev/null; }
 
 # Gate for anything that compares the working tree: git-read.sh status refuses when the repository sets a filter.
 filter_gate() {
@@ -65,17 +66,18 @@ emit_names() {
 }
 
 cmd_range() {
-  local base="$1" head="${2:-HEAD}" mb n
-  is_commit "$base" || { echo "not a commit: $base"; return 1; }
-  is_commit "$head" || { echo "not a commit: $head"; return 1; }
-  mb="$("${G[@]}" merge-base "$base" "$head" 2>/dev/null)" || { echo "no common ancestor of $base and $head"; return 1; }
-  n="$("${G[@]}" rev-list --count "$mb..$head" --)"
+  local base="$1" head="${2:-HEAD}" base_id head_id mb n
+  base_id="$(commit_id "$base")" || { echo "not a commit: $base"; return 1; }
+  head_id="$(commit_id "$head")" || { echo "not a commit: $head"; return 1; }
+  mb="$("${G[@]}" merge-base "$base_id" "$head_id" 2>/dev/null)" || { echo "no common ancestor of $base and $head"; return 1; }
+  n="$("${G[@]}" rev-list --count "$mb..$head_id" --)" || return 1
   if [ "$n" = 0 ]; then echo "no commits on $head since $base"; return 1; fi
   echo "commits: $n"
-  "${G[@]}" log --no-show-signature --format='%h %s' -n 50 "$mb..$head" -- | while IFS= read -r l; do clean "$l"; echo; done
+  printf 'merge-base: %s\nhead: %s\n' "$mb" "$head_id"
+  "${G[@]}" log --no-show-signature --format='%h %s' -n 50 "$mb..$head_id" -- | while IFS= read -r l; do clean "$l"; echo; done
   [ "$n" -gt 50 ] && echo "(and $((n - 50)) more)"
   echo "files changed since the merge base:"
-  "${G[@]}" diff --name-status -z -M "${D[@]}" "$mb" "$head" -- | emit_names
+  "${G[@]}" diff --name-status -z -M "${D[@]}" "$mb" "$head_id" -- | emit_names
 }
 
 section() { # section <title>: the lines on stdin under a title, "(none)" when there are none

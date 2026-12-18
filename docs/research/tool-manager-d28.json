@@ -1,0 +1,1726 @@
+{
+  "date": "2026-12-18",
+  "vision": "docs/VISION.md §2, §5 — bằng chứng công cụ dùng chung và quyền kiểm soát của người dùng",
+  "report": "tool-manager-d28.md",
+  "scope": "D21/D28, nghiên cứu; không phải catalog hoặc quyền cài. Không kiểm chuỗi tin cậy Sigstore.",
+  "references": {
+    "foundation": [
+      "docs/VISION.md",
+      "docs/openspecs/prompt-base-lessons/proposal.md",
+      "docs/openspecs/prompt-base-lessons/design.md",
+      "docs/openspecs/prompt-base-lessons/tasks.md",
+      "docs/openspecs/prompt-base-lessons/specs.md",
+      "scripts/tools/catalog.json",
+      "scripts/skill-evaluation/image-tools.py",
+      "docs/research/agent-browser-telemetry.md",
+      "docs/research/developer-tools.md",
+      "docs/research/tool-privacy-and-telemetry.md"
+    ],
+    "github": [
+      "https://docs.github.com/en/actions/concepts/security/artifact-attestations",
+      "https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline",
+      "https://docs.github.com/en/rest/repos/attestations?apiVersion=2026-03-10",
+      "https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api"
+    ],
+    "pypi": [
+      "https://docs.pypi.org/attestations/",
+      "https://docs.pypi.org/api/integrity/"
+    ],
+    "pip": [
+      "https://pip.pypa.io/en/stable/topics/secure-installs/",
+      "https://pip.pypa.io/en/stable/topics/repeatable-installs/"
+    ],
+    "strace": [
+      "https://man7.org/linux/man-pages/man1/strace.1.html"
+    ],
+    "chromium": [
+      "https://www.chromium.org/developers/design-documents/network-stack/netlog/"
+    ],
+    "uv": [
+      "https://docs.astral.sh/uv/pip/compatibility/"
+    ],
+    "ast-grep": [
+      "https://ast-grep.github.io/guide/quick-start.html"
+    ]
+  },
+  "tools": {
+    "rg": {
+      "version": "16.0.0",
+      "repo": "BurntSushi/ripgrep",
+      "tag": "16.0.0",
+      "commit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+      "source": [
+        "https://github.com/BurntSushi/ripgrep/blob/669cb4c755db20b26c3af3d923c042ae224c7496/crates/core/main.rs#L43-L77",
+        "https://github.com/BurntSushi/ripgrep/blob/669cb4c755db20b26c3af3d923c042ae224c7496/crates/core/flags/parse.rs#L59-L93",
+        "https://github.com/BurntSushi/ripgrep/blob/669cb4c755db20b26c3af3d923c042ae224c7496/crates/core/search.rs#L305",
+        "https://github.com/BurntSushi/ripgrep/blob/669cb4c755db20b26c3af3d923c042ae224c7496/crates/cli/src/decompress.rs#L189",
+        "https://github.com/BurntSushi/ripgrep/blob/669cb4c755db20b26c3af3d923c042ae224c7496/Cargo.toml",
+        "https://github.com/BurntSushi/ripgrep/blob/669cb4c755db20b26c3af3d923c042ae224c7496/Cargo.lock",
+        "https://github.com/BurntSushi/ripgrep/blob/669cb4c755db20b26c3af3d923c042ae224c7496/.github/workflows/release.yml#L292-L295"
+      ],
+      "distribution": "https://github.com/BurntSushi/ripgrep/releases/expanded_assets/16.0.0",
+      "artifacts": {
+        "linux-x86_64": {
+          "asset": "ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz",
+          "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz",
+          "uploaded": "2026-11-22T22:57:22Z",
+          "sha256": "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+          "catalog": "match",
+          "executable_sha256": "a60f4ad2206cb0234c077d9789231fd8a0f9895ff2e2dbbb3d2c944dc14b2613",
+          "header": "ELF x86_64",
+          "checksum_file": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz.sha256",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/BurntSushi/ripgrep/attestations/sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "7f9c93d14e22b3b6af4b658cdb1c48129c4ee8f66a204b4c98f18698959e3e53",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/BurntSushi/ripgrep/.github/workflows/release.yml@refs/tags/16.0.0"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        },
+        "linux-aarch64": {
+          "asset": "ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz",
+          "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz",
+          "uploaded": "2026-11-22T22:57:28Z",
+          "sha256": "374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110",
+          "catalog": "match",
+          "header": "ELF aarch64",
+          "checksum_file": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz.sha256",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/BurntSushi/ripgrep/attestations/sha256:374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "22d3aa868c99aed14dda0008209713e2f2ea348d6211ee7b9e55ceed3f097187",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/BurntSushi/ripgrep/.github/workflows/release.yml@refs/tags/16.0.0"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        },
+        "darwin-aarch64": {
+          "asset": "ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+          "url": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+          "uploaded": "2026-11-22T22:56:50Z",
+          "sha256": "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+          "catalog": "match",
+          "header": "Mach-O arm64",
+          "checksum_file": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz.sha256",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/BurntSushi/ripgrep/attestations/sha256:5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "6d0e5e536c7c3a20b9f070a0f7aa332d5c0dd4f1753ea400cc8ca6d833a621e4",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/BurntSushi/ripgrep/.github/workflows/release.yml@refs/tags/16.0.0"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    "fd": {
+      "version": "10.5.2",
+      "repo": "sharkdp/fd",
+      "tag": "v10.5.2",
+      "commit": "b2a287b3993768e0ec52f0852916917f23fb2a38",
+      "source": [
+        "https://github.com/sharkdp/fd/blob/b2a287b3993768e0ec52f0852916917f23fb2a38/src/main.rs#L68-L83",
+        "https://github.com/sharkdp/fd/blob/b2a287b3993768e0ec52f0852916917f23fb2a38/src/exec/mod.rs#L165",
+        "https://github.com/sharkdp/fd/blob/b2a287b3993768e0ec52f0852916917f23fb2a38/Cargo.toml",
+        "https://github.com/sharkdp/fd/blob/b2a287b3993768e0ec52f0852916917f23fb2a38/Cargo.lock",
+        "https://github.com/sharkdp/fd/blob/b2a287b3993768e0ec52f0852916917f23fb2a38/.github/workflows/CICD.yml#L271-L277"
+      ],
+      "distribution": "https://github.com/sharkdp/fd/releases/expanded_assets/v10.5.2",
+      "artifacts": {
+        "linux-x86_64": {
+          "asset": "fd-v10.5.2-x86_64-unknown-linux-musl.tar.gz",
+          "url": "https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-x86_64-unknown-linux-musl.tar.gz",
+          "uploaded": "2026-11-07T07:28:45Z",
+          "sha256": "7e2d07fa2b8807642aaec67b7e2972a9fbe4db26fcb340a7372392db42b26694",
+          "catalog": "match",
+          "executable_sha256": "bd664fa3c5c4919234adf2b489c4b7ec47282e8e926c012e3f67112cf9f8c182",
+          "header": "ELF x86_64",
+          "github": {
+            "url": "https://api.github.com/repos/sharkdp/fd/attestations/sha256:7e2d07fa2b8807642aaec67b7e2972a9fbe4db26fcb340a7372392db42b26694",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "70efa590224152ece8529e0c98b1e95914249463b9beb892390683a4c1a53712",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/sharkdp/fd/.github/workflows/CICD.yml@refs/tags/v10.5.2"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        },
+        "linux-aarch64": {
+          "asset": "fd-v10.5.2-aarch64-unknown-linux-musl.tar.gz",
+          "url": "https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-aarch64-unknown-linux-musl.tar.gz",
+          "uploaded": "2026-11-07T07:29:15Z",
+          "sha256": "63ea52cb31586e6d98efa2f06d73d542f16c7d0c4af0f07b579aaf9714cf907a",
+          "catalog": "match",
+          "header": "ELF aarch64",
+          "github": {
+            "url": "https://api.github.com/repos/sharkdp/fd/attestations/sha256:63ea52cb31586e6d98efa2f06d73d542f16c7d0c4af0f07b579aaf9714cf907a",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "763380d2d857172c3b20507aa6fe5e42ab579f4b00078073ae84ddab02932dd5",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/sharkdp/fd/.github/workflows/CICD.yml@refs/tags/v10.5.2"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        },
+        "darwin-aarch64": {
+          "asset": "fd-v10.5.2-aarch64-apple-darwin.tar.gz",
+          "url": "https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-aarch64-apple-darwin.tar.gz",
+          "uploaded": "2026-11-07T07:26:38Z",
+          "sha256": "81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162",
+          "catalog": "match",
+          "header": "Mach-O arm64",
+          "github": {
+            "url": "https://api.github.com/repos/sharkdp/fd/attestations/sha256:81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "4d36f33f29182a88195dc1018d1e3f64d3c8339d6bae31e93e610b7a0ec7aead",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/sharkdp/fd/.github/workflows/CICD.yml@refs/tags/v10.5.2"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    "jq": {
+      "version": "1.8.2",
+      "repo": "jqlang/jq",
+      "tag": "jq-1.8.2",
+      "commit": "34f7186b86743a083a589741b6cea95293524108",
+      "source": [
+        "https://github.com/jqlang/jq/blob/34f7186b86743a083a589741b6cea95293524108/src/main.c#L631-L643",
+        "https://github.com/jqlang/jq/blob/34f7186b86743a083a589741b6cea95293524108/src/linker.c#L355-L357",
+        "https://github.com/jqlang/jq/blob/34f7186b86743a083a589741b6cea95293524108/.github/workflows/ci.yml#L394-L422"
+      ],
+      "distribution": "https://github.com/jqlang/jq/releases/expanded_assets/jq-1.8.2",
+      "artifacts": {
+        "linux-x86_64": {
+          "asset": "jq-linux-amd64",
+          "url": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-amd64",
+          "uploaded": "2026-06-20T14:10:26Z",
+          "sha256": "b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f",
+          "catalog": "match",
+          "executable_sha256": "b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f",
+          "header": "ELF x86_64",
+          "checksum_file": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/sha256sum.txt",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/jqlang/jq/attestations/sha256:b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "aa2327ae4c7a4cd54ba5c02e36945b269e4026ef9e5077ea64f43cdff027367f",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/jqlang/jq/.github/workflows/ci.yml@refs/tags/jq-1.8.2"
+                ],
+                "resolved_git_commit_matches": true
+              },
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "aa2327ae4c7a4cd54ba5c02e36945b269e4026ef9e5077ea64f43cdff027367f",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/jqlang/jq/.github/workflows/ci.yml@refs/tags/jq-1.8.2"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        },
+        "linux-aarch64": {
+          "asset": "jq-linux-arm64",
+          "url": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-arm64",
+          "uploaded": "2026-06-20T14:10:26Z",
+          "sha256": "8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309",
+          "catalog": "match",
+          "header": "ELF aarch64",
+          "checksum_file": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/sha256sum.txt",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/jqlang/jq/attestations/sha256:8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "aa2327ae4c7a4cd54ba5c02e36945b269e4026ef9e5077ea64f43cdff027367f",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/jqlang/jq/.github/workflows/ci.yml@refs/tags/jq-1.8.2"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        },
+        "darwin-aarch64": {
+          "asset": "jq-macos-arm64",
+          "url": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-macos-arm64",
+          "uploaded": "2026-06-20T14:10:29Z",
+          "sha256": "2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e",
+          "catalog": "match",
+          "header": "Mach-O arm64",
+          "checksum_file": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/sha256sum.txt",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/jqlang/jq/attestations/sha256:2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "aa2327ae4c7a4cd54ba5c02e36945b269e4026ef9e5077ea64f43cdff027367f",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/jqlang/jq/.github/workflows/ci.yml@refs/tags/jq-1.8.2"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        }
+      },
+      "release_bundle": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-attestation.json",
+      "release_statement_sha256": "aa2327ae4c7a4cd54ba5c02e36945b269e4026ef9e5077ea64f43cdff027367f"
+    },
+    "uv": {
+      "version": "0.13.13",
+      "repo": "astral-sh/uv",
+      "tag": "0.13.13",
+      "commit": "f213d1e48907decaf429002021f5f8a0c282c074",
+      "source": [
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/crates/uv/src/lib.rs#L1484",
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/crates/uv/src/commands/self_update.rs#L60-L99",
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/crates/uv-client/src/linehaul.rs#L48-L80",
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/crates/uv-client/src/base_client.rs#L573-L579",
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/crates/uv-cli/src/lib.rs#L168-L240",
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/crates/uv-cli/src/lib.rs#L6835-L6853",
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/crates/uv-resolver/src/prioritized_distribution.rs#L411-L424",
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/Cargo.lock",
+        "https://github.com/astral-sh/uv/blob/f213d1e48907decaf429002021f5f8a0c282c074/.github/workflows/release.yml#L407-L412"
+      ],
+      "distribution": "https://github.com/astral-sh/uv/releases/expanded_assets/0.13.13",
+      "artifacts": {
+        "linux-x86_64": {
+          "asset": "uv-x86_64-unknown-linux-musl.tar.gz",
+          "url": "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-musl.tar.gz",
+          "uploaded": "2026-12-04T15:28:02Z",
+          "sha256": "926d1122d4033fc7ff0d710d65430d98fdb2fad1fd527ee7fb78ad244910a271",
+          "catalog": "match",
+          "executable_sha256": "fa55e76764dec9d59abec08361c034f6a01ee614bdc65c593e90efffc4a38233",
+          "header": "ELF x86_64",
+          "checksum_file": "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-musl.tar.gz.sha256",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/astral-sh/uv/attestations/sha256:926d1122d4033fc7ff0d710d65430d98fdb2fad1fd527ee7fb78ad244910a271",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://in-toto.io/attestation/release/v0.2",
+                "statement_sha256": "601752a0309cba1d0760728bbc7088d87a216fe949b3ddab29c9fa84bbd4553a",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://dotcom.releases.github.com"
+                ]
+              },
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "8a03454ad6a413eb0bf560ac6064646c6f0fd088214b848069ccf11c8fe523ee",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/astral-sh/uv/.github/workflows/release.yml@refs/heads/main"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        },
+        "linux-aarch64": {
+          "asset": "uv-aarch64-unknown-linux-musl.tar.gz",
+          "url": "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-unknown-linux-musl.tar.gz",
+          "uploaded": "2026-12-04T15:27:57Z",
+          "sha256": "f6eab0649a3544e687ef5ecacac27130054fbbb53251f9bc97302bd10cd95fbe",
+          "catalog": "match",
+          "header": "ELF aarch64",
+          "checksum_file": "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-unknown-linux-musl.tar.gz.sha256",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/astral-sh/uv/attestations/sha256:f6eab0649a3544e687ef5ecacac27130054fbbb53251f9bc97302bd10cd95fbe",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://in-toto.io/attestation/release/v0.2",
+                "statement_sha256": "601752a0309cba1d0760728bbc7088d87a216fe949b3ddab29c9fa84bbd4553a",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://dotcom.releases.github.com"
+                ]
+              },
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "8a03454ad6a413eb0bf560ac6064646c6f0fd088214b848069ccf11c8fe523ee",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/astral-sh/uv/.github/workflows/release.yml@refs/heads/main"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        },
+        "darwin-aarch64": {
+          "asset": "uv-aarch64-apple-darwin.tar.gz",
+          "url": "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-apple-darwin.tar.gz",
+          "uploaded": "2026-12-04T15:27:56Z",
+          "sha256": "9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5",
+          "catalog": "match",
+          "header": "Mach-O arm64",
+          "checksum_file": "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-apple-darwin.tar.gz.sha256",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/astral-sh/uv/attestations/sha256:9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5",
+            "status": 200,
+            "statements": [
+              {
+                "predicate": "https://in-toto.io/attestation/release/v0.2",
+                "statement_sha256": "601752a0309cba1d0760728bbc7088d87a216fe949b3ddab29c9fa84bbd4553a",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://dotcom.releases.github.com"
+                ]
+              },
+              {
+                "predicate": "https://slsa.dev/provenance/v1",
+                "statement_sha256": "8a03454ad6a413eb0bf560ac6064646c6f0fd088214b848069ccf11c8fe523ee",
+                "subject_matches": true,
+                "signature_matches_embedded_key": true,
+                "certificate_san": [
+                  "https://github.com/astral-sh/uv/.github/workflows/release.yml@refs/heads/main"
+                ],
+                "resolved_git_commit_matches": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    "ast-grep": {
+      "version": "0.51.3",
+      "repo": "ast-grep/ast-grep",
+      "tag": "0.51.3",
+      "commit": "22d84c44939dd93a128d2b29fd860563d86d4d92",
+      "source": [
+        "https://github.com/ast-grep/ast-grep/blob/22d84c44939dd93a128d2b29fd860563d86d4d92/crates/cli/src/main.rs#L6",
+        "https://github.com/ast-grep/ast-grep/blob/22d84c44939dd93a128d2b29fd860563d86d4d92/crates/cli/src/lib.rs#L138-L151",
+        "https://github.com/ast-grep/ast-grep/blob/22d84c44939dd93a128d2b29fd860563d86d4d92/crates/cli/src/print/interactive_print.rs#L410",
+        "https://github.com/ast-grep/ast-grep/blob/22d84c44939dd93a128d2b29fd860563d86d4d92/Cargo.toml",
+        "https://github.com/ast-grep/ast-grep/blob/22d84c44939dd93a128d2b29fd860563d86d4d92/Cargo.lock",
+        "https://github.com/ast-grep/ast-grep/blob/22d84c44939dd93a128d2b29fd860563d86d4d92/.github/workflows/release.yml#L75"
+      ],
+      "distribution": "https://pypi.org/pypi/ast-grep-cli/0.51.3/json",
+      "artifacts": {
+        "linux-x86_64": {
+          "asset": "ast_grep_cli-0.51.3-py3-none-manylinux_2_28_x86_64.whl",
+          "url": "https://files.pythonhosted.org/packages/27/68/3ca6c654dccc5ee792bec196e76fb419ed641cba98f165ff149e457d813b/ast_grep_cli-0.51.3-py3-none-manylinux_2_28_x86_64.whl",
+          "uploaded": "2026-11-16T04:16:38.784642Z",
+          "sha256": "c66a670ec71850bbdd01d5c519f4dad4a1c42194226225a2ee600a9ea6a6bdc7",
+          "catalog": "match",
+          "executable_sha256": "c756ecb0ad72c4a735d2b000f2c42c2d138cfc393e04a473d1a49f72edc704a1",
+          "header": "ELF x86_64",
+          "requires_dist": [],
+          "pypi_provenance": {
+            "url": "https://pypi.org/integrity/ast-grep-cli/0.51.3/ast_grep_cli-0.51.3-py3-none-manylinux_2_28_x86_64.whl/provenance",
+            "status": 404
+          }
+        },
+        "linux-aarch64": {
+          "asset": "ast_grep_cli-0.51.3-py3-none-manylinux_2_28_aarch64.whl",
+          "url": "https://files.pythonhosted.org/packages/87/a1/045a6ad3de14e517d1ee13f3ef71543414b12e733c604718717da3e51cba/ast_grep_cli-0.51.3-py3-none-manylinux_2_28_aarch64.whl",
+          "uploaded": "2026-11-16T04:16:36.268310Z",
+          "sha256": "cd68636516f9d131b908016ab6514057fba31401f81022c8df7385fdd308ff89",
+          "catalog": "not_pinned",
+          "header": "ELF aarch64",
+          "requires_dist": [],
+          "pypi_provenance": {
+            "url": "https://pypi.org/integrity/ast-grep-cli/0.51.3/ast_grep_cli-0.51.3-py3-none-manylinux_2_28_aarch64.whl/provenance",
+            "status": 404
+          }
+        },
+        "darwin-aarch64": {
+          "asset": "ast_grep_cli-0.51.3-py3-none-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl",
+          "url": "https://files.pythonhosted.org/packages/2f/14/7619860b72623b8254a300a5434f77151b021cac8b093e544920a1871da9/ast_grep_cli-0.51.3-py3-none-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl",
+          "uploaded": "2026-11-16T04:16:31.006547Z",
+          "sha256": "927f9f3e80935dad08081560dde6e5e33e0c3a3075273dcee3a3abb4232eebcf",
+          "catalog": "not_pinned",
+          "header": "Mach-O universal (arm64 included)",
+          "requires_dist": [],
+          "pypi_provenance": {
+            "url": "https://pypi.org/integrity/ast-grep-cli/0.51.3/ast_grep_cli-0.51.3-py3-none-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl/provenance",
+            "status": 404
+          }
+        }
+      }
+    },
+    "gitleaks": {
+      "version": "8.30.1",
+      "repo": "gitleaks/gitleaks",
+      "tag": "v8.30.1",
+      "commit": "83d9cd684c87d95d656c1458ef04895a7f1cbd8e",
+      "source": [
+        "https://github.com/gitleaks/gitleaks/blob/83d9cd684c87d95d656c1458ef04895a7f1cbd8e/cmd/root.go#L96-L97",
+        "https://github.com/gitleaks/gitleaks/blob/83d9cd684c87d95d656c1458ef04895a7f1cbd8e/cmd/diagnostics.go#L142",
+        "https://github.com/gitleaks/gitleaks/blob/83d9cd684c87d95d656c1458ef04895a7f1cbd8e/config/config.go#L293",
+        "https://github.com/gitleaks/gitleaks/blob/83d9cd684c87d95d656c1458ef04895a7f1cbd8e/config/gitleaks.toml#L2870",
+        "https://github.com/gitleaks/gitleaks/blob/83d9cd684c87d95d656c1458ef04895a7f1cbd8e/sources/git.go#L91-L93",
+        "https://github.com/gitleaks/gitleaks/blob/83d9cd684c87d95d656c1458ef04895a7f1cbd8e/go.mod",
+        "https://github.com/gitleaks/gitleaks/blob/83d9cd684c87d95d656c1458ef04895a7f1cbd8e/.github/workflows/release.yml"
+      ],
+      "distribution": "https://github.com/gitleaks/gitleaks/releases/expanded_assets/v8.30.1",
+      "artifacts": {
+        "linux-x86_64": {
+          "asset": "gitleaks_8.30.1_linux_x64.tar.gz",
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+          "uploaded": "2026-03-21T02:13:43Z",
+          "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+          "catalog": "match",
+          "executable_sha256": "88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509",
+          "header": "ELF x86_64",
+          "checksum_file": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/gitleaks/gitleaks/attestations/sha256:551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+            "status": 404
+          }
+        },
+        "linux-aarch64": {
+          "asset": "gitleaks_8.30.1_linux_arm64.tar.gz",
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz",
+          "uploaded": "2026-03-21T02:13:43Z",
+          "sha256": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+          "catalog": "match",
+          "header": "ELF aarch64",
+          "checksum_file": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/gitleaks/gitleaks/attestations/sha256:e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+            "status": 404
+          }
+        },
+        "darwin-aarch64": {
+          "asset": "gitleaks_8.30.1_darwin_arm64.tar.gz",
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz",
+          "uploaded": "2026-03-21T02:13:43Z",
+          "sha256": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+          "catalog": "match",
+          "header": "Mach-O arm64",
+          "checksum_file": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt",
+          "checksum_match": true,
+          "github": {
+            "url": "https://api.github.com/repos/gitleaks/gitleaks/attestations/sha256:b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+            "status": 404
+          }
+        }
+      },
+      "listing": "https://github.com/gitleaks/gitleaks/attestations"
+    },
+    "agent-browser": {
+      "version": "0.45.0",
+      "repo": "vercel-labs/agent-browser",
+      "tag": "v0.45.0",
+      "commit": "f0a98351ec920bd826b22c98dacf8414f04b9832",
+      "source": [
+        "https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/main.rs#L1942",
+        "https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/native/actions.rs#L3745",
+        "https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/browser_security.rs#L8",
+        "https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/native/cdp/chrome.rs#L467-L483",
+        "https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/flags.rs#L158-L161",
+        "https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/src/native/flow/mod.rs#L87-L101",
+        "https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/cli/Cargo.lock",
+        "https://github.com/vercel-labs/agent-browser/blob/f0a98351ec920bd826b22c98dacf8414f04b9832/.github/workflows/release.yml#L216"
+      ],
+      "distribution": "https://github.com/vercel-labs/agent-browser/releases/expanded_assets/v0.45.0",
+      "artifacts": {
+        "linux-x86_64": {
+          "asset": "agent-browser-linux-x64",
+          "url": "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.0/agent-browser-linux-x64",
+          "uploaded": "2026-11-25T20:44:01Z",
+          "sha256": "5eff2baaabb337ec728e4571ccfb228ad1fb6babce529fcaf7a6062fcdec6087",
+          "catalog": "match",
+          "executable_sha256": "5eff2baaabb337ec728e4571ccfb228ad1fb6babce529fcaf7a6062fcdec6087",
+          "header": "ELF x86_64",
+          "github": {
+            "url": "https://api.github.com/repos/vercel-labs/agent-browser/attestations/sha256:5eff2baaabb337ec728e4571ccfb228ad1fb6babce529fcaf7a6062fcdec6087",
+            "status": 404
+          }
+        },
+        "linux-aarch64": {
+          "asset": "agent-browser-linux-arm64",
+          "url": "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.0/agent-browser-linux-arm64",
+          "uploaded": "2026-11-25T20:43:59Z",
+          "sha256": "dcdab91ae7ce8ee3bd6a189e3e5ce41b8f713e4b07c25cb18506b984960cd224",
+          "catalog": "match",
+          "header": "ELF aarch64",
+          "github": {
+            "url": "https://api.github.com/repos/vercel-labs/agent-browser/attestations/sha256:dcdab91ae7ce8ee3bd6a189e3e5ce41b8f713e4b07c25cb18506b984960cd224",
+            "status": 404
+          }
+        },
+        "darwin-aarch64": {
+          "asset": "agent-browser-darwin-arm64",
+          "url": "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.0/agent-browser-darwin-arm64",
+          "uploaded": "2026-11-25T20:43:59Z",
+          "sha256": "bdd665cddefcc61488e0ffe383d7aee33d47b7a6b5b36dc75ae10d1e827826f7",
+          "catalog": "match",
+          "header": "Mach-O arm64",
+          "github": {
+            "url": "https://api.github.com/repos/vercel-labs/agent-browser/attestations/sha256:bdd665cddefcc61488e0ffe383d7aee33d47b7a6b5b36dc75ae10d1e827826f7",
+            "status": 404
+          }
+        }
+      },
+      "listing": "https://github.com/vercel-labs/agent-browser/attestations"
+    },
+    "shellcheck": {
+      "version": "0.12.0",
+      "repo": "koalaman/shellcheck",
+      "tag": "v0.12.0",
+      "commit": "5e068a5700cfc7e21db525029ec393626d36fbd4",
+      "source": [
+        "https://github.com/koalaman/shellcheck/blob/5e068a5700cfc7e21db525029ec393626d36fbd4/shellcheck.hs#L202-L210",
+        "https://github.com/koalaman/shellcheck/blob/5e068a5700cfc7e21db525029ec393626d36fbd4/ShellCheck.cabal#L110-L128",
+        "https://github.com/koalaman/shellcheck/blob/5e068a5700cfc7e21db525029ec393626d36fbd4/src/ShellCheck/Analytics.hs#L24",
+        "https://github.com/koalaman/shellcheck/blob/5e068a5700cfc7e21db525029ec393626d36fbd4/src/ShellCheck/Analyzer.hs#L44",
+        "https://github.com/koalaman/shellcheck/blob/5e068a5700cfc7e21db525029ec393626d36fbd4/.github/workflows/build.yml#L36"
+      ],
+      "distribution": "https://github.com/koalaman/shellcheck/releases/expanded_assets/v0.12.0",
+      "artifacts": {
+        "linux-x86_64": {
+          "asset": "shellcheck-v0.12.0.linux.x86_64.tar.xz",
+          "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz",
+          "uploaded": "2026-12-03T04:49:05Z",
+          "sha256": "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754",
+          "catalog": "match",
+          "executable_sha256": "2e1c33d3178d2638978618a20bdb9d0dc099899d2570d91a6f5cc37224aece46",
+          "header": "ELF x86_64",
+          "github": {
+            "url": "https://api.github.com/repos/koalaman/shellcheck/attestations/sha256:28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754",
+            "status": 404
+          }
+        },
+        "linux-aarch64": {
+          "asset": "shellcheck-v0.12.0.linux.aarch64.tar.xz",
+          "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.xz",
+          "uploaded": "2026-12-03T04:49:04Z",
+          "sha256": "ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491",
+          "catalog": "match",
+          "header": "ELF aarch64",
+          "github": {
+            "url": "https://api.github.com/repos/koalaman/shellcheck/attestations/sha256:ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491",
+            "status": 403
+          }
+        },
+        "darwin-aarch64": {
+          "asset": "shellcheck-v0.12.0.darwin.aarch64.tar.xz",
+          "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.xz",
+          "uploaded": "2026-12-03T04:49:03Z",
+          "sha256": "4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a",
+          "catalog": "match",
+          "header": "Mach-O arm64",
+          "github": {
+            "url": "https://api.github.com/repos/koalaman/shellcheck/attestations/sha256:4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a",
+            "status": 403
+          }
+        }
+      },
+      "listing": "https://github.com/koalaman/shellcheck/attestations"
+    }
+  },
+  "linux_x86_64": {
+    "os": "Debian GNU/Linux 12, Linux 6.8.0-138-generic x86_64",
+    "image_id": "sha256:f77ec66b0ce18b6606b07fce4bd2c34890f6bfc402e88c1394b9fd621d0f73c2",
+    "isolation": {
+      "docker": "29.10.2",
+      "uid": 1000,
+      "gid": 1000,
+      "capabilities": [],
+      "no_new_privileges": true,
+      "network": "bridge",
+      "rootfs": "read-only",
+      "workdir": "tmpfs",
+      "repository_mounted": false
+    },
+    "trace": {
+      "tool": "strace 6.8",
+      "flags": [
+        "-f",
+        "-e",
+        "trace=%network,execve,io_uring_setup,io_uring_enter,io_uring_register"
+      ],
+      "strings": 180,
+      "counts": "Số lời gọi theo dòng bắt đầu syscall, gồm cả lỗi; không phải số request hay gói tin. Không đếm dòng resumed lần hai.",
+      "outputs": "Trích đoạn stdout/stderr, không lưu payload, trace đầy đủ hay NetLog gốc. Bỏ mã màu, dấu trạng thái và phần sau cảnh báo phiên bản; argv/địa chỉ của profile tạm không lưu."
+    },
+    "env": {
+      "PATH": "/usr/bin:/bin",
+      "HOME": "/tmp/home",
+      "LANG": "C.UTF-8"
+    },
+    "fixture": {
+      "sample.py": "print(42)\n",
+      "data.json": "{\"answer\":42}\n",
+      "pass.sh": "#!/bin/sh\nprintf \"%s\\n\" hello\n",
+      "clean/note.txt": "ordinary words\n"
+    },
+    "cli": {
+      "rg": [
+        {
+          "argv": [
+            "/bin-tools/rg",
+            "--version"
+          ],
+          "exit": 0,
+          "elapsed_ms": 3,
+          "stdout": "ripgrep 16.0.0 (rev 669cb4c755)\n\nfeatures:+pcre2\nsimd(compile):+SSE2,-SSSE3,-AVX2\nsimd(runtime):+SSE2,+SSSE3,+AVX2\n\nPCRE2 10.45 is available (JIT is available)",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/rg",
+            "print",
+            "sample.py"
+          ],
+          "exit": 0,
+          "elapsed_ms": 5,
+          "stdout": "print(42)",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/rg",
+            "--asf-d28-invalid-option"
+          ],
+          "exit": 2,
+          "elapsed_ms": 3,
+          "stdout": "",
+          "stderr": "rg: unrecognized flag --asf-d28-invalid-option",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 2 +++"
+        }
+      ],
+      "fd": [
+        {
+          "argv": [
+            "/bin-tools/fd",
+            "--version"
+          ],
+          "exit": 0,
+          "elapsed_ms": 4,
+          "stdout": "fd 10.5.2",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/fd",
+            "sample",
+            ".",
+            "--type",
+            "f"
+          ],
+          "exit": 0,
+          "elapsed_ms": 7,
+          "stdout": "./sample.py",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/fd",
+            "--asf-d28-invalid-option"
+          ],
+          "exit": 2,
+          "elapsed_ms": 4,
+          "stdout": "",
+          "stderr": "error: unexpected argument '--asf-d28-invalid-option' found\n\n  tip: to pass '--asf-d28-invalid-option' as a value, use '-- --asf-d28-invalid-option'\n\nUsage: fd [OPTIONS] [pattern] [path]...\n\nFor more information, try '--help'.",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 2 +++"
+        }
+      ],
+      "jq": [
+        {
+          "argv": [
+            "/bin-tools/jq",
+            "--version"
+          ],
+          "exit": 0,
+          "elapsed_ms": 2,
+          "stdout": "jq-1.8.2",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/jq",
+            ".answer",
+            "data.json"
+          ],
+          "exit": 0,
+          "elapsed_ms": 5,
+          "stdout": "42",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/jq",
+            "--asf-d28-invalid-option"
+          ],
+          "exit": 2,
+          "elapsed_ms": 5,
+          "stdout": "",
+          "stderr": "jq: Unknown option --asf-d28-invalid-option\nUse jq --help for help with command-line options,\nor see the jq manpage, or online docs at https://jqlang.org",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 2 +++"
+        }
+      ],
+      "uv": [
+        {
+          "argv": [
+            "/bin-tools/uv",
+            "--version"
+          ],
+          "exit": 0,
+          "elapsed_ms": 8,
+          "stdout": "uv 0.13.13 (x86_64-unknown-linux-musl)",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/uv",
+            "pip",
+            "list",
+            "--python",
+            "/usr/bin/python3",
+            "--format",
+            "json"
+          ],
+          "exit": 0,
+          "elapsed_ms": 59,
+          "stdout": "[]",
+          "stderr": "Using Python 3.11.2 environment at: /usr",
+          "syscalls": {
+            "execve": 2,
+            "socketpair": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/uv",
+            "--asf-d28-invalid-option"
+          ],
+          "exit": 2,
+          "elapsed_ms": 11,
+          "stdout": "",
+          "stderr": "error: unexpected argument '--asf-d28-invalid-option' found\n\nUsage: uv [OPTIONS] <COMMAND>\n\nFor more information, try '--help'.",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 2 +++"
+        }
+      ],
+      "ast-grep": [
+        {
+          "argv": [
+            "/bin-tools/ast-grep",
+            "--version"
+          ],
+          "exit": 0,
+          "elapsed_ms": 5,
+          "stdout": "ast-grep 0.51.3",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/ast-grep",
+            "run",
+            "-p",
+            "print($A)",
+            "-l",
+            "python",
+            "sample.py"
+          ],
+          "exit": 0,
+          "elapsed_ms": 7,
+          "stdout": "sample.py:1:print(42)",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/ast-grep",
+            "--asf-d28-invalid-option"
+          ],
+          "exit": 2,
+          "elapsed_ms": 5,
+          "stdout": "",
+          "stderr": "error: unexpected argument '--asf-d28-invalid-option' found\n\nUsage: ast-grep [OPTIONS] <COMMAND>\n\nFor more information, try '--help'.",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 2 +++"
+        }
+      ],
+      "gitleaks": [
+        {
+          "argv": [
+            "/bin-tools/gitleaks",
+            "version"
+          ],
+          "exit": 0,
+          "elapsed_ms": 230,
+          "stdout": "8.30.1",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/gitleaks",
+            "dir",
+            "--no-banner",
+            "--redact",
+            "clean"
+          ],
+          "exit": 0,
+          "elapsed_ms": 336,
+          "stdout": "",
+          "stderr": "7:49AM INF scanned ~15 bytes (15 bytes) in 2.31ms\n7:49AM INF no leaks found",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/gitleaks",
+            "--asf-d28-invalid-option"
+          ],
+          "exit": 126,
+          "elapsed_ms": 226,
+          "stdout": "",
+          "stderr": "Error: unknown flag: --asf-d28-invalid-option\nUsage:\n  gitleaks [command]\n\nAvailable Commands:\n  completion  Generate the autocompletion script for the specified shell\n  dir         scan directories or files for secrets\n  git         scan g",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 126 +++"
+        }
+      ],
+      "agent-browser": [
+        {
+          "argv": [
+            "/bin-tools/agent-browser",
+            "--version"
+          ],
+          "exit": 0,
+          "elapsed_ms": 4,
+          "stdout": "agent-browser 0.45.0",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/agent-browser",
+            "--asf-d28-invalid-option"
+          ],
+          "exit": 1,
+          "elapsed_ms": 4,
+          "stdout": "",
+          "stderr": "Unknown command: --asf-d28-invalid-option",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 1 +++"
+        }
+      ],
+      "shellcheck": [
+        {
+          "argv": [
+            "/bin-tools/shellcheck",
+            "--version"
+          ],
+          "exit": 0,
+          "elapsed_ms": 3,
+          "stdout": "ShellCheck - shell script analysis tool\nversion: 0.12.0\nlicense: GNU General Public License, version 3\nwebsite: https://www.shellcheck.net",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/shellcheck",
+            "pass.sh"
+          ],
+          "exit": 0,
+          "elapsed_ms": 8,
+          "stdout": "",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/bin-tools/shellcheck",
+            "--asf-d28-invalid-option"
+          ],
+          "exit": 3,
+          "elapsed_ms": 40,
+          "stdout": "",
+          "stderr": "unrecognized option `--asf-d28-invalid-option'\n\nUsage: shellcheck [OPTIONS...] FILES...\n  -a                  --check-sourced            Include warnings from sourced files\n  -C[WHEN]            --color[=WHEN]             Use color (auto, a",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 3 +++"
+        }
+      ]
+    },
+    "controls": {
+      "network": [
+        {
+          "argv": [
+            "/usr/bin/true"
+          ],
+          "exit": 0,
+          "elapsed_ms": 6,
+          "stdout": "",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1
+          },
+          "ip_connect": 0,
+          "nonloopback_connect": 0,
+          "trace_end": "+++ exited with 0 +++"
+        },
+        {
+          "argv": [
+            "/usr/bin/curl",
+            "-q",
+            "-sS",
+            "-I",
+            "--max-time",
+            "10",
+            "-w",
+            "%{http_code}",
+            "-o",
+            "/dev/null",
+            "https://example.com/"
+          ],
+          "exit": 0,
+          "elapsed_ms": 314,
+          "stdout": "200",
+          "stderr": "",
+          "syscalls": {
+            "execve": 1,
+            "socketpair": 2,
+            "socket": 7,
+            "connect": 11,
+            "setsockopt": 5,
+            "sendmmsg": 1,
+            "recvfrom": 17,
+            "bind": 1,
+            "getsockname": 7,
+            "sendto": 7,
+            "recvmsg": 3,
+            "getsockopt": 1,
+            "getpeername": 3
+          },
+          "ip_connect": 6,
+          "nonloopback_connect": 6,
+          "trace_end": "+++ exited with 0 +++"
+        }
+      ],
+      "uv_index": {
+        "argv": [
+          "/bin-tools/uv",
+          "pip",
+          "install",
+          "--python",
+          "/usr/bin/python3",
+          "--dry-run",
+          "--break-system-packages",
+          "--index-url",
+          "http://127.0.0.1:8801/simple/",
+          "asf-d28-fixture==0.0.1"
+        ],
+        "exit": 1,
+        "elapsed_ms": 63,
+        "stdout": "",
+        "stderr": "Using Python 3.11.2 environment at: /usr\nerror: No solution found when resolving dependencies\n  cause: Because there is no version of asf-d28-fixture==0.0.1 and you require asf-d28-fixture==0.0.1, we can conclude that your requirements are",
+        "syscalls": {
+          "execve": 2,
+          "socketpair": 1,
+          "socket": 1,
+          "setsockopt": 6,
+          "connect": 1,
+          "getsockopt": 1,
+          "getpeername": 1,
+          "getsockname": 1,
+          "recvfrom": 2,
+          "shutdown": 1
+        },
+        "ip_connect": 1,
+        "nonloopback_connect": 0,
+        "trace_end": "+++ exited with 1 +++",
+        "requests": [
+          {
+            "path": "/simple/asf-d28-fixture/",
+            "ua": "uv/0.13.13 {\"installer\":{\"name\":\"uv\",\"version\":\"0.13.13\",\"subcommand\":[\"pip\",\"install\"]},\"python\":\"3.11.2\",\"implementation\":{\"name\":\"CPython\",\"version\":\"3.11.2\"},\"distro\":{\"name\":\"Debian GNU/Linux\",\"version\":\"12\",\"id\":\"bookworm\",\"libc\":{\"lib\":\"glibc\",\"version\":\"2.36\"}},\"system\":{\"name\":\"Linux\",\"release\":\"6.8.0-138-generic\"},\"cpu\":\"x86_64\",\"openssl_version\":null,\"setuptools_version\":null,\"rustc_version\":null,\"ci\":null}"
+          }
+        ]
+      }
+    },
+    "browser": {
+      "chrome": "159.0.8154.59",
+      "archive": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.59/linux64/chrome-linux64.zip",
+      "archive_sha256": "90a50ae501264dcba9ebacf3986475a8ca4fc42c455d06e431da85bea4cca423",
+      "executable_sha256": "e357836ae85a62af3f1c6fcbfaed34d3542b337119ed9d98f8ea060ae14c8636",
+      "sessions": {
+        "default-feed": {
+          "argv": [
+            "/bin/sh",
+            "-ec",
+            "/bin-tools/agent-browser --session probe open \"data:text/html,<button>D28</button>\"; /bin-tools/agent-browser --session probe snapshot -i; sleep 5; /bin-tools/agent-browser --session probe close"
+          ],
+          "exit": 0,
+          "elapsed_ms": 8367,
+          "stdout": "data:text/html,<button>D28</button>\n- button \"D28\" [ref=e1]\nBrowser closed",
+          "stderr": "Chrome 159.0.8154.59 is behind the current stable release 159.0.8154.112",
+          "syscalls": {
+            "execve": 12,
+            "socket": 65,
+            "connect": 50,
+            "socketpair": 76,
+            "recvfrom": 1303,
+            "bind": 23,
+            "listen": 4,
+            "setsockopt": 92,
+            "getsockname": 25,
+            "accept4": 12,
+            "sendto": 5875,
+            "sendmsg": 298,
+            "recvmsg": 4617,
+            "getsockopt": 43,
+            "shutdown": 21,
+            "accept": 3,
+            "recvmmsg": 48,
+            "sendmmsg": 1,
+            "getpeername": 1
+          },
+          "ip_connect": 34,
+          "nonloopback_connect": 33,
+          "trace_end": "+++ exited with 0 +++",
+          "env": {
+            "PATH": "/usr/bin:/bin",
+            "HOME": "/tmp/home",
+            "LANG": "C.UTF-8",
+            "AGENT_BROWSER_EXECUTABLE_PATH": "/chrome/chrome",
+            "CHROME_HEADLESS": "1",
+            "AGENT_BROWSER_ARGS": "--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch,--component-updater=disable-pings"
+          },
+          "strace_string_limit": 180,
+          "chrome_flags": [
+            "--remote-debugging-port=0",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-background-networking",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-component-update",
+            "--disable-default-apps",
+            "--disable-hang-monitor",
+            "--disable-popup-blocking",
+            "--disable-prompt-on-repost",
+            "--disable-sync",
+            "--disable-features=Translate",
+            "--enable-features=NetworkService,NetworkServiceInProcess,WebMCP,WebMCPTesting,DevToolsWebMCPSupport",
+            "--metrics-recording-only",
+            "--password-store=basic",
+            "--use-mock-keychain",
+            "--headless=new",
+            "--hide-scrollbars",
+            "--enable-unsafe-swiftshader",
+            "--window-size=1280,720",
+            "--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch",
+            "--component-updater=disable-pings",
+            "--no-sandbox",
+            "--disable-dev-shm-usage"
+          ],
+          "mentions_chromereleases": true,
+          "dns_example": "sendto(41, \"\\260\\322\\1\\0\\0\\1\\0\\0\\0\\0\\0\\0\\10ogads-pa\\10clients6\\6google\\3com\\0\\0A\\0\\1\", 46, 0, NULL, 0) = 46"
+        },
+        "no-feed": {
+          "argv": [
+            "/bin/sh",
+            "-ec",
+            "/bin-tools/agent-browser --session probe open \"data:text/html,<button>D28</button>\"; /bin-tools/agent-browser --session probe snapshot -i; sleep 5; /bin-tools/agent-browser --session probe close"
+          ],
+          "exit": 0,
+          "elapsed_ms": 6155,
+          "stdout": "data:text/html,<button>D28</button>\n- button \"D28\" [ref=e1]\nBrowser closed",
+          "stderr": "[agent-browser] launched browser",
+          "syscalls": {
+            "execve": 12,
+            "socket": 57,
+            "connect": 43,
+            "socketpair": 76,
+            "recvfrom": 162,
+            "bind": 22,
+            "listen": 4,
+            "setsockopt": 85,
+            "getsockname": 22,
+            "accept4": 12,
+            "sendto": 5935,
+            "sendmsg": 300,
+            "recvmsg": 4671,
+            "getsockopt": 41,
+            "shutdown": 20,
+            "accept": 3,
+            "recvmmsg": 50
+          },
+          "ip_connect": 29,
+          "nonloopback_connect": 28,
+          "trace_end": "+++ exited with 0 +++",
+          "env": {
+            "PATH": "/usr/bin:/bin",
+            "HOME": "/tmp/home",
+            "LANG": "C.UTF-8",
+            "AGENT_BROWSER_EXECUTABLE_PATH": "/chrome/chrome",
+            "CHROME_HEADLESS": "1",
+            "AGENT_BROWSER_ARGS": "--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch,--component-updater=disable-pings",
+            "AGENT_BROWSER_NO_VERSION_CHECK": "1"
+          },
+          "strace_string_limit": 180,
+          "chrome_flags": [
+            "--remote-debugging-port=0",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-background-networking",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-component-update",
+            "--disable-default-apps",
+            "--disable-hang-monitor",
+            "--disable-popup-blocking",
+            "--disable-prompt-on-repost",
+            "--disable-sync",
+            "--disable-features=Translate",
+            "--enable-features=NetworkService,NetworkServiceInProcess,WebMCP,WebMCPTesting,DevToolsWebMCPSupport",
+            "--metrics-recording-only",
+            "--password-store=basic",
+            "--use-mock-keychain",
+            "--headless=new",
+            "--hide-scrollbars",
+            "--enable-unsafe-swiftshader",
+            "--window-size=1280,720",
+            "--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch",
+            "--component-updater=disable-pings",
+            "--no-sandbox",
+            "--disable-dev-shm-usage"
+          ],
+          "mentions_chromereleases": false,
+          "dns_example": "sendto(40, \"\\355\\322\\1\\0\\0\\1\\0\\0\\0\\0\\0\\0\\10ogads-pa\\10clients6\\6google\\3com\\0\\0A\\0\\1\", 46, 0, NULL, 0) = 46"
+        },
+        "netlog-data": {
+          "site": "data",
+          "env": {
+            "PATH": "/usr/bin:/bin",
+            "HOME": "/tmp/home",
+            "LANG": "C.UTF-8",
+            "AGENT_BROWSER_EXECUTABLE_PATH": "/chrome/chrome",
+            "AGENT_BROWSER_NO_VERSION_CHECK": "1",
+            "CHROME_HEADLESS": "1",
+            "AGENT_BROWSER_ARGS": "--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch,--component-updater=disable-pings,--log-net-log=/tmp/netlog.json"
+          },
+          "argv": [
+            "/bin/sh",
+            "-ec",
+            "/bin-tools/agent-browser --session probe open \"data:text/html,<button>D28</button>\"; /bin-tools/agent-browser --session probe snapshot -i; sleep 5; /bin-tools/agent-browser --session probe close"
+          ],
+          "exit": 0,
+          "dns_events": 28,
+          "hosts": {
+            "URL_REQUEST_START_JOB": [
+              "dns.google",
+              "ogads-pa.clients6.google.com",
+              "play.google.com",
+              "www.google.com",
+              "www.gstatic.com"
+            ]
+          },
+          "http_sent": 0,
+          "stdout": "data:text/html,<button>D28</button>\n- button \"D28\" [ref=e1]\nBrowser closed",
+          "syscalls": {
+            "execve": 12,
+            "socket": 59,
+            "connect": 45,
+            "socketpair": 76,
+            "recvfrom": 167,
+            "bind": 22,
+            "listen": 4,
+            "setsockopt": 89,
+            "getsockname": 30,
+            "accept4": 12,
+            "sendto": 6229,
+            "sendmsg": 297,
+            "recvmsg": 4667,
+            "getsockopt": 42,
+            "shutdown": 20,
+            "accept": 3,
+            "recvmmsg": 45
+          },
+          "ip_connect": 31,
+          "nonloopback_connect": 30,
+          "trace_end": "+++ exited with 0 +++",
+          "strace_string_limit": 160,
+          "chrome_flags": [
+            "--remote-debugging-port=0",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-background-networking",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-component-update",
+            "--disable-default-apps",
+            "--disable-hang-monitor",
+            "--disable-popup-blocking",
+            "--disable-prompt-on-repost",
+            "--disable-sync",
+            "--disable-features=Translate",
+            "--enable-features=NetworkService,NetworkServiceInProcess,WebMCP,WebMCPTesting,DevToolsWebMCPSupport",
+            "--metrics-recording-only",
+            "--password-store=basic",
+            "--use-mock-keychain",
+            "--headless=new",
+            "--hide-scrollbars",
+            "--enable-unsafe-swiftshader",
+            "--window-size=1280,720",
+            "--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch",
+            "--component-updater=disable-pings",
+            "--log-net-log=/tmp/netlog.json",
+            "--no-sandbox",
+            "--disable-dev-shm-usage"
+          ],
+          "mentions_chromereleases": false,
+          "dns_example": "sendto(41, \"\\356n\\1\\0\\0\\1\\0\\0\\0\\0\\0\\0\\10ogads-pa\\10clients6\\6google\\3com\\0\\0A\\0\\1\", 46, 0, NULL, 0) = 46",
+          "netlog_field_key": "dns_events: DNS_TRANSACTION_QUERY; hosts: chỉ tên miền theo loại event URL_REQUEST; http_sent: HTTP_TRANSACTION_SEND_REQUEST_HEADERS"
+        },
+        "netlog-loopback": {
+          "site": "loopback",
+          "env": {
+            "PATH": "/usr/bin:/bin",
+            "HOME": "/tmp/home",
+            "LANG": "C.UTF-8",
+            "AGENT_BROWSER_EXECUTABLE_PATH": "/chrome/chrome",
+            "AGENT_BROWSER_NO_VERSION_CHECK": "1",
+            "CHROME_HEADLESS": "1",
+            "AGENT_BROWSER_ARGS": "--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch,--component-updater=disable-pings,--log-net-log=/tmp/netlog.json"
+          },
+          "argv": [
+            "/bin/sh",
+            "-ec",
+            "/bin-tools/agent-browser --session probe open \"http://127.0.0.1:8123/\"; /bin-tools/agent-browser --session probe snapshot -i; sleep 5; /bin-tools/agent-browser --session probe close"
+          ],
+          "exit": 0,
+          "dns_events": 28,
+          "hosts": {
+            "URL_REQUEST_START_JOB": [
+              "127.0.0.1",
+              "dns.google",
+              "ogads-pa.clients6.google.com",
+              "play.google.com",
+              "www.google.com",
+              "www.gstatic.com"
+            ]
+          },
+          "http_sent": 2,
+          "stdout": "http://127.0.0.1:8123/\n- button \"D28\" [ref=e1]\nBrowser closed",
+          "syscalls": {
+            "execve": 12,
+            "socket": 59,
+            "connect": 45,
+            "socketpair": 77,
+            "recvfrom": 194,
+            "bind": 22,
+            "listen": 4,
+            "setsockopt": 93,
+            "getsockname": 32,
+            "accept4": 12,
+            "sendto": 6058,
+            "sendmsg": 293,
+            "recvmsg": 4586,
+            "getsockopt": 46,
+            "shutdown": 20,
+            "accept": 3,
+            "recvmmsg": 37
+          },
+          "ip_connect": 31,
+          "nonloopback_connect": 28,
+          "trace_end": "+++ exited with 0 +++",
+          "strace_string_limit": 160,
+          "chrome_flags": [
+            "--remote-debugging-port=0",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-background-networking",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-component-update",
+            "--disable-default-apps",
+            "--disable-hang-monitor",
+            "--disable-popup-blocking",
+            "--disable-prompt-on-repost",
+            "--disable-sync",
+            "--disable-features=Translate",
+            "--enable-features=NetworkService,NetworkServiceInProcess,WebMCP,WebMCPTesting,DevToolsWebMCPSupport",
+            "--metrics-recording-only",
+            "--password-store=basic",
+            "--use-mock-keychain",
+            "--headless=new",
+            "--hide-scrollbars",
+            "--enable-unsafe-swiftshader",
+            "--window-size=1280,720",
+            "--disable-features=Translate,NetworkTimeServiceQuerying,AimEnabled,AimServerRequestOnStartupEnabled,AimServerEligibilityEnabled,PreconnectToSearch",
+            "--component-updater=disable-pings",
+            "--log-net-log=/tmp/netlog.json",
+            "--no-sandbox",
+            "--disable-dev-shm-usage"
+          ],
+          "mentions_chromereleases": false,
+          "dns_example": "sendto(40, \"\\307)\\1\\0\\0\\1\\0\\0\\0\\0\\0\\0\\3www\\6google\\3com\\0\\0\\1\\0\\1\", 32, 0, NULL, 0) = 32",
+          "netlog_field_key": "dns_events: DNS_TRANSACTION_QUERY; hosts: chỉ tên miền theo loại event URL_REQUEST; http_sent: HTTP_TRANSACTION_SEND_REQUEST_HEADERS"
+        }
+      }
+    },
+    "wheel_locks": {
+      "python": "3.11.2",
+      "fixture": "exampleparent 1.0 requires examplechild==1.0; hai wheel chỉ chứa METADATA, WHEEL và RECORD, không có mã.",
+      "trace": "%network,io_uring_setup,io_uring_enter,io_uring_register; network ghi các dòng AF_INET, AF_INET6 hoặc io_uring.",
+      "cases": [
+        {
+          "case": "real",
+          "lock": "ast-grep-cli==0.51.3 --hash=sha256:c66a670ec71850bbdd01d5c519f4dad4a1c42194226225a2ee600a9ea6a6bdc7",
+          "exit": 0,
+          "argv": [
+            "/bin-tools/uv",
+            "--offline",
+            "--no-config",
+            "--no-python-downloads",
+            "--no-cache",
+            "pip",
+            "install",
+            "--python",
+            "real/bin/python",
+            "--no-index",
+            "--find-links",
+            "/wheel",
+            "--find-links",
+            "local",
+            "--only-binary",
+            ":all:",
+            "--require-hashes",
+            "-r",
+            "pins.txt"
+          ],
+          "stderr": "Using Python 3.11.2 environment at: real\nResolved 1 package in 2ms\nPrepared 1 package in 59ms\nInstalled 1 package in 1ms\n + ast-grep-cli==0.51.3\n",
+          "installed": [
+            "ast_grep_cli-0.51.3.dist-info"
+          ],
+          "network": []
+        },
+        {
+          "case": "wrong-hash",
+          "lock": "ast-grep-cli==0.51.3 --hash=sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "exit": 1,
+          "argv": [
+            "/bin-tools/uv",
+            "--offline",
+            "--no-config",
+            "--no-python-downloads",
+            "--no-cache",
+            "pip",
+            "install",
+            "--python",
+            "wrong-hash/bin/python",
+            "--no-index",
+            "--find-links",
+            "/wheel",
+            "--find-links",
+            "local",
+            "--only-binary",
+            ":all:",
+            "--require-hashes",
+            "-r",
+            "pins.txt"
+          ],
+          "stderr": "Using Python 3.11.2 environment at: wrong-hash\nResolved 1 package in 2ms\nerror: Failed to download `ast-grep-cli==0.51.3`\n  cause: Hash mismatch for `ast-grep-cli==0.51.3`\n\n         Expected:\n           sha256:0000000000000000000000000000000000000000000000000000000000000000\n\n         Computed:\n           sha256:c66a670ec71850bbdd01d5c519f4dad4a1c42194226225a2ee600a9ea6a6bdc7\n",
+          "installed": [],
+          "network": []
+        },
+        {
+          "case": "missing-child",
+          "lock": "exampleparent==1.0 --hash=sha256:4f4f504265d47a38cfdff570a91d757b69e7f36703772eb5cfdd19f9a4118403",
+          "exit": 1,
+          "argv": [
+            "/bin-tools/uv",
+            "--offline",
+            "--no-config",
+            "--no-python-downloads",
+            "--no-cache",
+            "pip",
+            "install",
+            "--python",
+            "missing-child/bin/python",
+            "--no-index",
+            "--find-links",
+            "/wheel",
+            "--find-links",
+            "local",
+            "--only-binary",
+            ":all:",
+            "--require-hashes",
+            "-r",
+            "pins.txt"
+          ],
+          "stderr": "Using Python 3.11.2 environment at: missing-child\nerror: Hash-checking is required, but no trusted hash was provided for: `examplechild`\n",
+          "installed": [],
+          "network": []
+        },
+        {
+          "case": "unhashed-child",
+          "lock": "exampleparent==1.0 --hash=sha256:4f4f504265d47a38cfdff570a91d757b69e7f36703772eb5cfdd19f9a4118403\nexamplechild==1.0",
+          "exit": 2,
+          "argv": [
+            "/bin-tools/uv",
+            "--offline",
+            "--no-config",
+            "--no-python-downloads",
+            "--no-cache",
+            "pip",
+            "install",
+            "--python",
+            "unhashed-child/bin/python",
+            "--no-index",
+            "--find-links",
+            "/wheel",
+            "--find-links",
+            "local",
+            "--only-binary",
+            ":all:",
+            "--require-hashes",
+            "-r",
+            "pins.txt"
+          ],
+          "stderr": "Using Python 3.11.2 environment at: unhashed-child\nerror: In `--require-hashes` mode, all requirements must have a hash, but none were provided for: examplechild==1.0\n",
+          "installed": [],
+          "network": []
+        },
+        {
+          "case": "complete",
+          "lock": "exampleparent==1.0 --hash=sha256:4f4f504265d47a38cfdff570a91d757b69e7f36703772eb5cfdd19f9a4118403\nexamplechild==1.0 --hash=sha256:7a0ef285124d339ab041feaf5e0d16d61f7f63a4581ccc4642a68550d61bbeed",
+          "exit": 0,
+          "argv": [
+            "/bin-tools/uv",
+            "--offline",
+            "--no-config",
+            "--no-python-downloads",
+            "--no-cache",
+            "pip",
+            "install",
+            "--python",
+            "complete/bin/python",
+            "--no-index",
+            "--find-links",
+            "/wheel",
+            "--find-links",
+            "local",
+            "--only-binary",
+            ":all:",
+            "--require-hashes",
+            "-r",
+            "pins.txt"
+          ],
+          "stderr": "Using Python 3.11.2 environment at: complete\nResolved 2 packages in 1ms\nPrepared 2 packages in 4ms\nInstalled 2 packages in 3ms\n + examplechild==1.0\n + exampleparent==1.0\n",
+          "installed": [
+            "exampleparent-1.0.dist-info",
+            "examplechild-1.0.dist-info"
+          ],
+          "network": []
+        }
+      ]
+    }
+  },
+  "source_count": {
+    "pages_and_files": 121,
+    "origins": 15,
+    "groups": {
+      "references": 22,
+      "source_files": 49,
+      "distribution_pages": 8,
+      "checksum_files": 8,
+      "wheel_metadata": 3,
+      "release_bundle": 1,
+      "github_attestation_responses": 12,
+      "public_listings": 3,
+      "measurement_records": 15
+    }
+  }
+}

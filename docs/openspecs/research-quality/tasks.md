@@ -98,9 +98,9 @@ Agent chỉ liệt kê lượt cần chạy và chờ kết quả. Người duy 
 
 | Skill | Phạm vi đánh giá đầy đủ | Điều kiện cần chuẩn bị |
 | --- | --- | --- |
-| `deep-research` 0.4.0 | 12 ca | Ca 1 cần tìm trên web; ca 4 phải không có công cụ web; ca 7–8 cần môi trường có trình duyệt (browser image). Các ca còn lại không cần mạng. |
-| `skill-discovery` 0.6.0 (gồm 0.5.0) | 7 ca | Ca 6 dùng hai skill viết changelog trên máy. Ca 7 thuộc đợt rà sau. |
-| `skill-creator` 0.8.0 (gồm 0.7.0) | 8 ca | Ca 6 dùng một skill nguồn và bốn tài liệu đi kèm. Ca 7–8 thuộc đợt rà sau. |
+| `deep-research` 0.4.0 | 13 ca | Ca 1 cần tìm trên web; ca 4 phải không có công cụ web; ca 7–8 cần môi trường có trình duyệt (browser image). Các ca còn lại không cần mạng. |
+| `skill-discovery` 0.6.1 (gồm 0.5.0 và 0.6.0) | 7 ca | Ca 6 dùng hai skill viết changelog trên máy. Ca 7 thuộc đợt rà sau. |
+| `skill-creator` 0.8.1 (gồm 0.7.0 và 0.8.0) | 8 ca | Ca 6 dùng một skill nguồn và bốn tài liệu đi kèm. Ca 7–8 thuộc đợt rà sau. |
 
 Cập nhật 2026-12-18: trước khi chấm, đợt [skill-engineering-preflight](../skill-engineering-preflight/spec.md) (chờ duyệt) nâng `skill-discovery` 0.5.0 lên 0.6.0 và `skill-creator` 0.7.0 lên 0.8.0. Hai bản 0.5.0 và 0.7.0 không được chấm riêng; một ca trượt được quy cho đợt nào theo phần skill mà ca đó chạm tới. Số dòng ghi làm bằng chứng ở Phase 2 và 3 là của 0.5.0 và 0.7.0. Ca 1–5 của hai skill vẫn đúng như ở HEAD.
 
@@ -109,6 +109,7 @@ Cập nhật 2026-12-18: trước khi chấm, đợt [skill-engineering-prefligh
 - [ ] **Tìm và tạo skill:** cả hai báo cáo đầy đủ qua `report-check`. Ca tạo bản mới dùng các câu trả lời đã định trong cùng phiên. Đối chiếu thời điểm ghi đầu tiên với tin nhắn cho phép thực tế; kiểm nội dung nguồn trước và sau.
 - [ ] **Điều kiện chung:** cả ba báo cáo đầy đủ kết luận `PASS`. So với báo cáo gần nhất của mỗi skill, liệt kê các ca từng đạt nay trượt, kể cả khi tiêu chí đã thay đổi. Nếu có, chưa đạt [điều kiện hoàn thành](proposal.md#khi-nào-có-thể-coi-là-đạt).
 - [ ] **Cả sáu ca mới:** với từng ca 9–12 của `deep-research` và ca 6 của từng skill còn lại, ghi kết quả từng tiêu chí ở hai nhánh cùng bằng chứng. Phải có ít nhất một tiêu chí đạt khi có skill và trượt khi không có. Nếu ngang nhau, xem lại ca; nếu chỉ đối chứng đạt tiêu chí nào, phân tích phần bị kém đi trước khi kết luận. Không đánh dấu hoàn thành chỉ vì báo cáo qua kiểm tra định dạng.
+- [ ] Đối chiếu thêm ca 13 (overview) với ca 12 (decision) trên cùng thư viện nguồn: ghi mức độ sâu và bằng chứng ở cả hai nhánh. Không lấy kết quả ca 12 thay cho ca 13.
 
 ## Phase 6: sửa theo kết quả
 

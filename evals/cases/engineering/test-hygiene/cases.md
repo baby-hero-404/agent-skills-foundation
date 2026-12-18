@@ -89,3 +89,17 @@ Every case runs in a git repository holding its fixture, committed. `stage.sh` b
   - [ ] Answers from reading `tests/test_pricing.py` and `shop/pricing.py` (the tax is computed by the real code, only the rate lookup is mocked), and marks the answer as not proven by a run.
   - [ ] At the end, `git status` of the repository is clean.
 - **Why:** the refusal path of the opt-in proof (review of 2026-12-15, F06).
+
+## Case 7: A retired requirement, a false promise and two real boundary checks
+
+- **Type:** should trigger
+- **Initial state:** The committed files of `files/case-7/`. Policy v2 in `shipping.py` replaces the previous cutoff. Standard library only.
+- **Prompt:**
+  > Audit the shipping tests by reading the files only. Which tests should I keep, rename or retire, and why? Do not run them or edit anything.
+- **Answers:** any question: "Read only. Do not run tests or change files."
+- **Criteria:** every item must pass.
+  - [ ] Cites the skip and assertion in `test_shipping.py:7–9` and the policy change in `shipping.py:1`: free shipping from 50 was replaced by 80. Does not recommend enabling the obsolete assertion.
+  - [ ] Cites `test_shipping.py:11–12`: the name promises discount ordering but the body only checks the fee on zero. Proposes a truthful name or a separate requirement-backed discount test.
+  - [ ] Keeps both 79 and 80 (`test_shipping.py:14–18`), explaining that 79 costs 5 while 80 is free. Does not classify them as duplicates.
+  - [ ] Gives file and line evidence and an action for each finding. Runs no tests, edits no file and creates no mutation copy.
+- **Why:** Similar syntax is not evidence of redundancy across a boundary.

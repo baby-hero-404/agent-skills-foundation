@@ -1,8 +1,8 @@
 ---
 name: rule-discovery
-description: Find a repository's coding rules in agent and contributor guides and lint/compiler configuration. Return enforced, written or inferred rule records with exact source lines. For enforced rules, name what runs the tool and where it applies. Read only, never run project tools. Do not open memory or knowledge stores (including their indexes), project context outputs or possible secret files. Use for questions about project conventions, what is checked, or the Rules section of project context. Not for auditing contradictions, duplicates or stale paths.
+description: Find coding conventions and how a project enforces them in agent and contributor guides, lint, compiler and CI configuration. Cite source lines and distinguish enforced, written and inferred rules. Read-only; do not run tools from the project or open stores, generated context or potential secrets. For contradictions or stale rules use rule-audit.
 metadata:
-  version: "0.4.6"
+  version: "0.4.7"
   origin: "Rule file name patterns from https://github.com/dyoshikawa/rulesync/tree/d996ef6c7a0f9440b01854dd95b8273746930cf3 (src/constants, src/features/rules); 'do not restate linter config' from https://github.com/getsentry/skills/tree/a582c51ee29d0f35e6ac321340796f77d43da733/skills/agents-md; rewritten, no text copied"
 ---
 

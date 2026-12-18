@@ -12,6 +12,9 @@ run a.md "We agreed on monthly invoices"; ok "$([ $rc = 0 ] && [ "$out" = "file 
 run a.md '"Settlement" means'; ok "$([ $rc = 0 ] && [ "$out" = "file a.md:6 sha256:$sum_a" ]; echo $?)" "a quote with quotation marks works (got: $out)"
 run a.md '*star*'; ok "$([ $rc = 0 ] && echo "$out" | grep -q ':7 '; echo $?)" "the quote is plain text, not a pattern (got: $out)"
 run b.md "no newline"; ok "$([ $rc = 0 ] && echo "$out" | grep -q 'b.md:1 '; echo $?)" "a last line without a newline is found"
+printf '%s\n' 'Ticket: it'\''s `touch ran` $(touch ran) \n' > "$T/meeting notes.md"
+run 'meeting notes.md' 'it'\''s `touch ran` $(touch ran) \n'
+ok "$([ $rc = 0 ] && [ "$out" = "file meeting notes.md:1 sha256:$(sha256sum < "$T/meeting notes.md" | cut -d' ' -f1)" ] && [ ! -e "$T/ran" ]; echo $?)" "shell metacharacters and backslashes stay literal (got: $out)"
 run a.md "monthly"; ok "$([ $rc = 1 ] && echo "$out" | grep -q 'on 2 lines'; echo $?)" "a quote on two lines is refused"
 run a.md "not in the file"; ok "$([ $rc = 1 ] && echo "$out" | grep -q 'not in'; echo $?)" "a quote that is not there is refused"
 run a.md $'one\ntwo'; ok "$([ $rc = 1 ]; echo $?)" "a quote with a line break is refused"

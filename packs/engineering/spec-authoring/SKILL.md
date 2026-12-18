@@ -1,8 +1,8 @@
 ---
 name: spec-authoring
-description: Writes an OpenSpec set before coding, sized to the task. Small work gets spec.md, medium work gets proposal.md, specs.md and tasks.md, large or risky work also gets design.md. Records decisions, expected behavior with failure paths, and checks, so the approver can decide from the document alone, with the decision needed first and the requester's choices kept apart from new proposals. Every file first created by this skill has the status "pending approval" until a human reviews the finished draft. Use for "write a spec", "write a proposal", "openspec". Not for reviewing a spec (spec-review).
+description: Write or extend an OpenSpec set or software proposal before coding. Size it to the task, separate settled choices from proposals and state the decision, failure paths and checks so the draft stands alone. Mark new files pending approval. For reviewing an existing spec use spec-review.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   origin: "Brought up to standard from openspec-authoring at https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/skills/openspec-authoring, with ideas from https://github.com/Fission-AI/OpenSpec/blob/4c2da48f1e439ebb8666a2c13c96f7252a3b1cfb/skills/openspec/SKILL.md (MIT). Wording, examples and templates are written for this project."
 ---
 
@@ -23,6 +23,8 @@ The status describes an event that has already happened. Writing a new set creat
 
 ## Steps
 
+**Stop and ask first** before installing a dependency, running a command not named by the user or this skill (even read-only), acting outside the workspace, accessing a secret, or doing anything hard to undo. Name the action and risk, then wait. Permission for one action does not cover the others.
+
 1. **Look for where plans live.** Specs go under `docs/openspecs/<task-name>/` unless the project already has another place; follow the project. If a spec for this task exists, extend it instead of starting a second one. Never create a parallel plan file elsewhere.
 2. **Understand the request and read what bears on it.** Read the relevant code, docs and decisions already made. Ask the user only what the project cannot answer and what changes the spec. Do not ask again for things they already decided.
 3. **Settle the reader.** Read [references/human-readability.md](references/human-readability.md) and answer its section 1 for this set: who approves it, what they must understand, what they must decide, and what only serves whoever builds it. Note which choices the requester has already made and which ones you will propose.
@@ -37,6 +39,7 @@ The status describes an event that has already happened. Writing a new set creat
    - Do not leave a section empty, do not number requirements with codes such as `REQ-001`, and do not repeat the same criterion in two files.
 6. **Set the status to pending approval.** Write it in the language of the document ("Chờ duyệt" in a Vietnamese document). Never write "approved" yourself, even if the user says to. Record approval only after the maintainer confirms that they reviewed and approved the exact spec revision. A request to draft the spec and set its status is a drafting request. Keep every status field pending on this pass and explain what the maintainer can confirm after reviewing the files.
 7. **Run the reader check** in section 9 of `human-readability.md` on the file the approver reads first (`proposal.md`, or `spec.md` for a Small set), and fix what fails.
+   Reopen every file you wrote. Check its status and follow cross-references to the actual requirements and checks. Cite the path and line of each status and where the main outcome is tested. If a check is missing, fix it before delivery.
 8. **Stop.** Do not start implementing. Give the user the list of files, the size you chose, the reader check and the questions that are still open, then wait for approval.
 
 ## Output

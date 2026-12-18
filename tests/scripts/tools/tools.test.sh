@@ -70,7 +70,27 @@ t "missing: uv" '[ "$(q $T/all.json "by[\"uv\"][\"state\"]")" = missing ]'
 t "privacy of each found install is unknown, and the catalog status is shown apart" '[ "$(q $T/all.json "sorted(set(r[\"privacy\"] for r in d[\"tools\"] if r[\"state\"] != \"missing\"))")" = "['"'"'unknown'"'"']" ] && [ "$(q $T/all.json "by[\"uv\"][\"privacy\"], by[\"uv\"][\"catalog_privacy\"]")" = "(None, '"'"'unknown'"'"')" ]'
 # a catalog whose evidence says rg and jq send nothing, for the pinned versions
 PLAT="$(python3 -I -c 'import platform; s=platform.system().lower(); m=platform.machine().lower(); m={"amd64":"x86_64","arm64":"aarch64"}.get(m,m); print(f"{s}-{m}")')"
-mut good 'for n in ("rg","jq"): p=cat["tools"][n]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":cat["tools"][n]["version"]}; cat["tools"][n]["runtime"]={"network":"none","writes":["none"],"evidence":["reviewed"]}'
+mut good '
+for n in ("rg", "jq"):
+    tool = cat["tools"][n]
+    privacy = tool["privacy"]
+    privacy["status"] = "none"
+    for channel in privacy["channels"].values():
+        channel["state"] = "absent"
+    privacy["evidence"] = {
+        "source": ["reviewed"], "version": tool["version"],
+        "observation": {
+            platform: {"version": tool["version"], "artifact_sha256": pin["sha256"],
+                       "reports": ["isolated run on " + platform]}
+            for platform, pin in tool["platforms"].items()
+        },
+    }
+'
+# Start each evidence test with an intact, verified jq release on all three platforms.
+python3 -I "$T/mutate.py" "$T/good.json" "$T/goodv.json" '[e.update(verified=True) for e in cat["tools"]["jq"]["platforms"].values()]'
+jq_catalog() {
+  python3 -I "$T/mutate.py" "$T/goodv.json" "$T/$1.json" "tool=cat['tools']['jq']; ev=tool['privacy']['evidence']; obs=ev['observation']; host='$PLAT'; $2"
+}
 doctor --catalog "$T/good.json" --json; echo "$OUT" > "$T/good-out.json"
 t "user install of a tool whose pinned release has evidence: still unknown, and says why" '[ "$(q $T/good-out.json "by[\"rg\"][\"privacy\"], by[\"rg\"][\"catalog_privacy\"]")" = "('"'"'unknown'"'"', '"'"'none'"'"')" ] && q $T/good-out.json "by[\"rg\"][\"notes\"]" | grep -q "covers only the pinned release 16.0.0"'
 
@@ -83,7 +103,7 @@ t "--profile developer: the essential and engineering toolsets (7 tools)" '[ "$(
 doctor --toolset nope
 t "unknown toolset: exit 2" '[ $RC = 2 ] && echo "$OUT" | grep -q "unknown toolset nope"'
 doctor
-t "text report: header and one line per tool" '[ $RC = 0 ] && echo "$OUT" | grep -q "read-only" && [ "$(echo "$OUT" | grep -cE "^(rg|fd|jq|uv|ast-grep|gitleaks|agent-browser) ")" = 7 ]'
+t "text report: header and one line per tool" '[ $RC = 0 ] && echo "$OUT" | grep -q "read-only" && [ "$(echo "$OUT" | grep -cE "^(rg|fd|jq|uv|ast-grep|gitleaks|agent-browser|shellcheck) ")" = 8 ]'
 
 # ---- min_version and advisories from a fixture catalog
 mut adv 'cat["tools"]["agent-browser"]["min_version"]="0.46.0"; cat["tools"]["rg"]["advisories"]=[{"id":"TEST-1","versions":["14.1.0"],"note":"fixture"}]'
@@ -97,13 +117,20 @@ JQ_FILE_SHA="$(sha256sum "$W/plain/jq" | cut -d" " -f1)"
 JQ_ART="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["tools"]["jq"]["platforms"].get(sys.argv[2],{}).get("sha256",""))' "$CATALOG" "$PLAT")"
 # man VERSION PLATFORM ARTIFACT FILE: a manifest entry for jq whose launcher is $W/plain/jq, hashing FILE
 man() { printf '{"tools": {"jq": {"version": "%s", "platform": "%s", "artifact_sha256": "%s", "launcher": "%s", "files": {"%s": "%s"}}}}\n' "$1" "$2" "$3" "$W/plain/jq" "$4" "$(sha256sum "$4" | cut -d" " -f1)" > "$W/xdg/agent-skills-foundation/tools-manifest.json"; }
-# the good catalog, with every platform of jq verified
-python3 -I "$T/mutate.py" "$T/good.json" "$T/goodv.json" '[e.update(verified=True) for e in cat["tools"]["jq"]["platforms"].values()]'
 man 1.8.2 "$PLAT" "$JQ_ART" "$W/plain/jq"
 before="$(snap)"; doctor --tool jq --json; echo "$OUT" > "$T/man.json"
 t "manifest: jq owned by the Foundation, version from the manifest, nothing written" '[ "$(q $T/man.json "by[\"jq\"][\"owner\"], by[\"jq\"][\"version\"]")" = "('"'"'foundation'"'"', '"'"'1.8.2'"'"')" ] && [ "$(snap)" = "$before" ]'
 doctor --catalog "$T/goodv.json" --tool jq --json; echo "$OUT" > "$T/man-good.json"
 t "Foundation install of the pinned artifact on a verified platform, launcher hashed: inherits the catalog status" '[ -n "$JQ_ART" ] && [ "$(q $T/man-good.json "by[\"jq\"][\"privacy\"]")" = none ]'
+jq_catalog foreign 'del obs[host]'
+doctor --catalog "$T/foreign.json" --tool jq --json; echo "$OUT" > "$T/man-foreign.json"
+t "doctor: observations on other platforms cannot cover this install even when verified is true" '[ $RC = 0 ] && [ "$(q $T/man-foreign.json "by[\"jq\"][\"privacy\"]")" = unknown ] && q $T/man-foreign.json "by[\"jq\"][\"notes\"]" | grep -Fq "$PLAT: verified without privacy evidence"'
+jq_catalog repacked 'obs[host]["artifact_sha256"]="0"*64'
+doctor --catalog "$T/repacked.json" --tool jq --json; echo "$OUT" > "$T/man-repacked.json"
+t "doctor: a matching manifest cannot rescue an observation of a different build" '[ $RC = 0 ] && [ "$(q $T/man-repacked.json "by[\"jq\"][\"privacy\"]")" = unknown ] && q $T/man-repacked.json "by[\"jq\"][\"notes\"]" | grep -q "artifact_sha256"'
+jq_catalog legacy 'cat["schema"]=1; ev["observation"]=["isolated run"]'
+doctor --catalog "$T/legacy.json" --tool jq --json
+t "doctor: refuses a legacy catalog instead of inferring a platform" '[ $RC = 2 ] && grep -q "schema" <<<"$OUT"'
 doctor --catalog "$T/good.json" --tool jq --json; echo "$OUT" > "$T/man-unver.json"
 t "platform not verified in the catalog: privacy unknown, and says why" '[ "$(q $T/man-unver.json "by[\"jq\"][\"privacy\"]")" = unknown ] && q $T/man-unver.json "by[\"jq\"][\"notes\"]" | grep -q "has not verified the pinned release on $PLAT"'
 man 1.8.2 "" "$JQ_ART" "$W/plain/jq"; doctor --catalog "$T/goodv.json" --tool jq --json; echo "$OUT" > "$T/man-noplat.json"
@@ -143,11 +170,34 @@ mut sha 'cat["tools"]["rg"]["platforms"]["linux-x86_64"]["sha256"]="abc"'; chk "
 t "bad sha256: exit 1, names the tool and platform" '[ $RC = 1 ] && echo "$OUT" | grep -q "tool rg: linux-x86_64: sha256"'
 mut ver 'cat["tools"]["fd"]["platforms"]["linux-x86_64"]["verified"]=True'; chk "$T/ver.json"
 t "verified platform without privacy evidence: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "verified without privacy evidence"'
-mut none 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":[]}'; chk "$T/none.json"
+jq_catalog none 'ev["observation"]={}; [e.update(verified=False) for e in tool["platforms"].values()]'; chk "$T/none.json"
 t "status none without an observation: rejected (D28)" '[ $RC = 1 ] && echo "$OUT" | grep -q "needs both source and observation"'
-mut ok 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":"1.8.2"}; cat["tools"]["jq"]["platforms"]["linux-x86_64"]["verified"]=True; cat["tools"]["jq"]["runtime"]={"network":"none","writes":["none"],"evidence":["reviewed"]}'; chk "$T/ok.json"
+jq_catalog ok 'ev["observation"]={"linux-x86_64":obs["linux-x86_64"]}; [e.update(verified=(p=="linux-x86_64")) for p,e in tool["platforms"].items()]'; chk "$T/ok.json"
 t "status none with both kinds of evidence: a verified platform is accepted" '[ $RC = 0 ]'
-mut okrt 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":"1.8.2"}; cat["tools"]["jq"]["platforms"]["linux-x86_64"]["verified"]=True; cat["tools"]["jq"]["runtime"]={"network":"unknown","writes":["unknown"],"evidence":[]}'; chk "$T/okrt.json"
+chk "$T/goodv.json"
+t "separate matching observations can verify multiple platforms" '[ $RC = 0 ]'
+for arm in linux-aarch64 darwin-aarch64; do
+  python3 -I "$T/mutate.py" "$T/ok.json" "$T/cross.json" "cat['tools']['jq']['platforms']['$arm']['verified']=True"
+  chk "$T/cross.json"
+  t "Linux x86-64 evidence does not verify $arm" '[ $RC = 1 ] && grep -Fq "tool jq: $arm: verified without privacy evidence" <<<"$OUT"'
+done
+chk "$T/repacked.json"
+t "observation must match the pinned SHA-256 even if the version did not change" '[ $RC = 1 ] && grep -Fq "$PLAT: observation.artifact_sha256" <<<"$OUT"'
+chk "$T/legacy.json"
+t "catalog schema 1 is not silently reused" '[ $RC = 1 ] && grep -q "schema" <<<"$OUT"'
+jq_catalog shared 'ev["observation"]=["isolated run"]'; chk "$T/shared.json"
+t "a shared observation list cannot verify a platform" '[ $RC = 1 ] && grep -Fq "privacy.evidence.observation" <<<"$OUT"'
+jq_catalog phantom 'obs["windows-x86_64"]=obs[host]'; chk "$T/phantom.json"
+t "observation with no corresponding pin is rejected" '[ $RC = 1 ] && grep -Fq "windows-x86_64" <<<"$OUT"'
+jq_catalog oldrun 'obs[host]["version"]="1.8.1"'; chk "$T/oldrun.json"
+t "a new source review cannot renew an old observation" '[ $RC = 1 ] && grep -Fq "$PLAT: observation.version" <<<"$OUT"'
+jq_catalog empty 'obs[host]["reports"]=["  "]'; chk "$T/empty.json"
+t "whitespace is not an observation report" '[ $RC = 1 ] && grep -Fq "$PLAT: observation.reports" <<<"$OUT"'
+jq_catalog invalid 'obs[host]=["isolated run"]'; chk "$T/invalid.json"
+t "unbound observation without an artifact is rejected without crashing" '[ $RC = 1 ] && grep -Fq "$PLAT: observation must be an object" <<<"$OUT"'
+jq_catalog nosource 'ev["source"]=[]'; chk "$T/nosource.json"
+t "per-platform observations cannot substitute for the source review" '[ $RC = 1 ] && grep -q "needs both source and observation" <<<"$OUT"'
+jq_catalog okrt 'tool["runtime"]={"network":"unknown","writes":["unknown"],"evidence":[]}'; chk "$T/okrt.json"
 t "accepted privacy with runtime network and writes unknown: rejected (T1 P0)" '[ $RC = 1 ] && echo "$OUT" | grep -q "tool jq: a tool whose privacy is accepted or verified needs its runtime network and writes known"'
 mut halfrt 'cat["tools"]["rg"]["runtime"]={"network":"none","writes":["unknown"],"evidence":[]}'; chk "$T/halfrt.json"
 t "runtime network known, writes unknown, no evidence: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "tool rg: runtime.network and runtime.writes need evidence when they are known"'
@@ -159,9 +209,9 @@ mut badrt 'cat["tools"]["rg"]["runtime"]={"network":"sometimes","writes":[],"evi
 t "runtime with a bad network value and no writes: both rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "runtime.network must be one of" && echo "$OUT" | grep -q "runtime.writes must list"'
 mut noev 'cat["tools"]["rg"]["runtime"]={"network":"none","writes":["~/.cache/rg"],"evidence":[]}'; chk "$T/noev.json"
 t "runtime known without evidence: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "need evidence when they are known"'
-mut stale 'p=cat["tools"]["jq"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["reviewed"],"observation":["isolated run"],"version":"1.8.1"}; cat["tools"]["jq"]["platforms"]["linux-x86_64"]["verified"]=True'; chk "$T/stale.json"
+jq_catalog stale 'ev["version"]="1.8.1"'; chk "$T/stale.json"
 t "evidence for an older version after a version bump: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "evidence.version is .1.8.1. but the tool is pinned at .1.8.2."'
-mut nover 'cat["tools"]["fd"]["platforms"]["linux-x86_64"]["verified"]=True; p=cat["tools"]["fd"]["privacy"]; p["status"]="none"; [c.update(state="absent") for c in p["channels"].values()]; p["evidence"]={"source":["r"],"observation":["o"]}'; chk "$T/nover.json"
+jq_catalog nover 'del ev["version"]'; chk "$T/nover.json"
 t "evidence that names no version: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "evidence.version is None"'
 mut contra 'cat["tools"]["uv"]["privacy"]["status"]="off"'; chk "$T/contra.json"
 t "status off while a channel is unknown: rejected" '[ $RC = 1 ] && echo "$OUT" | grep -q "contradicts channel"'

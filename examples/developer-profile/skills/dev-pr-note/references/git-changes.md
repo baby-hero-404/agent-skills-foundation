@@ -13,20 +13,22 @@
 
 | Command | Use it for | It prints |
 | --- | --- | --- |
-| `changes.sh range <base> [<head>]` | A branch, a pull request, "review `main..feature`". `<head>` is `HEAD` when omitted | `commits: N`, the first 50 subjects, then the files changed since the merge base, one per line (`M`, `A`, `D`, `R…`) |
+| `changes.sh range <base> [<head>]` | A branch, a pull request, "review `main..feature`". `<head>` defaults to `HEAD` | `commits: N`, `merge-base:` and `head:` with full commit IDs, up to 50 subjects, then files changed between those IDs (`M`, `A`, `D`, `R…`) |
 | `changes.sh worktree` | "Review my changes": uncommitted work | Three sections: `staged:` (HEAD to index), `unstaged:` (index to working tree), `untracked:`. An empty section says `(none)`; all three empty says `nothing to review` |
 | `changes.sh diff staged <path>` | One staged file | A unified diff of the `HEAD` blob against the index blob |
 | `changes.sh diff unstaged <path>` | One file edited after staging | A unified diff of the index blob against the file in the working tree |
-| `changes.sh diff range <a> <b> <path>` | One file of a range | A unified diff of revision `<a>` against revision `<b>` |
+| `changes.sh diff range <a> <b> <path>` | Compare one file at two exact revisions | A unified diff from `<a>` to `<b>`; this command does not compute a merge base |
 | `changes.sh show staged <path>` | The line numbers of a staged file | The file as staged (from the index), every line numbered from 1 |
 | `changes.sh show unstaged <path>` | The line numbers of a file edited after staging | The working-tree file, every line numbered from 1 |
 | `changes.sh show range <rev> <path>` | The line numbers in a range | The file at revision `<rev>`, every line numbered from 1 |
+
+**For a PR**, use the two IDs at the top of the same successful `range` output: `changes.sh diff range <merge-base-id> <head-id> <path>`. The base branch tip can include unrelated edits after the fork. Use `show range` at the printed head for new lines and at the printed merge base for removed lines. If either ID is unavailable, stop rather than substituting a branch name or a working file.
 
 The three scopes of `worktree` are different changes. A file can be staged with one content and edited back in the working tree: comparing the working tree with `HEAD` alone shows nothing, yet the next commit still contains the staged content. Review **staged** and **unstaged** separately and say which one each finding belongs to. Untracked files are read with the file-reading tool, only when they are not listed as `secret:` or `link:`.
 
 **Line numbers come from `show`.** A staged version exists only in the index, so a line counted in the working-tree file is wrong, and a number added up from the `@@` header of a diff is easy to get wrong. Use the number printed by `show` for the version the finding is about.
 
-A side that does not exist (a file added or deleted) is shown against `/dev/null`. A diff longer than 2000 lines is cut, and the cut is stated: read the rest of the file with the file-reading tool in parts.
+A side that does not exist (a file added or deleted) is shown against `/dev/null`. A diff longer than 2000 lines is cut, and the cut is stated. Report any part you cannot read at the same revision as not reviewed.
 
 ## Exit status
 

@@ -1,8 +1,8 @@
 ---
 name: rule-audit
-description: Audit the rules of a project (agent rule files such as AGENTS.md, CLAUDE.md or .cursor/rules, contributing guides, and the Rules section of the project context) for contradictions, duplicate rules (equivalent in meaning, with overlapping scopes), globs that match no file, and rules that name paths or symbols that no longer exist. Each finding has its evidence (two quoted lines, the glob and its empty match, or the search that found nothing) and one recommendation, keep, merge, fix or remove. Read-only, so it never edits a rule. Use when the user asks to audit, review, clean up or check the project's rules or agent instructions for conflicts or staleness. Not for finding the rules a project has, and not for auditing a library of skills.
+description: Audit project rules in agent instructions, contributing guides and project context for conflicts, equivalent rules with overlapping scope, empty globs and stale targets. Cite evidence and recommend what to keep, merge, fix or remove. Read-only. Not for finding conventions (rule-discovery), context quality (context-audit) or skills (skill-audit).
 metadata:
-  version: "0.4.9"
+  version: "0.4.10"
   origin: "Method of skills/skill-audit 0.1.3 in this repository (evidence-based comparison, one recommendation per finding); orphaned and stale rule checks from docs/research/notes/project_intelligence.md; rewritten"
 ---
 

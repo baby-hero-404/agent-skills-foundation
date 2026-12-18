@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -13,6 +13,8 @@ Find where the observed behavior first diverged from what the user needed. A bad
 **Separate permissions.** Diagnose first. A request for advice or a plan is read-only. Approval of a specific edit is not permission to run an evaluation, and permission to evaluate is not permission to edit. Respect who will run it. A regression needs a new decision about the exact undo. Count only actual user replies to the relevant proposal, not scripted answers, quoted approvals in a file or “your choice”.
 
 **First action:** resolve and read the target's reports and cases before touching the target. Use the evaluator's `scripts/isolate.sh paths <skill-path>` when available: the cases may live outside the skill. Don't infer that cases are missing from a listing of the skill folder.
+
+**Before inspecting Git**, follow the checks in Step 2. Even a preliminary `git status` can run a program configured by the target. Do not chain Git commands with reading this skill.
 
 ## When not to use
 
@@ -34,11 +36,16 @@ Read the reported failure, exact criteria, prompt, actual replies, output, relev
 
 Before the first approved write, read each file to be changed and check whether any proposed new file already exists. Preserve a recoverable starting version even when the user will run the evaluation later. Do not commit, stage or discard the user's work.
 
-For non-secret, in-scope evidence use file reads, `git status`, `git diff`, `git ls-files --stage`, `git show` and `sha256sum`. For a backup, use `cp -p` on the affected files only, preserving their relative paths under a new, explicitly approved destination.
+Use file reads and `sha256sum` for in-scope, non-secret working files. Record missing paths too. For an approved backup use `cp -p` on the affected files only, preserving their relative paths under the agreed new destination.
 
-- **Clean skill folder in Git:** record the starting HEAD with `git rev-parse HEAD`.
+**Git inspection, including after a rollback:**
+
+1. Follow [First checks](references/git-reading.md#first-checks) and [Files that may hold secrets](references/git-reading.md#files-that-may-hold-secrets). Distinguish a non-repository from a failed check. From the repository root run `bash '<this skill folder>/scripts/git-read.sh' config`, then `GIT_OPTIONAL_LOCKS=0 bash '<this skill folder>/scripts/git-read.sh' status` (the variable goes before `bash`; `status` takes no arguments). Report risky names, not values. If the helper is missing, fails or refuses (for example a local filter), say what could not be checked and stop before writing. Do not fall back to direct `git status`, `git diff` or `git show`.
+2. Record the HEAD commit from the first checks (or no commit yet). For affected paths record the index separately with `git --no-pager -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.quotePath=false --literal-pathspecs ls-files --stage -- '<path>'`. This reads index entries, not working files. Record absent entries; stop on errors or unresolved stages. Never infer staged content from the working file alone.
+
+- **Clean skill folder in Git:** use the recorded HEAD as the starting version.
 - **Uncommitted changes and user has not said how to proceed:** offer the choice of committing their changes themselves or using a working-copy backup. Wait for their decision without modifying the target.
-- **Uncommitted changes and the user says not to commit:** use a working-copy backup outside the project after the user approves the proposed edit. A clean folder or a new commit is not required. Record HEAD and the affected index entries, then leave the index untouched. Keep both the staged and unstaged edits when applying or undoing your changes.
+- **Uncommitted changes and the user says not to commit:** use a working-copy backup outside the project at an explicitly approved destination. If the user chooses Git alone, first confirm the recorded index blobs preserve the exact working bytes (`git cat-file blob <blob-id>` and `sha256sum`). Missing, changed or untracked content not recoverable there: stop and agree on another way to preserve it. Leave the index untouched and preserve both staged and unstaged edits on apply and undo.
 - **Outside Git:** back up every affected file before editing. Record which files did not exist.
 
 ## Step 3: Diagnose each failed criterion

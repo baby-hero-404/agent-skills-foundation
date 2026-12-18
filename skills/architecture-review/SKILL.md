@@ -1,8 +1,8 @@
 ---
 name: architecture-review
-description: Review the module structure of a repository, or of a diff, from evidence. Finds dependency cycles between modules, each with the chain of import lines that closes it, and imports that break module boundaries the project itself declares, each with the import line and where the boundary is declared. For a diff or branch, also lists the files and tests that depend on what changed. Uses the project's own dependency or architecture tool only after the user allows the exact command; otherwise reads imports itself and states what that can miss. Gives no scores and changes no code. Use when the user asks for an architecture review, whether modules depend on each other in a loop, whether layering or boundaries are broken, or what a change could affect. Not for code style or refactoring.
+description: Review repository or diff architecture. Trace module cycles and violations of declared boundaries to import lines. For a branch or diff, identify affected files and tests. Ask before running project tools. Read-only. Not a code style review or refactor.
 metadata:
-  version: "0.3.4"
+  version: "0.3.5"
   origin: "Ideas from prompt_base architecture-audit (6e2c070: declared rules first, map before judging, cite the import lines); rewritten, no text copied. https://github.com/getsentry/warden/tree/3f45cf4126e5932b2ab43fff64eb8baf3cd7187b/.agents/skills/architecture-review was read and not used (numeric thresholds, FSL-1.1)"
 ---
 

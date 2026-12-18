@@ -1,8 +1,8 @@
 ---
 name: context-audit
-description: Audit project context and agent instruction files for stale anchors, missing paths or commands, unsupported claims, repeated text and oversized sections. Use when asked whether context is accurate, too long or repetitive. Read-only. Before reading a context file that AGENTS.md points to, read this skill first, because the path may lie outside the repository and must be checked. Not for whether rules contradict each other or point at code that no longer exists (use rule-audit), nor for updating context (use project-sync).
+description: Audit project context and agent instructions for stale anchors, missing paths, unsupported claims, repeats or length. Read-only. Before reading a context file linked from AGENTS.md, load this skill first to check that its path stays inside the repository. For rule conflicts or stale rule targets use rule-audit; for updates use project-sync.
 metadata:
-  version: "0.4.3"
+  version: "0.4.4"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 

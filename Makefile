@@ -10,7 +10,19 @@ AICLI_TAG := $(shell sed -n 's/^tag=//p' scripts/skill-evaluation/aicli.pin | he
 AICLI_CACHED := $(HOME)/.cache/asf-eval/aicli-$(AICLI_TAG)/bin/aicli-run
 AICLI_RUN ?= $(if $(wildcard $(AICLI_CACHED)),$(AICLI_CACHED),)
 
-.PHONY: help verify verify-fast validate copies pins catalog tool-catalog file-size test eval-smoke eval-clean
+.PHONY: help verify verify-fast validate copies pins catalog tool-catalog file-size test eval-smoke eval-clean install uninstall reinstall sync check
+
+# Defaults for adapter targets (override on CLI, e.g. make install AGENTS=codex YES=1)
+AGENTS ?= antigravity claude-code codex
+SOURCES ?= skills packs/engineering packs/general
+ROOT ?=
+SCOPE ?= $(if $(ROOT),project,personal)
+SKILLS ?=
+MODE ?=
+PRINCIPLES ?= 1
+DRY_RUN ?= 0
+YES ?= 0
+MEASURE ?= 0
 
 help: ## List targets (verify never runs LLM evaluations)
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  %-12s %s\n", $$1, $$2 }'
@@ -58,3 +70,38 @@ eval-smoke: ## Offline Docker smoke test (OUT defaults to <evaluation temp folde
 
 eval-clean: ## Remove the temporary evaluation folder (see lib.sh) and its artifacts, then prune leftover git worktrees
 	@bash scripts/skill-evaluation/finish-run.sh all
+
+install: ## Install skills (and working-principles if PRINCIPLES=1) via adapters/adapter.sh
+	@set -e; for a in $(AGENTS); do \
+	  bash adapters/adapter.sh install --agent "$$a" --scope "$(SCOPE)" \
+	    $(if $(ROOT),--root "$(ROOT)",) \
+	    $(foreach s,$(SOURCES),--source "$(s)") \
+	    $(foreach s,$(SKILLS),--skill "$(s)") \
+	    $(if $(MODE),--mode "$(MODE)",) \
+	    $(if $(filter 1,$(PRINCIPLES)),--principles,) \
+	    $(if $(filter 1,$(DRY_RUN)),--dry-run,) \
+	    $(if $(filter 1,$(YES)),--yes,); \
+	done
+
+uninstall: ## Uninstall adapter-managed skills and blocks for AGENTS
+	@set -e; for a in $(AGENTS); do \
+	  bash adapters/adapter.sh uninstall --agent "$$a" --scope "$(SCOPE)" \
+	    $(if $(ROOT),--root "$(ROOT)",) \
+	    $(if $(filter 1,$(DRY_RUN)),--dry-run,) \
+	    $(if $(filter 1,$(YES)),--yes,); \
+	done
+
+reinstall: uninstall install ## Uninstall existing adapter entries, then install again
+
+sync: ## Three-way sync copy-mode skills for AGENTS
+	@set -e; for a in $(AGENTS); do \
+	  bash adapters/adapter.sh sync --agent "$$a" --scope "$(SCOPE)" \
+	    $(if $(ROOT),--root "$(ROOT)",) \
+	    $(if $(filter 1,$(DRY_RUN)),--dry-run,) \
+	    $(if $(filter 1,$(YES)),--yes,); \
+	done
+
+check: ## Check adapter manifest, symlinks, and blocks (MEASURE=1 adds duplicate/token report)
+	@bash adapters/adapter.sh check --scope "$(SCOPE)" \
+	  $(if $(ROOT),--root "$(ROOT)",) \
+	  $(if $(filter 1,$(MEASURE)),--measure,)

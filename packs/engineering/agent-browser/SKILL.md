@@ -1,10 +1,10 @@
 ---
 name: agent-browser
-description: Operates a web page from the shell with the agent-browser CLI, in a browser session of its own. Opens a URL, reads the accessibility snapshot, acts on element refs, waits for the result, collects console messages, page errors and failed requests, sets the viewport, and closes only its own session. Uses only a CLI the user already installed and never installs, upgrades or downloads anything. Use when the user asks for agent-browser by name, or when a task needs to see or operate a running web page and agent-browser is the browser tool. Not for writing browser test code, and not for reviewing UI code without opening it.
+description: Use the installed agent-browser CLI when requested by name or to open and operate a running page. Take snapshots, act on refs, wait for results and collect browser evidence. Use and close only your own session. Never install, upgrade or download anything. For an app QA pass use webapp-audit; not for test code or static UI review.
 license: MIT
 compatibility: Needs the agent-browser CLI (written for 0.45.0) and a browser it can launch, both installed by the user. The skill never installs them.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   origin: "Written for this project. Commands and behavior were checked against agent-browser v0.45.0 at https://github.com/vercel-labs/agent-browser/tree/f0a98351ec920bd826b22c98dacf8414f04b9832 (Apache-2.0); no text was copied, and the skill does not depend on `agent-browser skills get core`. The observe, act, observe again and close loop follows packs/pack-web/skills/agent-browser in https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b, which states no license, so no text was copied."
 ---
 

@@ -26,7 +26,8 @@ isolate.sh <command> [arguments]
   check <snapshot>                              compare the working tree (status and file contents) with the snapshot
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree); refuses any other folder
   finish                                        prune worktrees and list them
-  quick-baseline <skill-path> [<report>]        check just <report> or find the newest eligible Full; prints "baseline: ok" or the reason
+  quick-baseline <skill-path> [--scope <scope>] [<report>]
+                                                newest eligible Full or just <report>; clean skill required except for --scope with-skill-only
   cases <skill-path>                            count the cases of the skill and list each one with its type; exit 1 when there is no cases.md
   quick-plan <skill-path> <report> failures-only|with-skill-only [case-N:with|without ...]
                                                 print the quick-mode run plan: rows to run and rows reused from <report>; the case-N:arm list names arms that were blocked in <report>
@@ -467,8 +468,8 @@ cmd_cleanup() {
 cmd_finish() { git worktree prune && git worktree list; }
 
 # Quick mode needs a previous full report whose snapshot header verifies (references/quick-mode.md, What it needs).
-check_quick_baseline() { # <skill id> <cases dir> <report>
-  local id="$1" cdir="$2" rep="$3" skill_line cases_line commit tree actual scommit
+check_quick_baseline() { # <skill id> <cases dir> <report> <scope>
+  local id="$1" cdir="$2" rep="$3" scope="$4" skill_line cases_line commit tree actual scommit
   grep -Eq '^- \*\*Mode:\*\* *full([[:space:],.;]|$)' "$rep" || { echo "baseline: not usable: its Mode line is not full: $rep"; return 1; }
   skill_line="$(grep -m1 '^- \*\*Skill:\*\*' "$rep" | tr -d '`')"
   case " ${skill_line//,/ } " in *" $id "*) ;; *) echo "baseline: not usable: its Skill line has no skill id $id: $rep"; return 1 ;; esac
@@ -482,6 +483,11 @@ check_quick_baseline() { # <skill id> <cases dir> <report>
   scommit="$(sed -nE 's/.*commit ([0-9a-f]{7,40}).*/\1/p' <<<"$skill_line")"
   [ -n "$scommit" ] && [ "$(git rev-parse --verify -q "$scommit:$cdir" 2>/dev/null)" = "$tree" ] \
     || { echo "baseline: not usable: skill commit ${scommit:-missing} does not resolve to the recorded cases tree: $rep"; return 1; }
+  # The commit cannot identify uncommitted bytes used in an earlier with arm.
+  if [ "$scope" != with-skill-only ] && ! [[ "$skill_line" =~ uncommitted\ changes:\ no([[:space:],.\;]|$) ]]; then
+    echo "baseline: not usable: $scope needs a clean skill baseline; only with-skill-only may reuse controls: $rep"
+    return 1
+  fi
   # Companion skills reach both arms, and a report may have run them uncommitted: compare the fingerprints the report
   # recorded with the folders now, not the commit.
   local comp_line kind c want
@@ -500,29 +506,29 @@ check_quick_baseline() { # <skill id> <cases dir> <report>
 }
 
 cmd_quick_baseline() {
-  local skill="${1%/}" rep="${2:-}" id cdir rdir
+  local skill="${1%/}" scope=default rep id cdir rdir
+  shift
+  if [ "${1:-}" = --scope ]; then
+    case "${2:-}" in affected|regrade|failures-only|with-skill-only) scope="$2"; shift 2 ;; *) die_usage ;; esac
+  fi
+  [ $# -le 1 ] || die_usage
+  rep="${1:-}"
   id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
   cdir="$(resolve_evals_dir "$skill")"; rdir="$(reports_dir_for "$id")"
   if [ -n "$rep" ]; then
     [ -f "$rep" ] || { echo "no such report: $rep"; return 1; }
-    check_quick_baseline "$id" "$cdir" "$rep"; return
+    check_quick_baseline "$id" "$cdir" "$rep" "$scope"; return
   fi
   local result newest_error=""
   while IFS= read -r rep; do
     [ -f "$rep" ] || continue
-    if result="$(check_quick_baseline "$id" "$cdir" "$rep")"; then
+    if result="$(check_quick_baseline "$id" "$cdir" "$rep" "$scope")"; then
       printf '%s\n' "$result"; return 0
     fi
     [ -n "$newest_error" ] || newest_error="$result"
   done < <(printf '%s\n' "$rdir"/*.md | LC_ALL=C sort -Vr)
   echo "${newest_error:-baseline: none: no previous report in $rdir; run a full evaluation}"
   return 1
-}
-
-# The skill commit alone cannot identify uncommitted bytes used in an earlier with arm.
-require_clean_skill_baseline() {
-  grep -m1 '^- \*\*Skill:\*\*' "$1" | tr -d '`' | grep -Eq 'uncommitted changes: no([[:space:],.;]|$)' \
-    || { echo "scope: $2 needs a clean skill baseline; use with-skill-only"; return 1; }
 }
 
 # The case rows ("| N. title | ...") of the Summary table of report $1.
@@ -567,7 +573,7 @@ cmd_cases() {
     }
     field == "initial" && /[^[:space:]]/ { i = 1 }
     field == "prompt" && /[^>[:space:]]/ { p = 1 }
-    field == "criteria" && /^[[:space:]]*- \[ \][[:space:]]+[^[:space:]]/ { c = 1 }
+    field == "criteria" && /^[[:space:]]*(-|[0-9]+\.) \[ \][[:space:]]+[^[:space:]]/ { c = 1 }
     END { if (id != "") chk() }' "$cdir/cases.md")"
   if [ -n "$missing" ]; then printf 'incomplete: %s\n' "$missing"
   elif [ "$(grep -c ' trigger$' <<<"$list")" -ge 1 ] && [ "$(grep -c ' no-trigger$' <<<"$list")" -ge 1 ] && [ "$(grep -c . <<<"$list")" -ge 3 ]; then echo "complete: every case has Type, Initial state, Prompt and Criteria"
@@ -627,9 +633,8 @@ cmd_quick_plan_selective() {
   for a in "${!evid[@]}"; do
     [ "${a#*:}" = with ] || [ "${type[${a%%:*}]}" = trigger ] || { echo "${a%%:*} is should not trigger: it has no without arm"; return 1; }
   done
-  base="$(check_quick_baseline "$id" "$cdir" "$rep")" || { printf '%s\n' "$base"; echo "run a full evaluation instead"; return 1; }
+  base="$(check_quick_baseline "$id" "$cdir" "$rep" "$scope")" || { printf '%s\n' "$base"; return 1; }
   scommit="$(sed -n 's/^skill commit: //p' <<<"$base")"
-  require_clean_skill_baseline "$rep" "$scope" || return 1
   if cmd_unchanged "$skill" "$scommit" >/dev/null 2>&1; then
     [ "$scope" = regrade ] || { echo "scope: affected needs a changed skill, and the skill is unchanged since $scommit; use failures-only or regrade"; return 1; }
   else
@@ -700,9 +705,8 @@ cmd_quick_plan() {
   id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
   cdir="$(resolve_evals_dir "$skill")"
   [ -f "$cdir/cases.md" ] || { echo "no cases.md in $cdir"; return 1; }
-  base="$(check_quick_baseline "$id" "$cdir" "$rep")" || { printf '%s\n' "$base"; echo "run a full evaluation instead"; return 1; }
+  base="$(check_quick_baseline "$id" "$cdir" "$rep" "$scope")" || { printf '%s\n' "$base"; return 1; }
   scommit="$(sed -n 's/^skill commit: //p' <<<"$base")"
-  if [ "$scope" = failures-only ]; then require_clean_skill_baseline "$rep" "$scope" || return 1; fi
   if [ "$scope" = failures-only ] && ! cmd_unchanged "$skill" "$scommit" >/dev/null 2>&1; then
     echo "scope: failures-only is not allowed, the skill changed since $scommit; use with-skill-only"; return 1
   fi
@@ -793,16 +797,29 @@ cmd_report_check() {
     nr="$(awk '!NF { next } { c = ""; for (i = 1; i <= NF; i++) if ($i ~ /^case-[0-9]+,?$/) { c = $i; break } sub(/,$/, "", c); if (c == "") next
                  seen[c] = 1; if ($2 != "reused") ran[c] = 1 }
                END { for (c in seen) if (!(c in ran)) print c }' "$plan" | sort -t- -k2 -n | tr '\n' ' ')"
-    local after="${mline#*not run}"
-    [ "$after" != "$mline" ] || { echo "Mode line does not list the cases not run"; bad=1; after=""; }
-    if [ -z "$nr" ]; then
-      grep -qi 'none' <<<"$after" || { echo "Mode line: every case ran an arm, so the cases not run are none"; bad=1; }
+    local after="${mline#*not run:}"
+    if [ "$after" = "$mline" ]; then
+      echo "Mode line does not list the cases not run"; bad=1
     else
-      for cid in $nr; do grep -Eq "(^|[^0-9])${cid#case-}([^0-9]|$)" <<<"$after" || { echo "Mode line: $cid had every arm reused, list it as not run"; bad=1; }; done
-    fi
-    if [[ "$mline" =~ quick:\ (affected\ cases|regrade) ]]; then
-      got_set="$(tr ',' '\n' <<<"${after#:}" | awk '{$1=$1; if ($0 != "none") print "case-" $0}' | sort -t- -k2 -n | tr '\n' ' ')"
-      [ "$got_set" = "$nr" ] || { echo "Mode line: not run must list exactly the fully reused cases"; bad=1; }
+      # Normalize spelling, not membership. Never discard duplicates or a mixed "none" list.
+      got_set="$(awk '{
+        gsub(/^[ \t]+|[ \t]+$/, ""); sub(/[.]$/, "")
+        if (tolower($0) == "none") next
+        gsub(/,?[ \t]+and[ \t]+/, ",")
+        n = split($0, a, /[ \t]*,[ \t]*/)
+        if (!n) exit 1
+        for (i = 1; i <= n; i++) {
+          sub(/^case-/, "", a[i])
+          if (a[i] !~ /^[0-9]+$/) exit 1
+          print "case-" a[i]
+        }
+      }' <<<"$after" | sort -t- -k2 -n | tr '\n' ' ')" || { echo "Mode line: invalid not run list"; bad=1; }
+      if [ "$got_set" != "$nr" ]; then
+        for cid in $nr; do
+          [[ " $got_set" == *" $cid "* ]] || echo "Mode line: $cid had every arm reused, list it as not run"
+        done
+        echo "Mode line: not run must list exactly the fully reused cases"; bad=1
+      fi
     fi
   fi
   cmd_plan_check "$plan" "$rep" || bad=1
@@ -949,7 +966,7 @@ case "$cmd" in
   check) [ $# -eq 1 ] || die_usage; cmd_check "$@" ;;
   cleanup) [ $# -eq 1 ] || die_usage; cmd_cleanup "$@" ;;
   finish) [ $# -eq 0 ] || die_usage; cmd_finish ;;
-  quick-baseline) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_quick_baseline "$@" ;;
+  quick-baseline) [ $# -ge 1 ] || die_usage; cmd_quick_baseline "$@" ;;
   cases) [ $# -eq 1 ] || die_usage; cmd_cases "$1" ;;
   quick-plan) [ $# -ge 3 ] || die_usage; cmd_quick_plan "$@" ;;
   plan) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_plan "$@" ;;

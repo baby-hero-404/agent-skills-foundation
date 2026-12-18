@@ -12,7 +12,7 @@ Fixing where the error shows up treats the symptom. Trace backward until you fin
 4. **Stop at the origin:** the first place where the value is already wrong, for example a variable that is empty because it was read before it was set.
 5. **Fix at the origin.** Then consider [defense-in-depth.md](defense-in-depth.md) so the same mistake cannot pass unnoticed again.
 
-If the chain is too long to follow by reading, add a temporary line that prints the value, the working directory and the call stack just before the failing operation. Print to standard error, because a logger may be silent in tests. Run once, read where the stack points, and remove the line afterwards.
+If the chain is too long to follow by reading, propose a temporary diagnostic at the failing operation. Only with permission to edit and run, log the smallest non-sensitive clue (for example a value's type or length) to standard error, run the approved check and remove only your own diagnostic. Never dump raw inputs, credentials or environment variables.
 
 ## Example
 
@@ -20,4 +20,4 @@ A directory named `.git` appears in the source folder after the tests run. The c
 
 ## Which test leaves something behind
 
-When a file or folder appears during a run and you do not know which test creates it, use `scripts/find-polluter.sh <path> '<test-file pattern>' <command>`. It runs the test files one at a time and stops at the first one after which the path exists. The path must not exist before the run; remove it first. See the exit statuses in `SKILL.md`: exit 2 means no answer, not "no polluter".
+When a file or folder appears during a run, follow the permission checks and `scripts/find-polluter.sh` procedure in [Techniques](../SKILL.md#techniques). The helper runs tests one at a time. If the target already exists, preserve it and ask for a clean workspace. Exit 2 means no answer, not "no polluter".

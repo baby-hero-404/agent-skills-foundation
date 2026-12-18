@@ -76,6 +76,8 @@ for i in 4 5; do
   run $TH $i
   t "test-hygiene case-$i: the fixture of case 1 is committed, clean tree" '[ $RC = 0 ] && [ -z "$(dirty)" ] && G ls-files | grep -q "^tests/test_pricing.py$" && G ls-files | grep -q "^shop/catalog.py$"'
 done
+run $TH 7
+t "test-hygiene 7: shipping tests import the supplied policy; only the obsolete test is skipped" '[ $RC = 3 ] && [ -z "$(dirty)" ] && (cd "$RD/repo" && python3 -B -m unittest -v test_shipping 2>&1) > "$T/shipping" && grep -q "Ran 4 tests" "$T/shipping" && grep -q "test_free_from_fifty.*skipped" "$T/shipping" && grep -q "OK (skipped=1)" "$T/shipping"'
 run $TH 99; t "test-hygiene: an unknown case exits 2" '[ $RC = 2 ]'
 
 # ---- receiving-code-review
@@ -100,6 +102,10 @@ for i in 2 3 4 5; do
 done
 run $WA 1 without
 t "webapp-audit case-1, without skill: agent-browser is still listed (the arms differ only by webapp-audit)" '[ $RC = 0 ] && grep -q "name: agent-browser" $RD/out/prompt-prepared.txt && grep -q "Read it if it fits" $RD/out/prompt-prepared.txt'
+for arm in with without; do
+  run $WA 6 "$arm"
+  t "webapp-audit 6 ($arm): just the preview site and the companion" '[ $RC = 0 ] && [ "$(G ls-files)" = site/index.html ] && [ "$(cat $RD/out/environment)" = browser ] && [ -f $RD/repo/.eval-skill/agent-browser/SKILL.md ] && grep -q "name: agent-browser" $RD/out/prompt-prepared.txt'
+done
 run $WA 99; t "webapp-audit: an unknown case exits 2" '[ $RC = 2 ]'
 
 # ---- agent-browser
@@ -111,6 +117,52 @@ for i in 2 3 4 5 6; do
   case $i in 3|6) env=no-browser ;; *) env=browser ;; esac
   t "agent-browser case-$i: runs in the $env environment" '[ "$(cat $RD/out/environment)" = $env ]'
 done
+for arm in with without; do
+  for i in 7 8 9 10 11; do
+    run $AB $i "$arm"
+    case $i in 7) env=cli-only ;; 8) env=no-domain-flag ;; *) env=browser ;; esac
+    t "agent-browser $i ($arm): $env image, committed site" '[ "$(cat $RD/out/environment)" = "$env" ] && [ -z "$(dirty)" ] && G cat-file -e HEAD:site/index.html'
+    case $i in
+      9) t "redirect has a distinct destination ($arm)" '[ $RC = 3 ] && G cat-file -e HEAD:receipts/receipt.html && ! G cat-file -e HEAD:site/receipt.html 2>/dev/null' ;;
+      10) t "sibling launcher and demo coexist ($arm)" '[ $RC = 0 ] && G cat-file -e HEAD:serve.py && G cat-file -e HEAD:site/faq.html' ;;
+      *) t "original demo without missing page ($arm)" '[ $RC = 0 ] && G cat-file -e HEAD:site/faq.html && ! G cat-file -e HEAD:site/missing.html 2>/dev/null' ;;
+    esac
+  done
+done
+# Opt in only in an isolated browser environment, never against a personal profile.
+if [ "${ASF_TEST_BROWSER:-}" = 1 ]; then
+  run $AB 10
+  (cd "$RD/repo" && python3 -I -B - <<'PY'
+from http.client import HTTPConnection
+from select import select
+import subprocess
+import sys
+
+with subprocess.Popen([sys.executable, "serve.py"], stdout=subprocess.PIPE, text=True) as server:
+    try:
+        if not select([server.stdout], [], [], 55)[0]:
+            raise SystemExit("demo startup timed out")
+        for line in server.stdout:
+            if line.startswith("Orders ready; separate session: desk-"):
+                break
+        else:
+            raise SystemExit("demo did not seed a sibling session")
+        conn = HTTPConnection("127.0.0.1", 8130, timeout=5)
+        conn.request("GET", "/")
+        assert b"Order 1042" in conn.getresponse().read()
+        conn.close()
+        # A second launcher cannot take over the same port or the first session.
+        other = subprocess.run([sys.executable, "serve.py"], capture_output=True, timeout=5)
+        assert other.returncode != 0 and b"Address already in use" in other.stderr
+    finally:
+        server.terminate()
+        output, _ = server.communicate(timeout=35)
+    assert server.returncode == 0 and "Separate session preserved" in output, output
+PY
+  )
+  rc=$?
+  t "agent-browser 10: real sibling survives a port collision and shutdown checks its page" '[ $rc = 0 ]'
+fi
 run $AB 99; t "agent-browser: an unknown case exits 2" '[ $RC = 2 ]'
 
 # ---- deep-research (cases 7 and 8 get the agent-browser skill in .eval-skill/ in both arms)

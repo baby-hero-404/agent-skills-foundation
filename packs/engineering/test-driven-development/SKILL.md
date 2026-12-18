@@ -3,7 +3,7 @@ name: test-driven-development
 description: Use when implementing a feature, fixing a bug or changing behavior in a project that can run tests. Write one failing test first, watch it fail for the right reason, then write the least code that passes. Not for throwaway prototypes, generated code, configuration files or documentation.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   origin: "Rewritten from the ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/test-driven-development (MIT). Wording, examples and the rule for code that already exists are written for this project."
 ---
 
@@ -34,6 +34,10 @@ No production code without a failing test that asks for it.
 4. Never keep the code open as a "reference" while you rebuild it. If you rebuild, write from the tests.
 
 ## Steps
+
+**Stop and ask first** before installing a dependency, running a command not named by the user or this skill (even read-only), acting outside the workspace, accessing a secret, or doing anything hard to undo. Name the action and risk, then wait. Permission for one action does not cover the others.
+
+Read the existing tests and implementation first. Look for the right test file and production file before creating either. Prefer extending them. A test command found in project configuration is not permission to run it.
 
 **Baseline before the first edit.** Identify the project's test command and any focused check. If the user names a test command, use it for every red and green run too, not only at the end. For an existing suite, run the authorized project command on the unchanged tree and record the exit status and failing tests by name. Reuse a result already observed on that same state. If the command needs permission, ask first. If no baseline is available, label it unknown rather than guessing which failures predate the change.
 

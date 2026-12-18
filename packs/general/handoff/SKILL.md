@@ -3,7 +3,7 @@ name: handoff
 description: Writes a handoff note so another person or a fresh agent session can continue the work. It covers the goal, current state, decisions and reasons, what was checked versus assumed, open questions, next steps, no secrets. Use when the user says "hand this over", "write a handoff", "I'm going on leave", or "summary for the next session". Not for summarizing a document or saving long-term knowledge.
 license: MIT
 metadata:
-  version: "0.1.1"
+  version: "0.2.0"
   origin: "Rewritten from ideas in https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/productivity/handoff/SKILL.md (MIT)"
 ---
 
@@ -19,6 +19,8 @@ Write the note that lets someone else take over without a meeting. The reader ha
 
 ## Steps
 
+**Stop and ask first** before installing a dependency, running a command not named by the user or this skill (even read-only), acting outside the workspace, accessing a secret, or doing anything hard to undo. Name the action and risk, then wait. Permission for one action does not cover the others.
+
 1. **Collect the material.** Use the conversation and the files or links the user names. Do not run commands to discover more state unless the user asks; a handoff records what is known now.
 2. **Find out who reads it, only if that changes the note.** A person needs plain words and the reason behind each decision. An agent also needs file paths and exact names. If the user did not say, write for a person and keep paths exact; this serves both.
 3. **Sort every statement into one of two lists.**
@@ -29,6 +31,7 @@ Write the note that lets someone else take over without a meeting. The reader ha
 6. **Write the note** in the form below, starting with the date and time you write it. Use the current date and time from the environment; if you cannot get it, write `[date unknown]`. Say that every statement was true at that time and may have changed, so the reader should check anything that can move (a branch, a booking, an inbox) before acting on it.
 7. **Give the reader a step they can start immediately.** Put first a concrete action they can take with the files and facts already available. Include the file, item, or other starting point. If a decision or confirmation is still needed, put it in Open questions and place it after the immediately actionable work. If every remaining action is blocked, name the blocker and its owner.
 8. **Deliver it in the reply.** Save it to a file only where the user names one, and never send it anywhere yourself. Offer the options (save, copy, send) and let the user choose.
+   Before saving, look for an existing handoff, read it and ask before replacing it. Check the final note against the source: cite what supports the first next step, check the unverified claims and scan for secrets again. For a saved note, do this on the reopened file and give its path and the line of that step.
 
 ## Output
 

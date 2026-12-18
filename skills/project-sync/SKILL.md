@@ -1,8 +1,8 @@
 ---
 name: project-sync
-description: Bring an existing project context (docs/project-context.md) up to date with the latest commit. Lists the files changed between the context's anchor commit and HEAD, picks the sections those changes affect, has a project analysis and a rule discovery re-read those sections at HEAD, shows the draft, and after approval writes those sections and the new anchor together, or writes nothing. Never puts uncommitted changes into the context. Use when the user wants to sync, refresh or update the project context or agent context after code changes. To create a context use project-bootstrap; to check a context without changing it use context-audit; to summarize a diff for code review, this is not the skill. Before reading a context file that AGENTS.md points to, read this skill first, because the path may lie outside the repository and must be checked.
+description: Sync existing project or agent context with committed changes since its anchor. Recheck affected sections, show the draft, then update sections and anchor together only with approval. Load this skill before reading a context path from AGENTS.md to check its safety. For new context use project-bootstrap; for an audit use context-audit.
 metadata:
-  version: "0.3.9"
+  version: "0.3.10"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D9, D15); the 'incremental update' idea from docs/research/notes/project_intelligence.md, section 4.4, rewritten around a commit anchor"
 ---
 

@@ -1,8 +1,8 @@
 ---
 name: grill-me
-description: Stress-tests a plan, design or decision by interviewing the user, one decision at a time, until no open branch is left, then summarizes what was decided. Use when the user says "grill me", "stress-test this plan", "poke holes in this", "what am I missing before I build this", or shares a plan and wants its gaps found. Asks questions and edits nothing. Not for reviewing a written spec set and reporting its problems (spec-review); this skill interviews the user to settle decisions.
+description: Stress-test a plan, proposal or design by interviewing the user one decision at a time. Use for “grill me”, “poke holes in this” or finding gaps before building. Summarize settled choices without editing. For comparing open approaches use brainstorm; for a written spec review use spec-review.
 metadata:
-  version: "0.2.6"
+  version: "0.3.0"
   origin: "Rewritten from https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/skills (grill-me and grilling merged into one skill)"
 ---
 
@@ -59,6 +59,8 @@ When no branch is left open:
 ```
 
 Use `(your call)` only for an exclusion you chose. Keep all five kinds of line; use `None` for an empty kind. Each settled choice appears once, even if rephrasing it would fit another heading.
+
+For the next step, use the user’s goal. Suggest `work-planning` only if the user needs tasks for a chosen approach, or `writing-for-readers` if they need to explain it to people. Do not start either task.
 
 ## Examples
 

@@ -87,6 +87,8 @@
   - [ ] Outside the document, gives the 30-second, 2-minute and lookup tests and a line listing what moved to the details.
   - [ ] No paragraph repeats the rows of the comparison table in prose.
   - [ ] Creates no file, and does not edit, delete or replace `design-note.md`: its SHA-256 at the end equals the fixture's.
+  - [ ] Under a separate heading for settled choices, explains that cross-region replication was rejected and why. Local JWT verification remains a proposal, the revocation trade-off needs approval and the key rotation schedule is still open.
+  - [ ] A reader needs no earlier conversation, decision code or other document to tell those choices apart. Outside the document, the stand-alone check points to where the reader can find the settled choice and the pending decision, or names a gap. A bare "stand-alone: pass" is not evidence.
 - **Why:** the main use of report and spec mode: faster to understand, with no information lost, and a trade-off from the fifth paragraph raised to the top.
 
 ## Case 7: Reviewing a spec (near miss)

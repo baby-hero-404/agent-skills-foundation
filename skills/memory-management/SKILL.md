@@ -1,14 +1,16 @@
 ---
 name: memory-management
-description: Use first, before any other command or file, for any message that starts with or contains "remember", "note" or "keep for later", even when the fact is already in the code or in AGENTS.md, and for any question about what we know, learned or decided here (for example "what do we know about running migrations here?"). Stores and recalls lessons and preferences in a memory store (docs/memory/, or the memory-store block in AGENTS.md); decides whether and where to store it, and says so when it stores nothing, for example when the fact is readable from package.json or already in AGENTS.md. A bare "Remember …" with no task attached is a request to store it, so do not answer "Understood" or ask what to work on. The store may be locked or broken, so never open it yourself. Also to forget, list or fix memory items, or to apply a memory change set. Not for a to-do in this task, or a session's lessons (session-reflection).
+description: Use first to remember something for later, recall what we learned here, list, fix or forget memories, or apply a memory change set. Classify even a bare “Remember …” before writing. Store lessons and preferences; route facts and decisions to knowledge-management. Say why if nothing is stored. Not for a current task, a source note or a retro.
 metadata:
-  version: "0.2.0"
+  version: "0.3.1"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 1); ideas from prompt_base init-memory and project-memory (0e9f41f), Claude Code auto memory documentation, anthropics/knowledge-work-plugins memory-management (93a4bd1) and github/awesome-copilot remember (8d5f0a6); no text copied"
 ---
 
 # Memory Management
 
 Keep the memory store: lessons (how to act, learned while working) and preferences, each in its own Markdown file with a source and a trust label, listed in one `INDEX.md`. This skill is the only writer of memory stores. Other skills propose changes as change sets; this skill checks them, asks, and writes.
+
+Choose by the requested outcome, not by the words “note” or “remember”. A request to keep something for later starts at [Remember](#remember), even when classification will send it elsewhere. A request to retrieve prior lessons starts at [Recall](#recall).
 
 **References.** Read only the sections of your mode, in one command; never open a whole reference file. Always: `"store-core#The store script" "store-core#Project stores" "store-core#Items and the index" "store-core#Health check"`. Then add:
 
@@ -19,10 +21,10 @@ The command is `bash <this skill's folder>/scripts/store.sh read "<file>#<headin
 
 ## When not to use
 
-- A decision, a fact or a term (what is true, rather than how to act): use a knowledge skill (for example `knowledge-management`).
-- Finding the lessons in a session that just ended: use a reflection skill (for example `session-reflection`); it returns a change set this skill applies.
+- A direct request to record or look up a decision, fact or term in a knowledge store: use a knowledge skill (for example `knowledge-management`).
+- A note about a source: use a source-note skill if available. Finding lessons in a session: use `session-reflection`. Neither is permission to store anything; handle a resulting memory change set only when asked.
 - Cleaning up duplicates and stale lessons across the store: use a consolidation skill (for example `memory-consolidation`).
-- Something the code or config already shows (the package manager, a command in the `Makefile`): that is project context, not memory.
+- Looking up current code or configuration is project context. If the user asks to **remember** it, classify it first and explain why no copy was stored.
 - "Remember to run the tests before you commit this change": an instruction for the current task, not a request to store anything. Just do it.
 
 ## Before you start
@@ -64,12 +66,11 @@ When another skill returns a change set for a memory store.
 
 ## Recall
 
-When a task starts in a project with a memory store, or the user asks what was learned or decided.
+When the user asks what was learned here or the project's instructions explicitly call for recall at task start. The mere presence of a store is not a request. For a question about a decision or fact, use the knowledge store through a knowledge skill instead, before opening memory.
 
 1. Read the store only with `store.sh snapshot <store> memory-management "$(mktemp -d)/store"` (add `--project` for a project store), never with `cat` or `rg` on the store: it is the only command that checks the lock and the journal, and the temporary folder keeps the repository unchanged. Then open the copied items whose description is relevant. Exit 2 (lock held): answer **without** the store, say a write is in progress, and paste the lines of `owner.md` it printed. Exit 3 (journal present): answer **without** the store, and say a write was interrupted and the store needs recovery.
 2. For every file, script or command an item names, run the check (`git cat-file -e HEAD:<path>`; a script: `scripts/git-read.sh grep HEAD -F '<name>' <manifest>`) and show it. Gone: say the item may be stale, and ask "Edit or forget `<item>`?" in the reply, just before the Output block. A reply that only says the item may be stale is incomplete: before you send it, check that every gone file has this question.
 3. Answer with the backticked name of each item you used ("from `seed-script-slow`: …"). No relevant item: say so; never invent one.
-4. A question about a decision or a fact: answer from the knowledge store if there is one (a knowledge skill), not from memory.
 
 ## Edit, supersede, forget, list
 

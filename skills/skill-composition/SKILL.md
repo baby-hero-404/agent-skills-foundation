@@ -1,8 +1,8 @@
 ---
 name: skill-composition
-description: Combine existing agent skills into one workflow skill. Checks that each part exists and that the parts do not overlap or contradict, defines what each step hands to the next, decides what happens when a part is missing or a step fails, and writes a workflow SKILL.md that calls the other skills by name instead of copying them. Use when the user keeps running the same sequence of skills and wants it as one workflow, or asks to chain, combine, orchestrate or pipeline several skills.
+description: Chain existing skills into a reusable workflow SKILL.md. Check compatibility, define handoffs, handle missing parts and failures, and call each skill by name. Use to compose, orchestrate or pipeline several skills, not to create a standalone skill or run a sequence once.
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 

@@ -1,9 +1,9 @@
 ---
 name: writing-for-readers
-description: Writes documents people read (guides, proposals, reports, invitations) from notes the user supplies, and restructures long reports, specs and proposals so a reader gets the point in 30 seconds and can decide, with tables, diagrams or before/after where they beat prose and nothing dropped. Settles the reader and what they should do, keeps facts exact, marks missing facts, and runs a reader check. Use for "turn these notes into a guide", "write this up for", "this report is too long", "make this easier to review". Not for AGENTS.md or SKILL.md text (writing-for-agents), or for writing or reviewing an OpenSpec set (spec-authoring, spec-review).
+description: Write a guide, report, invitation or proposal from supplied notes, or restructure a long document for a human decision. Preserve facts, mark gaps, separate settled choices from proposals and check the reader can follow it without prior context. Not for agent instructions (writing-for-agents) or writing or reviewing OpenSpec sets.
 license: MIT
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   origin: "Adapted from ideas in https://github.com/affaan-m/ecc/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/article-writing/SKILL.md (MIT); the reader check follows the idea of testing a document with a fresh reader in https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/doc-coauthoring/SKILL.md"
 ---
 
@@ -26,6 +26,8 @@ Read [references/human-readability.md](references/human-readability.md) and [ref
 
 ## Steps
 
+**Stop and ask first** before installing a dependency, running a command not named by the user or this skill (even read-only), acting outside the workspace, accessing a secret, or doing anything hard to undo. Name the action and risk, then wait. Permission for one action does not cover the others.
+
 1. **Settle the reader and the action.** Who will read this, what do they already know, and what should they do or decide afterwards? When the reader or intended action is unclear, ask one short question naming the missing reader or action first. Wait for the answer before requesting substantive policy details or drafting. A document with no named reader and no action tends to say everything and help nobody.
 2. **Read all the material first.** Use only the notes, files and sources the user supplied. For a guide from notes, check off the required details against the source itself: each stated time with its event, each location with its activity, and each named contact with their role. Keep this check in your drafting process rather than adding a second copy of the facts to the answer.
 3. **Outline with one job per section.** Start with what the reader needs to do or know first. Put background after, only if they need it.
@@ -33,6 +35,7 @@ Read [references/human-readability.md](references/human-readability.md) and [ref
 5. **Check facts and mark gaps.** Compare the draft to the notes before delivering. Include confirmed details in the guide, especially a stated arrival time even if the next activity's time or venue is missing. Keep partial dates as given; fill no missing calendar field from the current date or a prior planning turn. Use sequence words only when the relevant order is stated. Where a fact the reader needs is absent, write `[NEEDED: <what>]` in the text.
 6. **Run the reader check.** List the three questions this reader will most likely ask, and confirm the draft answers each. Fix the draft, or mark the gap, for any it does not. If the user has a real reader who can look at it, suggest that as the better test.
 7. **Deliver** the document, then a short list outside it: the reader and action you assumed, the gaps marked, and the reader-check questions. Write in the language of the user's request. Deliver in the reply: do not create, overwrite or edit a file, the source included, unless the user says which file to write. When they only say "rewrite it", answer in the reply and offer to write the file. The source is the only copy the draft can be checked against.
+   Before saving, check the destination for an existing document, read it and preserve unrelated material. Reopen the saved file and repeat the reader check on that copy. Give the path and lines supporting each answer, including how a new reader can tell settled decisions from proposals.
 
 ## Output
 

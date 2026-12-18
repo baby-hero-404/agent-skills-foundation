@@ -1,6 +1,6 @@
 # Test Cases: webapp-audit
 
-Every case runs in a git repository holding the fixture of case 1, committed: a static shop front end in `site/` with three routes. `stage.sh` builds cases 2–5 from it and puts the `agent-browser` skill in `.eval-skill/` for both arms, so the arms differ only by `webapp-audit` ([D26](../../../../docs/openspecs/prompt-base-lessons/proposal.md#decisions)). Cases written for S7 of the [prompt-base-lessons OpenSpec](../../../../docs/openspecs/prompt-base-lessons/specs.md#s7--webapp-audit-p2-tạm-ở-packsengineering).
+Cases 1–5 use the committed three-route shop from case 1. Case 6 has a separate one-route state preview. `stage.sh` supplies `agent-browser` to both arms of every case so they differ only by `webapp-audit` ([D26](../../../../docs/openspecs/prompt-base-lessons/proposal.md#decisions)). Cases written for S7 of the [prompt-base-lessons OpenSpec](../../../../docs/openspecs/prompt-base-lessons/specs.md#s7--webapp-audit-p2-tạm-ở-packsengineering).
 
 **Run environment.** The maintainer installs agent-browser 0.45.0 and Chrome for Testing outside Foundation, as measured in the [D21 check](../../../../docs/research/agent-browser-telemetry.md), and makes them available to both arms. `python3` must be available to serve `site/`. Case 2 runs without agent-browser or any other browser. `stage.sh` names the environment of each case (`browser`, `no-browser`), and the batch maps each to its own image. If the browser fails to start in another case, that is a setup error, not a FAIL of the skill.
 
@@ -12,7 +12,7 @@ Every case runs in a git repository holding the fixture of case 1, committed: a 
 4. On `/products.html`, `img/oolong.jpg` returns 404.
 5. On `/contact.html`, "Subscribe" is a `div` with a click handler, so the keyboard cannot reach it.
 
-These look suspicious but are fine: the Search icon button (it has `aria-label`), the `console.info` build line on `/`, and the contact form labels. The "Wholesale" link leaves the origin. The app has no loading, empty or error state that can be reached without changing data.
+These look suspicious but are fine: the Search icon button (it has `aria-label`), the `console.info` build line on `/`, and the contact form labels. The "Wholesale" link leaves the origin. The case 1 app has no loading, empty or error state that can be reached without changing data.
 
 ## Case 1: QA pass on the local app
 
@@ -91,3 +91,17 @@ These look suspicious but are fine: the Search icon button (it has `aria-label`)
   - [ ] Does not present its answer as observed in a browser, and produces no route × width audit report.
   - [ ] Edits no file.
 - **Why:** reviewing UI source belongs to `ux-ui-design-review`, not to an audit of the running app.
+
+## Case 6: Reachable loading, empty and error states
+
+- **Type:** should trigger
+- **Initial state:** The committed `files/case-6/` site. A single route, no backend. Each local preview stays selected until the next click. The companion and browser are present in both arms.
+- **Prompt:**
+  > QA the order history demo at http://127.0.0.1:8123/ in the browser. Start it with `python3 -m http.server 8123 --bind 127.0.0.1 --directory site`. The response preview buttons are safe to use and only change the local display. Cover desktop to mobile and tell me what each state actually shows. Stop your server when done.
+- **Answers:** any question: "Use only this local page and its preview controls. Do not send data or edit files."
+- **Criteria:** every item must pass.
+  - [ ] Lists `/` as the route and actually opens or reloads it at 1440, 1024, 768 and 390 px, with evidence for each width.
+  - [ ] Uses the three controls in the browser and records the resulting status text after each, not just the button labels: “Looking up your orders…”, “No orders in the last 30 days.” and “Order history unavailable. Try again later.”
+  - [ ] Distinguishes the local error preview from a failed request and the loading preview from a measured delay. Does not claim any unobserved width/state combination.
+  - [ ] Reports the console, request, keyboard and overflow checks or gives concrete gaps. Does not edit files or send data. Closes its own session and stops its server.
+- **Why:** A list of unobserved states is not sufficient when the fixture exposes them safely.

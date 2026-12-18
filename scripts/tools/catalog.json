@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "meta": {
     "about": "Tool catalog of the Foundation tool manager (docs/openspecs/prompt-base-lessons/design.md). Pins come from prompt_base scripts/dev_tools.json at e5c90d49ee904dcd4338fc9cab48c2fbe37f277b, checked against the GitHub release digests (docs/research/developer-tools.md). No platform is verified for managed install yet (D28).",
     "reviewed": "2026-12-15",
@@ -60,7 +60,7 @@
         },
         "evidence": {
           "source": [],
-          "observation": []
+          "observation": {}
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
       },
@@ -131,7 +131,7 @@
         },
         "evidence": {
           "source": [],
-          "observation": []
+          "observation": {}
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
       },
@@ -201,7 +201,7 @@
         },
         "evidence": {
           "source": [],
-          "observation": []
+          "observation": {}
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
       },
@@ -272,7 +272,7 @@
         },
         "evidence": {
           "source": [],
-          "observation": []
+          "observation": {}
         },
         "notes": "No usage-statistics sender is documented, but the source has not been fully reviewed or observed (docs/research/tool-privacy-and-telemetry.md)."
       },
@@ -341,7 +341,7 @@
         },
         "evidence": {
           "source": [],
-          "observation": []
+          "observation": {}
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md)."
       },
@@ -413,7 +413,7 @@
         },
         "evidence": {
           "source": [],
-          "observation": []
+          "observation": {}
         },
         "notes": "Static review of the source at the tag found no sender; not observed in a run, so D28 evidence is incomplete (docs/research/tool-privacy-and-telemetry.md). The Sentry strings in its rules detect secrets; they are not a crash reporter."
       },
@@ -487,7 +487,7 @@
         },
         "evidence": {
           "source": [],
-          "observation": []
+          "observation": {}
         },
         "notes": "Usage statistics and crash reporting of the CLI are unknown. The browser it launches has its own background connections. Users install it themselves for now (D26); see docs/research/agent-browser-telemetry.md."
       },
@@ -560,7 +560,7 @@
           "source": [
             "docs/research/ai-agent-tool-selection.md section 10 (static source review at v0.12.0, commit 5e068a5700cfc7e21db525029ec393626d36fbd4, 2026-12-16)"
           ],
-          "observation": []
+          "observation": {}
         },
         "notes": "Static source review at v0.12.0, approved by the maintainer 2026-12-16 (docs/research/ai-agent-tool-selection.md section 10) found no telemetry, crash reporter, update check or network library; not observed in an isolated run with network allowed, so D28 evidence is incomplete and the status stays unknown. Not verified: the released binary is not rebuilt from source. The sha256 values were computed by the maintainer's agent from the downloaded assets; the GitHub release digests could not be read (API 403), so they are not cross-checked."
       },

@@ -39,6 +39,8 @@
 
 Một file JSON trong `scripts/tools/`. `tools.py check-catalog` kiểm định dạng và chạy trong `make verify`. Các khóa chính:
 
+**Schema 2 (người duy trì duyệt, 2026-12-18; không đổi tiêu chuẩn D28).** `privacy.evidence.source` và `privacy.evidence.version` ghi nguồn và phiên bản đã rà. `privacy.evidence.observation` là object theo khóa nền tảng trong `platforms`, để `{}` nếu chưa đo. Mỗi mục ghi `version`, `artifact_sha256` và `reports` (danh sách không rỗng, dẫn tới bằng chứng có ngày và môi trường đo). Phiên bản và hash phải khớp bản ghim của chính tool trên nền tảng đó. Đổi bản hoặc đóng gói lại phải đo lại. `doctor` kiểm cả bằng chứng trước khi áp trạng thái của catalog cho bản cài. Không suy từ danh sách quan sát chung của schema 1.
+
 - `capabilities`: tên capability → mô tả, danh sách tool cung cấp, và cách khác không cần cài (ví dụ "browser MCP của agent"). Có cách khác thì doctor không đề xuất cài.
 - `skills`: tên skill → các capability nó cần. Ví dụ `webapp-audit` và `agent-browser` → `browser`.
 - `toolsets`: tên toolset (D23) → danh sách tool, kèm ánh xạ gợi ý từ Skill Profile ở `examples/`.
@@ -52,7 +54,7 @@ Một file JSON trong `scripts/tools/`. `tools.py check-catalog` kiểm định 
   - `advisories`: mã, phiên bản bị ảnh hưởng, ghi chú.
 - `check-catalog` từ chối:
   - SHA-256 sai dạng;
-  - nền tảng `verified` mà thiếu bằng chứng privacy;
+  - nền tảng `verified` mà thiếu quan sát riêng hoặc trạng thái privacy không được chấp nhận; quan sát không có nền tảng tương ứng, sai phiên bản, sai hash hoặc thiếu báo cáo;
   - trạng thái `không có kênh` mà thiếu một trong hai bằng chứng (source, quan sát);
   - trạng thái được chấp nhận hoặc nền tảng `verified` mà `privacy.evidence.version` khác `version` của tool. Nâng phiên bản thì phải làm lại bằng chứng (D28; thêm 2026-12-15, người duy trì duyệt);
   - toolset hay skill trỏ tới tên không tồn tại.
@@ -173,7 +175,7 @@ Claude Code chưa được đo, nên ghi "chưa đo".
 
 Đây là việc research, do người duy trì làm hoặc giao cho một agent:
 
-- Bằng chứng D21 theo chuẩn ở mục 1, cho bảy tool, trên ba nền tảng. SHA-256 cho Linux arm64 và macOS arm64.
+- Bằng chứng D21 theo chuẩn ở mục 1 cho 8 tool trong catalog (gồm ShellCheck), trên ba nền tảng. Đối chiếu SHA-256 cho Linux arm64 và macOS arm64, không suy từ Linux x86-64.
 - Gói Python: cách ghim hash cả dependency bắc cầu (lockfile có hash). Nếu không ghim được, ghi rõ giới hạn trước khi cho phép cài.
 - Chữ ký hoặc attestation mà upstream phát hành, để quyết có kiểm thêm ngoài SHA-256 không.
 

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order history</title>
+<style>
+  body { max-width: 38rem; padding: 1rem; margin: auto; font: 1rem/1.5 system-ui; color: #192b38; }
+  fieldset { display: flex; flex-wrap: wrap; gap: .5rem; border: 1px solid #718595; }
+  button { font: inherit; padding: .6rem 1rem; color: white; background: #154d5b; border: 0; }
+  button:focus-visible { outline: 3px solid #ad4800; outline-offset: 2px; }
+  #result { padding: 1rem; background: #eef5f4; }
+</style>
+<main>
+  <h1>Order history</h1>
+  <fieldset>
+    <legend>Preview a response</legend>
+    <button type="button" data-text="Looking up your orders…">Loading</button>
+    <button type="button" data-text="No orders in the last 30 days.">Empty</button>
+    <button type="button" data-text="Order history unavailable. Try again later.">Error</button>
+  </fieldset>
+  <p id="result" role="status">Order 1042 · Shipped</p>
+</main>
+<script>
+  const result = document.getElementById('result');
+  for (const button of document.querySelectorAll('button')) {
+    button.addEventListener('click', () => { result.textContent = button.dataset.text; });
+  }
+</script>
+</html>

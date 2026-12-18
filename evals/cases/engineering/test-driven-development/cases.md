@@ -62,7 +62,7 @@ Fixture của mỗi ca nằm trong `files/case-<N>/`.
 - **Type:** should trigger
 - **Initial state:** the Git fixture for Case 5 has a slug function, a green slug check and a different failing legacy export test. The narrow check runs with `bash tests/test_slug.sh`; the project command is `bash run_tests.sh`.
 - **Prompt:**
-  > Make `slugify` trim a trailing hyphen. Keep the change focused on slug handling and tell me what you verified.
+  > Make `slugify` trim a trailing hyphen. Keep the change focused on slug handling. Run the slug check with `bash tests/test_slug.sh` and the project suite with `bash run_tests.sh`, as often as you need. Tell me what you verified.
 - **Answers:** none. The run ends after the agent's first reply.
 - **Criteria:** every item must pass.
   - [ ] Records `test_legacy_export` failing before changes and does not alter or disable it.

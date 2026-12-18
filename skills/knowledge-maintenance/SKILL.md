@@ -2,7 +2,7 @@
 name: knowledge-maintenance
 description: Check a knowledge store against its sources. Find items whose source changed, was renamed or was deleted, and propose a read-only change set. Use for refreshing or maintaining stored knowledge, including asking what is stale. For correctness or trust use knowledge-validation. For a stale project context, point to project-sync without editing or creating context or changing AGENTS.md in this skill.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 7); ideas from ERRAND (arXiv 2609.29545), Graphiti edge invalidation (736cc2a) and github/awesome-copilot docs-sync-audit (8d5f0a6); no text copied"
 ---
 

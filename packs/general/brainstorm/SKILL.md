@@ -2,7 +2,7 @@
 name: brainstorm
 description: Helps the user work out what they want and compares two or three real ways to get it, with trade-offs and a recommendation, before anything is built. Use when the user says brainstorm, "help me think this through", "what are my options", "how should we approach this", or describes an idea whose goal or approach is still open. Writes no code and no files.
 metadata:
-  version: "0.0.3"
+  version: "0.1.0"
   origin: "Rewritten from ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/brainstorming (MIT) and https://github.com/sunshine12396/prompt_base/tree/b70da652d5405b26ad9ef873f7551dbc40cd2c98/skills/brainstorm"
 ---
 
@@ -27,8 +27,9 @@ Find out what the user actually wants and why, then lay out the realistic ways t
    - Use plain language, matched to theirs. No process jargon.
    - If they say "just guess" or "you decide", stop asking and propose something concrete.
 4. **Lay out two or three real approaches, in a message of their own.** Think of several, drop the weak ones (including any that work against why they want it, and any the existing project rules out), and keep two or three. Ground them in what the project actually uses. For each, say what it needs, and mark each need as already there, would be added, or unknown: never assume the project has something (a scheduler, a service, a library) because it is common. Use "unknown" only for what the project does not mention. If the project says it does not have something, the need is "would add": say you would add it, or drop that option. If the project forbids it ("none are to be added", "not allowed"), do not offer an option that needs it: drop the option. Before you send, check every need of every option against what you wrote under "What I understood": nothing the project says it lacks may be marked "already there" or "unknown". Give each pros, cons and effort. Choose exactly one recommendation for the stated goal and constraints, and say why. Put the remaining alternatives and any conditions favoring them in their own trade-offs. Keep the Recommendation section to one option and one reason based on the stated constraints. Before replying, remove every option that would require relaxing a hard constraint. Use the output template below.
+   Before recommending, check each trade-off against the constraints. Point to the user’s words or a file and line for the decisive constraint; label any unsupported premise as an assumption.
 5. **Stop and wait for the choice.** Do not write code, create files, install anything, or start the next step on their behalf.
-6. **Record the decision.** When they pick (or correct your pick), reply with the short decision block below, including what is still open. Then say what could come next (a stress-test of the decision, a written spec) and let them choose.
+6. **Record the decision.** When they pick (or correct your pick), reply with the short decision block below, including what is still open. Then say what could come next (a stress-test of the decision, a written spec) and let them choose. Suggest `work-planning` only if the user needs tasks for a chosen approach, or `writing-for-readers` if they need to explain it to people. Do not start either task.
 
 ## Output
 

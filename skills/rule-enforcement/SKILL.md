@@ -1,9 +1,9 @@
 ---
 name: rule-enforcement
-description: Turn one written project rule into an automated check in the project's existing lint, test or CI workflow, and prove that the check catches a violation. Use when the user asks to enforce a rule, stop the same rule from being broken again, or add a lint rule or architecture test for it. Not for finding a project's rules, auditing rules for contradictions or staleness, reviewing module structure, or fixing the code that breaks a rule.
+description: Turn one written project rule into a lint, test or CI check in the existing workflow and prove it catches a violation. Use to enforce a rule or prevent it being broken again, including with an architecture test. Not for discovering or auditing rules, reviewing module structure or fixing the violating code.
 license: MIT
 metadata:
-  version: "0.1.12"
+  version: "0.1.13"
   origin: "Adapted from rule-enforcement at https://github.com/sunshine12396/prompt_base/tree/e5c90d49ee904dcd4338fc9cab48c2fbe37f277b/skills/rule-enforcement, with ideas from enforce-agent-rules at https://github.com/vinta/hal-9000/blob/945865c8c057db421ff8e36d4be53bba495771e2/skills/enforce-agent-rules/SKILL.md (MIT) and strengthen at https://github.com/zernie/testbud/blob/59be492d1323d7ea49fa177d3626f0f8859aa993/skills/strengthen/SKILL.md (MIT). Rewritten for this project; no text copied."
 ---
 
