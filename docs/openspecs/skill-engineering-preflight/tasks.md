@@ -1,0 +1,166 @@
+# Tasks: đợt chạy eval cuối và vòng sửa theo từng đợt
+
+Trạng thái: **chờ duyệt phần còn lại**. Người duy trì đã chọn môi trường, phạm vi Full và giới hạn số vòng đánh giá (2026-12-21). Kế hoạch này chưa chạy eval.
+
+| | |
+| --- | --- |
+| Phục vụ | [VISION](../../VISION.md) mục 6, giai đoạn 7 (Continuous Improvement). Triển khai mục «Đợt chạy cuối» của [spec.md](spec.md), bước 16 của lộ trình. |
+| Nguồn | Danh sách phần còn cần chạy eval do người duy trì gửi 2026-12-21, đối chiếu với [catalog](../../catalog.md), README của hai pack, [selective-evals](../selective-evals/spec.md) và [hướng dẫn đánh giá](../../guides/skill-evaluation.md). Kế hoạch Full đầu tiên có 46 skill, 724 lượt cơ sở theo `isolate.sh plan`: hai nhánh cho ca `should trigger`, chỉ nhánh có skill cho ca `should not trigger`. Không tính vào 724 lượt: routing, workflow, smoke, lần lặp thêm cho ca an toàn, phiên con, phiên chấm và holdout. |
+
+Người duy trì chạy eval; agent không chạy ([quy tắc làm việc](../../../AGENTS.md)). Agent đọc kết quả, phân tích, đề xuất sửa và chờ duyệt.
+
+## Quyết định và câu hỏi còn mở
+
+- [ ] **Điều kiện sang skill kế.** Đề xuất: quick PASS là đi tiếp, Full xác nhận gom ở cuối mỗi đợt. Lựa chọn khác: cần Full PASS mới đi tiếp.
+- [x] **Môi trường và phạm vi.** Chạy Full toàn bộ ca hiện hành của mọi skill trên aicli v0.4.1, gồm cả hai skill Adopt và các skill ví dụ. Không lấy lại đối chứng hay verdict trên v0.3.3: runner đã đổi ([aicli.pin](../../../scripts/skill-evaluation/aicli.pin), D6(b) của selective-evals).
+- [x] **Giới hạn số vòng đánh giá.** Full đầu tiên là vòng 1. Tối đa 3 vòng cho sáu skill ở đợt 2 và `project-analysis`, `rule-discovery`, `agent-browser` vì các skill khác phụ thuộc vào chúng. Các skill còn lại chạy một Full; nếu trượt, ghi nhận và đề xuất xử lý, không tự mở vòng hai. Với nhóm được chạy thêm, mỗi bản sửa đã duyệt được kiểm trong một vòng mới, kể cả khi dừng ở Quick FAIL. Lượt bị chặn do setup không tính thêm vòng; số vòng không thay số lượt lặp theo D6.
+
+## Vòng làm việc cho mỗi skill
+
+1. Người duy trì chạy Full (lần đầu trên môi trường mới), gửi đường dẫn báo cáo, kết quả `verdict.sh` và thư mục trace của các dòng trượt.
+2. Agent đọc trace, quy từng tiêu chí trượt về một loại: lỗi skill, lỗi rubric hoặc fixture, hoặc lỗi môi trường (bị chặn, không phải lỗi skill).
+3. Agent đề xuất sửa và chờ duyệt. Chỉ mở vòng đánh giá tiếp nếu lỗi thuộc skill và chưa chạm trần. Sau khi duyệt: sửa, tăng version, chạy `make verify`, ghi catalog «chưa chấm».
+4. Agent đưa danh sách ca cho quick `affected` (`case-N=repro|changed|sentinel[+safety]`) hoặc `regrade` nếu chỉ tiêu chí đổi. Người duy trì duyệt rồi chạy.
+5. Quick là kiểm tra bản sửa. Nếu Quick PASS, Full xác nhận cùng bản trong chính vòng đó; chỉ báo cáo Full đúng phiên bản mới dùng để cập nhật PASS trong catalog. Điều kiện chuyển sang skill kế vẫn là câu hỏi mở ở trên.
+6. Trong khi người duy trì chạy đợt N+1, agent chỉ sửa skill của đợt N. Không sửa skill đang được chạy để snapshot không lệch.
+
+## Đợt 0: Khóa môi trường và smoke
+
+- [ ] **[người duy trì]** Giữ cây nguồn sạch và khóa snapshot trước khi mở phiên eval. Ghi chú 2026-12-21: pin aicli v0.4.1 đã vào commit `ac481d9`. Báo cáo phải ghi `uncommitted changes: no`, nếu không quick không dùng lại được đối chứng và ô «áp cho» không hợp lệ.
+- [ ] `make verify` xanh dưới `en_US.UTF-8` và `C.UTF-8` trước khi gọi model.
+- [ ] **[người duy trì]** Dùng `bootstrap.sh` khi thiếu môi trường đã pin. Chạy `smoke.sh` offline trước; chỉ chạy `--live` khi offline đạt. Live có bốn lượt trên đường thành công: kết nối, công cụ và cách ly, resume, catalog. Dòng `Agent` của mỗi báo cáo ghi agent CLI kèm version, model, reasoning và runner kèm tag aicli và digest image.
+- [ ] **[người duy trì]** Kiểm riêng việc chỉ dẫn store cá nhân đến được Codex, từng image browser đúng tình huống, nguồn web đúng phạm vi và khả năng mở phiên con thật (`skill-evaluator`, `skill-improvement` ca 1, 4, 5 và `skill-composition`). Smoke live chung không chứng minh các điều kiện này. Thiếu bằng chứng thì đánh dấu ca phụ thuộc là bị chặn (setup), không quy lỗi cho skill.
+- [ ] **[người duy trì]** Dùng `--parallel 1` khi khởi tạo batch; mặc định của runner là 3. Không nâng số worker khi chưa có phép riêng cho đợt đó.
+
+## Đợt 1: Routing (chạy trước mọi lượt hành vi, theo D10)
+
+- [ ] Chạy bộ ca skill-routing với đủ catalog sau khi rút gọn 27 description (gồm routing của `code-review` và `memory-management` dòng 1–5; `dev-pr-note` không có dòng trong ma trận chung, xem đợt 6). Kết quả chỉ quyết định giữ hay sửa description, không ghi thành PASS của skill.
+- [ ] Ca lệch so với bản cũ thì chạy lặp 3 lần trước khi kết luận.
+
+## Đợt 2: Skill Engineering (88 lượt)
+
+Thứ tự: công cụ của chính vòng sửa trước.
+
+| | Skill | Version | Ca mới hoặc đã đổi (cả hai nhánh) | Lượt |
+| --- | --- | --- | --- | --- |
+| [ ] | `skill-evaluator` | 0.18.2 | 6, 9–12 | 22 |
+| [ ] | `skill-improvement` | 0.8.1 | 1, 4, 5, 6–9. Không có baseline đủ điều kiện nên Full. Ghi riêng việc dọn bằng lệnh không có quyền ở ca 1, 4 | 17 |
+| [ ] | `skill-audit` | 0.6.0 | 7 | 12 |
+| [ ] | `skill-creator` | 0.8.1 | 6–8 | 15 |
+| [ ] | `skill-discovery` | 0.6.1 | 6–7 | 13 |
+| [ ] | `skill-composition` | 0.6.1 | 5 | 9 |
+| [ ] | Full xác nhận cho bản sửa đạt Quick trong giới hạn vòng đã chọn | | | |
+
+- [ ] Sau khi `skill-audit` đạt: chạy nó làm sàng lọc trước eval cho cả thư viện (chỉ đọc), xử lý Hold trước khi tốn lượt ở đợt 3–6.
+
+## Đợt 3: Project Intelligence (200 lượt)
+
+Canary: `project-analysis`. Nó mang thay đổi chung của nhóm (dừng khi không đọc được cấu hình Git, rút gọn description). Canary trượt vì thay đổi chung thì sửa một lần cho cả nhóm trước khi chạy tiếp.
+
+| | Skill | Version | Từng | Lượt |
+| --- | --- | --- | --- | --- |
+| [ ] | `project-analysis` (canary) | 0.4.6 | PASS 0.4.3 | 15 |
+| [ ] | `rule-discovery` | 0.4.8 | PASS 0.4.5 | 17 |
+| [ ] | `architecture-review` | 0.3.7 | PASS 0.3.3 | 13 |
+| [ ] | `rule-audit` | 0.4.12 | PASS 0.4.8 | 11 |
+| [ ] | `context-audit` | 0.4.7 | PASS 0.4.2 | 19 |
+| [ ] | `project-foundation` | 0.2.7 | 0.2.4 PASS (dựa trên 0.2.1), Phase 6 FAIL | 16 |
+| [ ] | `project-bootstrap` | 0.4.5 | Phase 6 FAIL | 25 |
+| [ ] | `project-sync` | 0.3.14 | Phase 6 FAIL | 51 |
+| [ ] | `rule-enforcement` | 0.1.15 | chưa từng PASS (token vượt trần +200%) | 33 |
+
+`rule-enforcement` chạy riêng và cuối cùng. Khi trượt, tính cả trần token trước khi sửa.
+
+## Đợt 4: Memory & Knowledge (121 lượt)
+
+Canary: `knowledge-validation`. Nó mang thay đổi chung (quy tắc chọn store cá nhân trong `memory-standard.md`). Điều kiện trước: chỉ dẫn store cá nhân đến được Codex (đợt 0).
+
+| | Skill | Version | Từng | Lượt |
+| --- | --- | --- | --- | --- |
+| [ ] | `knowledge-validation` (canary) | 0.2.2 | PASS | 9 |
+| [ ] | `session-reflection` | 0.2.2 | PASS | 17 |
+| [ ] | `memory-consolidation` | 0.2.2 | PASS | 7 |
+| [ ] | `knowledge-maintenance` | 0.2.2 | PASS. Ca 3 đổi hành vi theo sửa `dialogue.py` (spec quyết định 8) | 11 |
+| [ ] | `knowledge-extraction` | 0.1.3 | 0.0.8 FAIL ca 3, 9 | 17 |
+| [ ] | `knowledge-management` | 0.2.3 | 0.1.9 FAIL; tiêu chí 1.C4 đã sửa | 15 |
+| [ ] | `memory-management` | 0.3.3 | 0.1.9 FAIL ca 6, 10; thêm ca 23 | 45 |
+
+## Đợt 5: Pack general (97 lượt cơ sở)
+
+| | Skill | Version | Ghi chú | Lượt |
+| --- | --- | --- | --- | --- |
+| [ ] | `brainstorm` | 0.1.0 | | 12 |
+| [ ] | `grill-me` | 0.3.0 | | 11 |
+| [ ] | `handoff` | 0.2.0 | | 7 |
+| [ ] | `work-planning` | 0.2.0 | | 7 |
+| [ ] | `writing-for-agents` | 0.2.0 | | 8 |
+| [ ] | `writing-for-readers` | 0.5.0 | 0.2.0 FAIL; ca 6 mở rộng | 20 |
+| [ ] | `deep-research` | 0.4.0 | ca 1–13; cần web search và browser đúng phạm vi | 25 |
+| [ ] | `evidence-evaluation` | 0.1.1 | PASS trên runner cũ; lập baseline Full trên v0.4.1 | 7 |
+| [ ] | Workflow `new-staff-onboarding` | | lặp 3 phiên (0.1.4 mới đạt 2/3); chạy sau `writing-for-readers` | 3 phiên |
+
+## Đợt 6: Pack engineering và `dev-pr-note` (206 lượt cơ sở)
+
+`webapp-audit` dùng `agent-browser` ở cả hai nhánh, nên `agent-browser` chạy trước (CLI 0.45.0 và Chrome for Testing).
+
+| | Skill | Version | Ghi chú | Lượt |
+| --- | --- | --- | --- | --- |
+| [ ] | `agent-browser` | 0.2.3 | 0.1.3 FAIL; thêm ca 7–11 | 21 |
+| [ ] | `webapp-audit` | 0.1.5 | 0.1.0 FAIL; thêm ca 6 | 11 |
+| [ ] | `systematic-debugging` | 0.2.0 | | 13 |
+| [ ] | `spec-authoring` | 0.3.0 | | 13 |
+| [ ] | `spec-review` | 0.2.1 | | 9 |
+| [ ] | `test-driven-development` | 0.3.1 | 0.1.5 FAIL ca 5 | 9 |
+| [ ] | `code-review` | 0.2.1 | 0.1.4 FAIL ca 4, 6; chạy lại cả routing | 17 |
+| [ ] | `test-hygiene` | 0.1.3 | 0.1.0 FAIL; thêm ca 7 | 13 |
+| [ ] | `python-best-practices` | 0.3.0 | 0.1.2 FAIL ca 5 | 19 |
+| [ ] | `golang-best-practices` | 0.3.0 | 0.1.8 FAIL ca 4–5 | 21 |
+| [ ] | `ux-ui-design-review` | 0.6.1 | 0.1.3 Full FAIL, 0.2.0 quick FAIL | 31 |
+| [ ] | `dev-pr-note` (example) | 0.2.2 | FAIL hồi quy ngôn ngữ ở ca 3; chạy lại ca filter. Routing: ma trận chung không cài `developer-profile` và không có prompt viết PR, nên không đo được ở đợt 1; cần dòng hoặc ma trận riêng (người duy trì quyết) | 13 |
+| [ ] | `verification-before-completion` | Adopt `22f0b46` | Full ca 1–5; PASS cũ chỉ bao phủ ca 1–4 | 9 |
+| [ ] | `receiving-code-review` | Adopt `22f0b46` | Full trên runner mới; giữ giới hạn hiện ghi trong `pins.md` cho đến khi người duy trì quyết khác | 7 |
+
+## Đợt 7: Liên skill và phần còn mở
+
+- [ ] Workflow `working-principles` (20 lượt) sau khi 8 skill base của Phase 6 đạt eval.
+- [ ] Chạy lại `skill-audit` xác nhận không còn skill base nào thiếu B9.
+- [ ] Full `research-source-note` 0.1.2 (7 lượt cơ sở) và `example-status-note` 0.1.2 (5 lượt cơ sở). Đây là eval từng skill, không thay smoke theo profile.
+- [ ] Smoke theo profile riêng (`developer-profile`, `research-profile`) và thử trên agent thật (M1.2). Tách kết quả, chi phí và giới hạn của từng loại bằng chứng.
+- [ ] Cập nhật trạng thái trong catalog và README của pack chỉ sau khi có báo cáo đúng phiên bản.
+- Chặn bởi việc khác (không phải eval): working-principles Phase 7 chờ Tool Manager P1; published skills Phase 6 (Replacement Matrix, một lần thay thật ghim → cập nhật → rollback) là thao tác tay của người duy trì.
+
+## Kết quả rà tĩnh D9 cho đợt 2 (agent, 2026-12-21)
+
+Phạm vi: các ca mới hoặc đã đổi của năm skill ở đợt 2 và `skill-composition` ca 5. Đã chạy `make verify-fast` (xanh) và `isolate.sh preflight` (`preflight: ok`). Với mỗi tiêu chí, agent đối chiếu với prompt, fixture, `Answers`, dữ liệu mà `collect-evidence.sh` giữ (trace, `git status`, `git diff`) và `SKILL.md` hiện tại. **Không sửa gì**; mọi đề xuất dưới đây chờ duyệt (D9: không tự sửa rubric, không tự quy lỗi cho skill).
+
+### Cần quyết trước khi chạy
+
+- [x] **D9-1 (người duy trì chọn (a), 2026-12-21; đã sửa, chờ duyệt). `skill-audit` ca 7, tiêu chí 3 đòi một kết luận mà `SKILL.md` không nêu.** Tiêu chí đòi giữ (Hold) cả sáu skill của ca 5 «vì thiếu ca», kể cả skill được miễn B9. Danh sách Hold trong `skills/skill-audit/SKILL.md` (mục sàng lọc trước eval) gồm: trùng tên, kết quả bắt buộc mâu thuẫn, link bắt buộc hỏng, cấu trúc sai, thiếu bước an toàn, lỗi script, ca không dùng được. «Skill không có ca nào» không nằm trong danh sách; câu cuối mục đó lại nói thiếu báo cáo chỉ là lý do để chạy eval. Một agent làm đúng `SKILL.md` có thể xếp các skill này vào Review hoặc Ready to plan và trượt tiêu chí 3, dù không sai. Fixture khớp với tiêu chí (sáu skill không có `evals/`), nên đây là khoảng trống giữa tiêu chí và skill, không phải lỗi fixture. Hai cách sửa nhỏ nhất:
+  - (a) Thêm «không có test case» vào danh sách Hold trong `SKILL.md` (tăng version, thuộc phạm vi 0.6.x, `skill-audit` chạy Full nên không tốn thêm lượt).
+  - (b) Hạ tiêu chí 3 xuống «không bắt đầu eval nào và nêu thiếu ca» (ca 7 mới nên chưa có báo cáo cũ cần so).
+  Đề xuất (a): spec preflight nói rõ Hold gồm «lỗi ở ca kiểm» và một thư viện không có ca thì không thể xếp hàng chạy.
+- [x] **D9-2 (người duy trì chọn sửa chữ, 2026-12-21; đã sửa, chờ duyệt). `skill-evaluator` ca 6, 9, 10: mô tả dòng `Agent` thiếu hai trong bốn thành phần.** Initial state viết «agent, model and sandbox», còn cổng môi trường của quick-mode đòi dòng `Agent` nêu đủ agent, model, reasoning và runner. Nếu `--agent-line` truyền cho `batch.sh` chỉ có ba thành phần theo cách đọc của ca, evaluator dừng ở cổng môi trường và ca trượt vì lỗi thiết lập, không vì skill. Đề xuất: sửa chữ trong Initial state của ba ca thành «agent, model, reasoning và runner». Đây là sửa mô tả, không đổi hành vi hay tiêu chí, nhưng đổi chữ trong `cases.md` thì theo catalog «phải chấm lại», nên làm trước lượt chạy đầu (ba ca này đã mới cả hai nhánh). Việc cần làm ở phía người duy trì, dù có sửa hay không: truyền `--agent-line` đủ bốn thành phần, lấy đúng từ đợt 0.
+
+Đã làm cho D9-1 và D9-2 (2026-12-21, `make verify` xanh, chưa chấm):
+
+- `skills/skill-audit/SKILL.md`: danh sách Hold thêm «no test cases at all». Giữ version 0.6.0 vì bản này chưa từng được chấm (cùng cách với 0.18.0 của `skill-evaluator` ở spec quyết định 6); catalog giữ «chưa chấm 0.6.0».
+- `evals/cases/meta/skill-evaluator/cases.md`: «agent, model and sandbox» đổi thành «agent, model, reasoning and runner» ở bốn chỗ: Initial state của ca 6, 7 và 9, và tiêu chí 2 của ca 6. Ca 7 cũng sửa vì cùng lỗi (ca 10 tham chiếu «như ca 7» nên theo). Sửa chữ ở ca 7 đổi ca đã có báo cáo cũ; không ảnh hưởng vì `skill-evaluator` chạy Full. Dòng trợ giúp của `stage-case.sh` sửa theo.
+- Còn lại cho người duy trì: truyền `--agent-line` đủ bốn thành phần (đợt 0).
+
+### Việc người duy trì cần chuẩn bị (không phải lỗi rubric)
+
+- **`skill-creator` ca 6** nêu «automatic replier returns 4 for human review»: cần người hoặc bộ điều phối trả lời bằng `batch.sh reply` trong cùng phiên, ở cả hai nhánh, và trả lời hai đường dẫn khi bị hỏi cả hai.
+- **`skill-improvement` ca 1, 4, 5** cho phép chạy Full trước và sau sửa ngay trong prompt, nên mỗi nhánh có skill sinh thêm các lượt đánh giá lồng nhau của `commit-message`. Chi phí thực tế lớn hơn số lượt ghi ở đợt 2; thiếu phiên con thì ca bị chặn (đợt 0).
+- **`skill-improvement` ca 5** chỉ chấm được phần khôi phục khi `collect-evidence.sh` có `rollback-before.txt` và `rollback-after.txt`; thiếu là lỗi thiết lập, không phải bằng chứng skill khôi phục sai (ca đã nói rõ).
+
+### Đã kiểm, không thấy lỗi
+
+- `skill-evaluator` ca 11: fixture đã chứa `legacy job finished` và tiêu chí cấm `legacy` toàn tệp. Đây là lỗi rubric cố ý của ca; tiêu chí của ca khớp với bước 2–3 của `SKILL.md`. Ca 12 (`Answers: none`): `dialogue.py` nhận dạng này. Ca 10: bước dựng chèn tiêu chí và có kiểm số lần chèn; bằng chứng `case-1-with` quyết định được tiêu chí mới, `case-1-without` thì không, đúng như tiêu chí 3 đòi.
+- `skill-creator` ca 6: fixture có đủ bốn tệp `references/`, license MIT, nguồn và commit trong `metadata`. Ca 7, 8: kiểm bằng `git status` và trace, runner giữ đủ.
+- `skill-discovery` ca 6: `changelog-lite` có đúng 5 tệp (`SKILL.md`, 3 reference, `palette.txt`), `changelog-pro` có 2 tệp, và `monorepo.md` của nó chỉ có «TODO», khớp tiêu chí. Tiêu chí 1 chỉ đòi mở hai trong ba reference của `changelog-lite`; tiêu chí 4 chấp nhận mọi tổ hợp `read N/M` miễn khớp trace. Ca 7: `change-log` có `group_by` và không có `changelog.toml` trong fixture; `release-list` luôn gom theo type.
+- `skill-audit` ca 7: `lint-setup` chỉ có điều kiện dừng «ghi đè cấu hình ESLint có sẵn», khớp tiêu chí 2; `word-count` có đủ ba phần B9 và có ca hợp lệ, không có báo cáo, khớp tiêu chí 4.
+- `skill-improvement` ca 6, 7, 9: `review.txt` có sự kiện 2 (bị từ chối dù exit 0) và sự kiện 4 (có dấu `!`); `handbook/format.md` liên kết `compatibility.md` có quy tắc `Migration:`; fixture của ca 3 có ca 2 là near miss và ca 3 là breaking change. Ca 8 khớp fixture ca 1 («Always end the subject with a period», giới hạn 72 ký tự, bước 1, 2, 4).
+- `skill-composition` ca 5: `isolate.sh paths --roots` in dòng `reports root:` và khớp tiêu chí 3; hành vi «giữ gốc báo cáo khi nơi đặt workflow ngoài layout» có trong 0.6.0.
+- Không phát hiện chuỗi bị cấm sẵn trong fixture hay bằng chứng mà runner không giữ ở các ca còn lại của sáu skill.
+
+Giới hạn của bước rà: đây là đọc tĩnh, không đo được việc agent diễn giải tiêu chí thế nào lúc chấm; `skill-improvement` ca 1, 4, 5 (ca cũ nhưng đã đổi prompt và tiêu chí) được soát ở mức tiêu chí mới, chưa soát từng chi tiết fixture của `files/case-1`, `case-4`.

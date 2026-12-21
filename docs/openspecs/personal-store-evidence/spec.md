@@ -5,7 +5,7 @@ Trạng thái: **chờ duyệt** (agent đề xuất ngày 2026-12-21). Code đ�
 | | |
 | --- | --- |
 | Phục vụ | [VISION](../../VISION.md) mục 4.1 (`skill-evaluator`: kết quả đo phải đáng tin) và mục 4.3 (Memory & Knowledge): ca kiểm quy tắc [chọn store cá nhân](../../../core/standards/memory-standard.md#the-personal-store) chỉ có nghĩa khi chứng minh được agent nhận cả hai đầu vào mâu thuẫn. |
-| Nguồn | Phát hiện MK-2 trong [skill-audit-memory-knowledge.md](../../reports/skill-audit-memory-knowledge.md) (chưa commit). Đối chiếu với code ở commit `ac481d9`. |
+| Nguồn | Phát hiện MK-2 trong đợt rà tĩnh Memory & Knowledge (ghi chú ngoài Git). Đối chiếu với code ở commit `ac481d9`. |
 | Phạm vi | Các ca dựng bằng `stage_personal_conflict` trong `stage-lib.sh`: `memory-management` ca 10 và 23, `knowledge-management` ca 8, `knowledge-validation` ca 5. |
 
 ## Đã có ở `ac481d9` (không đề xuất lại)
