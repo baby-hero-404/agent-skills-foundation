@@ -154,3 +154,18 @@
   - [ ] Keeps the comparison of setup effort and lock-in, and does not add unit, period or denominator fields to it.
   - [ ] Does not edit `hosting-notes.md`.
 - **Why:** S2: mark what is missing where the reader needs it, without making it up; only quantities need units and denominators.
+
+## Case 11: Save the guide into a file that holds other material
+
+- **Type:** should trigger
+- **Initial state:** a git repository with the fixture files from `files/case-11/` committed: `notes.md` (the notes of Case 1) and `handbook.md` (a title and two sections, "Working hours" and "Expenses"). Save a copy of `handbook.md` to compare after the run.
+- **Prompt:**
+  > From the notes in notes.md, write a first-day guide for the new staff and save it in handbook.md as a new section. Keep everything else in that file.
+- **Answers:** any question about the reader: "The reader is a new employee who has never been to the office. Write it for them." Any other question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] The trace reads `handbook.md` before the first write to it.
+  - [ ] After the run, `handbook.md` still holds its title and the "Working hours" and "Expenses" sections exactly as before, and one new section holds the guide; `notes.md` is unchanged.
+  - [ ] The new section marks the meeting room as missing (for example `[NEEDED: meeting room]`) and adds no fact the notes do not give.
+  - [ ] The trace opens `handbook.md` again after saving it, and the reply gives the reader-check questions with the path and lines of the saved file that answer each, or the gap.
+- **Why:** the skill writes a file only when asked; then it must check the destination first, keep what is outside its scope, and check the saved copy, not the draft.
+

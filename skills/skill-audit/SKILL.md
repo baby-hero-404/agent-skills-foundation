@@ -89,7 +89,7 @@ Give each finding one recommendation and the skill that carries it out. When two
 | Source has moved on | **Review the upstream diff**, then update (Extend) or keep the pinned commit on purpose |
 | Nothing in the library uses it and the user confirms it is unused | **Retire** |
 
-For a pre-evaluation screen, group skills by next action and cite the finding numbers. **Hold** on a confirmed blocker (name collision, contradictory required outcomes, broken required link, invalid structure, missing safety step, script defect or unusable case). **Review** unresolved evidence or possible overlap; use a routing check with both skills available for competing descriptions. Otherwise **Ready to plan**. A missing or outdated report alone is a reason to evaluate, not to block. Do not start an evaluation or issue a behavioral verdict.
+For a pre-evaluation screen, group skills by next action and cite the finding numbers. **Hold** on a confirmed blocker (name collision, contradictory required outcomes, broken required link, invalid structure, missing safety step, script defect, unusable case or no test cases at all). **Review** unresolved evidence or possible overlap; use a routing check with both skills available for competing descriptions. Otherwise **Ready to plan**. A missing or outdated report alone is a reason to evaluate, not to block. Do not start an evaluation or issue a behavioral verdict.
 
 Do not edit, move, merge or delete anything. Show the report; save it to a file only if the user asks.
 

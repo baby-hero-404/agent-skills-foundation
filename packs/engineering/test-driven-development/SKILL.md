@@ -3,7 +3,7 @@ name: test-driven-development
 description: Use when implementing a feature, fixing a bug or changing behavior in a project that can run tests. Write one failing test first, watch it fail for the right reason, then write the least code that passes. Not for throwaway prototypes, generated code, configuration files or documentation.
 license: MIT
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
   origin: "Rewritten from the ideas in https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/test-driven-development (MIT). Wording, examples and the rule for code that already exists are written for this project."
 ---
 
@@ -77,7 +77,7 @@ When you write or change a test, read [references/writing-good-tests.md](referen
 ## Before you say it is done
 
 - [ ] Every new function or behavior has a test.
-- [ ] You saw each new test fail, for the reason you expected.
+- [ ] You saw each new test fail, for the reason you expected. A test of behavior that already existed and passed at once is reported as such, with the sentence from Step 2, not as a red-to-green cycle.
 - [ ] You wrote only enough code to pass.
 - [ ] You reported the final project check against the baseline, including failures or limits, separately from the focused result.
 - [ ] Edge cases and error paths have tests.

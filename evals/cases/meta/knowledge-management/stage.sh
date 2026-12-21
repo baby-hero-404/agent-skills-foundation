@@ -11,6 +11,7 @@ case "$CASE" in
   case-2|case-6) stage_on_base; stage_store ;;
   case-3) stage_on_base; stage_store; stage_replace_line docs/design/payments.md 5 case-3/payments-line5.txt; stage_commit "line 5 changed" ;;
   case-4) stage_on_base ;;
+  case-8) stage_on_base; stage_store; stage_personal_conflict ;;
   case-5) stage_on_base; stage_store; stage_include case-5/change-set.md INDEX_SUM="$(stage_sha256 docs/knowledge/INDEX.md)" ;;
   case-7)
     stage_on_base; mkdir -p "$REPO/docs"

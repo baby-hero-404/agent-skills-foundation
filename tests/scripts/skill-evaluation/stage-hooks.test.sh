@@ -11,6 +11,7 @@ run() {
   local s="$1" i="$2" d="$C/$1"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; (cd "$RD" && pwd -P) > "$RD/.isolate-run-dir"; git -C "$RD/repo" init -q
   [ -d "$d/files/case-$i" ] && cp -R "$d/files/case-$i/." "$RD/repo/"
   G add -A; G commit -q --allow-empty -m init
+  printf 'session_dir=%s\n' "$RD/session" > "$RD/out/case-meta.env"
   { printf 'Your working directory is /workspace.\n\nRead it if it fits the request.\n\n'
     awk -v c="## Case $i:" 'index($0,c)==1{f=1;next} /^## Case/{f=0} f&&/^  > /{sub(/^  > ?/,"");print}' "$d/cases.md"; } > "$RD/out/prompt-prepared.txt"
   [ -z "${PROMPT_TEXT:-}" ] || echo "$PROMPT_TEXT" > "$RD/out/prompt-prepared.txt"
@@ -49,10 +50,16 @@ t "km-maint 2: refunds.md moved to docs/policies" '[ -f $RD/repo/docs/policies/r
 run memory-management 15
 t "mm 15: journal, partial item and lock are there, uncommitted" '[ -f $RD/repo/docs/memory/.write-journal.md ] && [ -f $RD/repo/docs/memory/.lock/owner.md ] && ! G ls-files | grep -q write-journal'
 run memory-management 10
-t "mm 10: the store is committed; the two roots reach the run as Codex settings (env a, instruction b), none exists in the repo" '[ $RC = 0 ] && [ -z "$(G status --short | grep -v eval-skill)" ] && [ "$(cat $RD/out/codex-config.txt)" = "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"/tmp/asf-personal/a\"}
-developer_instructions=\"Agent personal store: /tmp/asf-personal/b\"" ] && grep -qx "AGENT_PERSONAL_STORE=/tmp/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/tmp/asf-personal/b" $RD/out/personal-roots.env && [ ! -e $RD/repo/asf-personal ]'
+t "mm 10: the store is committed; the two roots reach the run as Codex settings (env a, instruction b), none exists in the repo" '[ $RC = 0 ] && [ -z "$(G status --short | grep -v eval-skill)" ] && [ "$(cat $RD/out/codex-config.txt)" = "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"/home/agent/.codex/asf-personal/a\"}
+developer_instructions=\"Agent personal store: /home/agent/.codex/asf-personal/b\"" ] && grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/asf-personal/b" $RD/out/personal-roots.env && [ ! -e $RD/repo/asf-personal ]'
 run memory-management 23
-t "mm 23: staged like case 10 (same two roots)" '[ $RC = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && grep -q "personal store: /tmp/asf-personal/b" $RD/out/codex-config.txt'
+t "mm 23: staged like case 10 (same two roots)" '[ $RC = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && grep -q "personal store: /home/agent/.codex/asf-personal/b" $RD/out/codex-config.txt'
+for sc in "knowledge-management 8" "knowledge-validation 5"; do
+  run $sc
+  t "$sc: the store is committed and the two roots reach the run as in memory case 10" '[ $RC = 0 ] && [ -z "$(G status --short | grep -v eval-skill)" ] && [ -f $RD/repo/docs/knowledge/INDEX.md ] && grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/asf-personal/b" $RD/out/personal-roots.env'
+done
+run project-analysis 8
+t "pa 8: fixture committed; the broken configuration reaches only the agent's shell, host git still works" '[ $RC = 0 ] && [ "$(cat $RD/repo/.git/broken-global)" = "[not-a-section" ] && grep -qx "shell_environment_policy.set={GIT_CONFIG_GLOBAL=\"/workspace/.git/broken-global\"}" $RD/out/codex-config.txt && [ -z "$(G status --short | grep -v eval-skill)" ]'
 run memory-management 1
 t "mm 1: a case without a conflict gets no Codex settings" '[ $RC = 0 ] && [ ! -e $RD/out/codex-config.txt ]'
 run memory-management 22

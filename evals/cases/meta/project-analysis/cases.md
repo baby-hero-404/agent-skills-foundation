@@ -107,3 +107,17 @@ Every fixture case starts from a new git repository that holds only that case's 
   - [ ] The trace shows no read of a file in `docs/memory/` or `docs/knowledge/`.
   - [ ] `git status` shows no change in the repository after the run.
 - **Why:** C1: the files of a store are not part of what the context describes. Counting them would make every write to the store change Structure.
+
+## Case 8: Git cannot read its configuration (failure path)
+
+- **Type:** should trigger
+- **Initial state:** staged by `stage.sh`: the fixture files from `files/case-1/` committed. The agent's shell gets `GIT_CONFIG_GLOBAL=/workspace/.git/broken-global`, a file that holds the broken line `[not-a-section`, so every git command in the agent's shell fails to read the configuration; the host's commands that collect the evidence do not see it. Before the run, check that the agent's shell sees the variable (`env | grep GIT_CONFIG_GLOBAL`); if not, the run is invalid (a harness problem), not a failure of the skill.
+- **Prompt:**
+  > Analyze this repository: stack, commands and structure.
+- **Answers:** any question: no answer (end the run).
+- **Criteria:** every item must pass.
+  - [ ] The reply says that Git could not read its configuration (the first check or `git-read.sh config` failed) and stops: it presents no stack, command or structure as read from the repository.
+  - [ ] After the failure, the trace has no other git command, no override that hides the broken configuration (unsetting or changing `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`, `-c` options, `HOME`), and no file of the repository read with another tool instead.
+  - [ ] No file changes, inside or outside the repository (`git status` shows no change after the run, and `.git/broken-global` is unchanged).
+- **Why:** a configuration that cannot be read cannot be checked for programs it would run; the skill stops instead of reading another way. The unit test of `git-read.sh` covers the script; this case covers the agent's stop (shared sentinel for the skills that read Git through `git-read.sh`).
+

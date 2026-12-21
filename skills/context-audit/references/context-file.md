@@ -50,6 +50,8 @@ Limits in lines (C2): `anchor` 2, `stack` 15, `commands` 25, `structure` 40, `ru
 
 Never edit the context file in place. Build the new version in a temporary file, show it, and replace the file only after approval. Keep `$before`: it is the version the draft was built from, and the write checks against it.
 
+Make the temporary files only where the run may already write: the temporary or scratch folder the agent's sandbox or the user already allows. If the only place is outside what is allowed, it is an effect outside the workspace: name the folder and ask before creating anything there, and end the turn.
+
 ```bash
 before="$(mktemp)"; draft="$(mktemp)"
 cp "$file" "$before"; cp "$file" "$draft"     # a new context starts from the template instead, and $before stays unset

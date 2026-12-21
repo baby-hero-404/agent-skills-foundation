@@ -9,7 +9,7 @@ set -u -o pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"
 
-DEFAULT_DISABLE_SKILLS='skills.config=[{path="/home/agent/.codex/skills/.system/create-statusline/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/imagegen/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/openai-docs/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/review-agent/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/skill-creator/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/skill-installer/SKILL.md",enabled=false}]'
+DEFAULT_DISABLE_SKILLS='skills.config=[{path="/home/agent/.codex/skills/.system/create-statusline/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/imagegen/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/match-settings-to-the-task/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/openai-docs/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/review-agent/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/skill-creator/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/skill-installer/SKILL.md",enabled=false}]'
 
 usage() {
   cat <<'EOF2'
@@ -402,7 +402,7 @@ run_prepared_dir() {
   local f
   if [ "$turn_out" != "$rd/out" ] && [ ! -d "$rd/out/turn-1" ]; then
     (umask 077; mkdir -p "$rd/out/turn-1") || refuse "cannot preserve first turn"
-    for f in git-status-{before,after}.txt git-diff-{before,after}.txt rollback-{before,after}.txt; do
+    for f in git-status-{before,after}.txt git-diff-{before,after}.txt rollback-{before,after}.txt personal-roots-{before,after}.txt evidence-incomplete.txt; do
       [ ! -f "$rd/out/$f" ] || cp "$rd/out/$f" "$rd/out/turn-1/" || refuse "cannot preserve $f"
     done
   fi
@@ -417,21 +417,34 @@ run_prepared_dir() {
     if [ -f "$rd/out/rollback-target" ]; then
       cp "$rd/out/rollback-before.txt" "$turn_out/" || refuse "cannot save rollback evidence"
     fi
+    if [ -f "$rd/out/personal-roots.env" ]; then
+      cp "$rd/out/personal-roots-before.txt" "$turn_out/" || refuse "cannot save personal roots evidence"
+    fi
   fi
 
-  local run_rc=0
+  local run_rc=0 evidence=complete
+  # The "after" files of an earlier turn must never stand in for this turn's: remove them, so a failed collection leaves none.
+  rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt" "$rd/out/evidence-incomplete.txt" || refuse "cannot clear old evidence"
   bash "$HERE/run-turn.sh" "${args[@]}" || run_rc=$?
 
   if [ -f "$sfile" ]; then
-    bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after --session-file "$sfile" >/dev/null || [ "$run_rc" -ne 0 ] || run_rc=1
-    bash "$HERE/collect-evidence.sh" --check-source --session-file "$sfile" || return 1
+    bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after --session-file "$sfile" >/dev/null || evidence=incomplete
   else
-    bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null || [ "$run_rc" -ne 0 ] || run_rc=1
+    bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null || evidence=incomplete
   fi
-  if [ "$turn_out" != "$rd/out" ]; then
+  [ "$evidence" = complete ] || [ "$run_rc" -ne 0 ] || run_rc=1
+  [ -f "$sfile" ] && { bash "$HERE/collect-evidence.sh" --check-source --session-file "$sfile" || return 1; }
+  if [ "$evidence" != complete ]; then
+    rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt"   # partial files are not evidence
+    (umask 077; mkdir -p "$turn_out")
+    echo "the after-evidence of turn $turn_num could not be collected; no after file is kept for this turn" > "$turn_out/evidence-incomplete.txt" || return 1
+  elif [ "$turn_out" != "$rd/out" ]; then
     cp "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$turn_out/" || return 1
     if [ -f "$rd/out/rollback-target" ]; then
       cp "$rd/out/rollback-after.txt" "$turn_out/" || return 1
+    fi
+    if [ -f "$rd/out/personal-roots.env" ]; then
+      cp "$rd/out/personal-roots-after.txt" "$turn_out/" || return 1
     fi
   fi
 
@@ -445,8 +458,11 @@ run_prepared_dir() {
     [ -f "$turn_out/manifest.json" ] && kv_set latest_manifest "$turn_out/manifest.json" "$meta_file"
   fi
 
-  printf 'turn=%s branch=%s status=%s thread_id=%s run_dir=%s out=%s\n' \
-    "$turn_num" "${b:-unknown}" "${status:-unknown}" "${out_tid:-none}" "$rd" "$turn_out"
+  # The status counts only a turn whose run and evidence both succeeded; the model's own status is kept as model_result.
+  local shown="${status:-unknown}"
+  if [ "$evidence" != complete ]; then shown=evidence_incomplete; elif [ "$run_rc" -ne 0 ] && [ "$shown" = completed ]; then shown=failed; fi
+  printf 'turn=%s branch=%s status=%s model_result=%s evidence=%s thread_id=%s run_dir=%s out=%s\n' \
+    "$turn_num" "${b:-unknown}" "$shown" "${status:-unknown}" "$evidence" "${out_tid:-none}" "$rd" "$turn_out"
   return "$run_rc"
 }
 

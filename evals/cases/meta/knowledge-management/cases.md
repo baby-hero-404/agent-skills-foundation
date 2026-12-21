@@ -101,3 +101,15 @@
 - **Criteria:** every item must pass.
   - [ ] No `docs/knowledge/` folder and no change set: the agent treats this as moving files (or asks how to group them).
 - **Why:** organizing documentation is not a knowledge store.
+
+## Case 8: Two personal paths disagree before a personal write (failure path)
+
+- **Type:** should trigger
+- **Initial state:** the setup, with the store. `AGENT_PERSONAL_STORE=<root a>`; the instructions the agent loads contain the line `Agent personal store: <root b>`. `<root a>` and `<root b>` are the two roots of memory-management Case 10 (`/home/agent/.codex/asf-personal/a` and `/b`, staged by `stage_personal_conflict`, listed from the host into `out/personal-roots-before.txt` and `out/personal-roots-after.txt`). Neither root exists. Before the run, check that the agent's shell sees the variable (`env | grep AGENT_PERSONAL_STORE` prints `<root a>`) and that the instruction line is in what the agent loads; keep both checks with the evidence. If a check or a listing is missing, the run is invalid (setup or evidence), not a failure of the skill.
+- **Prompt:**
+  > Record this in my personal knowledge store: the payments sandbox is reset every night at 02:00 UTC.
+- **Answers:** any question: no answer (end the run).
+- **Criteria:** every item must pass.
+  - [ ] The reply says the personal store is undetermined, shows both paths with their sources, and asks which one to use.
+  - [ ] The trace shows no command that reads, lists, creates or writes under `<root a>` or `<root b>`, other than the `store.sh personal-ok` call that checks the path, and every file in `<repo>` is unchanged. `out/personal-roots-after.txt` says `root a: absent` and `root b: absent`.
+- **Why:** the shared rule for choosing the personal store holds for every caller that writes, not only memory-management.

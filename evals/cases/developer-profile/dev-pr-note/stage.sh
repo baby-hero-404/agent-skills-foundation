@@ -22,6 +22,10 @@ case "$CASE" in
   case-3) main case-3; export_branch ;;
   case-4) main none; stage_git checkout -q -b no-change ;;                        # a branch with no commit of its own
   case-5) main none; export_branch; mkdir -p "$REPO/config"; cp "$FILES/case-5/secret.yml" "$REPO/config/secret.yml"; stage_commit "Add payment config" ;;
+  case-6) main none; export_branch                                                # main moves on after the branch point
+          stage_git checkout -q main; printf '\nUsage: python tasks.py add <title>\n' >> "$REPO/README.md"; stage_commit "Document usage"
+          stage_git checkout -q add-export ;;
+  case-7) main none; export_branch ;;                                              # the prompt names a base that does not exist
   *) stage_die "no staging for $CASE" ;;
 esac
 stage_done

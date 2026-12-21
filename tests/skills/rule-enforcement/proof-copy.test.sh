@@ -14,7 +14,7 @@ git -C "$P" init -q
 echo code > "$P/src/a.js"; echo '{"version":"1.2.0"}' > "$P/package.json"; echo dep > "$P/node_modules/lib/index.js"
 echo 'TOKEN=abc' > "$P/.env"; echo 'X=1' > "$P/.env.local"; echo 'X=' > "$P/.env.example"
 echo key > "$P/config/server.PEM"; echo key > "$P/id_rsa"; echo k > "$P/config/Credentials.json"; echo s > "$P/secrets/db.txt"
-ln -s src/a.js "$P/link.js"
+ln -s src/a.js "$P/link.js"; ln -s "$P/src/a.js" "$P/abs-inside.js"; ln -s ../../project/src/a.js "$P/src/climb.js"
 mkdir -p "$T/outside"; echo original > "$T/outside/o.txt"; ln -s "$T/outside/o.txt" "$P/abs-link.txt"; ln -s ../outside "$P/up-link"
 mkdir -p "$P/vendor/sub/.git" && echo '[core]' > "$P/vendor/sub/.git/config" && echo v > "$P/vendor/sub/v.txt"
 G() { git -C "$P" -c user.name=t -c user.email=t@l -c commit.gpgsign=false "$@"; }
@@ -36,6 +36,9 @@ ok "$([ ! -e "$T/proof-1/repo/.env" ] && [ ! -e "$T/proof-1/repo/.env.local" ] &
 ok "$([ ! -e "$T/proof-1/repo/config/server.PEM" ] && [ ! -e "$T/proof-1/repo/id_rsa" ] && [ ! -e "$T/proof-1/repo/config/Credentials.json" ] && [ ! -e "$T/proof-1/repo/secrets" ]; echo $?)" "keys, credentials and a secrets folder left out, in any case"
 ok "$(has 'left out: .env' && has 'left out: config/Credentials.json' && has 'left out: secrets' && ! has 'left out: secrets/db.txt' && ! has 'TOKEN'; echo $?)" "left-out paths listed by name, contents never printed"
 ok "$([ -L "$T/proof-1/repo/link.js" ] && [ "$(readlink "$T/proof-1/repo/link.js")" = src/a.js ]; echo $?)" "a link is copied as a link"
+ok "$([ ! -e "$T/proof-1/repo/abs-inside.js" ] && [ ! -L "$T/proof-1/repo/abs-inside.js" ] && [ ! -L "$T/proof-1/repo/src/climb.js" ] && has 'left out (link outside the copy): abs-inside.js' && has 'left out (link outside the copy): src/climb.js'; echo $?)" "links to project files that would resolve to the original from the copy are removed and listed"
+find "$T/proof-1/repo" -path "$T/proof-1/repo/.git" -prune -o \( -type f -o -type l \) -print | while IFS= read -r f; do echo changed >> "$f" 2>/dev/null; done
+ok "$([ "$(cat "$P/src/a.js")" = code ] && [ "$(cat "$T/outside/o.txt")" = original ]; echo $?)" "writing every file of the copy leaves the original untouched"
 ok "$(git -C "$T/proof-1/repo" ls-files >/dev/null 2>&1; echo $?)" "the copy is a working git repository"
 G worktree add -q "$T/wt" 2>/dev/null; out="$(cd "$T/wt" && bash "$S" "$T/proof-wt" 2>&1)"; rc=$?
 ok "$([ $rc = 0 ] && [ -d "$T/proof-wt/repo/.git" ] && ! grep -rqs -F "$P" "$T/proof-wt/repo/.git" && [ -f "$T/proof-wt/repo/src/a.js" ]; echo $?)" "from a linked worktree: a new .git folder, nothing pointing back to the original"

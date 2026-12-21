@@ -110,7 +110,14 @@ out="$(sl stage_codex_config "$(printf 'k=v\nk2=v2')")"; rc=$?
 t "codex config: a value with a newline is refused (exit 2)" '[ $rc = 2 ] && echo "$out" | grep -q "one line" && [ "$(wc -l < $RD/out/codex-config.txt)" = 1 ]'
 prep cp case-1
 out="$(sl stage_personal_conflict)"; rc=$?
-t "personal conflict: two settings and the roots file, different roots" '[ $rc = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && [ "$(sed -n 1p $RD/out/personal-roots.env | cut -d= -f2)" != "$(sed -n 2p $RD/out/personal-roots.env | cut -d= -f2)" ]'
+t "personal conflict without a session folder in case-meta.env is refused (exit 2), nothing written" '[ $rc = 2 ] && echo "$out" | grep -q "no session folder" && [ ! -e $RD/out/personal-roots.env ] && [ ! -e $RD/out/codex-config.txt ]'
+printf 'session_dir=relative/path\n' > "$RD/out/case-meta.env"
+out="$(sl stage_personal_conflict)"; rc=$?
+t "personal conflict with a relative session folder is refused (exit 2)" '[ $rc = 2 ] && [ ! -e $RD/out/personal-roots.env ]'
+printf 'session_dir=%s/session\n' "$RD" > "$RD/out/case-meta.env"
+out="$(sl stage_personal_conflict)"; rc=$?
+t "personal conflict: two settings and the roots file, different roots" '[ $rc = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && [ "$(grep -c "" $RD/out/personal-roots.env)" = 5 ] && [ "$(grep ^AGENT_PERSONAL_STORE= $RD/out/personal-roots.env | cut -d= -f2)" != "$(grep ^instruction= $RD/out/personal-roots.env | cut -d= -f2)" ]'
+t "personal conflict: both roots are inside the session folder the host keeps (seen as /home/agent/.codex)" 'grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/asf-personal/b" $RD/out/personal-roots.env'
 
 echo "stage-lib.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

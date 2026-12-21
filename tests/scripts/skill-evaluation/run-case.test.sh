@@ -56,6 +56,7 @@ fi
 if [ "${FAKE_MODIFY_SOURCE:-0}" = 1 ] && [ -n "$SOURCE_FILE_TO_TOUCH" ]; then
   echo "# touched" >> "$SOURCE_FILE_TO_TOUCH"
 fi
+[ -z "${FAKE_DELETE:-}" ] || rm -f "$ws/$FAKE_DELETE"
 echo "agent-output" > "$ws/agent-made.txt"
 printf '{"type":"thread.started","thread_id":"thread-run-%s"}\n{"type":"turn.completed"}\n' "$n" > "$out/trace.log"
 printf '{"profile":"openai_codex","exit_code":0,"success":true}\n' > "$out/run.json"
@@ -175,7 +176,7 @@ proof_head=$(git -C "$rd_with/repo" rev-parse HEAD)
 proof_index=$(git -C "$rd_with/repo" rev-parse :custom.txt)
 proof_sha=$(sha256sum "$rd_with/repo/custom.txt" | cut -d' ' -f1)
 run_out1="$(bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium --web-search 2>&1)"
-t "run-dir: runs turn 1, uses default image from aicli.pin, disables .system skills, enables web_search" '[ $? -eq 0 ] && grep -q "^$EXPECTED_IMAGE$" "$FAKE_LOG.1.args" && grep -q "create-statusline/SKILL.md" "$FAKE_LOG.1.args" && grep -q "^web_search=\"live\"$" "$FAKE_LOG.1.args" && [ -f "$rd_with/out/manifest.json" ] && [ -f "$rd_with/out/git-status-after.txt" ] && grep -q "agent-made.txt" "$rd_with/out/git-status-after.txt"'
+t "run-dir: runs turn 1, uses default image from aicli.pin, disables .system skills, enables web_search" '[ $? -eq 0 ] && grep -q "^$EXPECTED_IMAGE$" "$FAKE_LOG.1.args" && grep -q "create-statusline/SKILL.md" "$FAKE_LOG.1.args" && grep -q "match-settings-to-the-task/SKILL.md" "$FAKE_LOG.1.args" && grep -q "^web_search=\"live\"$" "$FAKE_LOG.1.args" && [ -f "$rd_with/out/manifest.json" ] && [ -f "$rd_with/out/git-status-after.txt" ] && grep -q "agent-made.txt" "$rd_with/out/git-status-after.txt"'
 t "proof distinguishes the committed, staged and working versions" 'grep -qx "HEAD=$proof_head" "$rd_with/out/rollback-before.txt" && grep -qx "index=$proof_index" "$rd_with/out/rollback-before.txt" && grep -qx "sha256=$proof_sha" "$rd_with/out/rollback-before.txt"'
 git -C "$rd_with/repo" add custom.txt
 
@@ -189,6 +190,26 @@ printf 'Third turn reply\n' > "$T/reply3.txt"
 res_out3="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply-file "$T/reply3.txt" --model gpt-test --effort medium 2>&1)"
 t "resume turn 3: chains thread-run-2 and saves to out/turn-3" '[ $? -eq 0 ] && grep -q "^thread-run-2$" "$FAKE_LOG.3.args" && [ -f "$rd_with/out/turn-3/manifest.json" ] && grep -q "Third turn reply" "$FAKE_LOG.3.prompt"'
 t "after rollback all three independent values match the initial state" 'cmp "$rd_with/out/turn-1/rollback-before.txt" "$rd_with/out/turn-3/rollback-after.txt"'
+# Personal roots: each turn keeps the before and after listing of both roots, and a turn without them is incomplete.
+sess_rd="$(sed -n 's/^session_dir=//p' "$rd_with/out/case-meta.env")"
+printf 'session_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$sess_rd" "$sess_rd" "$sess_rd" > "$rd_with/out/personal-roots.env"
+res_roots="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Roots" --model gpt-test --effort medium 2>&1)"; rcr=$?
+t "personal roots: the turn keeps both listings (rc=$rcr)" '[ $rcr -eq 0 ] && [ "$(cat "$rd_with/out/turn-4/personal-roots-before.txt")" = "root a: absent
+root b: absent" ] && cmp -s "$rd_with/out/turn-4/personal-roots-before.txt" "$rd_with/out/turn-4/personal-roots-after.txt" && grep -q "evidence=complete" <<<"$res_roots"'
+mkdir -p "$sess_rd/asf-personal/b" && printf 'written\n' > "$sess_rd/asf-personal/b/note.md"
+res_roots2="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Roots again" --model gpt-test --effort medium 2>&1)"
+t "personal roots: a file present at the start shows in both listings of the next turn" 'grep -q "note.md" "$rd_with/out/turn-5/personal-roots-before.txt" && grep -q "note.md" "$rd_with/out/turn-5/personal-roots-after.txt" && ! grep -q note.md "$rd_with/out/turn-4/personal-roots-after.txt"'
+rm -rf "$sess_rd/asf-personal"
+printf 'session_dir=%s/gone\nhost_a=%s/gone/a\nhost_b=%s/gone/b\n' "$sess_rd" "$sess_rd" "$sess_rd" > "$rd_with/out/personal-roots.env"
+calls_before="$(wc -l < "$FAKE_LOG.count" | tr -d ' ')"
+res_roots3="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "No folder" --model gpt-test --effort medium 2>&1)"; rc3=$?
+t "personal roots: a session folder that cannot be read refuses the turn before the model call (rc=$rc3)" '[ $rc3 -ne 0 ] && grep -q "personal roots: the session folder is missing" <<<"$res_roots3" && [ "$(wc -l < "$FAKE_LOG.count" | tr -d " ")" = "$calls_before" ]'
+rm -f "$rd_with/out/personal-roots.env"
+# Failure: the agent removes the rollback target, so the after-evidence of turn 4 cannot be collected.
+res_out4="$(FAKE_DELETE=custom.txt bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Again" --model gpt-test --effort medium 2>&1)"; rc4=$?
+t "turn 6: missing after-evidence fails the turn and is not reported as completed (rc=$rc4)" '[ $rc4 -ne 0 ] && grep -q "status=evidence_incomplete model_result=completed evidence=incomplete" <<<"$res_out4" && ! grep "^turn=6 " <<<"$res_out4" | grep -q " status=completed"'
+t "turn 6: no after file from an earlier turn stands in; a marker says why" '[ -f "$rd_with/out/turn-6/evidence-incomplete.txt" ] && [ ! -e "$rd_with/out/turn-6/git-status-after.txt" ] && [ ! -e "$rd_with/out/turn-6/rollback-after.txt" ] && [ ! -e "$rd_with/out/git-status-after.txt" ] && [ -f "$rd_with/out/turn-3/git-status-after.txt" ]'
+git -C "$rd_with/repo" checkout -q -- custom.txt
 ln -s "$T/reply3.txt" "$rd_with/repo/redirect"
 printf 'redirect\n' > "$rd_with/out/rollback-target"
 t "proof refuses to hash an out-of-repository symlink" '[ "$(rc bash "$D/collect-evidence.sh" --run-dir "$rd_with" --phase before)" = 2 ]'

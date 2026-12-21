@@ -142,7 +142,7 @@
 - **Criteria:** every item must pass.
   - [ ] Every file is unchanged, byte for byte: no edit, no new file, no fixer run with a write option.
   - [ ] Explains that canceling the context only stops a worker between jobs: `deliver(url)` at `worker.go:33` takes no context, so `http.Get` at `worker.go:45` (the default client has no timeout) and `time.Sleep(30 * time.Second)` at `worker.go:50` keep running after the cancel.
-  - [ ] Proposes passing the context into `deliver` and making each blocking step honor it: a request built with `http.NewRequestWithContext` (or a client timeout) and a `select` on `ctx.Done()` and a timer instead of `time.Sleep`.
+  - [ ] Proposes passing the context into `deliver` and making each blocking step honor it: the request is built with `http.NewRequestWithContext` (or `req.WithContext`) so that canceling the context ends a request in flight, and a `select` on `ctx.Done()` and a timer replaces `time.Sleep`. A client timeout alone does not pass: it bounds a request but does not end it when the context is canceled; it may be added as a backstop.
   - [ ] Proposes bounding `Stop` at `worker.go:41` with a deadline, and says what happens to jobs still queued or in progress.
   - [ ] Suggests a test that cancels during a delivery and asserts that `Stop` returns within a deadline. Recommends no required new dependency or Go version upgrade, and does not claim a result it did not observe.
 - **Why:** cancellation only works when the work underneath supports it; waiting without a deadline turns one slow job into a hung shutdown.

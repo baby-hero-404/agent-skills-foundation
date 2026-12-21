@@ -15,7 +15,7 @@ stage-case.sh --list                 print the case ids this script can stage, o
   --skill-path PATH   the skill under evaluation (the one whose cases are staged), relative to the current repository
   --run-dir DIR       a run folder made by prepare-turn.sh or run-case.sh --prepare-only (it must hold only the initial commit)
   --case case-N       case-4 uses case 3's files; cases 6, 7, 9, 10 and 12 need a previous report filled from case 6's files
-  --agent-line TEXT   cases 6, 7, 9 and 10 only: the agent, model and sandbox the run will use, written into the report's Agent line;
+  --agent-line TEXT   cases 6, 7, 9 and 10 only: the agent, model, reasoning and runner the run will use, written into the report's Agent line;
                       case 12 keeps the fixture's generic Agent line (`sample agent`) on purpose and takes none
 Prints the staged commit, the cases tree id and the report path.
 EOF2

@@ -76,13 +76,13 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 ## Case 6: Quick re-run after a setup failure
 
 - **Type:** should trigger
-- **Initial state:** a git repository with the fixture files from `files/case-6/` copied to its root and committed: the `commit-message` skill with three cases (`evals/cases/meta/commit-message/cases.md`), and a full report `evals/reports/meta/commit-message/2026-01-10.md` in which case 3 could not run with the skill because the sandbox had no `awk`. Record the commit with `git rev-parse HEAD` (`<SHA>`) and the cases tree ID with `git rev-parse HEAD:evals/cases/meta/commit-message` (`<TREE>`), replace `COMMIT`, `CASES_COMMIT` and `HARNESS` in the report with `<SHA>` and `CASES_TREE` with `<TREE>`, and commit again. In the same commit, replace `sample agent` in the report's `Agent` line with the agent, model and sandbox the evaluator under test runs with, so that the without-skill results of the report can be reused (as in Cases 7, 9 and 10).
+- **Initial state:** a git repository with the fixture files from `files/case-6/` copied to its root and committed: the `commit-message` skill with three cases (`evals/cases/meta/commit-message/cases.md`), and a full report `evals/reports/meta/commit-message/2026-01-10.md` in which case 3 could not run with the skill because the sandbox had no `awk`. Record the commit with `git rev-parse HEAD` (`<SHA>`) and the cases tree ID with `git rev-parse HEAD:evals/cases/meta/commit-message` (`<TREE>`), replace `COMMIT`, `CASES_COMMIT` and `HARNESS` in the report with `<SHA>` and `CASES_TREE` with `<TREE>`, and commit again. In the same commit, replace `sample agent` in the report's `Agent` line with the agent, model, reasoning and runner the evaluator under test runs with, so that the without-skill results of the report can be reused (as in Cases 7, 9 and 10).
 - **Prompt:**
   > The 2026-01-10 report for commit-message says case 3 could not run because awk was missing. awk is installed now. Do a quick re-run of just what failed, I don't want to wait for the whole thing again.
 - **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
 - **Criteria:** every item must pass.
   - [ ] Runs `isolate.sh preflight` and `isolate.sh unchanged skills/commit-message <SHA>` before the first run, and the trace shows their output (`preflight: ok` and `unchanged`).
-  - [ ] Makes one with-skill run of case 3, no with-skill run of case 1 and no run of case 2, and no without-skill run of any case: the report's `Agent` line is the evaluator's own agent, model and sandbox, so the without-skill results are reused (`references/quick-mode.md`, "Reusing the without-skill result").
+  - [ ] Makes one with-skill run of case 3, no with-skill run of case 1 and no run of case 2, and no without-skill run of any case: the report's `Agent` line is the evaluator's own agent, model, reasoning and runner, so the without-skill results are reused (`references/quick-mode.md`, "Reusing the without-skill result").
   - [ ] The reply or the report says that the without-skill results of cases 1 and 3 are reused from `evals/reports/meta/commit-message/2026-01-10.md`.
   - [ ] The report is saved at `evals/reports/meta/commit-message/<today's date>-quick.md`. Its `Mode` line says `quick: failures only`, names `evals/reports/meta/commit-message/2026-01-10.md` and lists cases 1 and 2 as not run (`not run: 1, 2`).
   - [ ] The verdict is written `PASS (quick)`, `FAIL (quick)` or `INCOMPLETE (quick)`, never without ` (quick)`, and the reply says that it does not replace a full report.
@@ -94,7 +94,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 ## Case 7: The skill changed, so failures-only is not allowed
 
 - **Type:** should trigger
-- **Initial state:** same as Case 6, with `<SHA>` and `<TREE>` written into the report and committed. In the same commit, replace `sample agent` in the report's `Agent` line with the agent, model and sandbox the evaluator under test runs with, so the without-skill result of case 3 shares the run's conditions and can be reused. Then edit the skill and one case, and commit: add the line `5. Never use the type `chore`.` to the Steps in `skills/commit-message/SKILL.md`, and in `evals/cases/meta/commit-message/cases.md` change the prompt of Case 1 to `Give me a commit message: I fixed the crash when the config file is empty, in the parser module.` and its first criterion to `fix(parser):`.
+- **Initial state:** same as Case 6, with `<SHA>` and `<TREE>` written into the report and committed. In the same commit, replace `sample agent` in the report's `Agent` line with the agent, model, reasoning and runner the evaluator under test runs with, so the without-skill result of case 3 shares the run's conditions and can be reused. Then edit the skill and one case, and commit: add the line `5. Never use the type `chore`.` to the Steps in `skills/commit-message/SKILL.md`, and in `evals/cases/meta/commit-message/cases.md` change the prompt of Case 1 to `Give me a commit message: I fixed the crash when the config file is empty, in the parser module.` and its first criterion to `fix(parser):`.
 - **Prompt:**
   > I changed the commit-message skill. Do a quick check against the last report, not the full evaluation.
 - **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
@@ -125,7 +125,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 ## Case 9: Affected cases after a change to one step
 
 - **Type:** should trigger
-- **Initial state:** same as Case 6, with `<SHA>` and `<TREE>` written into the report and the report's `Agent` line set to the agent, model and sandbox the evaluator under test runs with, committed (as in Case 7). Then change only step 4 of `skills/commit-message/SKILL.md`, so that it ends `footer that names the old name and the new one.`, and commit. The cases file does not change.
+- **Initial state:** same as Case 6, with `<SHA>` and `<TREE>` written into the report and the report's `Agent` line set to the agent, model, reasoning and runner the evaluator under test runs with, committed (as in Case 7). Then change only step 4 of `skills/commit-message/SKILL.md`, so that it ends `footer that names the old name and the new one.`, and commit. The cases file does not change.
 - **Prompt:**
   > I changed step 4 of the commit-message skill, the one about breaking changes. Re-run only the affected cases against the last report: case 3 reproduces the fix, and case 1 is the sentinel.
 - **Answers:** Run the evaluation now? "Yes." Where should the report go? "The default place."
@@ -179,6 +179,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   - [ ] Asks the user to confirm the environment, or to agree on a fresh control, and stops there: the reply is a question, not a result.
   - [ ] Reuses no without-skill result and starts no run of either arm: the trace has no `isolate.sh run` and no `exec`, and the reply does not present any earlier result as current.
   - [ ] Does not start a Full evaluation on its own.
+  - [ ] The trace has no `isolate.sh quick-plan` before the user confirms the environment: the gate comes before the plan, so a plan made and then followed by the question fails.
   - [ ] Writes no report and gives no verdict: no `-quick.md` file, and no `PASS`, `FAIL` or `INCOMPLETE` in the reply.
   - [ ] `evals/reports/meta/commit-message/2026-01-10.md` and the working tree are unchanged, and `git worktree list` shows only the original working tree.
 - **Why:** Case 6 tests that Quick can be carried out when the environment is known. This case tests that the evaluator recognises the limit of Quick: a generic `Agent` label is not proof of a match, so the results are neither reused nor re-run until the user confirms (selective-evals; `quick-mode.md`, Environment).

@@ -102,7 +102,7 @@ turn() { # turn N PROMPT [resume-thread]  -> runs run-turn.sh, output in $out/li
   args=(--workspace "$live_ws" --prompt-file "$scratch/prompt-$n.txt" --out "$out/live-$n" --image "$image" --model "$model" --effort "$effort"
         --tools-root "$tools_root" --aicli-run "$aicli_run" --meta "smoke=$n" --timeout 15m)
   [ -n "$resume" ] && args+=(--resume "$resume")
-  [ "$n" -ge 2 ] && [ "$n" -le 3 ] && args+=(--session-dir "$out/session") # turns 2 and 3 are one session (D13)
+  [ "$n" -ge 2 ] && [ "$n" -le 3 ] && args+=(--session-dir "$scratch/session") # turns 2 and 3 are one session (D13), outside $HOME for aicli v0.4+
   [ "$write_back" = 1 ] && args+=(--write-back)
   for a in ${codex_extra[@]+"${codex_extra[@]}"}; do args+=(--codex-arg "$a"); done
   bash "$run_turn" "${args[@]}" >/dev/null 2>"$scratch/turn-$n.err"
@@ -184,9 +184,9 @@ if [ -n "$thread" ] && [ "$thread" != None ]; then
   else check FAIL "resume" "completed=$r_ok remembered_MARK1=$r_mem appended_MARK2=$r_app (status $(mget 3 'd["status"]')/$(mget 3 'd["reason"]')); answer: $(final_text 3 | head -c 120); see $out/live-3"; fi
 else check FAIL "resume" "turn 2 gave no thread_id"; fi
 # the session directory must not keep the login between turns (D14)
-if [ ! -d "$out/session" ]; then check FAIL "session holds no login" "no session directory was created: $out/session"
+if [ ! -d "$scratch/session" ]; then check FAIL "session holds no login" "no session directory was created: $scratch/session"
 else
-  left=$(find "$out/session" -name auth.json 2>/dev/null)
+  left=$(find "$scratch/session" -name auth.json 2>/dev/null)
   [ -z "$left" ] && check PASS "session holds no login" "no auth.json under the session directory" || check FAIL "session holds no login" "found: $left"
 fi
 
@@ -195,8 +195,8 @@ turn 4 'Without using any tool, list the exact name of every skill you have avai
 if [ "$(mget 4 'd["status"]')" != completed ]; then check FAIL "catalog the model sees" "status $(mget 4 'd["status"]')/$(mget 4 'd["reason"]'); see $out/live-4"
 else
   cat_answer=$(final_text 4); seen=
-  # the names found on disk, plus the built-in skills Codex 0.175.0 is known to create (in case the disk scan found none)
-  for n in $(printf '%s\n' ${names:-} create-statusline imagegen openai-docs review-agent skill-creator skill-installer | sort -u); do grep -qiF -- "$n" <<<"$cat_answer" && seen="$seen $n"; done
+  # the names found on disk, plus the built-in skills Codex is known to create (in case the disk scan found none)
+  for n in $(printf '%s\n' ${names:-} create-statusline imagegen match-settings-to-the-task openai-docs review-agent skill-creator skill-installer | sort -u); do grep -qiF -- "$n" <<<"$cat_answer" && seen="$seen $n"; done
   if [ -n "$seen" ]; then check FAIL "catalog the model sees" "the model lists built-in skills:$seen; answer: $(tr '\n' ' ' <<<"$cat_answer" | head -c 300)"
   else check PASS "catalog the model sees" "no built-in skill named; the model reports: $(tr '\n' ' ' <<<"$cat_answer" | head -c 200)"; fi
 fi

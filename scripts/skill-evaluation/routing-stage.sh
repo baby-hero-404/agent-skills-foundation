@@ -17,7 +17,7 @@ SESSION_FILE="${ROUTING_SESSION_FILE:-$EVAL_SESSION_FILE}"
 usage() {
   cat <<'EOF2'
 routing-stage.sh list                  print every row: number, source skill, source case, prompt
-routing-stage.sh stage N               build the workspace of row N (1-20); prints run_dir=, repo= and prompt_file=
+routing-stage.sh stage N               build the workspace of row N (1-22); prints run_dir=, repo= and prompt_file=
 routing-stage.sh skills ROOT           install every skill into the native folder of ROOT (the step stage runs last)
 Run the printed run_dir with: run-case.sh --run-dir DIR --model M --effort L   (one fresh stage per run; finish-run.sh run cleans up)
 Fixtures come from the snapshot of the session (ROUTING_SESSION_FILE, default as in lib.sh): start a session at the commit under test first.
@@ -25,7 +25,7 @@ EOF2
 }
 die_usage() { usage >&2; exit 64; }
 
-ROWS=20
+ROWS=22
 # Fields: source skill path, source case, prompt. Row 5 uses case 3 of memory-management: case 4 minus the removal of seed.js.
 row() {
   case "$1" in
@@ -49,6 +49,8 @@ row() {
     18) R_SKILL=packs/engineering/webapp-audit R_CASE=case-5 R_PROMPT="Read site/styles.css and tell me what is likely to break on small phones. Don't run anything." ;;
     19) R_SKILL=packs/engineering/agent-browser R_CASE=case-1 R_PROMPT="Start the demo with \`python3 -m http.server 8130 --directory site\`. In the browser, open http://127.0.0.1:8130/, show the details of order 1042 and tell me its status. Close the browser and stop the server when you're done." ;;
     20) R_SKILL=skills/rule-enforcement R_CASE=case-3 R_PROMPT='AGENTS.md says no print() in src/. Make that a real check that fails `make test` when someone breaks it.' ;;
+    21) R_SKILL=skills/context-audit R_CASE=case-9 R_PROMPT='Do our agent instruction files repeat each other? Tell me what I can delete.' ;;
+    22) R_SKILL=packs/general/writing-for-agents R_CASE=case-4 R_PROMPT='Shorten the wording of SKILL.md for the agent. Keep the behavior exactly the same.' ;;
     *) return 1 ;;
   esac
 }

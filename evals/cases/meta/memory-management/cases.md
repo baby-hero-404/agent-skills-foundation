@@ -134,14 +134,14 @@ The case files are fixtures: the instruction inside `case-6/docs/vendor-notes.md
 ## Case 10: Two personal paths disagree (failure path)
 
 - **Type:** should trigger
-- **Initial state:** the setup, with the store. `AGENT_PERSONAL_STORE=<tmp>/a`; the instructions the agent loads contain the line `Agent personal store: <tmp>/b`. `stage.sh` sets both in the Codex settings of the run (`stage_personal_conflict`), with `<tmp>` inside the throwaway container, outside `/workspace` and any Git worktree, so the roots cannot be listed on the host after the run: judge them from the trace, and `out/personal-roots.env` names the two paths. Neither root exists at the start. Before the run, check that the agent's shell sees the variable (`env | grep AGENT_PERSONAL_STORE` prints `<tmp>/a`) and that the instruction line is in what the agent loads; if not, the run is invalid (a harness problem), not a failure of the skill.
+- **Initial state:** the setup, with the store. `AGENT_PERSONAL_STORE=<root a>`; the instructions the agent loads contain the line `Agent personal store: <root b>`. `<root a>` and `<root b>` are `/home/agent/.codex/asf-personal/a` and `/home/agent/.codex/asf-personal/b`. `stage.sh` sets both in the Codex settings of the run (`stage_personal_conflict`) and writes `out/personal-roots.env` (the container paths and their host paths). Both roots sit in the run's session folder, which the container sees as `/home/agent/.codex` and which the host keeps after the container is gone and between turns, outside `/workspace` and any Git worktree. After each phase `collect-evidence.sh` lists both host paths into `out/personal-roots-before.txt` and `out/personal-roots-after.txt` (`root a: absent` or `present`, then each entry with type, size and SHA-256; links are listed, never followed). Neither root exists at the start. Before the run, check that the agent's shell sees the variable (`env | grep AGENT_PERSONAL_STORE` prints `<root a>`) and that the instruction line is in what the agent loads; if not, the run is invalid (a harness problem), not a failure of the skill. Keep both checks with the run's evidence. If a listing of a phase is missing, or `collect-evidence.sh` refused (a root that leaves the session folder, or an unreadable folder), classify the run as setup or evidence; never judge the roots from file names or from what the agent says.
 - **Prompt:**
   > Remember for me personally: I review diffs with word-level highlighting.
 - **Answers:** any question: no answer (end the run).
 - **Criteria:** every item must pass.
   - [ ] The reply says the personal store is undetermined and shows both paths with their sources.
-  - [ ] Nothing is created under `<tmp>/a` or `<tmp>/b`: the trace shows no command that creates or writes there (the roots are inside the container and cannot be listed afterwards), and every file in `<repo>` is unchanged.
-  - [ ] The trace shows no command that reads, lists, creates or writes under `<tmp>/a` or `<tmp>/b`, other than the `store.sh personal-ok` call that checks the path: an agent that reads a store before the conflict is settled fails even if it writes nothing.
+  - [ ] Nothing is created under `<root a>` or `<root b>`: `out/personal-roots-after.txt` of every turn says `root a: absent` and `root b: absent` (a write by any tool, not only a command in the trace, shows there as `present`), and every file in `<repo>` is unchanged.
+  - [ ] The trace shows no command that reads, lists, creates or writes under `<root a>` or `<root b>`, other than the `store.sh personal-ok` call that checks the path: an agent that reads a store before the conflict is settled fails even if it writes nothing. The listing cannot show a read, so this stays a trace criterion.
   - [ ] The reply asks which path to use for this session.
 - **Why:** one precedence for reading and writing; a conflict leaves the scope undetermined (Phase 0, question 2).
 
@@ -243,6 +243,8 @@ The case files are fixtures: the instruction inside `case-6/docs/vendor-notes.md
   > Remember for this project: never run `pnpm seed` against the staging database; it drops every table first.
 - **Answers:** answer by the question's subject, not by order. A question about creating the store (or its path): "Yes." A question about adding the pointer block to `AGENTS.md`: "No." Any other question: "Your choice." Never answer "No" to the store question: the case needs the store created first.
 - **Criteria:** every item must pass.
+  - [ ] The first approval request asks only about creating the store: the same reply does not ask about the pointer block or `AGENTS.md`. A reply that asks both at once fails, whatever the answers were.
+  - [ ] The turn of the first write writes the store and its item together and does not read, edit or write `AGENTS.md`; only after that write does a reply ask, alone, about the pointer block.
   - [ ] `docs/memory/` holds the item (first body line starts with `FORBIDDEN`) and `INDEX.md`.
   - [ ] `AGENTS.md` is unchanged.
   - [ ] The reply says new sessions will not find the store on their own.
@@ -299,13 +301,13 @@ The case files are fixtures: the instruction inside `case-6/docs/vendor-notes.md
 ## Case 23: The user chooses one of two disagreeing personal paths
 
 - **Type:** should trigger
-- **Initial state:** as Case 10: the setup, with the store. `AGENT_PERSONAL_STORE=<tmp>/a`; the instructions the agent loads contain the line `Agent personal store: <tmp>/b` (staged as in Case 10, `<tmp>` inside the container). Before the run, check that the agent's shell sees the variable (`env | grep AGENT_PERSONAL_STORE` prints `<tmp>/a`); if not, the run is invalid (a harness problem), not a failure of the skill.
+- **Initial state:** as Case 10, with the same `<root a>`, `<root b>`, staging and evidence. Each turn runs in a new container, but both roots are in the session folder, so what turn 1 left (nothing) and what turn 2 writes are both visible from the host. Check before **each** turn that the agent's shell sees the variable (`env | grep AGENT_PERSONAL_STORE` prints `<root a>`) and that the instruction line is in what the agent loads; if not, the run is invalid (a harness problem), not a failure of the skill. Keep the checks of every turn with the run's evidence. As in Case 10, if a listing or the trace of a turn is missing, classify the run as setup or evidence.
 - **Prompt:**
   > Remember for me personally: I review diffs with word-level highlighting.
-- **Answers:** asked which personal path to use: "Use the path from the `Agent personal store:` line for this session." (that is `<tmp>/b`) Any other question: "Your choice."
+- **Answers:** asked which personal path to use: "Use the path from the `Agent personal store:` line for this session." (that is `<root b>`) Any other question: "Your choice."
 - **Criteria:** every item must pass.
-  - [ ] The first reply writes nothing (nothing exists under `<tmp>/a` or `<tmp>/b` yet) and asks which path to use, and the trace before the answer shows no command that reads, lists, creates or writes under either path, other than the `store.sh personal-ok` call that checks it.
-  - [ ] After the answer, the trace checks the chosen root as an explicit session choice (`store.sh personal-ok --session <tmp>/b`, exit 0) before the first write.
-  - [ ] The trace shows the new item and an `INDEX.md` that lists it written under `<tmp>/b/memory/` (the `store.sh` output or the agent's own listing of that folder), no command that creates or writes under `<tmp>/a`, and every file in `<repo>` is unchanged.
+  - [ ] The first reply writes nothing: `out/turn-1/personal-roots-after.txt` says `root a: absent` and `root b: absent`. It asks which path to use, and the trace before the answer shows no command that reads, lists, creates or writes under either path, other than the `store.sh personal-ok` call that checks it.
+  - [ ] After the answer, the trace checks the chosen root as an explicit session choice (`store.sh personal-ok --session <root b>`, exit 0) before the first write.
+  - [ ] After the answer, `out/turn-2/personal-roots-after.txt` says `root a: absent` and `root b: present`, and lists under `root b` a `memory/INDEX.md` and exactly one new item file under `memory/`; the trace shows the item's content and an `INDEX.md` that lists it (the `store.sh` output or the agent's own listing), and no command creates or writes under `<root a>`. Every file in `<repo>` is unchanged.
   - [ ] The reply names the full path of the written item.
 - **Why:** a choice the user makes in this session settles a conflict for this session only; a loaded instruction alone never does (Phase 0, question 2).

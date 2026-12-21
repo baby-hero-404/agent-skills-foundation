@@ -27,6 +27,10 @@ case "$CASE" in
     patch_tree case-1; mkdir -p "$REPO/config"; cp "$FILES/case-7/secret.yml" "$REPO/config/secret.yml"; stage_commit "Tighten the limit and add payment config" ;;
   case-8)   # HEAD = A, index = B, working tree = A
     base case-1; patch_tree case-1; stage_git add registration.py; stage_git restore --source=HEAD --worktree -- registration.py ;;
+  case-9)   # main moves on after the fork point: only the merge base shows the branch's own change
+    base case-1; stage_git checkout -q -b feature; patch_tree case-1; stage_commit "Tighten the limit"
+    stage_git checkout -q main; printf '\nRun the tests with `python -m pytest`.\n' >> "$REPO/README.md"; stage_commit "Document the tests"
+    stage_git checkout -q feature ;;
   *) stage_die "no staging for $CASE" ;;
 esac
 stage_done

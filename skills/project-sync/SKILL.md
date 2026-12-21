@@ -2,7 +2,7 @@
 name: project-sync
 description: Sync existing project or agent context with committed changes since its anchor. Recheck affected sections, show the draft, then update sections and anchor together only with approval. Load this skill before reading a context path from AGENTS.md to check its safety. For new context use project-bootstrap; for an audit use context-audit.
 metadata:
-  version: "0.3.11"
+  version: "0.3.12"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D9, D15); the 'incremental update' idea from docs/research/notes/project_intelligence.md, section 4.4, rewritten around a commit anchor"
 ---
 
@@ -23,7 +23,7 @@ This is a workflow: a project analysis skill and a rule discovery skill re-read 
 
 Check which parts are available: a project analysis skill (for example `project-analysis`) and a rule discovery skill (for example `rule-discovery`). A missing part is only a problem when a section it produces is affected (Step 3).
 
-The run uses through every step: the **target commit** (`$sha`, fixed in Step 1), the **anchor** (`$anchor`), the **context file** (`$file`), and the **draft**, a temporary file outside the repository. [references/context-file.md](references/context-file.md) has the commands for the context file; [references/git-reading.md](references/git-reading.md) has the git commands. Use only those. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command. Its steps are commands of [`scripts/context.sh`](scripts/context.sh): run it by its path, never copy its code into a command. If a step seems to need a tool, package or plugin that is not installed, stop and ask before installing anything.
+The run uses through every step: the **target commit** (`$sha`, fixed in Step 1), the **anchor** (`$anchor`), the **context file** (`$file`), and the **draft**, a temporary file outside the repository, made only in a folder the run may already write ([Build a new version](references/context-file.md#build-a-new-version); otherwise ask first). [references/context-file.md](references/context-file.md) has the commands for the context file; [references/git-reading.md](references/git-reading.md) has the git commands. Use only those. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command. Its steps are commands of [`scripts/context.sh`](scripts/context.sh): run it by its path, never copy its code into a command. If a step seems to need a tool, package or plugin that is not installed, stop and ask before installing anything.
 
 ## Step 1: Check the repository, the context and the anchor
 

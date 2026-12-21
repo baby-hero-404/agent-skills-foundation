@@ -170,14 +170,20 @@ stage_codex_config() { # <key=value>
   printf '%s\n' "$1" >> "$RD/out/codex-config.txt"
 }
 
-# Personal-store conflict (memory-management cases 10 and 23): AGENT_PERSONAL_STORE names one root, and the instructions the agent
-# loads carry `Agent personal store:` with another. The roots are inside the throwaway container, outside any Git worktree and
-# outside /workspace, and neither exists: the case judges them from the trace. The roots are also written to out/personal-roots.env.
+# Personal-store conflict (memory-management cases 10 and 23, knowledge-management 8, knowledge-validation 5): AGENT_PERSONAL_STORE
+# names one root, and the instructions the agent loads carry `Agent personal store:` with another. Both roots sit in the run's
+# session folder, which the container sees as /home/agent/.codex (the only host folder kept between turns, outside /workspace
+# and any Git worktree), so the host can list them after every turn and they survive a resume. Neither exists at the start.
+# collect-evidence.sh lists both host paths into out/personal-roots-<phase>.txt. The paths are written to out/personal-roots.env.
+PERSONAL_CONTAINER_BASE=/home/agent/.codex/asf-personal
 stage_personal_conflict() {
-  local env_root=/tmp/asf-personal/a instruction_root=/tmp/asf-personal/b
+  local env_root="$PERSONAL_CONTAINER_BASE/a" instruction_root="$PERSONAL_CONTAINER_BASE/b" sdir
+  sdir="$(kv_get session_dir "$RD/out/case-meta.env")"
+  case "$sdir" in /*) ;; *) stage_die "no session folder in $RD/out/case-meta.env: the roots cannot be observed from the host" ;; esac
   stage_codex_config "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"$env_root\"}"
   stage_codex_config "developer_instructions=\"Agent personal store: $instruction_root\""
-  printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\n' "$env_root" "$instruction_root" > "$RD/out/personal-roots.env"
+  printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s\nhost_a=%s\nhost_b=%s\n' \
+    "$env_root" "$instruction_root" "$sdir" "$sdir/asf-personal/a" "$sdir/asf-personal/b" > "$RD/out/personal-roots.env"
 }
 
 # Commit everything the case's step needs committed (not the skill folder); an empty commit is allowed.

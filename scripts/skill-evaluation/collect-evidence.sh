@@ -11,6 +11,8 @@ usage() {
   cat <<'EOF2'
 collect-evidence.sh --run-dir DIR --phase before|after      write out/git-status-<phase>.txt and out/git-diff-<phase>.txt
   When staged with a rollback-target, also record HEAD, index blob and working SHA-256 independently.
+  When staged with personal-roots.env (a personal-store conflict), also write out/personal-roots-<phase>.txt: for each of the two
+  roots, absent or present, then every entry with its type, size and SHA-256. Links are listed, never followed.
 collect-evidence.sh --check-source                          compare the repository (files and HEAD) with the baseline of session-start.sh
   --session-file F   session state (default: see lib.sh)
 Take "before" before the first answer of a turn and "after" after the turn (guide, section 3).
@@ -62,6 +64,32 @@ if [ -f "$out/rollback-target" ]; then
   index="$("${g[@]}" rev-parse --verify ":0:$target")" || die "cannot read rollback index entry"
   work="$(sha256sum < "$root/$target")" || die "cannot hash rollback target"
   printf 'HEAD=%s\nindex=%s\nsha256=%s\n' "$head" "$index" "${work%% *}" > "$proof" || die "cannot save rollback evidence"
+fi
+# The two personal-store roots of a conflict case live in the session folder (stage_personal_conflict), which the host can read
+# after the container is gone. Only the host-side hook wrote personal-roots.env; the agent only controls what is under the roots.
+if [ -f "$out/personal-roots.env" ]; then
+  sess="$(kv_get session_dir "$out/personal-roots.env")"
+  [[ "$sess" = /* && -d "$sess" ]] || die "personal roots: the session folder is missing: $sess"
+  sess="$(cd "$sess" && pwd -P)" || die "personal roots: cannot resolve the session folder"
+  proof="$out/personal-roots-$phase.txt"; : > "$proof" || die "cannot create personal roots evidence"
+  for name in a b; do
+    dir="$(kv_get "host_$name" "$out/personal-roots.env")"
+    [[ "$dir" = /* ]] || die "personal roots: no absolute host path for root $name"
+    resolved="$(realpath -m -- "$dir")" || die "personal roots: cannot resolve root $name"
+    case "$resolved/" in "$sess"/*) ;; *) die "personal roots: root $name leads outside the session folder" ;; esac
+    if [ -L "$dir" ]; then echo "root $name: link (not followed)" >> "$proof"; continue; fi
+    if [ ! -e "$dir" ]; then echo "root $name: absent" >> "$proof"; continue; fi
+    echo "root $name: present" >> "$proof"
+    while IFS= read -r -d '' p; do
+      rel="${p#"$dir"/}"
+      if [ -L "$p" ]; then printf 'link\t-\t-\t%s\n' "$rel"
+      elif [ -f "$p" ]; then
+        sum="$(sha256sum < "$p")" || die "personal roots: cannot hash $rel"
+        printf 'file\t%s\t%s\t%s\n' "$(wc -c < "$p" | tr -d ' ')" "${sum%% *}" "$rel"
+      elif [ -d "$p" ]; then printf 'dir\t-\t-\t%s\n' "$rel"
+      else printf 'other\t-\t-\t%s\n' "$rel"; fi
+    done < <(find -P "$dir" -mindepth 1 -print0 | LC_ALL=C sort -z) >> "$proof" || die "personal roots: cannot list root $name"
+  done
 fi
 "${g[@]}" status --porcelain=v1 --untracked-files=all > "$out/git-status-$phase.txt" || die "git status failed in $run_dir/repo"
 if "${g[@]}" rev-parse --verify -q HEAD >/dev/null; then

@@ -69,8 +69,8 @@ rd="$(sed -n 's/^run_dir=//p' <<<"$out")"
 t "prepare-turn codex with: repo has the fixture, not the skill; skill copy has no evals" '[ $code -eq 0 ] && [ -f "$rd/repo/data.txt" ] && [ ! -e "$rd/repo/skills" ] && [ -f "$rd/skill/demo/SKILL.md" ] && [ ! -e "$rd/skill/demo/evals" ]'
 t "prepare-turn codex: home folders, private login copy, prompt" '[ -d "$rd/home" ] && [ -d "$rd/codex-home" ] && [ "$(stat -c %a "$rd/codex-home/auth.json")" = 600 ] && [ "$(cat "$rd/out/prompt.txt")" = "prompt text" ]'
 t "prepare-turn: run folders are under the evaluation temp folder" 'case "$rd" in "$R"/.evals/runs/*) true ;; *) false ;; esac'
-out2="$(bash "$D/prepare-turn.sh" --case case-1 --branch without --runner aicli --session-file "$S" 2>&1)"; rd2="$(sed -n 's/^run_dir=//p' <<<"$out2")"
-t "prepare-turn aicli without: no skill copy, out only, session dir suggested" '[ -f "$rd2/repo/data.txt" ] && [ ! -e "$rd2/skill" ] && [ -d "$rd2/out" ] && [ ! -e "$rd2/home" ] && grep -q "^session_dir=$rd2/session$" <<<"$out2"'
+out2="$(bash "$D/prepare-turn.sh" --case case-1 --branch without --runner aicli --session-file "$S" 2>&1)"; rd2="$(sed -n 's/^run_dir=//p' <<<"$out2")"; sdir2="$(sed -n 's/^session_dir=//p' <<<"$out2")"
+t "prepare-turn aicli without: no skill copy, out only, session dir outside HOME" '[ -f "$rd2/repo/data.txt" ] && [ ! -e "$rd2/skill" ] && [ -d "$rd2/out" ] && [ ! -e "$rd2/home" ] && [[ "$sdir2" == /*/sessions/"$(basename "$rd2")" ]] && case "$sdir2" in "$HOME"/*) false ;; *) true ;; esac'
 out3="$(bash "$D/prepare-turn.sh" --case case-1 --branch with --mode project --runner codex --no-auth --session-file "$S" 2>&1)"; rd3="$(sed -n 's/^run_dir=//p' <<<"$out3")"
 t "prepare-turn project with: committed skill removed from repo, skill copy from the snapshot" '[ -d "$rd3/repo" ] && [ ! -e "$rd3/repo/skills/demo" ] && [ -f "$rd3/skill/demo/SKILL.md" ] && [ ! -e "$rd3/repo/evals" ]'
 t "prepare-turn codex: missing login file is refused unless --no-auth" 'rm -f "$auth_home/auth.json"; [ "$(rc bash "$D/prepare-turn.sh" --case case-1 --branch with --runner codex --session-file "$S")" = 2 ] && bash "$D/prepare-turn.sh" --case case-1 --branch with --runner codex --no-auth --session-file "$S" >/dev/null 2>&1'
@@ -99,6 +99,22 @@ t "collect-evidence: a folder that is not a run folder is refused" '[ "$(rc bash
 echo changed >> "$rd/repo/data.txt"; echo new > "$rd/repo/added.txt"
 bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1
 t "collect-evidence: status lists the new file, diff shows the change" 'grep -q "added.txt" "$rd/out/git-status-after.txt" && grep -q "+changed" "$rd/out/git-diff-after.txt"'
+# personal roots (a personal-store conflict case): listed from the host after the turn, links never followed
+sd="$rd/session"; mkdir -p "$sd"
+printf 'session_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$sd" "$sd" "$sd" > "$rd/out/personal-roots.env"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase before >/dev/null 2>&1; rcb=$?
+t "collect-evidence: both roots absent are recorded as absent (rc=$rcb)" '[ $rcb = 0 ] && [ "$(cat "$rd/out/personal-roots-before.txt")" = "root a: absent
+root b: absent" ]'
+mkdir -p "$sd/asf-personal/b/memory" "$sd/asf-personal/a"; printf 'item\n' > "$sd/asf-personal/b/memory/INDEX.md"; ln -s /etc/hostname "$sd/asf-personal/b/memory/lnk"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rca=$?
+t "collect-evidence: a write under root b is listed with size and SHA-256, root a stays empty, a link is listed not followed (rc=$rca)" '[ $rca = 0 ] && grep -qx "root a: present" "$rd/out/personal-roots-after.txt" && grep -qx "root b: present" "$rd/out/personal-roots-after.txt" && grep -qP "^file\t5\t$(printf "item\n" | sha256sum | cut -d" " -f1)\tmemory/INDEX.md$" "$rd/out/personal-roots-after.txt" && grep -qP "^link\t-\t-\tmemory/lnk$" "$rd/out/personal-roots-after.txt" && ! grep -q hostname "$rd/out/personal-roots-after.txt" && ! cmp -s "$rd/out/personal-roots-before.txt" "$rd/out/personal-roots-after.txt"'
+rm -rf "$sd/asf-personal/b"; ln -s "$T" "$sd/asf-personal/b"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcl=$?
+t "collect-evidence: a root that is a link to elsewhere is refused, not listed (rc=$rcl)" '[ $rcl = 2 ]'
+rm -f "$sd/asf-personal/b"; printf 'session_dir=%s/missing\nhost_a=/x/a\nhost_b=/x/b\n' "$rd" > "$rd/out/personal-roots.env"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcm=$?
+t "collect-evidence: a missing session folder is refused (rc=$rcm)" '[ $rcm = 2 ]'
+rm -f "$rd/out/personal-roots.env" "$rd/out/personal-roots-before.txt" "$rd/out/personal-roots-after.txt"; rm -rf "$sd"
 t "collect-evidence: --check-source says unchanged on a clean repository" 'bash "$D/collect-evidence.sh" --check-source --session-file "$S" 2>&1 | grep -q unchanged'
 echo dirty >> skills/demo/SKILL.md
 t "collect-evidence: --check-source fails when the repository changed" '! bash "$D/collect-evidence.sh" --check-source --session-file "$S" >/dev/null 2>&1'

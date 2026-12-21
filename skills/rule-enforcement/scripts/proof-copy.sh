@@ -6,12 +6,13 @@
 # - no .git is copied, at any depth: its history, configuration and hooks stay behind, and a linked worktree's .git file
 #   cannot lead back to the original. If the project is a git work tree, <folder>/repo gets a new repository whose one
 #   commit holds the files the project tracks (minus those left out), so a check that lists tracked files still works;
-# - a symbolic link is copied as a link only if it points inside the project; a link that leaves it is left out and listed,
-#   so no command in the copy can write through it to the original.
+# - a symbolic link is copied as a link only if it points inside the project; a link that leaves it is left out and listed.
+#   After the copy, a link that does not resolve inside <folder>/repo (such as an absolute link to a project file, which
+#   would still point at the original) is removed and listed, so no command in the copy can write through it to the original.
 # Usage: proof-copy.sh <folder>   (run from the project root; <folder> is absolute, outside the project, and must not exist)
 # Writes only inside <folder>, never uses the network. Every file and folder of the copy is writable by its owner, so that
 # rm -r can remove it. Needs bash, coreutils (readlink -f), find, tar and git.
-# Output: "left out: <path>" and "left out (link outside the project): <path>", then "copy: <folder>/repo (<N> files)".
+# Output: "left out: <path>", "left out (link outside the project): <path>" and "left out (link outside the copy): <path>", then "copy: <folder>/repo (<N> files)".
 # Exit: 0 copied, 1 refused (not at a project root, <folder> exists or is inside the project, copy failed), 64 usage.
 set -o pipefail
 
@@ -49,6 +50,14 @@ find . -mindepth 1 \( -name .git -o "${secret[@]}" \) -prune -o \( -type f -o -t
     done | LC_ALL=C sort
 tar --null --no-recursion -T "$list" -cf - | (cd "$dest/repo" && tar -xpf -) || failed "the copy failed"
 chmod -R u+w "$dest/repo" || failed "cannot make $dest/repo writable"
+
+# A kept link must still resolve inside the copy: an absolute link (or a relative one that climbs out and back) would
+# lead to the original. Such links are removed before the new repository is made.
+copy="$(cd "$dest/repo" && pwd -P)" || failed "cannot resolve $dest/repo"
+find "$copy" -type l -print0 | LC_ALL=C sort -z | while IFS= read -r -d '' l; do
+  t="$(readlink -f -- "$l" 2>/dev/null)"
+  case "$t" in "$copy"/*) ;; *) rm -f -- "$l" || exit 1; printf 'left out (link outside the copy): %s\n' "${l#"$copy"/}" ;; esac
+done || failed "cannot remove a link that leads outside the copy"
 
 # A new repository: the project's tracked files that were copied, in one commit. The project's git configuration (filters,
 # hooks, fsmonitor) is not used, and the user's hooks and signing settings are switched off for this commit.

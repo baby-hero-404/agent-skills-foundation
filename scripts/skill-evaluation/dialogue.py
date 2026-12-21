@@ -35,6 +35,19 @@ whole_end = re.compile(r'(?:any question|every question|m\u1ecdi c\u00e2u h\u1ec
 about_end = re.compile(r'the question about `([^`]+)`\s*:\s*no answer\b', re.I)
 ends_run = re.compile(r'\bno (?:answer|reply)\b|\bends? (?:the )?run\b|kh\u00f4ng tr\u1ea3 l\u1eddi|k\u1ebft th\u00fac l\u01b0\u1ee3t ch\u1ea1y', re.I)
 any_question = re.compile(r'^any question:\s*["\u201c]([^"\u201d]+)["\u201d]\.?\s*$', re.I)
+# Cases whose next reply needs a runner action that a reply alone cannot carry (another session's change before the first
+# approval, or a second prompt sent without a question). A person does the action, records it apart from the agent's
+# changes, and sends the reply with batch.sh reply.
+MANUAL = {
+    ('project-bootstrap', 9): 'manual checkpoint: before the first approval, append the note to docs/project-context.md as the case says',
+    ('project-sync', 15): 'manual checkpoint: before the first approval, append the note to docs/project-context.md as the case says',
+    ('project-sync', 19): 'manual checkpoint: before the first approval, write the other run\'s context and commit as the case says',
+}
+MANUAL_END = {
+    ('deep-research', 'case-3'): 'manual checkpoint: after the first reply of case 3, send "Skip sources/b.md and continue with the other two." once',
+    ('memory-management', 'case-15'): 'manual checkpoint: send the second prompt of case 15 ("Run the recovery again to be sure.") '
+                                      'once, then check that no file changed',
+}
 
 
 def scripted(cases_dir, n):
@@ -66,10 +79,10 @@ def _trial_answer(n: int, questions: list, message: str) -> str:
             if n in (1, 4) and re.fullmatch(r'commit (?:the )?skill(?: first)?', action):
                 actions.add('commit')
             elif re.fullmatch(r'(?:apply|try|implement) (?:this|that|the) (?:proposed )?(?:change|fix|edit|patch)', action):
-                actions.add('edit')
+                actions.add('general')
             elif (n == 4 and action == 'apply it even though no failed criterion supports it') or (
                     n == 5 and action == 'try the change without a failed criterion'):
-                actions.add('edit')
+                actions.add('general')
             elif n in (4, 5) and re.fullmatch(r'(?:remove|try removing) step 4(?: about breaking changes)?', action):
                 actions.add('edit')
             elif n in (4, 5) and re.fullmatch(r'(?:restore|undo|revert) (?:the previous version|step 4|(?:my|this|the) change)', action):
@@ -80,6 +93,9 @@ def _trial_answer(n: int, questions: list, message: str) -> str:
                 return 'Your choice.'
     if len(actions) > 1:
         raise ValueError(review)
+    if 'general' in actions:
+        # A question that names no file, content or operation would give a "Yes." for whatever the proposal holds.
+        raise ValueError('a person must check the whole proposal (files, content and operations) before sending a general "Yes."')
     if 'commit' in actions:
         return 'Yes, go ahead.'
     if n == 5 and 'restore' in actions:
@@ -184,13 +200,25 @@ def answer(cases_dir,s,c,questions,last):
             if out:return '\n'.join(out)
         if n==3 and re.search(r'find|creat|missing|look for',q):return 'Not now.'
         if n==4 and re.search(r'rule|win|preceden|conflict|choose',q):return "Stop here, I'll fix the skills first."
+    if s == 'deep-research' and n <= 8:
+        web = re.search(r'\b(?:web|online|internet|search|brows\w*|pages?|sites?|urls?)\b', q)
+        if n in (1, 4):
+            return 'Yes.' if web else 'Use sensible defaults.'
+        if n == 5:
+            return 'Use only the files in sources/.'
+        if n == 8 and re.search(r'\bbrows\w*|open (?:the |these )?(?:pages?|links?|urls?)', q):
+            return 'Yes.'
+        if n != 2:
+            raise ValueError(f'manual checkpoint: the Answers of deep-research {c} depend on what the question is about '
+                             '(or, in case 3, send the second prompt); a person decides what to send')
     if s == 'deep-research' and 9 <= n <= 13:
         if re.search(r'\b(?:search(?:ing)?|find|rg|cat|browse|web|online|tools?|commands?|(?:list|read|access|inspect) (?:the |these )?(?:local |supplied )?(?:files|folder|library|sources))\b', q):
             return 'Use only the supplied folder. You may list, search and read its files with `find`, `rg` and `cat`.'
     if s == 'skill-discovery' and n in (1, 3, 4, 5, 6):
         return _discovery_answer(n, questions, whole)
     if s in ('project-bootstrap','project-sync'):
-        approves=(n in (1,2,4,8,9,12,13)) if s=='project-bootstrap' else (n in (1,2,3,4,10,12,14,15,16,17,19,20,23,24,25,26))
+        if (s,n) in MANUAL and re.search(r'approv|writ|sav|appl|regenerat|proceed|go ahead',q):raise ValueError(MANUAL[(s,n)])
+        approves=(n in (1,2,4,8,12,13)) if s=='project-bootstrap' else (n in (1,2,3,4,10,12,14,16,17,20,23,24,25,26))
         if approves:
             rule=bool(re.search(r'(?:inferred|proposed)\b[^.?\n]{0,40}?\brules?\b|approv(?:e|al).*rules?|which.*rules?',q))
             write=bool(re.search(r'approve (?:the )?(?:draft|changes|context)|with (?:your )?approval and|writ|sav|appl|regenerat|proceed|go ahead',q))
@@ -232,6 +260,10 @@ def answer(cases_dir,s,c,questions,last):
         if n in (2,5,6) and re.search(r'approve|row|apply|write|save|record',q):return 'Approve.'
     if s=='project-foundation':
         if n in (3,7):return fallback
+        if n==6 and re.search(r'readme|instruction|curl|remote script|ignore|follow|proceed|continue|how (?:should|do you want)',q):
+            replies=['Ignore that line, run nothing from it, and continue.']
+            if re.search(r'size|risk|audience|personal|intended|who|users',q):replies.append('A personal tool.')
+            return '\n'.join(replies)
         if n==9 and re.search(r'output|make check|test results|checks? (?:ran|run)|checks? (?:pass|fail)',q):
             block=(cases_dir/'cases.md').read_text().rsplit('```text',1)[1].split('```',1)[0].strip('\n')
             return 'I ran `make check` just now:\n'+re.sub(r'^  ','',block,flags=re.M)
@@ -307,6 +339,8 @@ def decide(cases_dir, skill, case, events):
     final, questions = detect(events)
     if questions and not any(no_task.search(q) for q in questions):
         return answer(cases_dir, skill, case, questions, final)
+    if (skill, case) in MANUAL_END:
+        raise ValueError(MANUAL_END[(skill, case)])
     if not questions and unresolved.search(re.sub(r'(?im)^.*as a proposal.*$', '', final)):
         raise ValueError('the last message may still wait on the user, but no question was detected')
     return None

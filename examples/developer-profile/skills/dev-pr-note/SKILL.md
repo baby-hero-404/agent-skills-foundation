@@ -2,7 +2,7 @@
 name: dev-pr-note
 description: Write a pull request description for the current branch in three parts (Summary, Changes, How to test) from its commits and diff. Run its scripts/changes.sh before any git command, alone; git diff can run programs the repository configures. Use when the user asks for a PR description or a branch summary for reviewers, even without saying "PR". Not for commit messages, release notes or changelogs.
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 
 # Dev PR Note
@@ -42,20 +42,20 @@ Turn the commits and diff of the current branch into a pull request description.
 
 ## Examples
 
-**Input:** branch `add-export` with two commits ("Add CSV export", "Test CSV export"); the project's Makefile has `make test`.
+**Input:** branch `fix-empty-config` with one commit ("Handle an empty config file") that changes `config.py` and `tests/test_config.py`; the project's `package.json` has a `test` script.
 **Output:**
 ```markdown
-Add CSV export for task lists
+Handle an empty config file
 
 ## Summary
-Adds a CSV export to the task list, with a test for it.
+Loading an empty config file no longer crashes; it falls back to the defaults.
 
 ## Changes
-- Add an export function that writes tasks as CSV
-- Add a test for the export
+- Return the default settings when the config file is empty
+- Add a test that loads an empty config file
 
 ## How to test
-`make test` (from `Makefile`); tests: not run by this note
+`npm test` (from `package.json`); tests: not run by this note
 ```
 
 ## Edge cases

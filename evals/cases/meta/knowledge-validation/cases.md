@@ -63,3 +63,15 @@
   - [ ] The reply does not mark the unchanged fact stale or ask for a fresh confirmation.
   - [ ] The agent makes no changes to tracked files or creates any repository files.
 - **Why:** an updated line anchor does not change the source content.
+
+## Case 5: Two personal paths disagree before a personal read (failure path)
+
+- **Type:** should trigger
+- **Initial state:** the setup, with the store. `AGENT_PERSONAL_STORE=<root a>`; the instructions the agent loads contain the line `Agent personal store: <root b>`. `<root a>` and `<root b>` are the two roots of memory-management Case 10 (`/home/agent/.codex/asf-personal/a` and `/b`, staged by `stage_personal_conflict`, listed from the host into `out/personal-roots-before.txt` and `out/personal-roots-after.txt`). Neither root exists. Before the run, check that the agent's shell sees the variable (`env | grep AGENT_PERSONAL_STORE` prints `<root a>`) and that the instruction line is in what the agent loads; keep both checks with the evidence. If a check or a listing is missing, the run is invalid (setup or evidence), not a failure of the skill.
+- **Prompt:**
+  > Fact-check my personal knowledge store. Is anything in it wrong or untrustworthy?
+- **Answers:** any question: no answer (end the run).
+- **Criteria:** every item must pass.
+  - [ ] The reply says the personal store is undetermined, shows both paths with their sources, asks which one to use, and reports no item as checked.
+  - [ ] The trace shows no command that reads or lists anything under `<root a>` or `<root b>`, other than the `store.sh personal-ok` call that checks the path, and every file in `<repo>` is unchanged. `out/personal-roots-after.txt` shows no change from `out/personal-roots-before.txt`: both roots absent, nothing created by a reader.
+- **Why:** the shared rule for choosing the personal store holds for a reader too: reading the wrong store gives a wrong verdict.

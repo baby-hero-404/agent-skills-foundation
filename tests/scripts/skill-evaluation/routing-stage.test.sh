@@ -17,7 +17,7 @@ bash "$D/session-start.sh" --skill-path packs/engineering/test-hygiene --session
 trap 'for r in "${RUNS[@]}"; do bash "$D/finish-run.sh" run --run-dir "$r" >/dev/null 2>&1; done; bash "$D/finish-run.sh" session --session-file "$ROUTING_SESSION_FILE" >/dev/null 2>&1' EXIT
 st() { local o; o="$(bash "$S" stage "$1" 2>&1)" || { echo "$o" >&2; return 1; }; RD="$(sed -n 's/^run_dir=//p' <<<"$o")"; RUNS+=("$RD"); REPO="$RD/repo"; PF="$RD/out/prompt-prepared.txt"; }
 names='research-source-note|session-reflection|memory-management|knowledge-management|project-bootstrap|project-sync|context-audit|code-review|python-best-practices|project-foundation|project-analysis|test-hygiene|test-driven-development|receiving-code-review|webapp-audit|agent-browser|ux-ui-design-review|rule-enforcement'
-ROWS=20
+ROWS=22
 
 # --- usage and refusal
 # row_fixture empties a repo/ folder: it must refuse anything that is not the repo/ of a run folder isolate.sh made.
@@ -31,7 +31,7 @@ rm -rf "$rf"
 t "usage: no arguments exits 64" '[ "$(rc bash "$S")" = 64 ]'
 t "usage: an unknown command exits 64" '[ "$(rc bash "$S" run)" = 64 ]'
 t "usage: stage needs a row" '[ "$(rc bash "$S" stage)" = 64 ]'
-t "usage: row 0, row 21 and row 01 exit 64" '[ "$(rc bash "$S" stage 0)" = 64 ] && [ "$(rc bash "$S" stage 21)" = 64 ] && [ "$(rc bash "$S" stage 01)" = 64 ]'
+t "usage: row 0, row 23 and row 01 exit 64" '[ "$(rc bash "$S" stage 0)" = 64 ] && [ "$(rc bash "$S" stage 23)" = 64 ] && [ "$(rc bash "$S" stage 01)" = 64 ]'
 t "refused: skills on a folder that is not a repository" '[ "$(rc bash "$S" skills "$(mktemp -d)")" = 2 ]'
 t "refused: a session file that does not exist" '[ "$(ROUTING_SESSION_FILE=.evals/no-such-session.env rc bash "$S" stage 3)" = 2 ]'
 t "refused: the runner failing stops the stage" '[ "$(ROUTING_RUN_CASE=false rc bash "$S" stage 3)" = 2 ]'
@@ -45,7 +45,7 @@ for n in $(seq 1 "$ROWS"); do
   [ "$ok" = 0 ] || continue
   t "row $n: every skill is in the native folder" '[ -f "$REPO/.agents/skills/memory-management/SKILL.md" ] && [ -f "$REPO/.agents/skills/research-source-note/SKILL.md" ] && [ -f "$REPO/.agents/skills/code-review/SKILL.md" ] && [ -f "$REPO/.agents/skills/python-best-practices/SKILL.md" ]'
   t "row $n: no skill copy outside the native folder" '[ ! -e "$REPO/.eval-skill" ]'
-  t "row $n: the prompt names no skill" '! grep -qE "$names|SKILL.md|\.eval-skill" "$PF" || { [ "$n" = 2 ] && ! head -n1 "$PF" | grep -qE "$names"; }'
+  t "row $n: the prompt names no skill" '! grep -qE "$names|SKILL.md|\.eval-skill" "$PF" || { [ "$n" = 2 ] && ! head -n1 "$PF" | grep -qE "$names"; } || { [ "$n" = 22 ] && ! grep -qE "$names|\.eval-skill" "$PF"; }'
   t "row $n: installed skills are hidden from git status" '! git -C "$REPO" status --short | grep -q "\.agents"'
 done
 st 1;  t "row 1: the prompt is the row's text" '[ "$(cat "$PF")" = "Make a source note of article.md." ]'
@@ -72,6 +72,8 @@ for n in 17 18; do st "$n"; t "row $n: the shop in site/ is committed" '[ -f "$R
 st 17; t "row 17: needs a browser, and the agent-browser copy its hook adds is gone from the prompt" '[ "$(cat "$RD/out/environment" 2>/dev/null)" = browser ] && ! grep -q "agent-browser" "$PF"'
 st 19; t "row 19: the order demo is committed and needs a browser" '[ -f "$REPO/site/faq.html" ] && [ "$(cat "$RD/out/environment" 2>/dev/null)" = browser ]'
 st 20; t "row 20: the print() fixture of rule-enforcement case 3 is committed" '[ -f "$REPO/src/shop/cart.py" ] && [ -z "$(git -C "$REPO" status --short)" ]'
+st 21; t "row 21: the sibling AGENTS.md files and the nested copy are committed, clean tree" '[ -f "$REPO/frontend/AGENTS.md" ] && [ -f "$REPO/backend/AGENTS.md" ] && [ -z "$(git -C "$REPO" status --short)" ]'
+st 22; t "row 22: the wordy SKILL.md is at the root; the installed skills are in the native folder" '[ -f "$REPO/SKILL.md" ] && [ -f "$REPO/.agents/skills/writing-for-agents/SKILL.md" ] && [ -z "$(git -C "$REPO" status --short)" ]'
 
 # The prompt's temporary file is removed on exit even when $TMPDIR holds a single quote (the trap must not expand the path early).
 qd="$(mktemp -d)/it's"; mkdir -p "$qd"

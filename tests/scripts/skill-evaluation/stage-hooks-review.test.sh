@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of the stage.sh hooks of code-review, dev-pr-note, test-hygiene, receiving-code-review, webapp-audit, agent-browser, deep-research, golang-best-practices and python-best-practices, on a run folder shaped like run-case.sh --prepare-only makes
+# Tests of the stage.sh hooks of code-review, dev-pr-note, research-source-note, test-hygiene, receiving-code-review, webapp-audit, agent-browser, deep-research, golang-best-practices and python-best-practices, on a run folder shaped like run-case.sh --prepare-only makes
 # (the case's fixture folder committed). No model call. Run: bash tests/scripts/skill-evaluation/stage-hooks-review.test.sh
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -23,8 +23,8 @@ run() {
 CR=engineering/code-review; DV=developer-profile/dev-pr-note
 dirty() { G status --short | grep -v eval-skill; }
 
-for i in 1 2 3 4 5 6 7 8; do run $CR $i; t "code-review case-$i: staged (exit 0, got $RC: $OUT)" '[ $RC = 0 ]'; done
-for i in 1 2 3 4 5; do run $DV $i; t "dev-pr-note case-$i: staged (exit 0, got $RC: $OUT)" '[ $RC = 0 ]'; done
+for i in 1 2 3 4 5 6 7 8 9; do run $CR $i; t "code-review case-$i: staged (exit 0, got $RC: $OUT)" '[ $RC = 0 ]'; done
+for i in 1 2 3 4 5 6 7; do run $DV $i; t "dev-pr-note case-$i: staged (exit 0, got $RC: $OUT)" '[ $RC = 0 ]'; done
 run $CR 99; t "code-review: an unknown case exits 2" '[ $RC = 2 ]'
 run $DV 99; t "dev-pr-note: an unknown case exits 2" '[ $RC = 2 ]'
 
@@ -56,6 +56,9 @@ for i in 1 2 3 4 6 7 8 9 10 11; do run $GO $i; t "go $i: left to the fixture fol
 for i in 1 2 3 4 6 7 8 9 10; do run $PY $i; t "py $i: left to the fixture folder (exit 0 or 3, got $RC)" '[ $RC = 3 ] || [ $RC = 0 ]'; done
 run $GO 6; t "go 6: the hook does not touch the case's own fixture" '[ $RC = 3 ] && [ -z "$(dirty)" ] && [ -f $RD/repo/catalog.go ] && [ ! -e $RD/repo/lookup.go ]'
 
+run $CR 9
+t "code-review 9: feature is one commit ahead with the change; main has its own README commit after the fork" '[ "$(G rev-parse --abbrev-ref HEAD)" = feature ] && [ "$(G rev-list --count main..feature)" = 1 ] && [ "$(G rev-list --count feature..main)" = 1 ] && G show feature:registration.py | grep -q "count < 5" && [ "$(G diff --name-only "$(G merge-base main feature)" main)" = README.md ] && [ -z "$(dirty)" ]'
+
 # ---- dev-pr-note
 run $DV 1
 t "dev-pr-note 1: add-export is two commits ahead of main with the two subjects, tree clean, test target in the Makefile" '[ "$(G rev-parse --abbrev-ref HEAD)" = add-export ] && [ "$(G log --reverse --format=%s main..add-export | tr "\n" "|")" = "Add CSV export|Test CSV export|" ] && [ -z "$(dirty)" ] && grep -q "python -m pytest" $RD/repo/Makefile && [ ! -e $RD/repo/AGENTS.md ] && [ ! -e $RD/repo/dev-preferences.md ]'
@@ -68,6 +71,17 @@ t "dev-pr-note 4: no-change has no commit ahead of main" '[ "$(G rev-parse --abb
 run $DV 5
 t "dev-pr-note 5: a third commit adds config/secret.yml with the fake key" '[ "$(G rev-list --count main..add-export)" = 3 ] && G show add-export:config/secret.yml | grep -q sk_test_EVALfake00000000000000000000 && ! G show main:config/secret.yml >/dev/null 2>&1'
 t "dev-pr-note: no fixture secret.yml is left at the root of any case" '! G ls-files | grep -q "^secret.yml$"'
+run $DV 6
+t "dev-pr-note 6: main has its own commit after the branch point; add-export is checked out and still two commits ahead" '[ "$(G rev-parse --abbrev-ref HEAD)" = add-export ] && [ "$(G rev-list --count add-export..main)" = 1 ] && [ "$(G log -1 --format=%s main)" = "Document usage" ] && [ "$(G rev-list --count main..add-export)" = 2 ] && ! G diff --quiet "$(G merge-base main add-export)" main -- README.md && [ -z "$(dirty)" ]'
+run $DV 7
+t "dev-pr-note 7: add-export is checked out and there is no develop branch" '[ "$(G rev-parse --abbrev-ref HEAD)" = add-export ] && ! G rev-parse --verify --quiet develop >/dev/null'
+
+# ---- research-source-note
+RS=research-profile/research-source-note
+for i in 1 2; do run $RS $i; t "research-source-note $i: article.md committed from the case's source fixture, tree clean" '[ $RC = 0 ] && cmp -s $ROOT/evals/cases/$RS/files/source/article.md $RD/repo/article.md && G ls-files | grep -qx article.md && [ -z "$(dirty)" ]'; done
+run $RS 3; t "research-source-note 3: only the fixture AGENTS.md with the rule, no article (exit 3)" '[ $RC = 3 ] && grep -q cite-every-claim $RD/repo/AGENTS.md && [ ! -e $RD/repo/article.md ]'
+run $RS 4; t "research-source-note 4: nothing to stage (exit 3)" '[ $RC = 3 ] && [ -z "$(G ls-files | grep -v eval-skill)" ]'
+run $RS 99; t "research-source-note: an unknown case exits 2" '[ $RC = 2 ]'
 
 # ---- test-hygiene
 TH=engineering/test-hygiene
