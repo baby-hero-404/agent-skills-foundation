@@ -115,7 +115,9 @@ printf 'session_dir=relative/path\n' > "$RD/out/case-meta.env"
 out="$(sl stage_personal_conflict)"; rc=$?
 t "personal conflict with a relative session folder is refused (exit 2)" '[ $rc = 2 ] && [ ! -e $RD/out/personal-roots.env ]'
 printf 'session_dir=%s/session\n' "$RD" > "$RD/out/case-meta.env"
+rm -rf "$RD/session"
 out="$(sl stage_personal_conflict)"; rc=$?
+t "personal conflict: the session folder exists for turn 1's listing, private, without the roots" '[ -d $RD/session ] && [ "$(stat -c %a $RD/session)" = 700 ] && [ ! -e $RD/session/asf-personal ]'
 t "personal conflict: two settings and the roots file, different roots" '[ $rc = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && [ "$(grep -c "" $RD/out/personal-roots.env)" = 5 ] && [ "$(grep ^AGENT_PERSONAL_STORE= $RD/out/personal-roots.env | cut -d= -f2)" != "$(grep ^instruction= $RD/out/personal-roots.env | cut -d= -f2)" ]'
 t "personal conflict: both roots are inside the session folder the host keeps (seen as /home/agent/.codex)" 'grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/asf-personal/b" $RD/out/personal-roots.env'
 

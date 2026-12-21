@@ -42,6 +42,22 @@ for family in (socket.AF_INET, socket.AF_INET6):
 print("ASF_TOOL_NETWORK_DENIED")'
 }
 
+# Print "env: <value>" (or "env: <unset>") for one environment variable as the agent's shell sees it under the given Codex
+# settings, without a model call: same image and Codex payload as the turn, no network. The full-access sandbox mode is the one
+# the turn uses (the container is the boundary); with it, `codex sandbox` applies shell_environment_policy (checked on 0.175.0).
+probe_shell_env() { # <image> <payload> <NAME> [<key=value>...]
+  local image="$1" payload="$2" name="$3" cfg
+  shift 3
+  local -a args=(-c 'sandbox_mode="danger-full-access"')
+  for cfg in "$@"; do args+=(-c "$cfg"); done
+  docker run --rm --pull=never --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 \
+    --mount "type=bind,src=$payload,dst=/probe,readonly" --entrypoint /probe/bin/codex "$image" \
+    sandbox "${args[@]}" -- python3 -I -c '
+import os, sys
+v = os.environ.get(sys.argv[1])
+print("env: " + ("<unset>" if v is None else v))' "$name"
+}
+
 die() { echo "$*" >&2; exit 2; }
 
 # A new session file must be a *.env directly in the evaluation temp folder: that is the only place `finish-run.sh all`

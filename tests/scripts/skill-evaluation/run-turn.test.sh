@@ -20,6 +20,12 @@ cat > "$T/bin/docker" <<'EOF2'
 #!/usr/bin/env bash
 [ "$1 $2" = "image inspect" ] && [ "${@: -1}" = "asf-eval:test" ] && { echo sha256:fakeimageid; exit 0; }
 if [ "$1" = run ]; then
+  # The environment probe: FAKE_ENV is what the shell would see; FAIL makes the probe itself fail.
+  if [ -n "${FAKE_ENV+x}" ]; then
+    printf '%s\n' "$@" > "$FAKE_LOG.probe-args"
+    [ "$FAKE_ENV" = FAIL ] && exit 1
+    echo "env: $FAKE_ENV"; exit 0
+  fi
   case "$FAKE_MODE" in
     offline) echo "ASF_TOOL_NETWORK_DENIED"; exit 0 ;;
     open) echo "socket creation permitted"; exit 0 ;;
@@ -100,6 +106,21 @@ run offline "${offline_args[@]}" --session-dir "$T/isolated"; rc=$?
 t "offline tools: one effective profile, no conflicting full-access flag, probe preserved" '[ "$rc" = 0 ] && grep -qx "offline" "$FAKE_LOG.dispatched" && grep -qx "ASF_TOOL_NETWORK_DENIED" "$T/out-offline/tool-network/trace.log" && grep -qxF "permissions.offline.network.enabled=false" "$FAKE_LOG.args" && ! grep -q "^sandbox_mode=" "$FAKE_LOG.args"'
 run open "${offline_args[@]}" --session-dir "$T/isolated" --resume t-1; rc=$?
 t "offline tools: resume cannot silently open the network" '[ "$rc" = 2 ] && [ "$(wc -l < "$FAKE_LOG.dispatched")" = 1 ]'
+
+# --expect-env: the shell's view of one variable is checked without a model before the turn
+env_args=(--codex-arg -c --codex-arg 'shell_environment_policy.set={AGENT_PERSONAL_STORE="/p/a"}' --codex-arg -c --codex-arg 'developer_instructions="x"')
+t "expect-env: a lower-case name is a usage error" 'bash "$S" "${base[@]}" --out "$T/o" "${env_args[@]}" --expect-env "bad=1" 2>"$T/e"; [ $? -eq 64 ] && grep -q "upper-case" "$T/e"'
+t "expect-env: an empty value is a usage error" 'bash "$S" "${base[@]}" --out "$T/o" "${env_args[@]}" --expect-env "AGENT_PERSONAL_STORE=" 2>/dev/null; [ $? -eq 64 ]'
+t "expect-env: without a shell_environment_policy setting it is a usage error" 'bash "$S" "${base[@]}" --out "$T/o" --expect-env "AGENT_PERSONAL_STORE=/p/a" 2>"$T/e"; [ $? -eq 64 ] && grep -q "shell_environment_policy" "$T/e"'
+rm -f "$T/fake.count"
+FAKE_ENV=/p/a run ok "${env_args[@]}" --expect-env "AGENT_PERSONAL_STORE=/p/a"; rc=$?
+t "expect-env: a matching value is recorded and the turn runs" '[ $rc = 0 ] && [ "$(cat "$T/out-ok/env-probe.txt")" = "env: /p/a" ] && [ -e "$T/fake.count" ]'
+t "expect-env: the probe gets only the environment setting, the full-access mode and no network" 'grep -qxF "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"/p/a\"}" "$FAKE_LOG.probe-args" && grep -qxF "sandbox_mode=\"danger-full-access\"" "$FAKE_LOG.probe-args" && ! grep -q developer_instructions "$FAKE_LOG.probe-args" && grep -qx -- "--network" "$FAKE_LOG.probe-args" && grep -qx none "$FAKE_LOG.probe-args"'
+rm -f "$T/fake.count"
+FAKE_ENV="<unset>" run ok "${env_args[@]}" --expect-env "AGENT_PERSONAL_STORE=/p/a"; rc=$?
+t "expect-env: another value refuses before the model call" '[ $rc = 2 ] && [ ! -e "$T/fake.count" ] && grep -q "blocked (setup)" "$T/err-ok" && grep -q "expected '\''/p/a'\''" "$T/err-ok" && [ "$(cat "$T/out-ok/env-probe.txt")" = "env: <unset>" ]'
+FAKE_ENV=FAIL run ok "${env_args[@]}" --expect-env "AGENT_PERSONAL_STORE=/p/a"; rc=$?
+t "expect-env: a failed probe refuses before the model call" '[ $rc = 2 ] && [ ! -e "$T/fake.count" ] && grep -q "environment probe failed" "$T/err-ok"'
 
 # success path
 run ok --meta skill=brainstorm --meta case=case-1 --codex-arg -c --codex-arg 'skills.config=[]'; rc=$?

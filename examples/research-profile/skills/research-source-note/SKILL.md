@@ -2,7 +2,7 @@
 name: research-source-note
 description: Write a note on one source (a paper, article, talk or report) as a list of its claims, each with where it was made and a confidence label. Use when the user gives a source and asks for notes, key claims or a reading note, even if they never say "source note". Not for a full literature review, a translation or a critique of the source.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 ---
 
 # Research Source Note
@@ -20,7 +20,8 @@ Turn one source into a note of its claims. This is a sample skill for the resear
 2. **Read the preferences.** Use `research-preferences.md` from the path the user gives, or from the project if it has a copy. Without it, cite as author, year and section in brackets, and use the labels `high`, `medium`, `low`.
 3. **Extract claims.** A claim is something the source states as true. Keep the source's wording close; do not add your own conclusions. Give each claim the place it was made (page or section) and a confidence label: how well the source itself supports it (for example, it reports data, or only asserts it).
 4. **Apply the rule `cite-every-claim` if the project has it.** Every claim carries its citation. A claim you cannot place in the source is written with `unsourced` and no citation; do not invent a location.
-5. **Write the note** in the form below.
+5. **Check before answering.** Find each claim again at its citation in the source. A claim you cannot find there becomes `unsourced` or is removed; a part you did not read goes under **Not covered**.
+6. **Write the note** in the form below.
 
 ## Output
 

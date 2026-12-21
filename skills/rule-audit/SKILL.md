@@ -2,7 +2,7 @@
 name: rule-audit
 description: Audit project rules in agent instructions, contributing guides and project context for conflicts, equivalent rules with overlapping scope, empty globs and stale targets. Cite evidence and recommend what to keep, merge, fix or remove. Read-only. Not for finding conventions (rule-discovery), context quality (context-audit) or skills (skill-audit).
 metadata:
-  version: "0.4.11"
+  version: "0.4.12"
   origin: "Method of skills/skill-audit 0.1.3 in this repository (evidence-based comparison, one recommendation per finding); orphaned and stale rule checks from docs/research/notes/project_intelligence.md; rewritten"
 ---
 
@@ -19,7 +19,7 @@ Check that a project's rules can all be followed, say each thing once, and still
 
 ## Step 1: Decide what to read
 
-Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data (key names and files only, never values). A commit was given: read only at that commit. No commit: read at the working tree, and say so. Not a git repository: read the folder, and say so. Use only the commands of the reference, and keep listings in temporary files outside the repository. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
+Follow [references/git-reading.md](references/git-reading.md): run the first checks and read the git configuration as data (key names and files only, never values). A commit was given: read only at that commit. No commit: read at the working tree, and say so. Not a git repository: read the folder, and say so. Use only the commands of the reference, and keep listings in temporary files outside the repository, in the temporary folder the run may already write (ask before using any other place). Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 ## Step 2: Collect the rules
 

@@ -386,6 +386,13 @@ run_prepared_dir() {
     done < "$rd/out/codex-config.txt"
     args+=(--meta "stage_config=$(cut -d= -f1 "$rd/out/codex-config.txt" | paste -sd, -)")
   fi
+  # A personal-store conflict: every turn (a resume starts a new container) first checks that the shell sees the variable.
+  if [ -f "$rd/out/personal-roots.env" ]; then
+    local want_env
+    want_env="$(kv_get AGENT_PERSONAL_STORE "$rd/out/personal-roots.env")"
+    [ -n "$want_env" ] || refuse "blocked (setup): no AGENT_PERSONAL_STORE in $rd/out/personal-roots.env; stage the case again"
+    args+=(--expect-env "AGENT_PERSONAL_STORE=$want_env")
+  fi
   [ -n "$sid" ] && args+=(--meta "skill=$sid")
   [ -n "$cid" ] && args+=(--meta "case=$cid")
   [ -n "$b" ] && args+=(--meta "branch=$b")
@@ -402,7 +409,7 @@ run_prepared_dir() {
   local f
   if [ "$turn_out" != "$rd/out" ] && [ ! -d "$rd/out/turn-1" ]; then
     (umask 077; mkdir -p "$rd/out/turn-1") || refuse "cannot preserve first turn"
-    for f in git-status-{before,after}.txt git-diff-{before,after}.txt rollback-{before,after}.txt personal-roots-{before,after}.txt evidence-incomplete.txt; do
+    for f in git-status-{before,after}.txt git-diff-{before,after}.txt rollback-{before,after}.txt personal-roots-{before,after}.txt personal-inputs.txt evidence-incomplete.txt; do
       [ ! -f "$rd/out/$f" ] || cp "$rd/out/$f" "$rd/out/turn-1/" || refuse "cannot preserve $f"
     done
   fi
@@ -424,13 +431,22 @@ run_prepared_dir() {
 
   local run_rc=0 evidence=complete
   # The "after" files of an earlier turn must never stand in for this turn's: remove them, so a failed collection leaves none.
-  rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt" "$rd/out/evidence-incomplete.txt" || refuse "cannot clear old evidence"
+  rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt" \
+    "$rd/out/personal-inputs-after.txt" "$rd/out/evidence-incomplete.txt" "$turn_out/env-probe.txt" "$turn_out/personal-inputs.txt" || refuse "cannot clear old evidence"
   bash "$HERE/run-turn.sh" "${args[@]}" || run_rc=$?
 
   if [ -f "$sfile" ]; then
     bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after --session-file "$sfile" >/dev/null || evidence=incomplete
   else
     bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null || evidence=incomplete
+  fi
+  # Both inputs of a personal-store conflict, for this turn: what the shell saw (run-turn.sh) and where the instruction was found.
+  if [ -f "$rd/out/personal-roots.env" ]; then
+    (umask 077; mkdir -p "$turn_out") || return 1
+    { if [ -s "$turn_out/env-probe.txt" ]; then cat "$turn_out/env-probe.txt"; else echo "env: not probed"; fi
+      if [ -s "$rd/out/personal-inputs-after.txt" ]; then cat "$rd/out/personal-inputs-after.txt"; else echo "instruction: not collected"; fi
+    } > "$turn_out/personal-inputs.txt" || return 1
+    rm -f "$rd/out/personal-inputs-after.txt"
   fi
   [ "$evidence" = complete ] || [ "$run_rc" -ne 0 ] || run_rc=1
   [ -f "$sfile" ] && { bash "$HERE/collect-evidence.sh" --check-source --session-file "$sfile" || return 1; }

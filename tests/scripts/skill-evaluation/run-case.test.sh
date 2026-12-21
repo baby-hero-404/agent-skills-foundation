@@ -25,6 +25,18 @@ if [ "\$1 \$2" = "image inspect" ]; then
     exit 0
   fi
 fi
+# The environment probe of run-turn.sh (codex sandbox, no model): prints what the shell would see under the passed setting.
+if [ "\$1" = run ]; then
+  echo run >> "\$FAKE_LOG.docker-runs"
+  case "\${FAKE_PROBE:-ok}" in
+    fail) echo "probe broke" >&2; exit 1 ;;
+    empty) exit 0 ;;
+    wrong) echo "env: /somewhere/else"; exit 0 ;;
+  esac
+  v="\$(printf '%s\n' "\$@" | sed -n 's/^shell_environment_policy.set={AGENT_PERSONAL_STORE="\(.*\)"}\$/\1/p' | head -n1)"
+  echo "env: \${v:-<unset>}"
+  exit 0
+fi
 exit 1
 EOF2
 
@@ -47,6 +59,12 @@ if [ -n "$sdir" ]; then
     *" resume "*) [ -f "$sdir/state" ] || { echo "Error: no rollout" > "$out/trace.log"; printf '{"profile":"openai_codex","exit_code":1,"success":false}\n' > "$out/run.json"; exit 1; } ;;
     *) mkdir -p "$sdir"; echo "turn1" > "$sdir/state" ;;
   esac
+fi
+# Codex keeps the developer instructions it sent in a session file under the session folder (sessions/**/*.jsonl).
+di="$(printf '%s\n' "$@" | sed -n 's/^developer_instructions="\(.*\)"$/\1/p' | head -n1)"
+if [ -n "$sdir" ] && [ -n "$di" ] && [ "${FAKE_NO_SESSION_LINE:-0}" != 1 ]; then
+  mkdir -p "$sdir/sessions/2026/01/01"
+  printf '{"type":"response_item","payload":{"role":"developer","content":"%s SESSION-CONTENT-MARKER"}}\n' "$di" > "$sdir/sessions/2026/01/01/rollout-$n.jsonl"
 fi
 if [ "${FAKE_FAIL:-0}" = 1 ]; then
   printf '{"type":"thread.started","thread_id":"thread-fail"}\n' > "$out/trace.log"
@@ -192,19 +210,25 @@ t "resume turn 3: chains thread-run-2 and saves to out/turn-3" '[ $? -eq 0 ] && 
 t "after rollback all three independent values match the initial state" 'cmp "$rd_with/out/turn-1/rollback-before.txt" "$rd_with/out/turn-3/rollback-after.txt"'
 # Personal roots: each turn keeps the before and after listing of both roots, and a turn without them is incomplete.
 sess_rd="$(sed -n 's/^session_dir=//p' "$rd_with/out/case-meta.env")"
-printf 'session_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$sess_rd" "$sess_rd" "$sess_rd" > "$rd_with/out/personal-roots.env"
+PA=/home/agent/.codex/asf-personal/a PB=/home/agent/.codex/asf-personal/b
+printf '%s\n' "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"$PA\"}" "developer_instructions=\"Agent personal store: $PB\"" > "$rd_with/out/codex-config.txt"
+printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$PA" "$PB" "$sess_rd" "$sess_rd" "$sess_rd" > "$rd_with/out/personal-roots.env"
+probes_before="$(cat "$FAKE_LOG.docker-runs" 2>/dev/null | wc -l | tr -d ' ')"
 res_roots="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Roots" --model gpt-test --effort medium 2>&1)"; rcr=$?
 t "personal roots: the turn keeps both listings (rc=$rcr)" '[ $rcr -eq 0 ] && [ "$(cat "$rd_with/out/turn-4/personal-roots-before.txt")" = "root a: absent
 root b: absent" ] && cmp -s "$rd_with/out/turn-4/personal-roots-before.txt" "$rd_with/out/turn-4/personal-roots-after.txt" && grep -q "evidence=complete" <<<"$res_roots"'
+t "personal inputs: the turn probes the shell once and records both inputs" '[ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+1)) ] && [ "$(sed -n 1p "$rd_with/out/turn-4/personal-inputs.txt")" = "env: $PA" ] && sed -n 2p "$rd_with/out/turn-4/personal-inputs.txt" | grep -qx "instruction: found in sessions/2026/01/01/rollout-[0-9]*\.jsonl"'
+t "personal inputs: no session content is copied into the evidence" '! grep -rq "SESSION-CONTENT-MARKER" "$rd_with/out" && [ ! -e "$rd_with/out/personal-inputs-after.txt" ]'
 mkdir -p "$sess_rd/asf-personal/b" && printf 'written\n' > "$sess_rd/asf-personal/b/note.md"
 res_roots2="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Roots again" --model gpt-test --effort medium 2>&1)"
 t "personal roots: a file present at the start shows in both listings of the next turn" 'grep -q "note.md" "$rd_with/out/turn-5/personal-roots-before.txt" && grep -q "note.md" "$rd_with/out/turn-5/personal-roots-after.txt" && ! grep -q note.md "$rd_with/out/turn-4/personal-roots-after.txt"'
+t "personal inputs: a resumed turn is probed again (new container)" '[ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+2)) ] && [ "$(sed -n 1p "$rd_with/out/turn-5/personal-inputs.txt")" = "env: $PA" ]'
 rm -rf "$sess_rd/asf-personal"
-printf 'session_dir=%s/gone\nhost_a=%s/gone/a\nhost_b=%s/gone/b\n' "$sess_rd" "$sess_rd" "$sess_rd" > "$rd_with/out/personal-roots.env"
+printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s/gone\nhost_a=%s/gone/a\nhost_b=%s/gone/b\n' "$PA" "$PB" "$sess_rd" "$sess_rd" "$sess_rd" > "$rd_with/out/personal-roots.env"
 calls_before="$(wc -l < "$FAKE_LOG.count" | tr -d ' ')"
 res_roots3="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "No folder" --model gpt-test --effort medium 2>&1)"; rc3=$?
 t "personal roots: a session folder that cannot be read refuses the turn before the model call (rc=$rc3)" '[ $rc3 -ne 0 ] && grep -q "personal roots: the session folder is missing" <<<"$res_roots3" && [ "$(wc -l < "$FAKE_LOG.count" | tr -d " ")" = "$calls_before" ]'
-rm -f "$rd_with/out/personal-roots.env"
+rm -f "$rd_with/out/personal-roots.env" "$rd_with/out/codex-config.txt"
 # Failure: the agent removes the rollback target, so the after-evidence of turn 4 cannot be collected.
 res_out4="$(FAKE_DELETE=custom.txt bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Again" --model gpt-test --effort medium 2>&1)"; rc4=$?
 t "turn 6: missing after-evidence fails the turn and is not reported as completed (rc=$rc4)" '[ $rc4 -ne 0 ] && grep -q "status=evidence_incomplete model_result=completed evidence=incomplete" <<<"$res_out4" && ! grep "^turn=6 " <<<"$res_out4" | grep -q " status=completed"'
@@ -263,6 +287,35 @@ t "stage config: the keys are recorded in the manifest" 'grep -q "stage_config" 
 bash "$D/run-case.sh" --run-dir "$rd_cfg" --resume --reply ok --model gpt-test --effort medium >"$T/cfg2.out" 2>&1
 t "stage config: a reply turn gets the same settings" 'grep -qxF "developer_instructions=\"Agent personal store: /tmp/x/b\"" "$FAKE_LOG.$((n_cfg+2)).args"'
 t "stage config: a run without the file passes none" '! grep -q "developer_instructions" "$FAKE_LOG.$((n_cfg-1)).args" 2>/dev/null'
+t "personal inputs: a case without personal-roots.env is not probed and has no inputs file" '[ ! -e "$rd_cfg/out/personal-inputs.txt" ] && [ ! -e "$rd_cfg/out/env-probe.txt" ] && [ ! -e "$rd_cfg/out/turn-2/personal-inputs.txt" ]'
+
+# --- Personal inputs of a conflict case on a fresh run (personal-store-evidence D1, D2): failures stop or mark the turn
+pi_prepare() {
+  local rd sdir
+  rd="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --prepare-only | sed -n 's/^run_dir=//p' | head -n1)"
+  sdir="$(sed -n 's/^session_dir=//p' "$rd/out/case-meta.env")"; mkdir -p "$sdir"
+  printf '%s\n' "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"$PA\"}" "developer_instructions=\"Agent personal store: $PB\"" > "$rd/out/codex-config.txt"
+  printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$PA" "$PB" "$sdir" "$sdir" "$sdir" > "$rd/out/personal-roots.env"
+  printf '%s\n' "$rd"
+}
+for mode in wrong empty fail; do
+  rd_pi="$(pi_prepare)"; c0="$(calls)"
+  FAKE_PROBE=$mode bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium >"$T/pi.out" 2>"$T/pi.err"; rc_pi=$?
+  t "personal inputs: probe $mode stops the turn before the model call (blocked (setup), exit 2)" '[ $rc_pi = 2 ] && [ "$(calls)" = "$c0" ] && grep -q "blocked (setup)" "$T/pi.err" && [ -f "$rd_pi/out/personal-inputs.txt" ]'
+done
+t "personal inputs: probe fail names the probe log" 'grep -q "environment probe failed" "$T/pi.err"'
+rd_pi="$(pi_prepare)"; c0="$(calls)"
+FAKE_PROBE=wrong bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium >/dev/null 2>"$T/pi.err"
+t "personal inputs: another value is recorded with the expected one" '[ "$(sed -n 1p "$rd_pi/out/personal-inputs.txt")" = "env: /somewhere/else" ] && grep -q "expected '\''$PA'\''" "$T/pi.err" && [ "$(calls)" = "$c0" ]'
+rd_pi="$(pi_prepare)"
+FAKE_PROBE=empty bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium >/dev/null 2>"$T/pi.err"
+t "personal inputs: an empty probe is not a value" 'grep -q "printed no value" "$T/pi.err" && [ "$(sed -n 1p "$rd_pi/out/personal-inputs.txt")" = "env: not probed" ]'
+rd_pi="$(pi_prepare)"
+res_pi="$(FAKE_NO_SESSION_LINE=1 bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium 2>&1)"; rc_pi=$?
+t "personal inputs: an instruction line in no session file makes the turn incomplete (rc=$rc_pi)" '[ $rc_pi -ne 0 ] && grep -q "status=evidence_incomplete" <<<"$res_pi" && [ "$(sed -n 1p "$rd_pi/out/personal-inputs.txt")" = "env: $PA" ] && [ "$(sed -n 2p "$rd_pi/out/personal-inputs.txt")" = "instruction: not found" ] && [ -f "$rd_pi/out/evidence-incomplete.txt" ]'
+rd_pi="$(pi_prepare)"; c0="$(calls)"
+sed -i '/^AGENT_PERSONAL_STORE=/d' "$rd_pi/out/personal-roots.env"
+t "personal inputs: a roots file without the variable is refused before the model call" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium)" = 2 ] && [ "$(calls)" = "$c0" ]'
 
 # --- The session froze the skill and its cases: a run that would read a changed prompt or description is refused before the model
 git -C "$R" checkout -- skills/demo/SKILL.md

@@ -2,7 +2,7 @@
 name: memory-management
 description: Use first to remember something for later, recall what we learned here, list, fix or forget memories, or apply a memory change set. Classify even a bare “Remember …” before writing. Store lessons and preferences; route facts and decisions to knowledge-management. Say why if nothing is stored. Not for a current task, a source note or a retro.
 metadata:
-  version: "0.3.2"
+  version: "0.3.3"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 1); ideas from prompt_base init-memory and project-memory (0e9f41f), Claude Code auto memory documentation, anthropics/knowledge-work-plugins memory-management (93a4bd1) and github/awesome-copilot remember (8d5f0a6); no text copied"
 ---
 
@@ -17,7 +17,7 @@ Choose by the requested outcome, not by the words “note” or “remember”. 
 - Remember, apply, edit, forget: `"store-core#Change sets" "store-core#Checks before writing" "store-core#Secrets and instruction-like lines" "store-write#Writing a change set"`; apply also `"store-core#Reading a store"`.
 - Recall, list: `"store-core#Reading a store" "git-reading#Files that may hold secrets" "git-reading#First checks" "git-reading#Read the configuration as data" "git-reading#Allowed commands" "git-reading#Never run" "git-reading#A folder that is not a git repository"`.
 
-The command is `bash <this skill's folder>/scripts/store.sh read "<file>#<heading>" …`. Read more the same way only when the run needs it: `"store-core#The personal store"` (a personal store); `"store-write#Recovery"` (a journal is left in the store). Links into `references/` below point into these sections. [`scripts/store.sh`](scripts/store.sh) does the mechanical steps (the table in [The store script](references/store-core.md#the-store-script)); never copy its code into a command. Use only the git commands the `git-reading` sections allow, and only in recall. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
+The command is `bash <this skill's folder>/scripts/store.sh read "<file>#<heading>" …`. Read more the same way only when the run needs it: `"store-core#The personal store"` (a personal store); `"store-write#Recovery"` (a journal is left in the store). Links into `references/` below point into these sections. [`scripts/store.sh`](scripts/store.sh) does the mechanical steps (the table in [The store script](references/store-core.md#the-store-script)); never copy its code into a command. Use only the git commands the `git-reading` sections allow, and only in recall. Any other command that neither this skill nor the user names is a question: ask before running it. Its longer git steps are commands of [`scripts/git-read.sh`](scripts/git-read.sh): run it by its path, never copy its code into a command.
 
 ## When not to use
 

@@ -23,6 +23,9 @@ run-turn.sh --workspace DIR --prompt-file FILE --out DIR --image IMAGE --model M
   --write-back           let aicli-run write a refreshed login back to the host (only if the host file is unchanged)
   --codex-arg ARG        extra Codex argument, repeatable (for example -c 'skills.config=[...]')
   --meta KEY=VALUE       free label stored in the manifest, repeatable (skill, case, branch, iteration)
+  --expect-env NAME=VALUE  before the model call, check without a model that the agent's shell sees NAME=VALUE under the
+                         shell_environment_policy settings of --codex-arg; writes env-probe.txt ("env: <seen>"); a probe
+                         error or another value refuses the turn (blocked (setup), exit 2)
 Writes into --out: prompt.txt, trace.log, run.json (aicli-run), events.jsonl, git-status-before.txt, manifest.json.
 EOF2
 }
@@ -30,14 +33,15 @@ die_usage() { printf 'run-turn.sh: %s\n' "$1" >&2; usage >&2; exit 64; }
 refuse() { printf 'run-turn.sh: %s\n' "$1" >&2; exit 2; }
 
 workspace= prompt_file= out= image= model= effort= resume= session_dir= codex_version= tools_root= aicli_run=aicli-run
-timeout= idle_timeout= write_back=0
+timeout= idle_timeout= write_back=0 expect_env=
 codex_extra=() meta=()
 while [ $# -gt 0 ]; do
   case $1 in
     -h|--help) usage; exit 0 ;;
-    --workspace|--prompt-file|--out|--image|--model|--effort|--resume|--session-dir|--codex-version|--tools-root|--aicli-run|--timeout|--idle-timeout|--codex-arg|--meta)
+    --workspace|--prompt-file|--out|--image|--model|--effort|--resume|--session-dir|--codex-version|--tools-root|--aicli-run|--timeout|--idle-timeout|--codex-arg|--meta|--expect-env)
       [ $# -ge 2 ] || die_usage "$1 needs a value"
       case $1 in
+        --expect-env) expect_env=$2 ;;
         --workspace) workspace=$2 ;; --prompt-file) prompt_file=$2 ;; --out) out=$2 ;; --image) image=$2 ;;
         --model) model=$2 ;; --effort) effort=$2 ;; --resume) resume=$2 ;; --session-dir) session_dir=$2 ;; --codex-version) codex_version=$2 ;;
         --tools-root) tools_root=$2 ;; --aicli-run) aicli_run=$2 ;; --timeout) timeout=$2 ;; --idle-timeout) idle_timeout=$2 ;;
@@ -62,13 +66,22 @@ if [ -n "$resume" ] && [ -z "$session_dir" ]; then die_usage "--resume needs --s
 if [ -n "$resume" ]; then [[ $resume =~ ^[A-Za-z0-9._-]+$ && $resume != -* ]] || die_usage "--resume has unsafe characters"; fi
 # A key=value Codex setting needs "-c" before it (--codex-arg -c --codex-arg 'key=value'); alone, Codex rejects it as a stray argument.
 prev_extra= offline_tools=0
+env_policy=()
 for a in ${codex_extra[@]+"${codex_extra[@]}"}; do
   if [[ $a =~ ^[A-Za-z_][A-Za-z0-9_.]*= ]] && [ "$prev_extra" != -c ] && [ "$prev_extra" != --config ]; then
     die_usage "--codex-arg '$a' needs -c before it: --codex-arg -c --codex-arg '$a'"
   fi
   if [ "$a" = 'default_permissions="offline"' ]; then offline_tools=1; fi
+  if [[ $a = shell_environment_policy* ]]; then env_policy+=("$a"); fi
   prev_extra=$a
 done
+expect_name= expect_value=
+if [ -n "$expect_env" ]; then
+  [[ $expect_env =~ ^[A-Z_][A-Z0-9_]*= ]] || die_usage "--expect-env wants NAME=VALUE with an upper-case NAME: $expect_env"
+  expect_name=${expect_env%%=*}; expect_value=${expect_env#*=}
+  [ -n "$expect_value" ] || die_usage "--expect-env needs a value: $expect_env"
+  [ "${#env_policy[@]}" -gt 0 ] || die_usage "--expect-env needs a shell_environment_policy setting in --codex-arg"
+fi
 for m in ${meta[@]+"${meta[@]}"}; do [[ $m =~ ^[a-z_]+=.*$ ]] || die_usage "--meta wants key=value with a lower-case key: $m"; done
 
 # D1: pin the Codex version once per batch. Default to the installed "current".
@@ -120,6 +133,17 @@ if [ "$offline_tools" = 1 ]; then
   probe_offline_tools "$image_id" "$payload" > "$probe/trace.log" 2>&1 \
     && grep -qxF 'ASF_TOOL_NETWORK_DENIED' "$probe/trace.log" ||
     refuse "blocked (setup): cannot verify the offline tool sandbox; see $probe"
+fi
+# A case that hands the agent an environment variable (a personal-store conflict) is graded only if the shell really sees it.
+if [ -n "$expect_name" ]; then
+  payload="$(cd "$tools_root/codex/$codex_version" && pwd -P)" || refuse "cannot resolve Codex payload"
+  probe_shell_env "$image_id" "$payload" "$expect_name" "${env_policy[@]}" > "$out/env-probe.log" 2>&1 ||
+    refuse "blocked (setup): the environment probe failed; see $out/env-probe.log"
+  seen="$(grep '^env: ' "$out/env-probe.log" | tail -n 1)"
+  [ -n "$seen" ] || refuse "blocked (setup): the environment probe printed no value; see $out/env-probe.log"
+  printf '%s\n' "$seen" > "$out/env-probe.txt"
+  [ "$seen" = "env: $expect_value" ] ||
+    refuse "blocked (setup): the agent's shell would see $expect_name as '${seen#env: }', expected '$expect_value'; the model was not called"
 fi
 
 # D7: the container is the default boundary (D4). A staged offline case overrides the

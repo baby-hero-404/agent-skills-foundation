@@ -2,7 +2,7 @@
 name: skill-composition
 description: Chain existing skills into a reusable workflow SKILL.md. Check compatibility, define handoffs, handle missing parts and failures, and call each skill by name. Use to compose, orchestrate or pipeline several skills, not to create a standalone skill or run a sequence once.
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 
@@ -71,7 +71,7 @@ If the user did not give a destination, ask “Where should the workflow live?�
 
 This workflow is an installable skill. **Before asking to write**, run the evaluator's `scripts/isolate.sh paths <skill-path>` with its proposed repository-relative skill directory. Use the printed `cases dir:` plus `/cases.md`. Do not use `paths --workflow`: that selects standalone tests of several skills. If the resolver is unavailable or prints `not a skill path of this layout`, ask the user for the cases directory. An unsupported destination does not invalidate the separate `paths --roots` result: keep that report root. Ask for a report root only if a step evaluates and the resolver is unavailable. Resolve both locations before asking to write. On any other resolver error, report it and stop.
 
-Show the parts table and both exact filenames, then ask “May I write this workflow and its cases?” Wait for an affirmative reply to that plan. A location answer does not approve writing. Only then copy [the workflow template](assets/workflow.template.md) and fill it in.
+Check whether a file already exists at either path; if one does, name it, because writing there is the overwrite stop point above. Show the parts table and both exact filenames, then ask “May I write this workflow and its cases?” Wait for an affirmative reply to that plan. A location answer does not approve writing. Only then copy [the workflow template](assets/workflow.template.md) and fill it in.
 
 - Refer to each part by name. Do not copy its steps.
 - The `description` says what the whole workflow achieves and when to use it. It also says which single-step requests belong to the parts instead, so the workflow does not steal them.

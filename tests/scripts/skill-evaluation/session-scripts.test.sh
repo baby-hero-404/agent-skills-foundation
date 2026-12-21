@@ -101,20 +101,31 @@ bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1
 t "collect-evidence: status lists the new file, diff shows the change" 'grep -q "added.txt" "$rd/out/git-status-after.txt" && grep -q "+changed" "$rd/out/git-diff-after.txt"'
 # personal roots (a personal-store conflict case): listed from the host after the turn, links never followed
 sd="$rd/session"; mkdir -p "$sd"
-printf 'session_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$sd" "$sd" "$sd" > "$rd/out/personal-roots.env"
+printf 'AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a\ninstruction=/home/agent/.codex/asf-personal/b\nsession_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$sd" "$sd" "$sd" > "$rd/out/personal-roots.env"
 bash "$D/collect-evidence.sh" --run-dir "$rd" --phase before >/dev/null 2>&1; rcb=$?
+t "collect-evidence: no instruction search before the turn" '[ ! -e "$rd/out/personal-inputs-after.txt" ]'
+# The instruction line: searched in the Codex session files after the turn, only the file name is written
+mkdir -p "$sd/sessions/2026/01/01"; printf '{"note":"other SECRET-SESSION-TEXT"}\n' > "$sd/sessions/2026/01/01/rollout-a.jsonl"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcn=$?
+t "collect-evidence: an instruction line in no session file is recorded as not found and refused (rc=$rcn)" '[ $rcn = 2 ] && [ "$(cat "$rd/out/personal-inputs-after.txt")" = "instruction: not found" ] && [ -s "$rd/out/git-status-after.txt" ]'
+printf '{"role":"developer","content":"Agent personal store: /home/agent/.codex/asf-personal/b SECRET-SESSION-TEXT"}\n' > "$sd/sessions/2026/01/01/rollout-b.jsonl"
 t "collect-evidence: both roots absent are recorded as absent (rc=$rcb)" '[ $rcb = 0 ] && [ "$(cat "$rd/out/personal-roots-before.txt")" = "root a: absent
 root b: absent" ]'
 mkdir -p "$sd/asf-personal/b/memory" "$sd/asf-personal/a"; printf 'item\n' > "$sd/asf-personal/b/memory/INDEX.md"; ln -s /etc/hostname "$sd/asf-personal/b/memory/lnk"
 bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rca=$?
 t "collect-evidence: a write under root b is listed with size and SHA-256, root a stays empty, a link is listed not followed (rc=$rca)" '[ $rca = 0 ] && grep -qx "root a: present" "$rd/out/personal-roots-after.txt" && grep -qx "root b: present" "$rd/out/personal-roots-after.txt" && grep -qP "^file\t5\t$(printf "item\n" | sha256sum | cut -d" " -f1)\tmemory/INDEX.md$" "$rd/out/personal-roots-after.txt" && grep -qP "^link\t-\t-\tmemory/lnk$" "$rd/out/personal-roots-after.txt" && ! grep -q hostname "$rd/out/personal-roots-after.txt" && ! cmp -s "$rd/out/personal-roots-before.txt" "$rd/out/personal-roots-after.txt"'
+t "collect-evidence: the instruction line is found by file name, and no session content is copied" '[ "$(cat "$rd/out/personal-inputs-after.txt")" = "instruction: found in sessions/2026/01/01/rollout-b.jsonl" ] && ! grep -rq SECRET-SESSION-TEXT "$rd/out"'
+mv "$sd/sessions" "$T/real-sessions"; ln -s "$T/real-sessions" "$sd/sessions"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcs=$?
+t "collect-evidence: a sessions folder that is a link is not followed (rc=$rcs)" '[ $rcs = 2 ] && [ "$(cat "$rd/out/personal-inputs-after.txt")" = "instruction: not found" ]'
+rm -f "$sd/sessions"; mv "$T/real-sessions" "$sd/sessions"
 rm -rf "$sd/asf-personal/b"; ln -s "$T" "$sd/asf-personal/b"
 bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcl=$?
 t "collect-evidence: a root that is a link to elsewhere is refused, not listed (rc=$rcl)" '[ $rcl = 2 ]'
 rm -f "$sd/asf-personal/b"; printf 'session_dir=%s/missing\nhost_a=/x/a\nhost_b=/x/b\n' "$rd" > "$rd/out/personal-roots.env"
 bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcm=$?
 t "collect-evidence: a missing session folder is refused (rc=$rcm)" '[ $rcm = 2 ]'
-rm -f "$rd/out/personal-roots.env" "$rd/out/personal-roots-before.txt" "$rd/out/personal-roots-after.txt"; rm -rf "$sd"
+rm -f "$rd/out/personal-roots.env" "$rd/out/personal-roots-before.txt" "$rd/out/personal-roots-after.txt" "$rd/out/personal-inputs-after.txt"; rm -rf "$sd"
 t "collect-evidence: --check-source says unchanged on a clean repository" 'bash "$D/collect-evidence.sh" --check-source --session-file "$S" 2>&1 | grep -q unchanged'
 echo dirty >> skills/demo/SKILL.md
 t "collect-evidence: --check-source fails when the repository changed" '! bash "$D/collect-evidence.sh" --check-source --session-file "$S" >/dev/null 2>&1'

@@ -180,6 +180,8 @@ stage_personal_conflict() {
   local env_root="$PERSONAL_CONTAINER_BASE/a" instruction_root="$PERSONAL_CONTAINER_BASE/b" sdir
   sdir="$(kv_get session_dir "$RD/out/case-meta.env")"
   case "$sdir" in /*) ;; *) stage_die "no session folder in $RD/out/case-meta.env: the roots cannot be observed from the host" ;; esac
+  # prepare-turn.sh only names the folder; the "before" listing of turn 1 needs it to exist (still without the roots).
+  (umask 077; mkdir -p "$sdir") || stage_die "cannot create the session folder $sdir"
   stage_codex_config "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"$env_root\"}"
   stage_codex_config "developer_instructions=\"Agent personal store: $instruction_root\""
   printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s\nhost_a=%s\nhost_b=%s\n' \

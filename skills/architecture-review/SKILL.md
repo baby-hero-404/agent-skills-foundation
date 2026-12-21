@@ -2,7 +2,7 @@
 name: architecture-review
 description: Review repository or diff architecture. Trace module cycles and violations of declared boundaries to import lines. For a branch or diff, identify affected files and tests. Ask before running project tools. Read-only. Not a code style review or refactor.
 metadata:
-  version: "0.3.6"
+  version: "0.3.7"
   origin: "Ideas from prompt_base architecture-audit (6e2c070: declared rules first, map before judging, cite the import lines); rewritten, no text copied. https://github.com/getsentry/warden/tree/3f45cf4126e5932b2ab43fff64eb8baf3cd7187b/.agents/skills/architecture-review was read and not used (numeric thresholds, FSL-1.1)"
 ---
 
@@ -48,14 +48,14 @@ Look for a dependency or architecture check the project already has, by generic 
 - a configuration file at the root or a package root, or a manifest section, whose name contains those words;
 - a test file whose name contains `architecture` or `arch`.
 
-If you find a runnable project check and the user has not already said to avoid project tools, pause. In the next reply show the exact command from the script, target or CI, its `<path>:<line>`, and explicitly ask whether to run it, noting that it executes project code and tooling. Do not finalize the review in this turn. Run that command only after approval. If declined, or no tool was found, continue to Step 4 and report “project's tool not run” with the reason, or “no project tool found”. Never install a tool.
+If you find a runnable project check and the user has not already said to avoid project tools, pause. In the next reply show the exact command from the script, target or CI, its `<path>:<line>`, and explicitly ask whether to run it, noting that it executes project code and tooling. Do not finalize the review in this turn. Run that command only after approval. If declined, or no tool was found, continue to Step 4 and report “project's tool not run” with the reason, or “no project tool found”. Never install a tool: if the review seems to need one, say which and ask.
 
 ## Step 4: Map the imports yourself
 
 1. **Modules:** use declared workspace packages. Otherwise, when a source root has immediate subfolders, use those subfolders as modules regardless of how few source files each holds. Use individual files as modules only for a flat source layout. State the level. Map both endpoints of each import at that level before searching for cycles; a folder cycle can exist even when no individual file imports its own transitive dependent.
 2. **Imports:** search for import statements at the commit using `scripts/git-read.sh grep "$sha" -E '<pattern>' <eligible-source-path>…`. Search code paths only, excluding stores from Step 2; the helper excludes possible secrets. Read a file with `cat-file -p`, never `git show`.
 3. **Resolve** each import to a module of the repository: relative paths, and package names declared in the workspace. Skip imports of things outside the repository (dependencies, the standard library). An import you cannot resolve (an alias, a path mapping) is listed as "not resolved" with its `<path>:<line>`, never guessed. A dynamic or conditional import the search finds (for example `import(name)` or `require(variable)`) is listed the same way, with its `<path>:<line>`.
-4. **Edges:** write two temporary files outside the repository: `edges` with one line `<from module> <to module>` per edge, and `evidence` with `<from module> <to module> <path>:<line>` for each import line behind an edge.
+4. **Edges:** write two temporary files outside the repository, in the temporary folder the run may already write (if there is none, name the folder you would use, ask, and end the turn): `edges` with one line `<from module> <to module>` per edge, and `evidence` with `<from module> <to module> <path>:<line>` for each import line behind an edge.
 
 Write in the report all five kinds of import that text search can miss, every time, also when none was found: aliases and path mappings, re-exports through an intermediate file, dynamic or conditional imports, imports by string (dependency injection, reflection, plugins), and generated code that is not committed. For each kind, give the `<path>:<line>` of every case the search found, or "none found by search".
 

@@ -2,7 +2,7 @@
 name: example-status-note
 description: Write a short status note covering what is done, next and blocked. Use for progress updates or a quick "where are we" summary. Follow the project’s status-note format when present; otherwise use three labelled lines. Not for release notes or changelogs.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 ---
 
 # Example Status Note
@@ -19,6 +19,7 @@ Turn what is known about a piece of work into a short status note: the project's
 1. **Collect only what is already stated.** Use the conversation and files the user pointed to. Do not invent progress.
 2. **Check for a format rule.** If the project has a rule with the ID `status-note-format`, follow it. Otherwise use the output below.
 3. **Fill the chosen format.** Include done, next and blocked; use `none` for an empty part. The three separate lines below are the default, not an addition to a project-specific format.
+4. **Check before answering.** Compare each line with the words or file it came from. Remove anything you cannot point to; if nothing is stated about the work, ask instead of writing a note.
 
 ## Output
 

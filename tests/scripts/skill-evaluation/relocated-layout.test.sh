@@ -37,11 +37,11 @@ printf '[fake-wf-fixture-link](missing.md)\n' > "$R/qa/flows/onboard/files/note.
 printf '# Old Report\n' > "$R/qa/results/meta/alpha/2026-01-01.md"
 # Copy the real evaluation guide untouched and stub its non-eval link targets.
 cp "$ROOT/docs/guides/skill-evaluation.md" "$R/docs/guides/skill-evaluation.md"
-mkdir -p "$R/scripts/tools" "$R/docs/research"
+mkdir -p "$R/scripts/tools" "$R/docs/research" "$R/docs/openspecs/personal-store-evidence"
 touch "$R/docs/VISION.md" "$R/docs/architecture/cross-agent-compatibility.md" \
   "$R/scripts/tools/catalog.json" "$R/docs/research/agent-browser-telemetry.md" \
   "$R/docs/openspecs/eval-docker-runner/proposal.md" "$R/docs/openspecs/m1-1-evals/tasks.md" "$R/docs/openspecs/skill-engineering-p1/proposal.md" \
-  "$R/docs/openspecs/selective-evals/spec.md" "$R/core/standards/skill-standard.md" \
+  "$R/docs/openspecs/selective-evals/spec.md" "$R/docs/openspecs/personal-store-evidence/spec.md" "$R/core/standards/skill-standard.md" \
   "$R/skills/skill-evaluator/references/isolation.md" "$R/skills/skill-evaluator/references/quick-mode.md" \
   "$R/skills/skill-evaluator/scripts/isolate.sh" \
   "$R/scripts/skill-evaluation/aicli.pin" "$R/scripts/skill-evaluation/bootstrap.sh" \

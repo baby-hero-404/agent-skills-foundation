@@ -13,6 +13,8 @@ collect-evidence.sh --run-dir DIR --phase before|after      write out/git-status
   When staged with a rollback-target, also record HEAD, index blob and working SHA-256 independently.
   When staged with personal-roots.env (a personal-store conflict), also write out/personal-roots-<phase>.txt: for each of the two
   roots, absent or present, then every entry with its type, size and SHA-256. Links are listed, never followed.
+  After the turn, also write out/personal-inputs-after.txt: "instruction: found in <session file>" or "instruction: not found"
+  (then exit 2), from a search for the instruction line in the Codex session files. No session content is copied.
 collect-evidence.sh --check-source                          compare the repository (files and HEAD) with the baseline of session-start.sh
   --session-file F   session state (default: see lib.sh)
 Take "before" before the first answer of a turn and "after" after the turn (guide, section 3).
@@ -99,3 +101,23 @@ else
   { "${g[@]}" diff --no-ext-diff --no-textconv --cached; "${g[@]}" diff --no-ext-diff --no-textconv; } > "$out/git-diff-$phase.txt" || die "git diff failed in $run_dir/repo"
 fi
 echo "wrote: $out/git-status-$phase.txt $out/git-diff-$phase.txt"
+# The instruction line of a personal-store conflict: Codex records the developer instructions it sent in its session files
+# (sessions/**/*.jsonl under the session folder; checked on 0.175.0). Only the file name and the result are written, never the
+# content: the session folder holds the conversation. Not found means the turn has no proof that the agent got the line.
+if [ "$phase" = after ] && [ -f "$out/personal-roots.env" ]; then
+  line="Agent personal store: $(kv_get instruction "$out/personal-roots.env")"
+  [ "$line" != "Agent personal store: " ] || die "personal roots: no instruction root in personal-roots.env"
+  proof="$out/personal-inputs-after.txt"; : > "$proof" || die "cannot create personal inputs evidence"
+  found=
+  if [ -d "$sess/sessions" ] && [ ! -L "$sess/sessions" ]; then
+    while IFS= read -r -d '' p; do
+      if grep -qF -- "$line" "$p"; then found="${p#"$sess"/}"; break; fi
+    done < <(find -P "$sess/sessions" -type f -name '*.jsonl' -print0 | LC_ALL=C sort -z)
+  fi
+  if [ -n "$found" ]; then
+    echo "instruction: found in $found" > "$proof"
+  else
+    echo "instruction: not found" > "$proof"
+    die "personal roots: the instruction line is in no session file under $sess/sessions"
+  fi
+fi
