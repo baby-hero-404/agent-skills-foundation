@@ -163,7 +163,7 @@ fi
 # ---- check-catalog
 chk() { OUT="$(python3 -I -B "$TOOLS" check-catalog --catalog "$1" 2>&1)"; RC=$?; }
 chk "$CATALOG"
-t "the repository catalog passes" '[ $RC = 0 ] && echo "$OUT" | grep -q "8 tools"'
+t "the repository catalog passes" '[ $RC = 0 ] && echo "$OUT" | grep -q "10 tools"'
 echo '{' > "$T/broken.json"; chk "$T/broken.json"
 t "unreadable JSON: exit 2" '[ $RC = 2 ]'
 mut sha 'cat["tools"]["rg"]["platforms"]["linux-x86_64"]["sha256"]="abc"'; chk "$T/sha.json"

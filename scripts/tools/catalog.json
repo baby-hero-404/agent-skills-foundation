@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "meta": {
-    "about": "Tool catalog of the Foundation tool manager (docs/openspecs/prompt-base-lessons/design.md). Pins come from prompt_base scripts/dev_tools.json at e5c90d49ee904dcd4338fc9cab48c2fbe37f277b, checked against the GitHub release digests (docs/research/developer-tools.md). No platform is verified for managed install yet (D28).",
+    "about": "Tool catalog of the Foundation tool manager (docs/openspecs/prompt-base-lessons/design.md). Pins come from prompt_base scripts/dev_tools.json at e5c90d49ee904dcd4338fc9cab48c2fbe37f277b, checked against the GitHub release digests (docs/research/developer-tools.md). No platform is verified for managed install yet (D28). Pandoc and Typst pins added 2026-12-22 from the GitHub release digests for the document-conversion skill.",
     "reviewed": "2026-12-15",
     "advisories_reviewed": false
   },
@@ -575,6 +575,148 @@
         ]
       },
       "advisories": []
+    },
+    "pandoc": {
+      "license": "GPL-2.0-or-later",
+      "version": "3.14",
+      "min_version": "3.8.3",
+      "source": {
+        "kind": "github-release",
+        "repo": "jgm/pandoc",
+        "tag": "3.14"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "pandoc-3.14-linux-amd64.tar.gz",
+          "sha256": "c5f4720cdefb3f7bdc5d07202ef579feef0d1370773c873804dd8fdaa8c4f1b8",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "pandoc-3.14-linux-arm64.tar.gz",
+          "sha256": "c692f3d78a415741bbbac4cdbbbe26fa7edca1f43d2301b982fbf4009cc8cf7f",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "pandoc-3.14-arm64-macOS.zip",
+          "sha256": "58d6593884fec9d4424b641b92503c316d9c36decb2891ff8d73ae74dd3b6304",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "pandoc"
+        ],
+        "dpkg": [
+          "pandoc"
+        ],
+        "homebrew": [
+          "pandoc"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [
+            "docs/research/document-conversion-comparison.md R6-R7 (read 2026-12-21); no telemetry review yet"
+          ],
+          "observation": {}
+        },
+        "notes": "Not reviewed for telemetry; added for the document-conversion skill (docs/openspecs/document-conversion/proposal.md)."
+      },
+      "runtime": {
+        "network": "optional",
+        "writes": [
+          "the output file and --extract-media folder given on the command line"
+        ],
+        "evidence": [
+          "Pandoc manual (pandoc.org/MANUAL.html, read 2026-12-21): resources given as URLs are fetched unless --sandbox is used; --sandbox does not limit filters or PDF engines (docs/research/document-conversion-comparison.md R6)"
+        ]
+      },
+      "advisories": []
+    },
+    "typst": {
+      "license": "Apache-2.0",
+      "version": "0.15.1",
+      "min_version": "0.15.1",
+      "source": {
+        "kind": "github-release",
+        "repo": "typst/typst",
+        "tag": "v0.15.1"
+      },
+      "platforms": {
+        "linux-x86_64": {
+          "asset": "typst-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c",
+          "verified": false
+        },
+        "linux-aarch64": {
+          "asset": "typst-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee",
+          "verified": false
+        },
+        "darwin-aarch64": {
+          "asset": "typst-aarch64-apple-darwin.tar.xz",
+          "sha256": "48f62ed034aa3a7978309579ac6ca00045e2ef0da73114e8af27cfd8e74dc05a",
+          "verified": false
+        }
+      },
+      "detect": {
+        "commands": [
+          "typst"
+        ],
+        "homebrew": [
+          "typst"
+        ]
+      },
+      "privacy": {
+        "status": "unknown",
+        "channels": {
+          "telemetry": {
+            "state": "unknown"
+          },
+          "crash": {
+            "state": "unknown"
+          },
+          "update": {
+            "state": "unknown"
+          },
+          "background": {
+            "state": "unknown"
+          }
+        },
+        "evidence": {
+          "source": [
+            "docs/research/document-conversion-comparison.md R6-R7 (read 2026-12-21); no telemetry review yet"
+          ],
+          "observation": {}
+        },
+        "notes": "Not reviewed for telemetry; added for the document-conversion skill (docs/openspecs/document-conversion/proposal.md)."
+      },
+      "runtime": {
+        "network": "optional",
+        "writes": [
+          "the output file given on the command line",
+          "the Typst package cache when a document imports a package"
+        ],
+        "evidence": [
+          "docs/research/document-conversion-comparison.md R7 (read 2026-12-21): offline unless a document imports a package from Typst Universe"
+        ]
+      },
+      "advisories": []
     }
   },
   "capabilities": {
@@ -650,6 +792,27 @@
         "bash -n for syntax only",
         "a shell linter the project already runs"
       ]
+    },
+    "document-convert": {
+      "description": "Convert between Markdown and DOCX or PPTX, and read XLSX, with Pandoc 3.8.3 or later.",
+      "tools": [
+        "pandoc"
+      ],
+      "alternatives": []
+    },
+    "pdf-render": {
+      "description": "Render Markdown to PDF through Pandoc with the Typst engine.",
+      "tools": [
+        "typst"
+      ],
+      "alternatives": []
+    },
+    "pdf-text": {
+      "description": "Read the text layer, page count and fonts of a PDF.",
+      "tools": [],
+      "alternatives": [
+        "poppler-utils from the system package manager (pdftotext, pdfinfo, pdffonts)"
+      ]
     }
   },
   "skills": {
@@ -665,6 +828,28 @@
         "capability": "agent-browser-cli",
         "required": true,
         "when_missing": "Says agent-browser is missing and stops the browser part; never installs it."
+      }
+    ],
+    "document-conversion": [
+      {
+        "capability": "document-convert",
+        "required": true,
+        "when_missing": "Reports Pandoc as missing or older than 3.8.3 and stops the DOCX, PPTX and Markdown-to-PDF directions; never installs it."
+      },
+      {
+        "capability": "pdf-render",
+        "required": false,
+        "when_missing": "Stops Markdown to PDF; never installs Typst."
+      },
+      {
+        "capability": "pdf-text",
+        "required": false,
+        "when_missing": "Stops PDF to Markdown and the PDF output checks; never installs Poppler."
+      },
+      {
+        "capability": "python-env",
+        "required": false,
+        "when_missing": "Without uv and openpyxl 3.1.5 in its cache, stops the XLSX directions; offers the Pandoc fallback for XLSX to Markdown, which loses formulas."
       }
     ]
   },
