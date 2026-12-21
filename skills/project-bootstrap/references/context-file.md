@@ -63,10 +63,10 @@ Before showing the draft, run `context.sh check-draft "$before" "$draft"` (for a
 
 ## Write and check
 
-Only after the user approved the draft, replace the file in one step (C3): `context.sh replace "$file" "$draft" "$before"` (a new file: `context.sh replace "$file" "$draft" new`; it creates the folder). It checks the path, writes nothing if the file changed since the draft was built, and renames a complete file over the old one, so a failure leaves the old file whole; it never writes through a link.
+Only after the user approved the draft, replace the file in one step (C3): `context.sh replace "$file" "$draft" "$before"` (a new file: `context.sh replace "$file" "$draft" new`; it creates the folder). It checks the path, writes nothing if the file changed since the draft was built (the check and the write hold one lock, `.project-context.lock` beside the file, so two writes from the same draft cannot both pass; an editor outside the script does not take it), and renames a complete file over the old one, so a failure leaves the old file whole; it never writes through a link.
 
 - **Exit 0:** written. This is the only write to the context file.
-- **Exit 2:** the file changed (or appeared) after the draft was built. Nothing was written. Never write on the old approval. Find out what changed with `context.sh changed "$before" "$file"`:
+- **Exit 2:** the file changed (or appeared) after the draft was built, or another write holds the lock (the message says which; for the lock, wait and try again, and remove it only if no write is running). Nothing was written. Never write on the old approval. Find out what changed with `context.sh changed "$before" "$file"`:
   - **Exit 0, only text people wrote changed** (for example a note added while the draft waited): copy the current file to `$before` again, build the draft again from it with the same section files, show the diffs again (including text outside the markers), and ask again.
   - **Exit 1, the anchor or a generated section changed**, or the markers are broken, or a file appeared where there was none (another sync or a regeneration wrote it meanwhile): the section files describe a base that is gone. Do not rebuild with them: the result would mix two commits. Write nothing, report it, and start again from Step 1 of the calling skill (read the anchor again, list the changes again), or stop if the user prefers.
 - **Any other exit:** nothing was replaced. Report it and stop.

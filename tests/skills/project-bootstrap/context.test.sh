@@ -88,6 +88,17 @@ run replace docs/new.md "$T/draft.md" new; ok "$([ $rc = 2 ]; echo $?)" "replace
 ln -s "$T/elsewhere.md" docs/link.md; run replace docs/link.md "$T/draft.md" new
 ok "$([ $rc = 1 ] && [ "$(cat "$T/elsewhere.md")" = outside ]; echo $?)" "replace never writes through a link"
 touch docs/.project-context.abc; run verify "$F" "$T/before.md" "$A2"; ok "$([ $rc = 1 ] && has 'temporary files left'; echo $?)" "verify: a temporary file left behind"
+rm -f docs/.project-context.abc
+# Two writes from the same before copy: the lock makes check and write one step, so only one of them writes.
+cp "$F" "$T/same.md"; printf 'draft A\n' > "$T/dA.md"; printf 'draft B\n' > "$T/dB.md"
+( cd "$R" && bash "$S" replace "$F" "$T/dA.md" "$T/same.md" >/dev/null 2>&1; echo $? > "$T/rcA" ) &
+( cd "$R" && bash "$S" replace "$F" "$T/dB.md" "$T/same.md" >/dev/null 2>&1; echo $? > "$T/rcB" ) &
+wait
+ok "$([ "$(cat "$T/rcA" "$T/rcB" | sort | tr '\n' ' ')" = "0 2 " ] && { cmp -s "$F" "$T/dA.md" || cmp -s "$F" "$T/dB.md"; } && [ ! -e docs/.project-context.lock ]; echo $?)" "replace: two writes from one draft, exactly one writes, no lock left"
+cp "$F" "$T/same2.md"; cp "$F" "$T/kept.md"; mkdir docs/.project-context.lock
+run replace "$F" "$T/draft.md" "$T/same2.md"
+ok "$([ $rc = 2 ] && has 'another write holds' && cmp -s "$F" "$T/kept.md" && [ -d docs/.project-context.lock ]; echo $?)" "replace: a held lock writes nothing and is not removed"
+rmdir docs/.project-context.lock
 
 printf '# Agents\n\n- Run `pnpm test` before every commit please.\nshort line\n' > AGENTS.md
 printf '# Claude\n\n* run pnpm test before   every commit please.\n' > CLAUDE.md

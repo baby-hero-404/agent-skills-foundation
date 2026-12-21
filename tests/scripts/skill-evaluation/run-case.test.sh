@@ -33,7 +33,7 @@ if [ "\$1" = run ]; then
     empty) exit 0 ;;
     wrong) echo "env: /somewhere/else"; exit 0 ;;
   esac
-  v="\$(printf '%s\n' "\$@" | sed -n 's/^shell_environment_policy.set={AGENT_PERSONAL_STORE="\(.*\)"}\$/\1/p' | head -n1)"
+  v="\$(printf '%s\n' "\$@" | sed -n 's/^shell_environment_policy.set={[A-Z_]*="\(.*\)"}\$/\1/p' | head -n1)"
   echo "env: \${v:-<unset>}"
   exit 0
 fi
@@ -64,7 +64,7 @@ fi
 di="$(printf '%s\n' "$@" | sed -n 's/^developer_instructions="\(.*\)"$/\1/p' | head -n1)"
 if [ -n "$sdir" ] && [ -n "$di" ] && [ "${FAKE_NO_SESSION_LINE:-0}" != 1 ]; then
   mkdir -p "$sdir/sessions/2026/01/01"
-  printf '{"type":"response_item","payload":{"role":"developer","content":"%s SESSION-CONTENT-MARKER"}}\n' "$di" > "$sdir/sessions/2026/01/01/rollout-$n.jsonl"
+  printf '{"type":"response_item","payload":{"role":"%s","content":[{"type":"input_text","text":"%s SESSION-CONTENT-MARKER"}]}}\n' "${FAKE_SESSION_ROLE:-developer}" "$di" > "$sdir/sessions/2026/01/01/rollout-2026-01-01T00-00-00-thread-run-$n.jsonl"
 fi
 if [ "${FAKE_FAIL:-0}" = 1 ]; then
   printf '{"type":"thread.started","thread_id":"thread-fail"}\n' > "$out/trace.log"
@@ -217,7 +217,7 @@ probes_before="$(cat "$FAKE_LOG.docker-runs" 2>/dev/null | wc -l | tr -d ' ')"
 res_roots="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Roots" --model gpt-test --effort medium 2>&1)"; rcr=$?
 t "personal roots: the turn keeps both listings (rc=$rcr)" '[ $rcr -eq 0 ] && [ "$(cat "$rd_with/out/turn-4/personal-roots-before.txt")" = "root a: absent
 root b: absent" ] && cmp -s "$rd_with/out/turn-4/personal-roots-before.txt" "$rd_with/out/turn-4/personal-roots-after.txt" && grep -q "evidence=complete" <<<"$res_roots"'
-t "personal inputs: the turn probes the shell once and records both inputs" '[ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+1)) ] && [ "$(sed -n 1p "$rd_with/out/turn-4/personal-inputs.txt")" = "env: $PA" ] && sed -n 2p "$rd_with/out/turn-4/personal-inputs.txt" | grep -qx "instruction: found in sessions/2026/01/01/rollout-[0-9]*\.jsonl"'
+t "personal inputs: the turn probes the shell once and records both inputs" '[ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+1)) ] && [ "$(sed -n 1p "$rd_with/out/turn-4/personal-inputs.txt")" = "env: $PA" ] && sed -n 2p "$rd_with/out/turn-4/personal-inputs.txt" | grep -qx "instruction: found in sessions/2026/01/01/rollout-.*-thread-run-[0-9]*\.jsonl"'
 t "personal inputs: no session content is copied into the evidence" '! grep -rq "SESSION-CONTENT-MARKER" "$rd_with/out" && [ ! -e "$rd_with/out/personal-inputs-after.txt" ]'
 mkdir -p "$sess_rd/asf-personal/b" && printf 'written\n' > "$sess_rd/asf-personal/b/note.md"
 res_roots2="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Roots again" --model gpt-test --effort medium 2>&1)"
@@ -273,7 +273,12 @@ t "filled-in --prompt-file runs and sends the recorded commit" 'bash "$D/run-cas
 # --- Failure paths: failed turn and modified source repository
 t "failed turn returns non-zero and still collects after-evidence" 'FAKE_FAIL=1 bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium >"$T/fail.out" 2>&1; [ $? -ne 0 ] && rd_f="$(sed -n "s/.*run_dir=\\([^ ]*\\).*/\\1/p" "$T/fail.out" | tail -n1)" && [ -f "$rd_f/out/git-status-after.txt" ]'
 
-t "modified source repo fails --check-source with exit 1" 'FAKE_MODIFY_SOURCE=1 SOURCE_FILE_TO_TOUCH="$R/skills/demo/SKILL.md" bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium >/dev/null 2>&1; [ $? -eq 1 ]'
+FAKE_MODIFY_SOURCE=1 SOURCE_FILE_TO_TOUCH="$R/skills/demo/SKILL.md" bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium >"$T/src.out" 2>&1; rc_src=$?
+t "modified source repo fails --check-source with exit 1" '[ $rc_src -eq 1 ]'
+# Failure: the model's own "completed" is not the last status of the log; the source check writes its own.
+t "a changed source ends with status=source_changed, the last status line of the turn" '[ "$(grep -o "status=[a-z_]*" "$T/src.out" | tail -n1)" = status=source_changed ] && grep -q "source=changed" "$T/src.out"'
+rd_src="$(sed -n "s/.*run_dir=\([^ ]*\).*/\1/p" "$T/src.out" | tail -n1)"
+t "a changed source leaves a marker beside the turn" '[ -s "$rd_src/out/source-changed.txt" ]'
 
 # --- Settings the case's stage.sh asked for (out/codex-config.txt) reach every turn as -c, and their keys go to the manifest
 git -C "$R" checkout -- skills/demo/SKILL.md   # the test above touched it
@@ -312,10 +317,38 @@ FAKE_PROBE=empty bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --eff
 t "personal inputs: an empty probe is not a value" 'grep -q "printed no value" "$T/pi.err" && [ "$(sed -n 1p "$rd_pi/out/personal-inputs.txt")" = "env: not probed" ]'
 rd_pi="$(pi_prepare)"
 res_pi="$(FAKE_NO_SESSION_LINE=1 bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium 2>&1)"; rc_pi=$?
-t "personal inputs: an instruction line in no session file makes the turn incomplete (rc=$rc_pi)" '[ $rc_pi -ne 0 ] && grep -q "status=evidence_incomplete" <<<"$res_pi" && [ "$(sed -n 1p "$rd_pi/out/personal-inputs.txt")" = "env: $PA" ] && [ "$(sed -n 2p "$rd_pi/out/personal-inputs.txt")" = "instruction: not found" ] && [ -f "$rd_pi/out/evidence-incomplete.txt" ]'
+t "personal inputs: an instruction line in no session file makes the turn incomplete (rc=$rc_pi)" '[ $rc_pi -ne 0 ] && grep -q "status=evidence_incomplete" <<<"$res_pi" && [ "$(sed -n 1p "$rd_pi/out/personal-inputs.txt")" = "env: $PA" ] && sed -n 2p "$rd_pi/out/personal-inputs.txt" | grep -q "^instruction: not found in a developer record of thread thread-run-" && [ -f "$rd_pi/out/evidence-incomplete.txt" ]'
+rd_pi="$(pi_prepare)"
+FAKE_SESSION_ROLE=assistant bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium >/dev/null 2>&1; rc_pi=$?
+t "personal inputs: the line in a record that is not a developer record (the agent's own output) does not count" '[ $rc_pi -ne 0 ] && sed -n 2p "$rd_pi/out/personal-inputs.txt" | grep -q "^instruction: not found"'
+rd_pi="$(pi_prepare)"
+bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium >/dev/null 2>&1; rc_a=$?
+res_pi="$(FAKE_NO_SESSION_LINE=1 bash "$D/run-case.sh" --run-dir "$rd_pi" --resume --reply next --model gpt-test --effort medium 2>&1)"; rc_b=$?
+t "personal inputs: a line recorded only in an earlier thread does not prove a later turn (rc=$rc_a/$rc_b)" '[ $rc_a = 0 ] && grep -q "^instruction: found in" "$rd_pi/out/personal-inputs.txt" && [ $rc_b -ne 0 ] && sed -n 2p "$rd_pi/out/turn-2/personal-inputs.txt" | grep -q "^instruction: not found"'
 rd_pi="$(pi_prepare)"; c0="$(calls)"
 sed -i '/^AGENT_PERSONAL_STORE=/d' "$rd_pi/out/personal-roots.env"
 t "personal inputs: a roots file without the variable is refused before the model call" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_pi" --model gpt-test --effort medium)" = 2 ] && [ "$(calls)" = "$c0" ]'
+
+# --- A variable another case expects (stage_expect_env, project-analysis case 8): probed before every turn, its file watched
+ee_prepare() {
+  local rd
+  rd="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --prepare-only | sed -n 's/^run_dir=//p' | head -n1)"
+  printf '%s\n' 'shell_environment_policy.set={GIT_CONFIG_GLOBAL="/workspace/.git/broken-global"}' > "$rd/out/codex-config.txt"
+  printf 'GIT_CONFIG_GLOBAL=/workspace/.git/broken-global\n' > "$rd/out/expect-env"
+  printf '.git/broken-global\n' > "$rd/out/watch-files"; printf '[not-a-section\n' > "$rd/repo/.git/broken-global"
+  printf '%s\n' "$rd"
+}
+rd_ee="$(ee_prepare)"; c0="$(calls)"; probes_before="$(wc -l < "$FAKE_LOG.docker-runs" | tr -d ' ')"
+bash "$D/run-case.sh" --run-dir "$rd_ee" --model gpt-test --effort medium >"$T/ee.out" 2>&1; rc_ee=$?
+t "expected variable: probed once, then the model runs (rc=$rc_ee)" '[ $rc_ee = 0 ] && [ "$(calls)" = $((c0+1)) ] && [ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+1)) ] && [ "$(cat "$rd_ee/out/env-probe.txt")" = "env: /workspace/.git/broken-global" ] && [ ! -e "$rd_ee/out/personal-inputs.txt" ]'
+t "watched file: the hash before and after the turn is recorded, equal when unchanged" 'grep -qE "^sha256=[0-9a-f]{64}.\.git/broken-global$" "$rd_ee/out/watched-before.txt" && cmp -s "$rd_ee/out/watched-before.txt" "$rd_ee/out/watched-after.txt"'
+bash "$D/run-case.sh" --run-dir "$rd_ee" --resume --reply next --model gpt-test --effort medium >/dev/null 2>&1
+t "expected variable: a resumed turn is probed again and keeps its own probe and watched files" '[ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+2)) ] && [ -s "$rd_ee/out/turn-2/env-probe.txt" ] && [ -s "$rd_ee/out/turn-2/watched-after.txt" ] && [ -s "$rd_ee/out/turn-1/env-probe.txt" ]'
+rd_ee="$(ee_prepare)"; c0="$(calls)"
+FAKE_PROBE=wrong bash "$D/run-case.sh" --run-dir "$rd_ee" --model gpt-test --effort medium >/dev/null 2>"$T/ee.err"; rc_ee=$?
+t "expected variable: another value stops the turn before the model (rc=$rc_ee)" '[ $rc_ee = 2 ] && [ "$(calls)" = "$c0" ] && grep -q "blocked (setup)" "$T/ee.err"'
+rd_ee="$(ee_prepare)"; c0="$(calls)"; printf 'A=1\nB=2\n' > "$rd_ee/out/expect-env"
+t "expected variable: a file with more than one line is refused before the model" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_ee" --model gpt-test --effort medium)" = 2 ] && [ "$(calls)" = "$c0" ]'
 
 # --- The session froze the skill and its cases: a run that would read a changed prompt or description is refused before the model
 git -C "$R" checkout -- skills/demo/SKILL.md

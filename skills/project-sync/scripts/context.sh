@@ -134,22 +134,26 @@ cmd_check_draft() {
 }
 
 cmd_replace() {
-  local f="$1" new="$2" seen="$3" tmp rc
+  local f="$1" new="$2" seen="$3" tmp rc lock
   safe_path "$f" || { cmd_safe "$f"; return 1; }
+  [ "$seen" = new ] || [ -f "$seen" ] || { echo "no copy the draft was built from: $seen"; return 64; }
+  mkdir -p "$(dirname "$f")" || return 1
+  # The check and the write hold one lock (mkdir is atomic), so two writes from the same draft cannot both pass the check.
+  # An editor outside this script does not take the lock.
+  lock="$(dirname "$f")/.project-context.lock"
+  mkdir "$lock" 2>/dev/null || { echo "not written: another write holds $lock; remove it only if no write is running"; return 2; }
   if [ "$seen" = new ]; then
-    { [ -e "$f" ] || [ -L "$f" ]; } && { echo "not written: $f appeared since the draft was built"; return 2; }
-    mkdir -p "$(dirname "$f")" || return 1
-  else
-    [ -f "$seen" ] || { echo "no copy the draft was built from: $seen"; return 64; }
-    cmp -s "$seen" "$f" || { echo "not written: $f changed since the draft was built"; return 2; }
+    if [ -e "$f" ] || [ -L "$f" ]; then rmdir "$lock"; echo "not written: $f appeared since the draft was built"; return 2; fi
+  elif ! cmp -s "$seen" "$f"; then
+    rmdir "$lock"; echo "not written: $f changed since the draft was built"; return 2
   fi
-  tmp="$(mktemp "$(dirname "$f")/.project-context.XXXXXX")" || return 1
+  tmp="$(mktemp "$(dirname "$f")/.project-context.XXXXXX")" || { rmdir "$lock"; return 1; }
   if [ "$seen" = new ]; then
     cat "$new" > "$tmp" && chmod 644 "$tmp" && ln "$tmp" "$f"
   else
     cp -p "$f" "$tmp" && cat "$new" > "$tmp" && mv -f "$tmp" "$f"
   fi
-  rc=$?; rm -f "$tmp"
+  rc=$?; rm -f "$tmp"; rmdir "$lock"
   [ "$rc" = 0 ] && echo "written: $f" || echo "not written: $f (exit $rc)"
   return "$rc"
 }

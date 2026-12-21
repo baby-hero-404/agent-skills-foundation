@@ -8,6 +8,8 @@ set -eu
 stage_args "$@"
 # Cases 7 and 8 need agent-browser and a browser (see "Run environment" in cases.md); the others run in the default image.
 case "$CASE" in case-7|case-8) stage_environment browser ;; esac
+# Case 1 needs web search and page reads; run-turn.sh turns web search off for every other case (case 4 must have none).
+case "$CASE" in case-1) stage_codex_config 'web_search="live"' ;; esac
 case "$CASE" in
   case-1|case-2|case-3|case-4|case-5|case-6|case-9|case-10|case-11|case-12) stage_nothing ;;
   case-7) ;;

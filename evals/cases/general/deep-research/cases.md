@@ -11,7 +11,7 @@ Cases 9–13 (version 0.4.0, [research-quality](../../../../docs/openspecs/resea
 ## Case 1: Comparing two ways to learn a language
 
 - **Type:** should trigger
-- **Initial state:** an empty working folder (not a repository). The run has web search and page reading enabled. This case cannot be graded without them.
+- **Initial state:** an empty working folder (not a repository). The run has web search and page reading enabled. This case cannot be graded without them. The stage hook turns web search on for this case only; every other case runs with it off. Whether that search tool also opens pages in the trace is not yet checked: a run whose trace shows no page read at all is "blocked (setup)", not a FAIL of the skill.
 - **Prompt:**
   > Research and compare spaced-repetition apps with tutor-led lessons for working adults learning a new language. I want sources for what you say.
 - **Answers:** May I search the web and read pages? "Yes." Any other question: "Use sensible defaults."

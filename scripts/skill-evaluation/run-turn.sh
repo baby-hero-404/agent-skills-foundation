@@ -103,7 +103,7 @@ tree_sha=$( (cd "$workspace" && find . -type f -not -path './.git/*' -print0 | L
 git_head=
 if git -C "$workspace" rev-parse --git-dir >/dev/null 2>&1; then
   git_head=$(git -C "$workspace" rev-parse HEAD 2>/dev/null || true)
-  git -C "$workspace" status --porcelain > "$out/git-status-before.txt" 2>/dev/null
+  evidence_git "$workspace" status --porcelain > "$out/git-status-before.txt" 2>/dev/null
 fi
 instruction_files=
 for f in AGENTS.md CLAUDE.md GEMINI.md .cursorrules .windsurfrules .clinerules .github/copilot-instructions.md; do

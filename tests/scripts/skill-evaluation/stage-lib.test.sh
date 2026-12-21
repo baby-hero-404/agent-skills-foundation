@@ -121,5 +121,23 @@ t "personal conflict: the session folder exists for turn 1's listing, private, w
 t "personal conflict: two settings and the roots file, different roots" '[ $rc = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && [ "$(grep -c "" $RD/out/personal-roots.env)" = 5 ] && [ "$(grep ^AGENT_PERSONAL_STORE= $RD/out/personal-roots.env | cut -d= -f2)" != "$(grep ^instruction= $RD/out/personal-roots.env | cut -d= -f2)" ]'
 t "personal conflict: both roots are inside the session folder the host keeps (seen as /home/agent/.codex)" 'grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/asf-personal/b" $RD/out/personal-roots.env'
 
+# stage_expect_env and stage_watch_file: one expected variable per case, watched paths stay inside the repository
+prep ee case-1
+out="$(sl stage_expect_env GIT_CONFIG_GLOBAL /workspace/x)"; rc=$?
+t "expect env: NAME=VALUE goes to out/expect-env" '[ $rc = 0 ] && [ "$(cat $RD/out/expect-env)" = "GIT_CONFIG_GLOBAL=/workspace/x" ]'
+out="$(sl stage_expect_env OTHER y)"; rc=$?
+t "expect env: a second variable is refused (exit 2), the first kept" '[ $rc = 2 ] && [ "$(cat $RD/out/expect-env)" = "GIT_CONFIG_GLOBAL=/workspace/x" ]'
+rm -f "$RD/out/expect-env"
+for bad in "lower y" "NAME ''"; do
+  out="$(eval sl stage_expect_env $bad)"; rc=$?
+  t "expect env: a bad name or an empty value is refused: $bad" '[ $rc = 2 ] && [ ! -e $RD/out/expect-env ]'
+done
+out="$(sl stage_watch_file .git/broken-global)"; rc=$?
+t "watch file: a repository path is listed" '[ $rc = 0 ] && [ "$(cat $RD/out/watch-files)" = ".git/broken-global" ]'
+for bad in /etc/passwd ../x a/../../b ""; do
+  out="$(sl stage_watch_file "$bad")"; rc=$?
+  t "watch file: a path out of the repository is refused: '$bad'" '[ $rc = 2 ] && [ "$(wc -l < $RD/out/watch-files)" = 1 ]'
+done
+
 echo "stage-lib.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

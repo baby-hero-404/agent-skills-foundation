@@ -183,6 +183,11 @@ run $AB 99; t "agent-browser: an unknown case exits 2" '[ $RC = 2 ]'
 DR=general/deep-research
 for i in 1 2 3 4 5 6; do
   run $DR $i; t "deep-research case-$i: nothing to stage (exit 3, got $RC: $OUT), default environment" '[ $RC = 3 ] && [ ! -e $RD/out/environment ] && [ ! -e $RD/repo/.eval-skill/agent-browser ]'
+  if [ $i = 1 ]; then
+    t "deep-research case-1: web search on for this case only" '[ "$(cat $RD/out/codex-config.txt)" = "web_search=\"live\"" ]'
+  else
+    t "deep-research case-$i: no web setting, so web search stays off" '[ ! -e $RD/out/codex-config.txt ]'
+  fi
 done
 for i in 7 8; do
   run $DR $i

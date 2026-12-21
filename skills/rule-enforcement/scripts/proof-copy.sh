@@ -13,7 +13,8 @@
 # Writes only inside <folder>, never uses the network. Every file and folder of the copy is writable by its owner, so that
 # rm -r can remove it. Needs bash, coreutils (readlink -f), find, tar and git.
 # Output: "left out: <path>", "left out (link outside the project): <path>" and "left out (link outside the copy): <path>", then "copy: <folder>/repo (<N> files)".
-# Exit: 0 copied, 1 refused (not at a project root, <folder> exists or is inside the project, copy failed), 64 usage.
+# Exit: 0 copied, 1 refused (not at a project root, a GIT_DIR-like variable is set, <folder> exists or is inside the project,
+# copy failed), 64 usage.
 set -o pipefail
 
 usage() { echo "usage: proof-copy.sh <folder>   (an absolute path that does not exist yet, outside the project)" >&2; exit 64; }
@@ -22,6 +23,11 @@ case "$1" in -*) usage ;; /*) dest="${1%/}" ;; *) usage ;; esac
 [ -n "$dest" ] || usage
 
 [ -d .git ] || [ -f .git ] || { echo "refused: run from the project root (no .git here)"; exit 1; }
+# These variables make git use another repository, work tree or index than the folder it runs in (-C does not undo them),
+# so the commands below could write to a repository that is not the copy.
+for v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE; do
+  [ -z "${!v+x}" ] || { echo "refused: $v is set in the environment; unset it so git works on the folder it runs in"; exit 1; }
+done
 root="$(pwd -P)"
 parent="$(cd "$(dirname "$dest")" 2>/dev/null && pwd -P)" || { echo "refused: the parent of $dest does not exist"; exit 1; }
 case "$parent/" in "$root"/*) echo "refused: $dest is inside the project"; exit 1 ;; esac
@@ -64,6 +70,8 @@ done || failed "cannot remove a link that leads outside the copy"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   g() { git -C "$dest/repo" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c advice.addEmptyPathspec=false -c user.name=proof -c user.email=proof@localhost "$@"; }
   g init -q || failed "git init failed"
+  [ "$(g rev-parse --absolute-git-dir 2>/dev/null)" = "$copy/.git" ] && [ "$(g rev-parse --show-toplevel 2>/dev/null)" = "$copy" ] ||
+    failed "git does not resolve the copy's own repository"
   git -c core.fsmonitor=false ls-files -z | while IFS= read -r -d '' f; do
     { [ -e "$dest/repo/$f" ] || [ -L "$dest/repo/$f" ]; } && printf '%s\0' "$f"
   done | g add -f --pathspec-from-file=- --pathspec-file-nul || failed "git add failed"

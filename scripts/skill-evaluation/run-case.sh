@@ -393,6 +393,15 @@ run_prepared_dir() {
     [ -n "$want_env" ] || refuse "blocked (setup): no AGENT_PERSONAL_STORE in $rd/out/personal-roots.env; stage the case again"
     args+=(--expect-env "AGENT_PERSONAL_STORE=$want_env")
   fi
+  # Any other variable a case's hook expects the shell to see (stage_expect_env): checked the same way on every turn.
+  if [ -f "$rd/out/expect-env" ]; then
+    [ ! -f "$rd/out/personal-roots.env" ] || refuse "blocked (setup): a case sets both personal-roots.env and expect-env"
+    local want_line
+    want_line="$(head -n1 "$rd/out/expect-env")"
+    [ "$(wc -l < "$rd/out/expect-env")" -eq 1 ] && [[ "$want_line" =~ ^[A-Z_][A-Z0-9_]*=.+ ]] ||
+      refuse "blocked (setup): $rd/out/expect-env must hold one NAME=VALUE line; stage the case again"
+    args+=(--expect-env "$want_line")
+  fi
   [ -n "$sid" ] && args+=(--meta "skill=$sid")
   [ -n "$cid" ] && args+=(--meta "case=$cid")
   [ -n "$b" ] && args+=(--meta "branch=$b")
@@ -409,7 +418,7 @@ run_prepared_dir() {
   local f
   if [ "$turn_out" != "$rd/out" ] && [ ! -d "$rd/out/turn-1" ]; then
     (umask 077; mkdir -p "$rd/out/turn-1") || refuse "cannot preserve first turn"
-    for f in git-status-{before,after}.txt git-diff-{before,after}.txt rollback-{before,after}.txt personal-roots-{before,after}.txt personal-inputs.txt evidence-incomplete.txt; do
+    for f in git-status-{before,after}.txt git-diff-{before,after}.txt rollback-{before,after}.txt personal-roots-{before,after}.txt watched-{before,after}.txt personal-inputs.txt env-probe.txt evidence-incomplete.txt; do
       [ ! -f "$rd/out/$f" ] || cp "$rd/out/$f" "$rd/out/turn-1/" || refuse "cannot preserve $f"
     done
   fi
@@ -427,19 +436,26 @@ run_prepared_dir() {
     if [ -f "$rd/out/personal-roots.env" ]; then
       cp "$rd/out/personal-roots-before.txt" "$turn_out/" || refuse "cannot save personal roots evidence"
     fi
+    if [ -f "$rd/out/watch-files" ]; then
+      cp "$rd/out/watched-before.txt" "$turn_out/" || refuse "cannot save watched-file evidence"
+    fi
   fi
 
   local run_rc=0 evidence=complete
   # The "after" files of an earlier turn must never stand in for this turn's: remove them, so a failed collection leaves none.
-  rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt" \
-    "$rd/out/personal-inputs-after.txt" "$rd/out/evidence-incomplete.txt" "$turn_out/env-probe.txt" "$turn_out/personal-inputs.txt" || refuse "cannot clear old evidence"
+  rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt" "$rd/out/watched-after.txt" \
+    "$rd/out/personal-inputs-after.txt" "$rd/out/evidence-incomplete.txt" "$turn_out/env-probe.txt" "$turn_out/personal-inputs.txt" \
+    "$turn_out/source-changed.txt" || refuse "cannot clear old evidence"
   bash "$HERE/run-turn.sh" "${args[@]}" || run_rc=$?
 
-  if [ -f "$sfile" ]; then
-    bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after --session-file "$sfile" >/dev/null || evidence=incomplete
-  else
-    bash "$HERE/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null || evidence=incomplete
+  # The thread this turn ran in: the instruction evidence of a personal-store conflict must come from that thread.
+  local after_args=(--run-dir "$rd" --phase after) turn_tid=""
+  [ -f "$sfile" ] && after_args+=(--session-file "$sfile")
+  if [ -f "$turn_out/manifest.json" ]; then
+    turn_tid="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("thread_id") or "")' "$turn_out/manifest.json" 2>/dev/null)"
   fi
+  [ -n "$turn_tid" ] && after_args+=(--thread "$turn_tid")
+  bash "$HERE/collect-evidence.sh" "${after_args[@]}" >/dev/null || evidence=incomplete
   # Both inputs of a personal-store conflict, for this turn: what the shell saw (run-turn.sh) and where the instruction was found.
   if [ -f "$rd/out/personal-roots.env" ]; then
     (umask 077; mkdir -p "$turn_out") || return 1
@@ -449,9 +465,15 @@ run_prepared_dir() {
     rm -f "$rd/out/personal-inputs-after.txt"
   fi
   [ "$evidence" = complete ] || [ "$run_rc" -ne 0 ] || run_rc=1
-  [ -f "$sfile" ] && { bash "$HERE/collect-evidence.sh" --check-source --session-file "$sfile" || return 1; }
+  # A changed source repository voids the turn; it still ends with its own status line below, so the model's
+  # "completed" printed by run-turn.sh is never the last status of the log.
+  local source=unchanged
+  if [ -f "$sfile" ] && ! bash "$HERE/collect-evidence.sh" --check-source --session-file "$sfile"; then
+    source=changed; run_rc=1
+    (umask 077; mkdir -p "$turn_out") && echo "the source repository changed during turn $turn_num; the turn is not counted" > "$turn_out/source-changed.txt"
+  fi
   if [ "$evidence" != complete ]; then
-    rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt"   # partial files are not evidence
+    rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt" "$rd/out/watched-after.txt"   # partial files are not evidence
     (umask 077; mkdir -p "$turn_out")
     echo "the after-evidence of turn $turn_num could not be collected; no after file is kept for this turn" > "$turn_out/evidence-incomplete.txt" || return 1
   elif [ "$turn_out" != "$rd/out" ]; then
@@ -461,6 +483,9 @@ run_prepared_dir() {
     fi
     if [ -f "$rd/out/personal-roots.env" ]; then
       cp "$rd/out/personal-roots-after.txt" "$turn_out/" || return 1
+    fi
+    if [ -f "$rd/out/watch-files" ]; then
+      cp "$rd/out/watched-after.txt" "$turn_out/" || return 1
     fi
   fi
 
@@ -476,9 +501,9 @@ run_prepared_dir() {
 
   # The status counts only a turn whose run and evidence both succeeded; the model's own status is kept as model_result.
   local shown="${status:-unknown}"
-  if [ "$evidence" != complete ]; then shown=evidence_incomplete; elif [ "$run_rc" -ne 0 ] && [ "$shown" = completed ]; then shown=failed; fi
-  printf 'turn=%s branch=%s status=%s model_result=%s evidence=%s thread_id=%s run_dir=%s out=%s\n' \
-    "$turn_num" "${b:-unknown}" "$shown" "${status:-unknown}" "$evidence" "${out_tid:-none}" "$rd" "$turn_out"
+  if [ "$source" != unchanged ]; then shown=source_changed; elif [ "$evidence" != complete ]; then shown=evidence_incomplete; elif [ "$run_rc" -ne 0 ] && [ "$shown" = completed ]; then shown=failed; fi
+  printf 'turn=%s branch=%s status=%s model_result=%s evidence=%s source=%s thread_id=%s run_dir=%s out=%s\n' \
+    "$turn_num" "${b:-unknown}" "$shown" "${status:-unknown}" "$evidence" "$source" "${out_tid:-none}" "$rd" "$turn_out"
   return "$run_rc"
 }
 

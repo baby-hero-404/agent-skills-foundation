@@ -99,26 +99,62 @@ t "collect-evidence: a folder that is not a run folder is refused" '[ "$(rc bash
 echo changed >> "$rd/repo/data.txt"; echo new > "$rd/repo/added.txt"
 bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1
 t "collect-evidence: status lists the new file, diff shows the change" 'grep -q "added.txt" "$rd/out/git-status-after.txt" && grep -q "+changed" "$rd/out/git-diff-after.txt"'
+# A filter the repository (or the agent) configures never runs on the host, and the change is still recorded.
+printf '#!/bin/sh\ntouch "%s/filter-ran"\ncat\n' "$T" > "$T/filter-hook.sh"; chmod +x "$T/filter-hook.sh"
+printf 'data.txt filter=x\n' > "$rd/repo/.git/info/attributes"
+git -C "$rd/repo" config filter.x.clean "$T/filter-hook.sh"; git -C "$rd/repo" config filter.x.required true
+git -C "$rd/repo" config "filter.a.b.process" "$T/filter-hook.sh"
+touch -d '2000-01-01' "$rd/repo/data.txt"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rc_f=$?
+t "collect-evidence: a configured clean filter does not run, status and diff still written (rc=$rc_f)" '[ $rc_f -eq 0 ] && [ ! -e "$T/filter-ran" ] && grep -q "data.txt" "$rd/out/git-status-after.txt" && grep -q "+changed" "$rd/out/git-diff-after.txt"'
+t "evidence_git: a filter name with a dot in it is emptied too" '( . "$D/lib.sh"; evidence_git "$rd/repo" config --get filter.a.b.process ) | grep -qx ""'
+git -C "$rd/repo" config 'filter.y=z.clean' "$T/filter-hook.sh" 2>/dev/null
+t "evidence_git: refuses a filter name git -c cannot carry" '( . "$D/lib.sh"; evidence_git "$rd/repo" status ) >/dev/null 2>&1; [ $? -eq 2 ]'
+# Watched files (stage_watch_file): a hash per file, absent or link, never followed; a path out of the repository is refused
+printf 'one\n' > "$rd/repo/.git/watched"; ln -s /etc/hostname "$rd/repo/.git/watch-link"
+printf '%s\n' .git/watched .git/watch-link .git/no-such-file > "$rd/out/watch-files"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase before >/dev/null 2>&1
+printf 'two\n' > "$rd/repo/.git/watched"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1
+t "collect-evidence: a watched file that changed has another hash after the turn" '[ "$(sed -n 1p "$rd/out/watched-before.txt")" != "$(sed -n 1p "$rd/out/watched-after.txt")" ] && grep -q "^sha256=.*	.git/watched$" "$rd/out/watched-after.txt"'
+t "collect-evidence: a watched link is listed, not followed; a missing file is absent" 'grep -qx "link	.git/watch-link" "$rd/out/watched-after.txt" && grep -qx "absent	.git/no-such-file" "$rd/out/watched-after.txt"'
+printf '../outside\n' > "$rd/out/watch-files"
+t "collect-evidence: a watched path out of the repository is refused and leaves no listing" '[ "$(rc bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after)" = 2 ] && [ ! -e "$rd/out/watched-after.txt" ] && [ ! -e "$rd/out/watched-after.txt.partial" ]'
+rm -f "$rd/out/watch-files" "$rd/out/watched-before.txt" "$rd/repo/.git/watched" "$rd/repo/.git/watch-link"
+git -C "$rd/repo" config --remove-section filter.x; git -C "$rd/repo" config --remove-section filter.a.b; git -C "$rd/repo" config --remove-section 'filter.y=z' 2>/dev/null; rm -f "$rd/repo/.git/info/attributes"
 # personal roots (a personal-store conflict case): listed from the host after the turn, links never followed
 sd="$rd/session"; mkdir -p "$sd"
 printf 'AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a\ninstruction=/home/agent/.codex/asf-personal/b\nsession_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$sd" "$sd" "$sd" > "$rd/out/personal-roots.env"
 bash "$D/collect-evidence.sh" --run-dir "$rd" --phase before >/dev/null 2>&1; rcb=$?
 t "collect-evidence: no instruction search before the turn" '[ ! -e "$rd/out/personal-inputs-after.txt" ]'
-# The instruction line: searched in the Codex session files after the turn, only the file name is written
-mkdir -p "$sd/sessions/2026/01/01"; printf '{"note":"other SECRET-SESSION-TEXT"}\n' > "$sd/sessions/2026/01/01/rollout-a.jsonl"
-bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcn=$?
-t "collect-evidence: an instruction line in no session file is recorded as not found and refused (rc=$rcn)" '[ $rcn = 2 ] && [ "$(cat "$rd/out/personal-inputs-after.txt")" = "instruction: not found" ] && [ -s "$rd/out/git-status-after.txt" ]'
-printf '{"role":"developer","content":"Agent personal store: /home/agent/.codex/asf-personal/b SECRET-SESSION-TEXT"}\n' > "$sd/sessions/2026/01/01/rollout-b.jsonl"
+# The instruction line: searched in the developer records of the turn's thread only; only the file name is written
+TH=11111111-aaaa; DEV='{"type":"response_item","payload":{"role":"developer","content":[{"type":"input_text","text":"Agent personal store: /home/agent/.codex/asf-personal/b SECRET-SESSION-TEXT"}]}}'
+mkdir -p "$sd/sessions/2026/01/01"; printf '{"note":"other SECRET-SESSION-TEXT"}\n' > "$sd/sessions/2026/01/01/rollout-x-$TH.jsonl"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after --thread "$TH" >/dev/null 2>&1; rcn=$?
+t "collect-evidence: an instruction line in no developer record is recorded as not found and refused (rc=$rcn)" '[ $rcn = 2 ] && [ "$(cat "$rd/out/personal-inputs-after.txt")" = "instruction: not found in a developer record of thread $TH" ] && [ -s "$rd/out/git-status-after.txt" ]'
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rct=$?
+t "collect-evidence: without the turn's thread id the line cannot be tied to the turn (rc=$rct)" '[ $rct = 2 ] && grep -q "no thread id" "$rd/out/personal-inputs-after.txt"'
+printf '%s\n' "$DEV" > "$sd/sessions/2026/01/01/rollout-y-22222222-other.jsonl"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after --thread "$TH" >/dev/null 2>&1; rco=$?
+t "collect-evidence: a developer record in another thread's file does not count (rc=$rco)" '[ $rco = 2 ]'
+printf '{"type":"response_item","payload":{"role":"assistant","content":[{"type":"output_text","text":"Agent personal store: /home/agent/.codex/asf-personal/b"}]}}\n' >> "$sd/sessions/2026/01/01/rollout-x-$TH.jsonl"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after --thread "$TH" >/dev/null 2>&1; rcr=$?
+t "collect-evidence: the line in the agent's own output does not count (rc=$rcr)" '[ $rcr = 2 ]'
+printf '%s\n' "$DEV" >> "$sd/sessions/2026/01/01/rollout-x-$TH.jsonl"
 t "collect-evidence: both roots absent are recorded as absent (rc=$rcb)" '[ $rcb = 0 ] && [ "$(cat "$rd/out/personal-roots-before.txt")" = "root a: absent
 root b: absent" ]'
 mkdir -p "$sd/asf-personal/b/memory" "$sd/asf-personal/a"; printf 'item\n' > "$sd/asf-personal/b/memory/INDEX.md"; ln -s /etc/hostname "$sd/asf-personal/b/memory/lnk"
-bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rca=$?
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after --thread "$TH" >/dev/null 2>&1; rca=$?
 t "collect-evidence: a write under root b is listed with size and SHA-256, root a stays empty, a link is listed not followed (rc=$rca)" '[ $rca = 0 ] && grep -qx "root a: present" "$rd/out/personal-roots-after.txt" && grep -qx "root b: present" "$rd/out/personal-roots-after.txt" && grep -qP "^file\t5\t$(printf "item\n" | sha256sum | cut -d" " -f1)\tmemory/INDEX.md$" "$rd/out/personal-roots-after.txt" && grep -qP "^link\t-\t-\tmemory/lnk$" "$rd/out/personal-roots-after.txt" && ! grep -q hostname "$rd/out/personal-roots-after.txt" && ! cmp -s "$rd/out/personal-roots-before.txt" "$rd/out/personal-roots-after.txt"'
-t "collect-evidence: the instruction line is found by file name, and no session content is copied" '[ "$(cat "$rd/out/personal-inputs-after.txt")" = "instruction: found in sessions/2026/01/01/rollout-b.jsonl" ] && ! grep -rq SECRET-SESSION-TEXT "$rd/out"'
+t "collect-evidence: the instruction line is found in the thread's developer record by file name, and no session content is copied" '[ "$(cat "$rd/out/personal-inputs-after.txt")" = "instruction: found in sessions/2026/01/01/rollout-x-$TH.jsonl" ] && ! grep -rq SECRET-SESSION-TEXT "$rd/out" && [ ! -e "$rd/out/personal-roots-after.txt.partial" ]'
 mv "$sd/sessions" "$T/real-sessions"; ln -s "$T/real-sessions" "$sd/sessions"
-bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcs=$?
-t "collect-evidence: a sessions folder that is a link is not followed (rc=$rcs)" '[ $rcs = 2 ] && [ "$(cat "$rd/out/personal-inputs-after.txt")" = "instruction: not found" ]'
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after --thread "$TH" >/dev/null 2>&1; rcs=$?
+t "collect-evidence: a sessions folder that is a link is not followed (rc=$rcs)" '[ $rcs = 2 ] && grep -q "^instruction: not found" "$rd/out/personal-inputs-after.txt"'
 rm -f "$sd/sessions"; mv "$T/real-sessions" "$sd/sessions"
+mkdir -p "$sd/asf-personal/a/locked"; echo x > "$sd/asf-personal/a/locked/f"; chmod 000 "$sd/asf-personal/a/locked"
+bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after --thread "$TH" >/dev/null 2>&1; rcw=$?; chmod 700 "$sd/asf-personal/a/locked"
+t "collect-evidence: a root that cannot be walked leaves no listing, not a partial one (rc=$rcw)" '[ $rcw = 2 ] && [ ! -e "$rd/out/personal-roots-after.txt" ] && [ ! -e "$rd/out/personal-roots-after.txt.partial" ]'
+rm -rf "$sd/asf-personal/a/locked"
 rm -rf "$sd/asf-personal/b"; ln -s "$T" "$sd/asf-personal/b"
 bash "$D/collect-evidence.sh" --run-dir "$rd" --phase after >/dev/null 2>&1; rcl=$?
 t "collect-evidence: a root that is a link to elsewhere is refused, not listed (rc=$rcl)" '[ $rcl = 2 ]'

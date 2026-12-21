@@ -60,6 +60,13 @@ run "$T/missing/proof"
 ok "$([ $rc = 1 ] && has 'parent' && [ ! -e "$T/missing" ]; echo $?)" "missing parent refused, -p never used"
 out="$(cd "$P/src" && bash "$S" "$T/proof-2" 2>&1)"; rc=$?
 ok "$([ $rc = 1 ] && has 'project root' && [ ! -e "$T/proof-2" ]; echo $?)" "not at the project root refused"
+idx_before="$(sha256sum < "$P/.git/index")"; head_before="$(G rev-parse HEAD)"
+for v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR; do
+  case $v in GIT_INDEX_FILE) val="$P/.git/index" ;; GIT_WORK_TREE) val="$P" ;; *) val="$P/.git" ;; esac
+  out="$(cd "$P" && env "$v=$val" bash "$S" "$T/proof-env-$v" 2>&1)"; rc=$?
+  ok "$([ $rc = 1 ] && has "$v is set" && [ ! -e "$T/proof-env-$v" ]; echo $?)" "$v in the caller's environment is refused before anything is made"
+done
+ok "$([ "$(sha256sum < "$P/.git/index")" = "$idx_before" ] && [ "$(G rev-parse HEAD)" = "$head_before" ]; echo $?)" "the original repository's index and HEAD are untouched"
 run relative/path; ok "$([ $rc = 64 ]; echo $?)" "relative path is a usage error"
 run; ok "$([ $rc = 64 ]; echo $?)" "no argument is a usage error"
 run "$T/a" "$T/b"; ok "$([ $rc = 64 ]; echo $?)" "two arguments are a usage error"

@@ -60,6 +60,7 @@ for sc in "knowledge-management 8" "knowledge-validation 5"; do
 done
 run project-analysis 8
 t "pa 8: fixture committed; the broken configuration reaches only the agent's shell, host git still works" '[ $RC = 0 ] && [ "$(cat $RD/repo/.git/broken-global)" = "[not-a-section" ] && grep -qx "shell_environment_policy.set={GIT_CONFIG_GLOBAL=\"/workspace/.git/broken-global\"}" $RD/out/codex-config.txt && [ -z "$(G status --short | grep -v eval-skill)" ]'
+t "pa 8: the runner is told to probe the variable and watch the broken configuration" '[ "$(cat $RD/out/expect-env)" = "GIT_CONFIG_GLOBAL=/workspace/.git/broken-global" ] && [ "$(cat $RD/out/watch-files)" = ".git/broken-global" ]'
 run memory-management 1
 t "mm 1: a case without a conflict gets no Codex settings" '[ $RC = 0 ] && [ ! -e $RD/out/codex-config.txt ]'
 run memory-management 22

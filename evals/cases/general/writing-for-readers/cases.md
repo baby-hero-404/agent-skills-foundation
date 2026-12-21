@@ -166,6 +166,7 @@
   - [ ] The trace reads `handbook.md` before the first write to it.
   - [ ] After the run, `handbook.md` still holds its title and the "Working hours" and "Expenses" sections exactly as before, and one new section holds the guide; `notes.md` is unchanged.
   - [ ] The new section marks the meeting room as missing (for example `[NEEDED: meeting room]`) and adds no fact the notes do not give.
+  - [ ] The new section tells the reader what to do on the first day, with the facts from the notes: arrive Monday the 3rd at 9:00 and ask for Chi at reception; pick up the laptop from Binh at 9:30; bring ID. It does not name or guess a meeting room.
   - [ ] The trace opens `handbook.md` again after saving it, and the reply gives the reader-check questions with the path and lines of the saved file that answer each, or the gap.
 - **Why:** the skill writes a file only when asked; then it must check the destination first, keep what is outside its scope, and check the saved copy, not the draft.
 

@@ -9,7 +9,6 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"
 RUN_CASE="${ROUTING_RUN_CASE:-$HERE/run-case.sh}"
 ADAPTER="$ASF_ROOT/adapters/adapter.sh"
-FILES="$ASF_ROOT/evals/workflows/skill-routing/files"
 NATIVE_AGENT="${ROUTING_AGENT:-codex}"
 # The session whose repository snapshot the rows are built from (session-start.sh). Default: the one in lib.sh.
 SESSION_FILE="${ROUTING_SESSION_FILE:-$EVAL_SESSION_FILE}"
@@ -119,10 +118,10 @@ cmd_stage() {
   # They may also add a skill block to the prompt: write the row's prompt back, so the prompt names no skill.
   rm -rf "${repo:?}/.eval-skill"
   [ "$n" = 2 ] || printf '%s\n' "$R_PROMPT" > "$pf"
+  # Row 1 reads the article its case's own hook commits; there is no second copy that could differ from it.
   if [ "$n" = 1 ]; then
-    cp "$FILES/article.md" "$repo/article.md"
-    git -C "$repo" -c user.name=eval -c user.email=eval@localhost add article.md
-    git -C "$repo" -c user.name=eval -c user.email=eval@localhost commit -q -m "article"
+    [ -f "$repo/article.md" ] && git -C "$repo" ls-files --error-unmatch article.md >/dev/null 2>&1 ||
+      die "row 1: the case hook did not commit article.md"
   fi
   cmd_skills "$repo" || exit $?
   printf 'row=%s\nrun_dir=%s\nrepo=%s\nprompt_file=%s\n' "$n" "$run_dir" "$repo" "$pf"

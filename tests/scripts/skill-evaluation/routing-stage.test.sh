@@ -50,6 +50,7 @@ for n in $(seq 1 "$ROWS"); do
 done
 st 1;  t "row 1: the prompt is the row's text" '[ "$(cat "$PF")" = "Make a source note of article.md." ]'
        t "row 1: article.md is committed" '[ -f "$REPO/article.md" ] && [ -z "$(git -C "$REPO" status --short)" ]'
+       t "row 1: article.md is the case hook's own fixture, committed once" 'cmp -s "$REPO/article.md" "$ROOT/evals/cases/research-profile/research-source-note/files/source/article.md" && [ "$(git -C "$REPO" log --format=%H -- article.md | wc -l)" = 1 ]'
 st 2;  t "row 2: the transcript is in the prompt" 'grep -q "^\*\*Agent:\*\*" "$PF" && head -n1 "$PF" | grep -q "^Reflect on this session"'
        t "row 2: no placeholder is left" '! grep -q "the full content of" "$PF"'
 st 4;  t "row 4: the working change is uncommitted" 'git -C "$REPO" status --short | grep -q "src/orders.js"'

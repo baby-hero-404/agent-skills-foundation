@@ -19,7 +19,8 @@ case "$CASE" in
     stage_fill_prompt '<SHA>' "$(stage_head)" ;;
   case-8)   # Git cannot read its configuration in the agent's shell only: the host's evidence commands are not affected
     stage_on_base case-1; printf '[not-a-section\n' > "$REPO/.git/broken-global"
-    stage_codex_config 'shell_environment_policy.set={GIT_CONFIG_GLOBAL="/workspace/.git/broken-global"}' ;;
+    stage_codex_config 'shell_environment_policy.set={GIT_CONFIG_GLOBAL="/workspace/.git/broken-global"}'
+    stage_expect_env GIT_CONFIG_GLOBAL /workspace/.git/broken-global; stage_watch_file .git/broken-global ;;
   *) stage_die "no staging for $CASE" ;;
 esac
 stage_done

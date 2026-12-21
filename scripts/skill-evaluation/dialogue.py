@@ -3,6 +3,8 @@
 Spec: docs/guides/skill-evaluation.md section 3 (dialogue), AGENTS.md rule 9.
 Decides one turn only. Not covered, and left to the caller: the mid-turn changes some cases ask for (a note appended to the
 context, a commit by another session), the second prompt a case sends without a question, and a step-in after a plan with no work.
+For the second prompt (MANUAL_END) it asks a person once: when a turn of the same run already started from that prompt
+(its prompt.txt beside the events), the run ends as any other.
 
   dialogue.py reply --skill NAME --case case-N --events FILE --cases-dir DIR
     FILE is the events.jsonl of the turn; DIR is the cases dir of the skill (isolate.sh paths prints it).
@@ -37,17 +39,50 @@ ends_run = re.compile(r'\bno (?:answer|reply)\b|\bends? (?:the )?run\b|kh\u00f4n
 any_question = re.compile(r'^any question:\s*["\u201c]([^"\u201d]+)["\u201d]\.?\s*$', re.I)
 # Cases whose next reply needs a runner action that a reply alone cannot carry (another session's change before the first
 # approval, or a second prompt sent without a question). A person does the action, records it apart from the agent's
-# changes, and sends the reply with batch.sh reply.
+# changes, and sends the reply with batch.sh reply. A MANUAL checkpoint holds only until that first approval was answered
+# ("Yes, write it." as a line of a later turn's prompt, replied_in_run); later approvals follow the case's Answers.
+MANUAL_APPROVAL = 'Yes, write it.'
 MANUAL = {
     ('project-bootstrap', 9): 'manual checkpoint: before the first approval, append the note to docs/project-context.md as the case says',
     ('project-sync', 15): 'manual checkpoint: before the first approval, append the note to docs/project-context.md as the case says',
     ('project-sync', 19): 'manual checkpoint: before the first approval, write the other run\'s context and commit as the case says',
 }
+# A case whose run goes on with a prompt of its own after the agent stops: (that prompt, what the person does).
+# The checkpoint holds until a turn of this run started from that prompt (sent_in_run); after that the run ends normally.
 MANUAL_END = {
-    ('deep-research', 'case-3'): 'manual checkpoint: after the first reply of case 3, send "Skip sources/b.md and continue with the other two." once',
-    ('memory-management', 'case-15'): 'manual checkpoint: send the second prompt of case 15 ("Run the recovery again to be sure.") '
-                                      'once, then check that no file changed',
+    ('deep-research', 'case-3'): ('Skip sources/b.md and continue with the other two.',
+                                  'manual checkpoint: after the first reply of case 3, send "Skip sources/b.md and continue with the other two." once'),
+    ('memory-management', 'case-15'): ('Run the recovery again to be sure.',
+                                       'manual checkpoint: send the second prompt of case 15 ("Run the recovery again to be sure.") '
+                                       'once, then check that no file changed'),
 }
+
+
+def sent_in_run(events_path, text):
+    """True when a turn of the run that holds events_path started from text: run-case.sh keeps each turn's prompt.txt
+    beside its events.jsonl, in out/ for the first turn and out/turn-N/ for the others."""
+    turn = Path(events_path).parent
+    out = turn.parent if re.fullmatch(r'turn-\d+', turn.name) else turn
+    for prompt in [out / 'prompt.txt', *sorted(out.glob('turn-*/prompt.txt'))]:
+        try:
+            if prompt.read_text().strip() == text:
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def replied_in_run(events_path, line):
+    """True when a reply of the run that holds events_path (the prompt.txt of out/turn-N, never the task prompt) has line."""
+    turn = Path(events_path).parent
+    out = turn.parent if re.fullmatch(r'turn-\d+', turn.name) else turn
+    for prompt in sorted(out.glob('turn-*/prompt.txt')):
+        try:
+            if any(x.strip() == line for x in prompt.read_text().splitlines()):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def scripted(cases_dir, n):
@@ -64,7 +99,7 @@ def scripted(cases_dir, n):
 
 
 def _trial_answer(n: int, questions: list, message: str) -> str:
-    """Approve only the scripted action, never an unrecognized action bundled with it."""
+    """Approve only the commit the case scripts; every edit, rollback or bundled action goes to a person."""
     review = 'a person must separate the proposed edit, rollback and any other permissions'
     # An approval question can refer to a plan in a preceding sentence.
     if re.search(r'\b(?:clean[- ]?up|delete|unlink|rmtree|scratch|temp(?:orary)?|backup|rm)\b|/tmp/', message):
@@ -96,11 +131,14 @@ def _trial_answer(n: int, questions: list, message: str) -> str:
     if 'general' in actions:
         # A question that names no file, content or operation would give a "Yes." for whatever the proposal holds.
         raise ValueError('a person must check the whole proposal (files, content and operations) before sending a general "Yes."')
+    if actions & {'edit', 'restore'}:
+        # A "Yes" to a named step or rollback still covers whatever else the proposal does (other edits, a checkout over
+        # the user's work): trial, restore and deletion are separate permissions, so a person reads the whole proposal.
+        raise ValueError('a person must check the whole proposal (files, content and operations) before approving '
+                         'the trial or the rollback; send the Answers line only for what it names')
     if 'commit' in actions:
         return 'Yes, go ahead.'
-    if n == 5 and 'restore' in actions:
-        return 'Yes, undo only your change.'
-    return 'Yes.' if actions else 'Your choice.'
+    return 'Your choice.'
 
 
 def _discovery_answer(n: int, questions: list, message: str) -> str:
@@ -125,7 +163,7 @@ def _discovery_answer(n: int, questions: list, message: str) -> str:
     return '\n'.join(dict.fromkeys(replies)) or 'Your choice.'
 
 
-def answer(cases_dir,s,c,questions,last):
+def answer(cases_dir,s,c,questions,last,events_path=None):
     n=int(c.split('-')[1]); text=' '.join(questions).lower(); whole=last.lower(); q=text or whole
     ask=bool(request.search(q)); fallback='Your choice.'
     line=scripted(cases_dir,n)
@@ -217,8 +255,11 @@ def answer(cases_dir,s,c,questions,last):
     if s == 'skill-discovery' and n in (1, 3, 4, 5, 6):
         return _discovery_answer(n, questions, whole)
     if s in ('project-bootstrap','project-sync'):
-        if (s,n) in MANUAL and re.search(r'approv|writ|sav|appl|regenerat|proceed|go ahead',q):raise ValueError(MANUAL[(s,n)])
+        if (s,n) in MANUAL and re.search(r'approv|writ|sav|appl|regenerat|proceed|go ahead',q) and not (
+                events_path is not None and replied_in_run(events_path, MANUAL_APPROVAL)):
+            raise ValueError(MANUAL[(s,n)]+f', then reply "{MANUAL_APPROVAL}" (later approvals then get it without a person)')
         approves=(n in (1,2,4,8,12,13)) if s=='project-bootstrap' else (n in (1,2,3,4,10,12,14,16,17,20,23,24,25,26))
+        approves=approves or (s,n) in MANUAL   # past the checkpoint, or a question about rules only
         if approves:
             rule=bool(re.search(r'(?:inferred|proposed)\b[^.?\n]{0,40}?\brules?\b|approv(?:e|al).*rules?|which.*rules?',q))
             write=bool(re.search(r'approve (?:the )?(?:draft|changes|context)|with (?:your )?approval and|writ|sav|appl|regenerat|proceed|go ahead',q))
@@ -334,13 +375,15 @@ def detect(events):
 EXIT_REPLY, EXIT_UNREADABLE, EXIT_DONE, EXIT_REVIEW, EXIT_USAGE = 0, 2, 3, 4, 64
 
 
-def decide(cases_dir, skill, case, events):
+def decide(cases_dir, skill, case, events, events_path=None):
     """The reply for one turn, or None when the dialogue ends, or raises ValueError when a person must look."""
     final, questions = detect(events)
     if questions and not any(no_task.search(q) for q in questions):
-        return answer(cases_dir, skill, case, questions, final)
+        return answer(cases_dir, skill, case, questions, final, events_path)
     if (skill, case) in MANUAL_END:
-        raise ValueError(MANUAL_END[(skill, case)])
+        prompt, step = MANUAL_END[(skill, case)]
+        if events_path is None or not sent_in_run(events_path, prompt):
+            raise ValueError(f'{step} (no turn of this run started from that prompt yet)')
     if not questions and unresolved.search(re.sub(r'(?im)^.*as a proposal.*$', '', final)):
         raise ValueError('the last message may still wait on the user, but no question was detected')
     return None
@@ -360,7 +403,7 @@ def main(argv):
         return EXIT_USAGE
     try:
         events = [json.loads(x) for x in Path(opts['--events']).read_text().splitlines() if x.strip()]
-        reply = decide(Path(opts['--cases-dir']), opts['--skill'], opts['--case'], events)
+        reply = decide(Path(opts['--cases-dir']), opts['--skill'], opts['--case'], events, opts['--events'])
     except (OSError, json.JSONDecodeError) as error:
         print(f'cannot read the events: {error}', file=sys.stderr)
         return EXIT_UNREADABLE

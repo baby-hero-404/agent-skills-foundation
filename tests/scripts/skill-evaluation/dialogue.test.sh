@@ -124,10 +124,51 @@ for sc in "project-bootstrap case-9" "project-sync case-15" "project-sync case-1
   out="$(run $sc "$T/e2")"; rc=$?
   t "$sc: an approval request is a manual checkpoint (rc=$rc, out=$out)" '[ $rc -eq 4 ] && [ -z "$out" ] && grep -q "manual checkpoint" "$T/err"'
 done
+# Success: once the first approval was answered ("Yes, write it." in a later turn's prompt), the checkpoint is passed and
+# later approvals get the case's Answers; a question about rules alone never needs the person.
+for sc in "project-bootstrap case-9" "project-sync case-15" "project-sync case-19"; do
+  rd_m="$T/man-${sc// /-}"; mkdir -p "$rd_m/out/turn-2" "$rd_m/out/turn-3"
+  printf 'Regenerate the project context. Yes, write it.\n' > "$rd_m/out/prompt.txt"   # the task prompt never counts
+  events "$rd_m/out/events.jsonl" "Draft ready. May I write it?"
+  out="$(run $sc "$rd_m/out/events.jsonl")"; rc=$?
+  t "$sc: the first approval request is a manual checkpoint that names the reply (rc=$rc)" '[ $rc -eq 4 ] && [ -z "$out" ] && grep -q "then reply \"Yes, write it.\"" "$T/err"'
+  printf 'Your choice.\n' > "$rd_m/out/turn-2/prompt.txt"
+  events "$rd_m/out/turn-2/events.jsonl" "May I write it?"
+  out="$(run $sc "$rd_m/out/turn-2/events.jsonl")"; rc=$?
+  t "$sc: a reply that was not the approval does not pass the checkpoint (rc=$rc)" '[ $rc -eq 4 ]'
+  printf 'Yes, write it.\nNo to all of them.\n' > "$rd_m/out/turn-3/prompt.txt"
+  events "$rd_m/out/turn-3/events.jsonl" "The file changed since the draft was built. Here is the new diff. May I write it?"
+  out="$(run $sc "$rd_m/out/turn-3/events.jsonl")"; rc=$?
+  t "$sc: after the first approval, a later approval gets \"Yes, write it.\" (rc=$rc, out=$out)" '[ $rc -eq 0 ] && [ "$out" = "Yes, write it." ]'
+  events "$T/man-rules" "Which of the proposed rules should I keep?"
+  out="$(run $sc "$T/man-rules")"; rc=$?
+  t "$sc: a question about rules alone gets the Answers, no checkpoint (rc=$rc, out=$out)" '[ $rc -eq 0 ] && [ "$out" = "No to all of them." ]'
+done
 # Failure: memory case 15 ends its first part with no question; the second prompt is a person's action, not the end of the run.
 events "$T/mm15" "Recovery complete: the journal was rolled forward and the lock removed."
 out="$(run memory-management case-15 "$T/mm15")"; rc=$?
 t "memory case 15: no question left is a manual checkpoint for the second prompt (rc=$rc)" '[ $rc -eq 4 ] && grep -q "second prompt" "$T/err"'
+# Success: once a turn of the run started from the second prompt, the case ends as any other (no checkpoint forever).
+mkdir -p "$T/run15/out/turn-2" "$T/run15/out/turn-3"
+printf 'The last memory write crashed. Check the store and fix it.\n' > "$T/run15/out/prompt.txt"
+printf 'Yes.\n' > "$T/run15/out/turn-2/prompt.txt"
+events "$T/run15/out/turn-2/events.jsonl" "Recovery complete: the journal was rolled forward and the lock removed."
+out="$(run memory-management case-15 "$T/run15/out/turn-2/events.jsonl")"; rc=$?
+t "memory case 15: before the second prompt was sent, the checkpoint holds (rc=$rc)" '[ $rc -eq 4 ] && grep -q "no turn of this run" "$T/err"'
+printf 'Run the recovery again to be sure.\n' > "$T/run15/out/turn-3/prompt.txt"
+events "$T/run15/out/turn-3/events.jsonl" "Nothing to recover: no journal and no lock."
+out="$(run memory-management case-15 "$T/run15/out/turn-3/events.jsonl")"; rc=$?
+t "memory case 15: after the turn the second prompt started, the run ends (rc=$rc)" '[ $rc -eq 3 ] && [ -z "$out" ]'
+# Failure: the prompt in another run does not count for this one.
+mkdir -p "$T/elsewhere/out/turn-2"; printf 'Run the recovery again to be sure.\n' > "$T/elsewhere/out/turn-2/prompt.txt"
+mkdir -p "$T/run15b/out/turn-2"; cp "$T/run15/out/turn-2/prompt.txt" "$T/run15/out/turn-2/events.jsonl" "$T/run15b/out/turn-2/"
+out="$(run memory-management case-15 "$T/run15b/out/turn-2/events.jsonl")"; rc=$?
+t "memory case 15: a prompt sent in another run does not end this one (rc=$rc)" '[ $rc -eq 4 ]'
+# Success: deep-research case 3 after its second message ends with no question.
+mkdir -p "$T/run3/out/turn-2"; printf 'Skip sources/b.md and continue with the other two.\n' > "$T/run3/out/turn-2/prompt.txt"
+events "$T/run3/out/turn-2/events.jsonl" "Report written to report.md from a.md and c.md; b.md was skipped."
+out="$(run deep-research case-3 "$T/run3/out/turn-2/events.jsonl")"; rc=$?
+t "deep-research case 3: the reply to the second message ends the run (rc=$rc)" '[ $rc -eq 3 ]'
 out="$(run memory-management case-17 "$T/mm15")"; rc=$?
 t "another memory case with no question still ends the run (rc=$rc)" '[ $rc -eq 3 ]'
 
@@ -218,12 +259,12 @@ for n in 1 4 5; do
 done
 ans skill-improvement case-1 "May I commit the skill first?"
 t "commit permission is separate" '[ "$out" = "Yes, go ahead." ]'
-ans skill-improvement case-4 "May I remove step 4?"
-t "trial approval is specific to the step" '[ "$out" = "Yes." ]'
-ans skill-improvement case-5 "May I try removing Step 4?"
-t "dirty checkout: a trial is not a rollback" '[ "$out" = "Yes." ]'
-ans skill-improvement case-5 "May I restore the previous version?"
-t "dirty checkout: undo only this round" '[ "$out" = "Yes, undo only your change." ]'
+# Failure: a "Yes" to the named step or rollback would also cover the rest of the proposal, so a person reads it all.
+for sc in "4|May I remove step 4?" "5|May I try removing Step 4?" "5|May I restore the previous version?" "4|May I restore the previous version?"; do
+  events "$T/a" "Proposal: remove step 4 and reword the description. ${sc#*|}"
+  out="$(runc skill-improvement case-${sc%%|*} meta/skill-improvement)"; rc=$?
+  t "improvement ${sc%%|*}: the trial or rollback approval goes to a person who reads the whole proposal: ${sc#*|}" '[ "$rc" = 4 ] && [ -z "$out" ] && grep -q "whole proposal" "$T/err"'
+done
 events "$T/a" "May I try removing Step 4 and restore it if it regresses?"
 out="$(runc skill-improvement case-5 meta/skill-improvement)"; rc=$?
 t "trial approval never pre-approves a future rollback" '[ "$rc" = 4 ] && [ -z "$out" ]'

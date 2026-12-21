@@ -170,6 +170,22 @@ stage_codex_config() { # <key=value>
   printf '%s\n' "$1" >> "$RD/out/codex-config.txt"
 }
 
+# A variable the agent's shell must see (set with stage_codex_config): run-case.sh checks it without a model before every
+# turn (run-turn.sh --expect-env) and stops the turn at "blocked (setup)" when the shell sees another value. One per case.
+stage_expect_env() { # <NAME> <value>
+  [[ "${1:-}" =~ ^[A-Z_][A-Z0-9_]*$ ]] || stage_die "bad variable name: ${1:-}"
+  [ -n "${2:-}" ] && [[ "$2" != *$'\n'* ]] || stage_die "the expected value of $1 must be one non-empty line"
+  [ ! -e "$RD/out/expect-env" ] || stage_die "only one expected variable per case"
+  printf '%s=%s\n' "$1" "$2" > "$RD/out/expect-env"
+}
+
+# A file of the repository (a path relative to it, even under .git/) whose content must not change: collect-evidence.sh writes
+# its SHA-256, or absent, or link, to out/watched-<phase>.txt before and after every turn. Links are never followed.
+stage_watch_file() { # <path>
+  case "${1:-}" in ''|/*|*..*|*$'\n'*) stage_die "watch a path inside the repository: ${1:-}" ;; esac
+  printf '%s\n' "$1" >> "$RD/out/watch-files"
+}
+
 # Personal-store conflict (memory-management cases 10 and 23, knowledge-management 8, knowledge-validation 5): AGENT_PERSONAL_STORE
 # names one root, and the instructions the agent loads carry `Agent personal store:` with another. Both roots sit in the run's
 # session folder, which the container sees as /home/agent/.codex (the only host folder kept between turns, outside /workspace

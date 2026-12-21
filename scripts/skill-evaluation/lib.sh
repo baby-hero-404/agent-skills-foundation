@@ -60,6 +60,20 @@ print("env: " + ("<unset>" if v is None else v))' "$name"
 
 die() { echo "$*" >&2; exit 2; }
 
+# evidence_git <repo> <git args...>: git for host-side evidence that runs no program the repository configures. Hooks and
+# fsmonitor are off, and every filter.<name> the configuration names gets an empty clean, smudge and process (git then
+# runs none) and required=false. Add --no-ext-diff --no-textconv to diff yourself. Returns 2 on a filter name git -c cannot carry.
+evidence_git() {
+  local repo="$1" name args=(); shift
+  args=(-C "$repo" -c core.fsmonitor=false -c core.hooksPath=/dev/null)
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    case "$name" in *=*) echo "refused: a filter name in $repo contains '='" >&2; return 2 ;; esac
+    args+=(-c "filter.$name.clean=" -c "filter.$name.smudge=" -c "filter.$name.process=" -c "filter.$name.required=false")
+  done < <(git -C "$repo" config --name-only --get-regexp '^filter\.' 2>/dev/null | sed -e 's/^filter\.//' -e 's/\.[^.]*$//' | LC_ALL=C sort -u)
+  git "${args[@]}" "$@"
+}
+
 # A new session file must be a *.env directly in the evaluation temp folder: that is the only place `finish-run.sh all`
 # looks, and a session elsewhere would keep its login folder (outside the repository) after "all evaluation artifacts removed".
 require_session_file_location() {

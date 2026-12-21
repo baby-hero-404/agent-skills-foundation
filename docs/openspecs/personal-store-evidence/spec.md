@@ -66,4 +66,6 @@ Sửa `cases.md` của ba skill (D3) thuộc loại «phải chấm lại» theo
 
 **Lỗi phát hiện thêm khi làm:** `prepare-turn.sh` chỉ in đường dẫn thư mục phiên, không tạo nó, nên ở lượt 1 bước liệt kê `before` của `collect-evidence.sh` sẽ từ chối trước khi gọi model. `stage_personal_conflict` nay tạo thư mục này (quyền 700, chưa có root nào).
 
+**Sau rà lại 17190d8 (MK-R1, MK-R2):** bằng chứng chỉ dẫn gắn với đúng lượt. `run-case.sh` đọc thread của lượt từ manifest và truyền `--thread`; `collect-evidence.sh` chỉ tìm trong tệp phiên của thread đó và chỉ tính bản ghi `response_item` role `developer`. Không có thread thì lượt là `evidence_incomplete`. Probe offline thêm (cùng image, không gọi model): sau một lượt `exec resume` với chỉ dẫn không đổi, tệp phiên vẫn chỉ có một bản ghi `developer`, nên không thể đòi mỗi lượt một bản ghi mới; bằng chứng của lượt sau là bản ghi của cùng thread. Danh sách root nay ghi tất cả hoặc không gì: lỗi giữa chừng (ví dụ root không đọc được) xóa tệp đang ghi dở và lượt là `evidence_incomplete`.
+
 **Chưa kiểm:** chạy thật một ca qua `aicli-run` (thư mục phiên được mount thành `/home/agent/.codex`). Đây là lượt eval, do người duy trì chạy.
