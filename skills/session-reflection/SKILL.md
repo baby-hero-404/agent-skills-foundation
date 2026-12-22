@@ -2,7 +2,7 @@
 name: session-reflection
 description: Run a retro or reflection on a working session and pick out what is worth keeping from it. A question about a whole session starts here, before any memory skill. Use visible commands, errors and corrections as evidence, count distinct sessions and propose a memory change set. Never write. For a continuation summary use handoff; for a failed skill use skill-improvement.
 metadata:
-  version: "0.2.3"
+  version: "0.2.4"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 5); ideas from Reflexion (arXiv 2303.11366), obra/superpowers diagnosing-superpowers (22f0b46), mattpocock/skills retro (b2fb441), jwilger/agent-skills session-reflection (e2f5e19) and willhama/md-file-study GOTCHAS (c19de1e); no text copied"
 ---
 
@@ -61,6 +61,8 @@ Find the store ([Finding the stores](references/store-core.md#finding-the-stores
 
 ## Step 4: Build and hand over the change set
 
+- Every `lesson` row's **Content or change** ends with its count, with or without a store, for example `` `ENV <trigger> -> <action>. <why>` seen: 1 ``. Check each row for it before replying.
+- The action is what the user said to do, with their verb and file names: "copy `a` to `b`" stays a copy from `a` to `b`, not "prepare" or "create" `b`.
 - Source of each lesson: `session <date of the session> <session-id|no-id> ev:<8 hex>: <command> -> "<output line>"`, where the date is the day the session ran (a pasted transcript states it in its header), not today; or a `conversation` quote for a correction. Masked.
 - Scope: `project` when it is about this repository; `personal` when it is about how this person works. Unclear: ask once.
 - Run [Checks before writing](references/store-core.md#checks-before-writing) 1–8 on every row; list failing rows with the reason.
