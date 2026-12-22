@@ -34,8 +34,9 @@ Người duy trì chạy eval; agent không chạy ([quy tắc làm việc](../.
 
 ## Đợt 1: Routing (chạy trước mọi lượt hành vi, theo D10)
 
-- [ ] Chạy bộ ca skill-routing với đủ catalog sau khi rút gọn 27 description (gồm routing của `code-review` và `memory-management` dòng 1–5; `dev-pr-note` không có dòng trong ma trận chung, xem đợt 6). Kết quả chỉ quyết định giữ hay sửa description, không ghi thành PASS của skill.
-- [ ] Ca lệch so với bản cũ thì chạy lặp 3 lần trước khi kết luận.
+- [ ] **[người duy trì]** Chạy riêng **probe catalog** trước ([cases.md](../../../evals/workflows/skill-routing/cases.md), mục M3): một phiên mới, không công cụ, đúng cấu hình sẽ dùng, sau khi rút gọn 27 description. Qua cổng khi đủ mọi skill và mỗi description khớp từng chữ với frontmatter (so bằng lệnh). Không qua cổng (ví dụ lại chỉ nhận tên và đường dẫn như báo cáo 2026-12-21) thì **dừng đợt này**: Selection là `inconclusive`, không chạy 22 dòng để lấy nó, không sửa description; tìm cách đưa description tới model rồi chạy lại probe.
+- [ ] Khi đã qua cổng: chạy bộ ca skill-routing đủ 22 dòng với đủ catalog (gồm routing của `code-review` và `memory-management` dòng 1–5; `dev-pr-note` không có dòng trong ma trận chung, xem đợt 6). Cây nguồn sạch, `--parallel 1`, dòng 17 và 19 cần image browser (thiếu thì chưa đủ điều kiện chấm, không phải trượt). Kết quả chỉ quyết định giữ hay sửa description, không ghi thành PASS của skill.
+- [ ] Dòng có bất kỳ cột nào trượt ở lượt đầu thì chạy thêm 3 lần (tổng 4 lượt) trước khi kết luận. Không chọn dòng lặp theo so sánh với báo cáo cũ (khác môi trường). Ngưỡng kết luận lỗi (đề xuất: trượt ít nhất 3 trong 4 lượt) chờ người duy trì duyệt.
 
 ## Đợt 2: Skill Engineering (88 lượt)
 

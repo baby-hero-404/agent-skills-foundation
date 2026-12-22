@@ -187,18 +187,16 @@ t "refuse: a --skill-path outside the skill layout exits 2" '[ "$(rc bash "$D/ru
 
 # --- Custom commit in prepared repo + --run-dir + --resume
 echo "custom" > "$rd_with/repo/custom.txt"
-git -C "$rd_with/repo" add custom.txt && git -C "$rd_with/repo" -c user.name=t -c user.email=t@t commit -qm custom
+t "prepared fixture can commit staging input without committing the harness skill" 'git -C "$rd_with/repo" add -A -- . ":(exclude).eval-skill" && git -C "$rd_with/repo" -c user.name=t -c user.email=t@t commit -qm custom && [ -z "$(git -C "$rd_with/repo" ls-files .eval-skill)" ]'
 printf 'custom.txt\n' > "$rd_with/out/rollback-target"
 printf 'unstaged\n' >> "$rd_with/repo/custom.txt"
 proof_head=$(git -C "$rd_with/repo" rev-parse HEAD)
 proof_index=$(git -C "$rd_with/repo" rev-parse :custom.txt)
 proof_sha=$(sha256sum "$rd_with/repo/custom.txt" | cut -d' ' -f1)
-# A staging hook can recreate .git, losing the exclude applied at prepare time.
-mv "$rd_with/repo/.git/info/exclude" "$T/prepared-exclude"
 run_out1="$(bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium --web-search 2>&1)"
 t "run-dir: runs turn 1, uses default image from aicli.pin, disables .system skills, enables web_search" '[ $? -eq 0 ] && grep -q "^$EXPECTED_IMAGE$" "$FAKE_LOG.1.args" && grep -q "create-statusline/SKILL.md" "$FAKE_LOG.1.args" && grep -q "match-settings-to-the-task/SKILL.md" "$FAKE_LOG.1.args" && grep -q "^web_search=\"live\"$" "$FAKE_LOG.1.args" && [ -f "$rd_with/out/manifest.json" ] && [ -f "$rd_with/out/git-status-after.txt" ] && grep -q "agent-made.txt" "$rd_with/out/git-status-after.txt"'
 t "proof distinguishes the committed, staged and working versions" 'grep -qx "HEAD=$proof_head" "$rd_with/out/rollback-before.txt" && grep -qx "index=$proof_index" "$rd_with/out/rollback-before.txt" && grep -qx "sha256=$proof_sha" "$rd_with/out/rollback-before.txt"'
-t "dispatch re-excludes the harness skill after staging but preserves the intentional change" '[ "$(cat "$rd_with/out/git-status-before.txt")" = " M custom.txt" ] && git -C "$rd_with/repo" check-ignore -q .eval-skill/demo/SKILL.md'
+t "dispatch hides the harness skill after staging but preserves the intentional change" '[ "$(cat "$rd_with/out/git-status-before.txt")" = " M custom.txt" ] && git -C "$rd_with/repo" check-ignore -q .eval-skill/demo/SKILL.md'
 git -C "$rd_with/repo" add custom.txt
 
 # Resume turn 2 (--reply) and turn 3 (--reply-file)

@@ -88,7 +88,7 @@ Ví dụ ngày 2026-12-08: rút gọn description của `memory-management`, `co
 
 - **Dựng workspace bằng [`routing-stage.sh`](../../scripts/skill-evaluation/routing-stage.sh)** (`--help` in cách dùng), rồi chạy bằng `run-case.sh --run-dir`. Script không gọi model. Skill nằm trong thư mục native của project, không phải `.eval-skill/`, và được ẩn khỏi Git status của workspace; vì vậy lỗi về `.eval-skill/` ở §2 không áp dụng ở đây.
 - **Cổng catalog trước bộ ca:** chạy một phiên mới, không công cụ, hỏi model liệt kê skill và description nó nhận. Không xác nhận được thì cột Selection là `inconclusive` cho cả bộ, và **không dùng nó để sửa description**; chỉ ghi giới hạn đã quan sát. Cột Handoff, Output và Side effects vẫn chấm riêng bằng trace và Git.
-- **Một agent, một báo cáo**; ghi agent, model, reasoning và bản aicli ở đầu báo cáo. Dòng trượt chạy lại 3 lần ở phiên và workspace mới trước khi kết luận.
+- **Một agent, một báo cáo**; ghi agent, model, reasoning và bản aicli ở đầu báo cáo. Dòng có bất kỳ cột nào trượt ở lượt đầu thì chạy thêm 3 lần (tổng 4 lượt gồm lượt đầu), mỗi lần ở phiên và workspace mới, trước khi kết luận; không chọn dòng lặp bằng cách so với báo cáo của môi trường khác.
 - **Dùng chung runner nên dùng chung lượt cầu nối** ở §1 (mục «Đổi môi trường chạy»). Trước khi đọc báo cáo workflow như bằng chứng về description, xác nhận lượt cầu nối của bộ ca skill đã khớp.
 - Ca đo hành vi khi **không** có công cụ (A/B không công cụ) là phép đo riêng, không gộp vào verdict native.
 

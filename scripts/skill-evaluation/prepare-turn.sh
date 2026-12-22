@@ -91,7 +91,6 @@ else
     name="$(basename "$skill_snapshot")"
     mkdir -p "$run_dir/repo/$EVAL_SKILL_DIR" && mv "$run_dir/skill/$name" "$run_dir/repo/$EVAL_SKILL_DIR/$name" && rmdir "$run_dir/skill" \
       || die "could not place the skill in the workspace"
-    exclude_eval_skill "$run_dir/repo" || die "could not exclude the staged skill from Git status"
     echo "skill_location=$AICLI_WORKSPACE_MOUNT/$EVAL_SKILL_DIR/$name/SKILL.md"
   fi
 fi

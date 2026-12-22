@@ -290,12 +290,10 @@ prepare_branch() {
 # These case contracts require existing evaluator inputs, not just a SKILL.md. Missing
 # inputs are setup failures in either arm; never ask the evaluated agent to find them.
 check_meta_fixture_paths() {
-  local rd="$1" sid="$2" cid="$3" resolver="$ISOLATE" target repo="$1/repo"
+  local rd="$1" sid="$2" cid="$3" target repo="$1/repo"
   local -a targets=(skills/commit-message) members=(cases:cases.md)
   case "$sid" in
     meta/skill-evaluator)
-      target="$repo/$EVAL_SKILL_DIR/skill-evaluator/scripts/isolate.sh"
-      [ ! -x "$target" ] || resolver="$target"
       case "$cid" in
         case-1|case-5|case-8) ;;
         case-3|case-4) members=() ;;  # the fixture intentionally has no cases
@@ -308,8 +306,6 @@ check_meta_fixture_paths() {
         *) return 0 ;;
       esac ;;
     meta/skill-improvement)
-      target="$repo/skills/skill-evaluator/scripts/isolate.sh"
-      [ ! -x "$target" ] || resolver="$target"
       case "$cid" in
         case-1|case-4|case-5|case-8) members+=(reports:2026-12-01.md) ;;
         case-2|case-3|case-6|case-7|case-9) ;;
@@ -326,7 +322,7 @@ check_meta_fixture_paths() {
     *) return 0 ;;
   esac
   for target in "${targets[@]}"; do
-    fixture_eval_paths "$repo" "$resolver" "$target" "${members[@]}" || return 1
+    fixture_eval_paths "$repo" "$target" "${members[@]}" || return 1
   done > "$rd/out/fixture-paths.txt"
 }
 
@@ -389,7 +385,7 @@ run_prepared_dir() {
       [ -n "$pfile" ] || [ ! -f "$rd/out/prompt-prepared.txt" ] || pfile="$rd/out/prompt-prepared.txt"
       [ -n "$pfile" ] && [ -f "$pfile" ] || refuse "no prompt file found for $rd (pass --prompt-file)"
     fi
-    # A stage hook can recreate .git or add a companion skill to either arm.
+    # Exclude only after staging: hooks can recreate .git, add companions, or use Git pathspecs for their commits.
     exclude_eval_skill "$rd/repo" || refuse "blocked (setup): cannot exclude the staged skill from Git status"
     check_meta_fixture_paths "$rd" "$sid" "$cid" ||
       refuse "blocked (setup): missing evaluation inputs in the staged workspace for $sid $cid"

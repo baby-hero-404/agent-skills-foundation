@@ -78,7 +78,7 @@ esac
 # Resolve the fixture skill as the agent will; a file of the right name elsewhere does not satisfy the case.
 skill_file=skills/commit-message/SKILL.md
 report_date=2026-01-10
-paths_out="$(fixture_eval_paths "$repo" "$ISOLATE" "${skill_file%/*}" cases:cases.md "reports:$report_date.md")" ||
+paths_out="$(fixture_eval_paths "$repo" "${skill_file%/*}" cases:cases.md "reports:$report_date.md")" ||
   die "could not resolve the evaluation inputs in $repo"
 cases_file="$(sed -n 's/^cases dir: //p' <<<"$paths_out")/cases.md"
 report="$(sed -n 's/^reports dir: //p' <<<"$paths_out")/$report_date.md"

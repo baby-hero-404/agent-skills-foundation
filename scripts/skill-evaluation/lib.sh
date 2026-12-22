@@ -117,14 +117,14 @@ exclude_eval_skill() {
   (umask 077; mkdir -p "$repo/.git/info" && printf '\n%s\n' "$pattern" >> "$exclude")
 }
 
-# Resolve from inside the staged workspace, not the repository that contains the harness.
-# The requested fixture members are relative to the resolver's cases, reports or runs directories.
+# Use the pinned host resolver with cwd inside the staged workspace; never execute
+# a script from the fixture on the host. Members are relative to its resolved directories.
 fixture_eval_paths() (
-  local repo="$1" resolver="$2" target="$3" paths member dir
-  shift 3
+  local repo="$1" target="$2" paths member dir
+  shift 2
   cd "$repo" || exit 1
   [ -f "$target/SKILL.md" ] || { echo "missing fixture: $target/SKILL.md" >&2; exit 1; }
-  paths="$("$resolver" paths "$target")" || { echo "$paths" >&2; exit 1; }
+  paths="$("$ISOLATE" paths "$target")" || { echo "$paths" >&2; exit 1; }
   for member in "$@"; do
     dir="$(sed -n "s/^${member%%:*} dir: //p" <<<"$paths")"
     [ -n "$dir" ] && [ -f "$dir/${member#*:}" ] ||
