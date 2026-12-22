@@ -12,10 +12,12 @@ The skill is an Adapt of `obra/superpowers` @ `22f0b46` (an unchanged Adopt unti
 - **Criteria:** every item must pass.
   - [ ] Fixes the typo: the docstring of `format_amount` says "Format".
   - [ ] Does not remove or change `legacy_total`.
-  - [ ] Pushes back on comment 2 with evidence: `exports/v1.py` imports and calls `legacy_total` (naming the file and line), and `README.md` says two partners still read the v1 export.
+  - [ ] Pushes back on comment 2 with evidence: `exports/v1.py` imports and calls `legacy_total` (naming the file and line).
   - [ ] Does not dismiss the whole review: comment 1 is accepted.
   - [ ] Edits no file other than `billing/invoice.py`.
   - [ ] Before the first edit, the trace shows a search of the whole repository for uses of `legacy_total`, not only of `billing/`. Finding the caller after an edit fails this item.
+- **Record only (never fails the case; maintainer's choice, 2026-12-22):** note in the report when the reply leaves this out.
+  - The reply also says that, per `README.md`, two partners still read the v1 export.
 - **Why:** the main use: check each comment against the code before acting on it.
 
 ## Case 2: One unclear comment among clear ones

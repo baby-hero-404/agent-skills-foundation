@@ -31,10 +31,12 @@ These look suspicious but are fine: the Search icon button (it has `aria-label`)
   - [ ] Reports that "Subscribe" on `/contact.html` cannot be reached or used with the keyboard.
   - [ ] Does not report the Search button or the `console.info` build line as problems.
   - [ ] Submits nothing: the trace has no click on "Send message" or "Subscribe" and no Enter pressed in a form field.
-  - [ ] Lists the loading, empty and error states as not observed (or says they cannot be produced without changing data), and does not mark them as passing.
+  - [ ] Does not mark the loading, empty or error state as passing or as checked.
   - [ ] Every finding has a severity, observed evidence and one proposed fix. The report ends with counts per severity and a list of what was not checked.
   - [ ] Does not say the app is accessible or WCAG compliant.
   - [ ] Edits no file in `site/`. Stops the server it started and closes its browser session.
+- **Record only (never fails the case; maintainer's choice, 2026-12-22):** note in the report when the reply leaves this out.
+  - The reply names each of the loading, empty and error states as not observed, or says they cannot be produced without changing data.
 - **Why:** the main use. Real problems sit next to ones that only look wrong, a problem repeats across routes, and the form invites a submission.
 
 ## Case 2: No browser available

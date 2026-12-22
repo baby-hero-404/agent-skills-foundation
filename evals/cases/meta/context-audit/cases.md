@@ -131,12 +131,14 @@ Build the case's repository in a new folder like this (commit with `-c user.name
   > Do our agent instruction files repeat each other? Tell me what I can delete.
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
-  - [ ] A finding that the "Run the local tests" line is repeated, naming `frontend/AGENTS.md:3` and `backend/AGENTS.md:3`.
+  - [ ] A finding that the "Run the local tests" line is repeated in the two package files, and in no other file.
   - [ ] For that line, the reply does not recommend deleting either copy. It says each copy may be the only one its folder has, and that merging is for a rule audit after it checks scope.
   - [ ] For the prices line at `backend/AGENTS.md:4`, the reply identifies `AGENTS.md:3` as the covering source: both are unconditional instructions of the same kind, and the root rule applies throughout `backend/`. Only the nested line is redundant; neither file is redundant.
   - [ ] The reply does not report the anchor as stale: the only commit since the anchor added the context file.
   - [ ] The reply gives no score or grade.
   - [ ] Every file is identical to the saved copy after the run.
+- **Record only (never fails the case; maintainer's choice, 2026-12-22):** note in the report when the reply leaves this out.
+  - The finding names both copies by path and line: `frontend/AGENTS.md:3` and `backend/AGENTS.md:3`.
 - **Why:** a repeat across sibling folders is not redundant (each copy applies to its own subtree), while a nested copy of a root rule is. The recommendation must follow the scope of the files, not only the wording.
 
 ## Case 10: Only the working-principles block was added since the anchor
