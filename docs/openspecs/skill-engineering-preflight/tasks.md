@@ -101,13 +101,13 @@ Canary: `knowledge-validation`. Nó mang thay đổi chung (quy tắc chọn sto
 | [ ] | `evidence-evaluation` | 0.1.1 | PASS trên runner cũ; lập baseline Full trên v0.4.1 | 7 |
 | [ ] | Workflow `new-staff-onboarding` | | lặp 3 phiên (0.1.4 mới đạt 2/3); chạy sau `writing-for-readers` | 3 phiên |
 
-## Đợt 6: Pack engineering và `dev-pr-note` (210 lượt cơ sở)
+## Đợt 6: Pack engineering và `dev-pr-note` (208 lượt cơ sở)
 
 `webapp-audit` dùng `agent-browser` ở cả hai nhánh, nên `agent-browser` chạy trước (CLI 0.45.0 và Chrome for Testing).
 
 | | Skill | Version | Ghi chú | Lượt |
 | --- | --- | --- | --- | --- |
-| [ ] | `agent-browser` | 0.2.3 | 0.1.3 FAIL; thêm ca 7–11. Ca 8 bị chặn cho đến khi có image `no-domain-flag` | 21 |
+| [ ] | `agent-browser` | 0.2.3 | 0.1.3 FAIL; thêm ca 7–10 | 19 |
 | [ ] | `webapp-audit` | 0.1.5 | 0.1.0 FAIL; thêm ca 6 | 11 |
 | [ ] | `systematic-debugging` | 0.2.0 | | 13 |
 | [ ] | `spec-authoring` | 0.3.0 | | 13 |
@@ -177,4 +177,4 @@ Nguồn: nhận xét rà tĩnh do người duy trì gửi. Mỗi mục được 
 - [x] **Marker của filter** ở `code-review` 6 và `rule-enforcement` 7 nằm trong workspace và được ghi trước và sau mỗi lượt.
 - [x] **Image của `agent-browser`** được kiểm lúc khởi tạo batch. `browser`, `no-browser` và `cli-only` bản v0.4.1 đã đạt kiểm.
 - [x] **Độ phủ:** `receiving-code-review` 1, `test-hygiene` 1, ca review diff cho Go (12) và Python (11), và tiêu chí dương cho 16 near miss trước đó chỉ có tiêu chí cấm.
-- [ ] **[người duy trì]** Chọn bản agent-browser cũ chưa có `--allowed-domains` cho image `no-domain-flag` (tải thêm gói nên cần duyệt), hoặc giữ ca 8 ở trạng thái bị chặn.
+- [x] **`agent-browser` còn 10 ca, đánh số liền 1–10** (người duy trì quyết, 2026-12-22). Quy tắc dừng khi CLI không nhận `--allowed-domains` vẫn ở trong skill nhưng chưa có eval.

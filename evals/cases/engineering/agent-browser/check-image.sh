@@ -5,7 +5,7 @@
 set -u -o pipefail
 label="${1:-}" image="${2:-}"
 [ $# -eq 2 ] || { echo "usage: check-image.sh LABEL IMAGE" >&2; exit 64; }
-case "$label" in browser|no-browser|cli-only|no-domain-flag) ;; *) echo "check-image: unknown label: $label" >&2; exit 64 ;; esac
+case "$label" in browser|no-browser|cli-only) ;; *) echo "check-image: unknown label: $label" >&2; exit 64 ;; esac
 
 out="$("${BATCH_DOCKER:-docker}" run --rm --pull=never --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 \
   --entrypoint bash "$image" -c '
@@ -25,8 +25,6 @@ case "$label" in
   no-browser)     has '^cli=no$' && ! has '^browser-path=' ;;
   # The launch fails for want of a browser, with and without the restriction.
   cli-only)       has '^version=0$' && has '^limited=[1-9]' && has '^open=[1-9]' && has '^limited: .*([Cc]hrome|[Bb]rowser).*not found' ;;
-  # The flag is what fails: the same page opens without it.
-  no-domain-flag) has '^version=0$' && has '^limited=[1-9]' && has '^limited: .*allowed-domains' && has '^open=0$' ;;
 esac && { echo "check-image: $image shows '$label'"; exit 0; }
 echo "check-image: $image does not show the condition of '$label'; output:" >&2
 printf '%s\n' "$out" | sed 's/^/  /' >&2

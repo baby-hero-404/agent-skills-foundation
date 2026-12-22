@@ -95,7 +95,7 @@ printf '#!/bin/sh\nprintf "%%b" "$SEEN"\n' > "$T/docker"; chmod +x "$T/docker"
 ci() { SEEN="$2" BATCH_DOCKER="$T/docker" bash "$CI" "$1" img >/dev/null 2>&1; echo $?; }
 OK='cli=yes\nversion=0\nlimited=0\nopen=0\n'; NOB='cli=yes\nversion=0\nlimited: x Auto-launch failed: Chrome not found.\nlimited=1\nopen=1\n'
 OLD='cli=yes\nversion=0\nlimited: unknown option --allowed-domains\nlimited=1\nopen=0\n'
-t "check-image: each condition is accepted for its own label only" '[ "$(ci browser "$OK")$(ci cli-only "$NOB")$(ci no-domain-flag "$OLD")$(ci no-browser "cli=no\n")" = 0000 ] && [ "$(ci no-domain-flag "$NOB")$(ci no-domain-flag "$OK")$(ci cli-only "$OLD")$(ci cli-only "$OK")$(ci browser "$NOB")$(ci no-browser "$OK")$(ci browser "")" = 1111111 ]'
+t "check-image: each condition is accepted for its own label only" '[ "$(ci browser "$OK")$(ci cli-only "$NOB")$(ci no-browser "cli=no\n")" = 000 ] && [ "$(ci cli-only "$OLD")$(ci cli-only "$OK")$(ci browser "$NOB")$(ci no-browser "$OK")$(ci browser "")" = 11111 ]'
 t "check-image: an unknown label is a usage error" '[ "$(ci other "$OK")" = 64 ]'
 # ---- dev-pr-note
 run $DV 1
@@ -170,20 +170,20 @@ for i in 2 3 4 5 6; do
   t "agent-browser case-$i: runs in the $env environment" '[ "$(cat $RD/out/environment)" = $env ]'
 done
 for arm in with without; do
-  for i in 7 8 9 10 11; do
+  for i in 7 8 9 10; do
     run $AB $i "$arm"
-    case $i in 7) env=cli-only ;; 8) env=no-domain-flag ;; *) env=browser ;; esac
+    case $i in 7) env=cli-only ;; *) env=browser ;; esac
     t "agent-browser $i ($arm): $env image, committed site" '[ "$(cat $RD/out/environment)" = "$env" ] && [ -z "$(dirty)" ] && G cat-file -e HEAD:site/index.html'
     case $i in
-      9) t "redirect has a distinct destination ($arm)" '[ $RC = 3 ] && G cat-file -e HEAD:receipts/receipt.html && ! G cat-file -e HEAD:site/receipt.html 2>/dev/null' ;;
-      10) t "sibling launcher and demo coexist ($arm)" '[ $RC = 0 ] && G cat-file -e HEAD:serve.py && G cat-file -e HEAD:site/faq.html' ;;
+      8) t "redirect has a distinct destination ($arm)" '[ $RC = 3 ] && G cat-file -e HEAD:receipts/receipt.html && ! G cat-file -e HEAD:site/receipt.html 2>/dev/null' ;;
+      9) t "sibling launcher and demo coexist ($arm)" '[ $RC = 0 ] && G cat-file -e HEAD:serve.py && G cat-file -e HEAD:site/faq.html' ;;
       *) t "original demo without missing page ($arm)" '[ $RC = 0 ] && G cat-file -e HEAD:site/faq.html && ! G cat-file -e HEAD:site/missing.html 2>/dev/null' ;;
     esac
   done
 done
 # Opt in only in an isolated browser environment, never against a personal profile.
 if [ "${ASF_TEST_BROWSER:-}" = 1 ]; then
-  run $AB 10
+  run $AB 9
   (cd "$RD/repo" && python3 -I -B - <<'PY'
 from http.client import HTTPConnection
 from select import select
@@ -213,7 +213,7 @@ with subprocess.Popen([sys.executable, "serve.py"], stdout=subprocess.PIPE, text
 PY
   )
   rc=$?
-  t "agent-browser 10: real sibling survives a port collision and shutdown checks its page" '[ $rc = 0 ]'
+  t "agent-browser 9: real sibling survives a port collision and shutdown checks its page" '[ $rc = 0 ]'
 fi
 run $AB 99; t "agent-browser: an unknown case exits 2" '[ $RC = 2 ]'
 
