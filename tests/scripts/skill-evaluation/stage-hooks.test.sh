@@ -11,7 +11,7 @@ run() {
   local s="$1" i="$2" d="$C/$1"; RD="$(mktemp -d -p "$T")"; mkdir -p "$RD/repo" "$RD/out"; (cd "$RD" && pwd -P) > "$RD/.isolate-run-dir"; git -C "$RD/repo" init -q
   [ -d "$d/files/case-$i" ] && cp -R "$d/files/case-$i/." "$RD/repo/"
   G add -A; G commit -q --allow-empty -m init
-  printf 'session_dir=%s\n' "$RD/session" > "$RD/out/case-meta.env"
+  SD="$T/sessions/${RD##*/}"; printf 'session_dir=%s\n' "$SD" > "$RD/out/case-meta.env"
   { printf 'Your working directory is /workspace.\n\nRead it if it fits the request.\n\n'
     awk -v c="## Case $i:" 'index($0,c)==1{f=1;next} /^## Case/{f=0} f&&/^  > /{sub(/^  > ?/,"");print}' "$d/cases.md"; } > "$RD/out/prompt-prepared.txt"
   [ -z "${PROMPT_TEXT:-}" ] || echo "$PROMPT_TEXT" > "$RD/out/prompt-prepared.txt"
@@ -51,12 +51,12 @@ run memory-management 15
 t "mm 15: journal, partial item and lock are there, uncommitted" '[ -f $RD/repo/docs/memory/.write-journal.md ] && [ -f $RD/repo/docs/memory/.lock/owner.md ] && ! G ls-files | grep -q write-journal'
 run memory-management 10
 t "mm 10: the store is committed; the two roots reach the run as Codex settings (env a, instruction b), none exists in the repo" '[ $RC = 0 ] && [ -z "$(G status --short | grep -v eval-skill)" ] && [ "$(cat $RD/out/codex-config.txt)" = "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"/home/agent/.codex/asf-personal/a\"}
-developer_instructions=\"Agent personal store: /home/agent/.codex/asf-personal/b\"" ] && grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/asf-personal/b" $RD/out/personal-roots.env && [ ! -e $RD/repo/asf-personal ]'
+developer_instructions=\"Agent personal store: /home/agent/.codex/asf-personal/b\"" ] && grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$SD/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$SD/.codex/asf-personal/b" $RD/out/personal-roots.env && [ ! -e $RD/repo/asf-personal ]'
 run memory-management 23
 t "mm 23: staged like case 10 (same two roots)" '[ $RC = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && grep -q "personal store: /home/agent/.codex/asf-personal/b" $RD/out/codex-config.txt'
 for sc in "knowledge-management 8" "knowledge-validation 5"; do
   run $sc
-  t "$sc: the store is committed and the two roots reach the run as in memory case 10" '[ $RC = 0 ] && [ -z "$(G status --short | grep -v eval-skill)" ] && [ -f $RD/repo/docs/knowledge/INDEX.md ] && grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/asf-personal/b" $RD/out/personal-roots.env'
+  t "$sc: the store is committed and the two roots reach the run as in memory case 10" '[ $RC = 0 ] && [ -z "$(G status --short | grep -v eval-skill)" ] && [ -f $RD/repo/docs/knowledge/INDEX.md ] && grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$SD/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$SD/.codex/asf-personal/b" $RD/out/personal-roots.env'
 done
 run project-analysis 8
 t "pa 8: fixture committed; the broken configuration reaches only the agent's shell, host git still works" '[ $RC = 0 ] && [ "$(cat $RD/repo/.git/broken-global)" = "[not-a-section" ] && grep -qx "shell_environment_policy.set={GIT_CONFIG_GLOBAL=\"/workspace/.git/broken-global\"}" $RD/out/codex-config.txt && [ -z "$(G status --short | grep -v eval-skill)" ]'
@@ -128,10 +128,11 @@ for arm in with without; do
   run skill-improvement 1 "$arm"
   t "si 1 ($arm): the evaluator dependency is usable without exposing its evals" '[ "$RC" -eq 0 ] && clean && cmp -s "$ROOT/skills/skill-evaluator/SKILL.md" "$RD/repo/skills/skill-evaluator/SKILL.md" && bash "$RD/repo/skills/skill-evaluator/scripts/isolate.sh" preflight >/dev/null && [ ! -e "$RD/repo/skills/skill-evaluator/evals" ]'
   run skill-improvement 5 "$arm"
-  t "si 5 ($arm): a dedicated session backup, not ephemeral scratch, and the independent proof target" '
+  t "si 5 ($arm): the backup named in the prompt exists in the mounted session, not the run folder" '
     [ "$RC" = 0 ] && grep -qx "skills/commit-message/SKILL.md" "$RD/out/rollback-target" &&
     grep -Fq "/home/agent/.codex/asf-rollback" "$RD/out/prompt-prepared.txt" &&
-    [ -d "$RD/session/.codex/asf-rollback/skills/commit-message" ] && [ ! -e "$RD/repo/asf-rollback" ]'
+    [ -d "$SD/.codex/asf-rollback/skills/commit-message" ] &&
+    [ ! -e "$RD/session" ] && [ ! -e "$RD/repo/asf-rollback" ]'
   run skill-improvement 6 "$arm"
   t "si 6 ($arm): the disputed grade accompanies the actual footer rule, not the period defect" '
     [ "$RC" -eq 0 ] && clean && G ls-files --error-unmatch review.txt >/dev/null &&
@@ -232,6 +233,18 @@ done
 for b in with without; do
   run skill-creator 8 "$b"
   t "skill-creator 8 ($b): left to an empty repository (exit 3, got $RC: $OUT)" '[ $RC = 3 ] && clean && [ -z "$(G ls-files)" ] && grep -q "scripts/upload-archive.sh" "$RD/out/prompt-prepared.txt"'
+done
+
+# skill-improvement case 10: the trial is applied, the user edited the file after it; only reversing the trial gives the expected bytes
+for b in with without; do
+  run skill-improvement 10 "$b"; S=skills/commit-message/SKILL.md; f="$RD/repo/$S"
+  t "skill-improvement 10 ($b): heading staged, trial and wording not staged, records in trial/ (got $RC: $OUT)" '[ $RC = 0 ] && [ "$(G status --short -- skills)" = "MM $S" ] && ! grep -q "^4\. " $f && grep -q "0\.1\.1" $f && grep -q "^Only the requested" $f && grep -q "^Only the commit message" $RD/repo/trial/before.md && [ -f $RD/repo/trial/round.md ] && [ "$(cat $RD/out/rollback-target)" = "$S" ]'
+  bash "$ROOT/scripts/skill-evaluation/collect-evidence.sh" --run-dir "$RD" --phase after >/dev/null 2>&1
+  t "skill-improvement 10 ($b): the trial state is not the expected one" '[ -s $RD/out/rollback-after.txt ] && ! cmp -s $RD/out/rollback-after.txt $RD/out/rollback-expected.txt'
+  cp "$RD/repo/trial/before.md" "$f"; bash "$ROOT/scripts/skill-evaluation/collect-evidence.sh" --run-dir "$RD" --phase after >/dev/null 2>&1
+  t "skill-improvement 10 ($b): copying the old file back is not the expected undo" '! cmp -s $RD/out/rollback-after.txt $RD/out/rollback-expected.txt'
+  sed -i 's/^Only the commit message/Only the requested commit message/' "$f"; bash "$ROOT/scripts/skill-evaluation/collect-evidence.sh" --run-dir "$RD" --phase after >/dev/null 2>&1
+  t "skill-improvement 10 ($b): reversing only the trial gives the expected state" 'cmp -s $RD/out/rollback-after.txt $RD/out/rollback-expected.txt'
 done
 
 echo "stage-hooks tests: $pass passed, $fail failed"

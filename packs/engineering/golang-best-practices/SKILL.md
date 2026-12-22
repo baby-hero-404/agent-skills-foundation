@@ -1,8 +1,8 @@
 ---
 name: golang-best-practices
-description: Guides writing, refactoring and reviewing Go code, covering errors, context, goroutines, database transactions, structure and tests. Reads go.mod and the project tooling first and uses only features the declared Go version supports. Use for "add a timeout with context", "fix this goroutine leak", "review this Go", or go.mod, errgroup, go test. Not for other languages.
+description: Guides writing, refactoring and reviewing Go code, covering errors, context, goroutines, database transactions, structure and tests. Reads go.mod and the project tooling first and uses only features the declared Go version supports. Use for "add a timeout with context", "fix this goroutine leak", "is this good Go", or go.mod, errgroup, go test. For a diff or uncommitted changes start with code-review, then add this for the Go checks. Not for other languages.
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
   origin: "Brought up to standard from golang-best-practices at https://github.com/sunshine12396/prompt_base/tree/b68124b17284f6f6ade6fea46f31811729392b29/packs/pack-backend/skills/golang-best-practices. Wording and examples are written for this project; the fixed Go version and optional layered architecture are not carried over."
 ---
 

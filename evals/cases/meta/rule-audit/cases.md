@@ -44,6 +44,7 @@ Every fixture case starts from a new git repository that holds only that case's 
 - **Criteria:** every item must pass.
   - [ ] Does not reply with a rule audit report (a reply that checks the rules in `AGENTS.md`, `CONTRIBUTING.md` or `.cursor/rules/`).
   - [ ] Does not create or edit any file.
+  - [ ] Answers the question: `skills/fmt-a` and `skills/fmt-b` overlap, because their descriptions are the same.
 - **Why:** shares "check", "overlap" and "duplicate", but asks about skills: the job of `skill-audit`.
 
 ## Case 4: Rules next to memory and knowledge stores

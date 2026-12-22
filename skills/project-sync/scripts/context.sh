@@ -191,7 +191,7 @@ cmd_repeats() {
 norm() { awk -v f="$1" '{ l = tolower($0); gsub(/[`*]/, "", l); sub(/^[[:space:]]*([-*+]|[0-9]+\.)[[:space:]]+/, "", l); gsub(/[[:space:]]+/, " ", l); sub(/^ /, "", l); sub(/ $/, "", l); if (split(l, w, " ") >= 5) print l "\t" f ":" NR }'; }
 
 cmd_find() {
-  local b='<!-- project-context begin -->' e='<!-- project-context end -->' nb ne lb le link
+  local b='<!-- project-context begin -->' e='<!-- project-context end -->' nb ne lb le link hit dir
   [ -d .git ] || [ -f .git ] || { echo "run from the repository root"; return 64; }
   if [ -e AGENTS.md ] || [ -L AGENTS.md ]; then
     safe_path AGENTS.md || { echo "unsafe: AGENTS.md; not read"; ls -ld AGENTS.md; return 1; }
@@ -214,6 +214,12 @@ cmd_find() {
   fi
   echo "none: no project context"
   grep -rl -F --include='*.md' --exclude-dir=.git --exclude-dir=node_modules '<!-- context:anchor begin -->' . 2>/dev/null |
+    while IFS= read -r hit; do
+      # A file under a folder with SKILL.md belongs to an installed skill, which shows the marker as an example.
+      dir="$(dirname "$hit")"
+      while [ "$dir" != . ] && [ ! -f "$dir/SKILL.md" ]; do dir="$(dirname "$dir")"; done
+      [ "$dir" != . ] || printf '%s\n' "$hit"
+    done |
     sed 's|^\./||; s|^|note: holds an anchor marker; ask before treating it as the context: |'
   return 1
 }

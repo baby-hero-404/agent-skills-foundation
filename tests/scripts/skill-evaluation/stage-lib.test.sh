@@ -117,9 +117,9 @@ t "personal conflict with a relative session folder is refused (exit 2)" '[ $rc 
 printf 'session_dir=%s/session\n' "$RD" > "$RD/out/case-meta.env"
 rm -rf "$RD/session"
 out="$(sl stage_personal_conflict)"; rc=$?
-t "personal conflict: the session folder exists for turn 1's listing, private, without the roots" '[ -d $RD/session ] && [ "$(stat -c %a $RD/session)" = 700 ] && [ ! -e $RD/session/asf-personal ]'
+t "personal conflict: the session folder exists for turn 1's listing, private, without the roots" '[ -d $RD/session ] && [ "$(stat -c %a $RD/session)" = 700 ] && [ ! -e $RD/session/.codex/asf-personal ]'
 t "personal conflict: two settings and the roots file, different roots" '[ $rc = 0 ] && [ "$(wc -l < $RD/out/codex-config.txt)" = 2 ] && [ "$(grep -c "" $RD/out/personal-roots.env)" = 5 ] && [ "$(grep ^AGENT_PERSONAL_STORE= $RD/out/personal-roots.env | cut -d= -f2)" != "$(grep ^instruction= $RD/out/personal-roots.env | cut -d= -f2)" ]'
-t "personal conflict: both roots are inside the session folder the host keeps (seen as /home/agent/.codex)" 'grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/asf-personal/b" $RD/out/personal-roots.env'
+t "personal conflict: both host roots map to the configured paths in the container's Codex home" 'grep -qx "AGENT_PERSONAL_STORE=/home/agent/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "instruction=/home/agent/.codex/asf-personal/b" $RD/out/personal-roots.env && grep -qx "host_a=$RD/session/.codex/asf-personal/a" $RD/out/personal-roots.env && grep -qx "host_b=$RD/session/.codex/asf-personal/b" $RD/out/personal-roots.env'
 
 # stage_expect_env and stage_watch_file: one expected variable per case, watched paths stay inside the repository
 prep ee case-1
@@ -138,6 +138,27 @@ for bad in /etc/passwd ../x a/../../b ""; do
   out="$(sl stage_watch_file "$bad")"; rc=$?
   t "watch file: a path out of the repository is refused: '$bad'" '[ $rc = 2 ] && [ "$(wc -l < $RD/out/watch-files)" = 1 ]'
 done
+
+# stage_no_git: the workspace is a plain folder, the Git data lies outside it, and the collector still records every change.
+# The outer repository stands for this one: git must not climb to it from a workspace without .git.
+git -C "$T" init -q; echo outer > "$T/outer.txt"
+CE="$ROOT/scripts/skill-evaluation/collect-evidence.sh"
+prep ng case-2; out="$(sl stage_no_git)"; rc=$?
+t "no git: .git leaves the workspace, the files stay (rc=$rc $out)" '[ $rc = 0 ] && [ ! -e $RD/repo/.git ] && [ -d $RD/out/evidence.git ] && [ -d $RD/repo/notes ]'
+( . "$ROOT/scripts/skill-evaluation/lib.sh"; exclude_eval_skill "$RD/repo" ); rc=$?
+bash "$CE" --run-dir "$RD" --phase before >/dev/null 2>&1; rcb=$?
+t "no git: the state before the turn is clean, without the skill folder" '[ $rc = 0 ] && [ $rcb = 0 ] && [ ! -s $RD/out/git-status-before.txt ]'
+f="$(cd "$RD/repo" && find notes -type f | head -n1)"; echo changed >> "$RD/repo/$f"; echo new > "$RD/repo/plan.md"
+bash "$CE" --run-dir "$RD" --phase after >/dev/null 2>&1; rc=$?
+t "no git: a changed and a new file are recorded, nothing of an outer repository" '[ $rc = 0 ] && [ "$(LC_ALL=C sort $RD/out/git-status-after.txt | tr "\n" ,)" = " M $f,?? plan.md," ] && grep -q "^+changed" $RD/out/git-diff-after.txt'
+git -C "$RD/repo" init -q; bash "$CE" --run-dir "$RD" --phase after >/dev/null 2>&1
+t "no git: a repository the run created is listed" 'grep -qx "?? .git/" $RD/out/git-status-after.txt && grep -q "plan.md" $RD/out/git-status-after.txt'
+prep ng2 case-2; echo x > "$RD/repo/uncommitted.txt"; out="$(sl stage_no_git)"; rc=$?
+t "no git: refused while files are not committed, .git untouched" '[ $rc = 2 ] && [ -d $RD/repo/.git ] && [ ! -e $RD/out/evidence.git ]'
+prep ng3 case-2; rm -rf "$RD/repo/.git"; bash "$CE" --run-dir "$RD" --phase before >/dev/null 2>&1; rc=$?
+t "no git: a workspace without any Git data is refused, never read from an outer repository" '[ $rc = 2 ]'
+( . "$ROOT/scripts/skill-evaluation/lib.sh"; hide_git "$RD" ) && echo y > "$RD/repo/later.txt" && bash "$CE" --run-dir "$RD" --phase after >/dev/null 2>&1; rc=$?
+t "no git: hide_git gives a copy without .git (plain mode) a starting state" '[ $rc = 0 ] && [ ! -e $RD/repo/.git ] && grep -qx "?? later.txt" $RD/out/git-status-after.txt'
 
 echo "stage-lib.sh tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

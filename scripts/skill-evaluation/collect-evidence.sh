@@ -2,6 +2,7 @@
 # Save the Git state of a run's workspace, and check that the evaluated repository was not touched.
 # Replaces the hand-typed "Step 6" of the evaluation guide. Git runs with the hooks, fsmonitor, external diff and textconv
 # of the fixture switched off, so reading a fixture never runs fixture code.
+# A case that starts outside Git (stage_no_git) keeps its Git data in out/evidence.git: the same files are written from there.
 # Exit: 0 ok, 1 --check-source found a change, 2 refused, 64 usage.
 
 set -u -o pipefail
@@ -112,24 +113,30 @@ if [ -f "$out/watch-files" ]; then
   done < "$out/watch-files" >> "$part" || { rm -f "$part"; die "cannot list watched files"; }
   mv "$part" "$proof" || die "cannot save watched-file evidence"
 fi
-# The two personal-store roots of a conflict case live in the session folder (stage_personal_conflict), which the host can read
-# after the container is gone. Only the host-side hook wrote personal-roots.env; the agent only controls what is under the roots.
+# Only the host hook writes personal-roots.env. The agent can write inside the mounted Codex state.
 if [ -f "$out/personal-roots.env" ]; then
-  sess="$(kv_get session_dir "$out/personal-roots.env")"
-  [[ "$sess" = /* && -d "$sess" ]] || die "personal roots: the session folder is missing: $sess"
-  sess="$(cd "$sess" && pwd -P)" || die "personal roots: cannot resolve the session folder"
+  session_dir="$(kv_get session_dir "$out/personal-roots.env")"
+  [[ "$session_dir" = /* && -d "$session_dir" ]] || die "personal roots: the session folder is missing: $session_dir"
+  sess="$(cd "$session_dir" && pwd -P)" || die "personal roots: cannot resolve the session folder"
+  state="$sess/$AICLI_CODEX_STATE_DIR"
+  rel_store="$AICLI_CODEX_STATE_DIR/$PERSONAL_STORE_SUBDIR"
   # The listing is written to a partial file and kept only when every step succeeded: a walk or a hash that fails half-way
   # must not leave a listing that looks complete.
   proof="$out/personal-roots-$phase.txt"; part="$proof.partial"; entries="$out/.personal-entries"
   rm -f "$proof" || die "cannot clear personal roots evidence"
   : > "$part" || die "cannot create personal roots evidence"
   roots_fail() { rm -f "$part" "$entries"; die "personal roots: $1"; }
+  [ ! -L "$state" ] && [ ! -L "$sess/$rel_store" ] || roots_fail "the Codex state or store parent is a link"
   for name in a b; do
-    dir="$(kv_get "host_$name" "$out/personal-roots.env")"
-    [[ "$dir" = /* ]] || roots_fail "no absolute host path for root $name"
-    resolved="$(realpath -m -- "$dir")" || roots_fail "cannot resolve root $name"
-    case "$resolved/" in "$sess"/*) ;; *) roots_fail "root $name leads outside the session folder" ;; esac
-    if [ -L "$dir" ]; then echo "root $name: link (not followed)" >> "$part"; continue; fi
+    [[ "$(kv_get "host_$name" "$out/personal-roots.env")" = "$session_dir/$rel_store/$name" ]] ||
+      roots_fail "root $name is not in the mounted Codex state; stage the case again"
+    dir="$sess/$rel_store/$name"
+    if [ -L "$dir" ]; then
+      resolved="$(realpath -m -- "$dir")" || roots_fail "cannot resolve root $name"
+      case "$resolved/" in "$sess"/*) ;; *) roots_fail "root $name leads outside the session folder" ;; esac
+      echo "root $name: link (not followed)" >> "$part"
+      continue
+    fi
     if [ ! -e "$dir" ]; then echo "root $name: absent" >> "$part"; continue; fi
     echo "root $name: present" >> "$part"
     find -P "$dir" -mindepth 1 -print0 > "$entries" || roots_fail "cannot walk root $name"
@@ -148,7 +155,7 @@ if [ -f "$out/personal-roots.env" ]; then
   rm -f "$entries"
   mv "$part" "$proof" || roots_fail "cannot save personal roots evidence"
 fi
-"${g[@]}" status --porcelain=v1 --untracked-files=all > "$out/git-status-$phase.txt" || die "git status failed in $run_dir/repo"
+evidence_status "$run_dir/repo" --untracked-files=all > "$out/git-status-$phase.txt" || die "git status failed in $run_dir/repo"
 if "${g[@]}" rev-parse --verify -q HEAD >/dev/null; then
   "${g[@]}" diff --no-ext-diff --no-textconv HEAD > "$out/git-diff-$phase.txt" || die "git diff failed in $run_dir/repo"
 else
@@ -156,11 +163,8 @@ else
   { "${g[@]}" diff --no-ext-diff --no-textconv --cached; "${g[@]}" diff --no-ext-diff --no-textconv; } > "$out/git-diff-$phase.txt" || die "git diff failed in $run_dir/repo"
 fi
 echo "wrote: $out/git-status-$phase.txt $out/git-diff-$phase.txt"
-# The instruction line of a personal-store conflict: Codex records the developer instructions it sends as a developer
-# response_item in the session file of the thread (sessions/**/rollout-*-<thread>.jsonl under the session folder; checked on
-# 0.175.0). A resumed turn does not record them again: it carries the thread's history, so a developer record anywhere in the
-# file of this turn's thread is in the turn's context. Only the file name and the result are written, never the content: the
-# session folder holds the conversation. Not found means the turn has no proof that the agent got the line.
+# Codex records the developer instructions in the thread's rollout under its mounted state. On resume the same record
+# carries over in the same thread. Record only the relative path, not the conversation.
 if [ "$phase" = after ] && [ -f "$out/personal-roots.env" ]; then
   line="Agent personal store: $(kv_get instruction "$out/personal-roots.env")"
   [ "$line" != "Agent personal store: " ] || die "personal roots: no instruction root in personal-roots.env"
@@ -169,16 +173,16 @@ if [ "$phase" = after ] && [ -f "$out/personal-roots.env" ]; then
     echo "instruction: not found (no thread id for this turn)" > "$proof"
     die "personal roots: no usable thread id for the turn, so the instruction line cannot be tied to it"
   fi
-  found=
-  if [ -d "$sess/sessions" ] && [ ! -L "$sess/sessions" ]; then
+  found= rollouts="$state/sessions"
+  if [ -d "$rollouts" ] && [ ! -L "$rollouts" ]; then
     while IFS= read -r -d '' p; do
       if python3 -I -c "$DEVELOPER_RECORD_PY" "$p" "$line"; then found="${p#"$sess"/}"; break; fi
-    done < <(find -P "$sess/sessions" -type f -name "*-$thread.jsonl" -print0 | LC_ALL=C sort -z)
+    done < <(find -P "$rollouts" -type f -name "*-$thread.jsonl" -print0 | LC_ALL=C sort -z)
   fi
   if [ -n "$found" ]; then
     echo "instruction: found in $found" > "$proof"
   else
     echo "instruction: not found in a developer record of thread $thread" > "$proof"
-    die "personal roots: the instruction line is in no developer record of thread $thread under $sess/sessions"
+    die "personal roots: the instruction line is in no developer record of thread $thread under $rollouts"
   fi
 fi

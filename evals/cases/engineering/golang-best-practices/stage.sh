@@ -7,6 +7,10 @@ set -eu
 stage_args "$@"
 case "$CASE" in
   case-5) stage_overlay case-4; stage_commit "base: the fixture of Case 4" ;;
+  case-12)   # an uncommitted diff, with the review skill available in both arms
+    stage_prepare_base case-12; rm -f "$REPO/change.patch"; stage_finish_base
+    git -C "$REPO" apply "$FILES/case-12/change.patch" || stage_die "change.patch did not apply: $CASE"
+    stage_add_skill packs/engineering/code-review ;;
   *) stage_nothing ;;
 esac
 stage_done

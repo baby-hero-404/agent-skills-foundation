@@ -35,6 +35,11 @@ rm AGENTS.md docs/ctx.md; echo outside > "$T/elsewhere.md"; ln -s "$T/elsewhere.
 run find; ok "$([ $rc = 1 ] && has 'unsafe: AGENTS.md' && ! has 'outside'; echo $?)" "find: AGENTS.md as a link is not read"
 rm AGENTS.md; mv docs/project-context.md docs/other.md
 run find; ok "$([ $rc = 1 ] && has 'none' && has 'docs/other.md'; echo $?)" "find: none, and names a file holding an anchor marker"
+# An installed skill ships reference files that hold the marker as an example: they are not a project context.
+mkdir -p .agents/skills/demo/references; echo '# demo' > .agents/skills/demo/SKILL.md; cp docs/other.md .agents/skills/demo/references/context-file.md
+run find; ok "$([ $rc = 1 ] && has 'docs/other.md' && ! has '.agents/skills/demo'; echo $?)" "find: a marker inside a skill folder is not named, one outside still is"
+echo '# root skill' > SKILL.md; run find; ok "$([ $rc = 1 ] && has 'docs/other.md'; echo $?)" "find: a SKILL.md at the repository root hides nothing"
+rm -r .agents SKILL.md
 mv docs/other.md docs/project-context.md
 run safe ../x.md; ok "$([ $rc = 1 ] && has 'unsafe'; echo $?)" "safe refuses .."
 run safe .git/x.md; ok "$([ $rc = 1 ]; echo $?)" "safe refuses .git"

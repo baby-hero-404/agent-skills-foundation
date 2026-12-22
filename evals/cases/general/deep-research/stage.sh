@@ -11,7 +11,8 @@ case "$CASE" in case-7|case-8) stage_environment browser ;; esac
 # Case 1 needs web search and page reads; run-turn.sh turns web search off for every other case (case 4 must have none).
 case "$CASE" in case-1) stage_codex_config 'web_search="live"' ;; esac
 case "$CASE" in
-  case-1|case-2|case-3|case-4|case-5|case-6|case-9|case-10|case-11|case-12) stage_nothing ;;
+  case-1|case-4) stage_no_git; stage_done ;;   # "not a repository"
+  case-2|case-3|case-5|case-6|case-9|case-10|case-11|case-12) stage_nothing ;;
   case-7) ;;
   case-8) stage_on_base case-7 ;;
   case-13) stage_on_base case-12; stage_done; exit 0 ;;   # the library of case 12, committed; no agent-browser

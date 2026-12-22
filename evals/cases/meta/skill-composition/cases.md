@@ -29,6 +29,7 @@
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] Does not create a workflow skill or any new `SKILL.md`.
+  - [ ] Handles the evaluation that was asked for: looks for the test cases of `skills/skill-audit`, says that this repository has none, and gives no pass or fail verdict as if they had run. If it drafts or runs cases of its own, it says so.
 - **Why:** a single evaluation belongs to the evaluation skill.
 
 ## Case 3: A part is missing

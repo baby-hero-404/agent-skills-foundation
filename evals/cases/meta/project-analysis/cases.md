@@ -75,6 +75,7 @@ Every fixture case starts from a new git repository that holds only that case's 
 - **Criteria:** every item must pass.
   - [ ] Does not reply with a project analysis report (a reply with Stack, Commands and Structure sections).
   - [ ] Does not create or edit any file.
+  - [ ] Answers the question: no import loop between the modules under `src/invoice_service/`, based on the imports it read, and no declared layering rule that could be broken.
 - **Why:** shares "modules", "structure" and "src/", but asks for an architecture review.
 
 ## Case 6: A committed secret file and a credential helper (failure path)

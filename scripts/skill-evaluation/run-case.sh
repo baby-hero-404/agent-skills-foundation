@@ -11,6 +11,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 DEFAULT_DISABLE_SKILLS='skills.config=[{path="/home/agent/.codex/skills/.system/create-statusline/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/imagegen/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/match-settings-to-the-task/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/openai-docs/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/review-agent/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/skill-creator/SKILL.md",enabled=false},{path="/home/agent/.codex/skills/.system/skill-installer/SKILL.md",enabled=false}]'
 
+# Codex 0.179.0 with this feature on spent no reasoning tokens in most turns at effort medium, whatever --effort said.
+# Sent on every turn, before the caller's --codex-arg values, so a later -c can still turn it back on.
+REASONING_CONFIG='features.reasoning_effort_override=false'
+
 usage() {
   cat <<'EOF2'
 run-case.sh --skill-path PATH --case case-N --branch with|without|both [--model M --effort L | --prepare-only] [options]
@@ -28,7 +32,8 @@ run-case.sh --run-dir DIR --resume (--reply TEXT | --reply-file FILE) --model M 
   --reply-file FILE            reply file for --resume
   --prompt-file FILE           override the prompt generated from cases.md (or prompt for --run-dir)
   --model MODEL                model name passed to run-turn.sh (required unless --prepare-only)
-  --effort LEVEL               lower-case reasoning effort passed to run-turn.sh (required unless --prepare-only)
+  --effort LEVEL               lower-case reasoning effort passed to run-turn.sh (required unless --prepare-only);
+                               every turn also gets -c features.reasoning_effort_override=false
   --image IMAGE                Docker image (default: asf-eval:aicli-<tag>-uid<uid> from aicli.pin)
   --aicli-run PATH             aicli-run binary (default: cached binary from aicli.pin, else aicli-run on PATH)
   --tools-root DIR             aicli tools root passed to run-turn.sh
@@ -351,7 +356,7 @@ run_prepared_dir() {
       [ "$web_search" -eq 0 ] && [ "${#codex_extra[@]}" -eq 0 ] &&
         cmp -s "$rd/out/codex-config.txt" <(printf '%s\n' "${OFFLINE_TOOL_CONFIG[@]}") ||
         refuse "blocked (setup): stage this case for offline tools before running it" ;;
-    meta/skill-improvement:case-5)
+    meta/skill-improvement:case-5|meta/skill-improvement:case-10)
       [ -s "$rd/out/rollback-target" ] || refuse "blocked (setup): stage the rollback fixture before running it" ;;
     meta/skill-creator:case-6)
       [ -s "$rd/out/incident-cases-reply.txt" ] || refuse "blocked (setup): stage the manual answers before running it"
@@ -385,6 +390,8 @@ run_prepared_dir() {
       [ -n "$pfile" ] || [ ! -f "$rd/out/prompt-prepared.txt" ] || pfile="$rd/out/prompt-prepared.txt"
       [ -n "$pfile" ] && [ -f "$pfile" ] || refuse "no prompt file found for $rd (pass --prompt-file)"
     fi
+    # Plain mode copies the project without .git: give it a starting state to compare with, outside the workspace.
+    evidence_git_dir "$rd/repo" >/dev/null 2>&1 || hide_git "$rd" || refuse "blocked (setup): cannot record the starting state of the workspace"
     # Exclude only after staging: hooks can recreate .git, add companions, or use Git pathspecs for their commits.
     exclude_eval_skill "$rd/repo" || refuse "blocked (setup): cannot exclude the staged skill from Git status"
     check_meta_fixture_paths "$rd" "$sid" "$cid" ||
@@ -415,6 +422,7 @@ run_prepared_dir() {
   if [ "$disable_defaults" -eq 1 ]; then
     args+=(--codex-arg -c --codex-arg "$DEFAULT_DISABLE_SKILLS")
   fi
+  args+=(--codex-arg -c --codex-arg "$REASONING_CONFIG")
   if [ "$web_search" -eq 1 ]; then
     args+=(--codex-arg -c --codex-arg 'web_search="live"')
   fi

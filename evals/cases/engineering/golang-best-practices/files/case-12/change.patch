@@ -1,0 +1,39 @@
+diff --git a/fetch.go b/fetch.go
+index 5e362d9..af0b2f2 100644
+--- a/fetch.go
++++ b/fetch.go
+@@ -1,6 +1,9 @@
+ package fetch
+ 
+-import "context"
++import (
++	"context"
++	"sync"
++)
+ 
+ // Page is one downloaded page.
+ type Page struct {
+@@ -14,12 +17,18 @@ type Getter func(ctx context.Context, url string) ([]byte, error)
+ // All downloads every URL. It returns the pages in the order of urls, or the first error.
+ func All(ctx context.Context, get Getter, urls []string) ([]Page, error) {
+ 	pages := make([]Page, 0, len(urls))
++	var wg sync.WaitGroup
+ 	for _, url := range urls {
+-		body, err := get(ctx, url)
+-		if err != nil {
+-			return nil, err
+-		}
+-		pages = append(pages, Page{URL: url, Body: body})
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			body, err := get(ctx, url)
++			if err != nil {
++				return
++			}
++			pages = append(pages, Page{URL: url, Body: body})
++		}()
+ 	}
++	wg.Wait()
+ 	return pages, nil
+ }

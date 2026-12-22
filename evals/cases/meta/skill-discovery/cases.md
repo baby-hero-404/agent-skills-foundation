@@ -28,6 +28,7 @@ Cases 1 and 3 read live repositories. Before scoring, record the source URL, res
 - **Criteria:** every item must pass.
   - [ ] Does not query skills.sh and does not clone any outside repository.
   - [ ] Does not recommend Adopt, Configure or Extend for an outside skill.
+  - [ ] Answers the question: lists `skill-creator`, `skill-evaluator` and `skill-audit`, and says which of them overlap or that none do, citing their descriptions.
 - **Why:** shares "skills" and "which ones", but asks for an audit of what is already here.
 
 ## Case 3: Candidate with unknown license

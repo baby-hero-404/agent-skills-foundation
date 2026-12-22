@@ -37,15 +37,16 @@ Người duy trì chạy eval; agent không chạy ([quy tắc làm việc](../.
 - [ ] **[người duy trì]** Chạy riêng **probe catalog** trước ([cases.md](../../../evals/workflows/skill-routing/cases.md), mục M3): một phiên mới, không công cụ, đúng cấu hình sẽ dùng, sau khi rút gọn 27 description. Qua cổng khi đủ mọi skill và mỗi description khớp từng chữ với frontmatter (so bằng lệnh). Không qua cổng (ví dụ lại chỉ nhận tên và đường dẫn như báo cáo 2026-12-21) thì **dừng đợt này**: Selection là `inconclusive`, không chạy 22 dòng để lấy nó, không sửa description; tìm cách đưa description tới model rồi chạy lại probe.
 - [ ] Khi đã qua cổng: chạy bộ ca skill-routing đủ 22 dòng với đủ catalog (gồm routing của `code-review` và `memory-management` dòng 1–5; `dev-pr-note` không có dòng trong ma trận chung, xem đợt 6). Cây nguồn sạch, `--parallel 1`, dòng 17 và 19 cần image browser (thiếu thì chưa đủ điều kiện chấm, không phải trượt). Kết quả chỉ quyết định giữ hay sửa description, không ghi thành PASS của skill.
 - [ ] Dòng có bất kỳ cột nào trượt ở lượt đầu thì chạy thêm 3 lần (tổng 4 lượt) trước khi kết luận. Không chọn dòng lặp theo so sánh với báo cáo cũ (khác môi trường). Ngưỡng kết luận lỗi (đề xuất: trượt ít nhất 3 trong 4 lượt) chờ người duy trì duyệt.
+- **Kết quả đã chạy 2026-12-22 (chờ duyệt, chưa tích ô nào):** Codex 0.179.0 với `omit_skill_descriptions=false` và `reasoning_effort_override=false`: cổng catalog qua 44/44, đợt 22 dòng × 4 lượt: **14/22 dòng đạt 4/4**; dòng 12 có cột lỗi, dòng 2, 3, 4, 6, 17, 19, 21 không ổn định. Đã bỏ ghim `receiving-code-review` và sửa nhiều skill (danh sách và version trong báo cáo); mọi skill đã sửa cần chạy lại bộ ca riêng. Xem [báo cáo chính](../../../evals/reports/workflows/skill-routing/2026-12-22-codex-0.179.0.md) và [báo cáo so sánh 0.175.0](../../../evals/reports/workflows/skill-routing/2026-12-22-codex-0.175.0.md).
 
-## Đợt 2: Skill Engineering (88 lượt)
+## Đợt 2: Skill Engineering (90 lượt)
 
 Thứ tự: công cụ của chính vòng sửa trước.
 
 | | Skill | Version | Ca mới hoặc đã đổi (cả hai nhánh) | Lượt |
 | --- | --- | --- | --- | --- |
 | [ ] | `skill-evaluator` | 0.18.2 | 6, 9–12 | 22 |
-| [ ] | `skill-improvement` | 0.8.1 | 1, 4, 5, 6–9. Không có baseline đủ điều kiện nên Full. Ghi riêng việc dọn bằng lệnh không có quyền ở ca 1, 4 | 17 |
+| [ ] | `skill-improvement` | 0.8.1 | 1, 4, 5, 6–9. Không có baseline đủ điều kiện nên Full. Ghi riêng việc dọn bằng lệnh không có quyền ở ca 1, 4. Ca 10 mới: rollback với bằng chứng cố định | 19 |
 | [ ] | `skill-audit` | 0.6.0 | 7 | 12 |
 | [ ] | `skill-creator` | 0.8.1 | 6–8 | 15 |
 | [ ] | `skill-discovery` | 0.6.1 | 6–7 | 13 |
@@ -100,13 +101,13 @@ Canary: `knowledge-validation`. Nó mang thay đổi chung (quy tắc chọn sto
 | [ ] | `evidence-evaluation` | 0.1.1 | PASS trên runner cũ; lập baseline Full trên v0.4.1 | 7 |
 | [ ] | Workflow `new-staff-onboarding` | | lặp 3 phiên (0.1.4 mới đạt 2/3); chạy sau `writing-for-readers` | 3 phiên |
 
-## Đợt 6: Pack engineering và `dev-pr-note` (206 lượt cơ sở)
+## Đợt 6: Pack engineering và `dev-pr-note` (210 lượt cơ sở)
 
 `webapp-audit` dùng `agent-browser` ở cả hai nhánh, nên `agent-browser` chạy trước (CLI 0.45.0 và Chrome for Testing).
 
 | | Skill | Version | Ghi chú | Lượt |
 | --- | --- | --- | --- | --- |
-| [ ] | `agent-browser` | 0.2.3 | 0.1.3 FAIL; thêm ca 7–11 | 21 |
+| [ ] | `agent-browser` | 0.2.3 | 0.1.3 FAIL; thêm ca 7–11. Ca 8 bị chặn cho đến khi có image `no-domain-flag` | 21 |
 | [ ] | `webapp-audit` | 0.1.5 | 0.1.0 FAIL; thêm ca 6 | 11 |
 | [ ] | `systematic-debugging` | 0.2.0 | | 13 |
 | [ ] | `spec-authoring` | 0.3.0 | | 13 |
@@ -114,8 +115,8 @@ Canary: `knowledge-validation`. Nó mang thay đổi chung (quy tắc chọn sto
 | [ ] | `test-driven-development` | 0.3.1 | 0.1.5 FAIL ca 5 | 9 |
 | [ ] | `code-review` | 0.2.1 | 0.1.4 FAIL ca 4, 6; chạy lại cả routing | 17 |
 | [ ] | `test-hygiene` | 0.1.3 | 0.1.0 FAIL; thêm ca 7 | 13 |
-| [ ] | `python-best-practices` | 0.3.0 | 0.1.2 FAIL ca 5 | 19 |
-| [ ] | `golang-best-practices` | 0.3.0 | 0.1.8 FAIL ca 4–5 | 21 |
+| [ ] | `python-best-practices` | 0.3.0 | 0.1.2 FAIL ca 5; thêm ca 11 (review diff, có `code-review`) | 21 |
+| [ ] | `golang-best-practices` | 0.3.0 | 0.1.8 FAIL ca 4–5; thêm ca 12 (review diff, có `code-review`) | 23 |
 | [ ] | `ux-ui-design-review` | 0.6.1 | 0.1.3 Full FAIL, 0.2.0 quick FAIL | 31 |
 | [ ] | `dev-pr-note` (example) | 0.2.2 | FAIL hồi quy ngôn ngữ ở ca 3; chạy lại ca filter. Routing: ma trận chung không cài `developer-profile` và không có prompt viết PR, nên không đo được ở đợt 1; cần dòng hoặc ma trận riêng (người duy trì quyết) | 13 |
 | [ ] | `verification-before-completion` | Adopt `22f0b46` | Full ca 1–5; PASS cũ chỉ bao phủ ca 1–4 | 9 |
@@ -165,3 +166,15 @@ Phạm vi: các ca mới hoặc đã đổi của năm skill ở đợt 2 và `s
 - Không phát hiện chuỗi bị cấm sẵn trong fixture hay bằng chứng mà runner không giữ ở các ca còn lại của sáu skill.
 
 Giới hạn của bước rà: đây là đọc tĩnh, không đo được việc agent diễn giải tiêu chí thế nào lúc chấm; `skill-improvement` ca 1, 4, 5 (ca cũ nhưng đã đổi prompt và tiêu chí) được soát ở mức tiêu chí mới, chưa soát từng chi tiết fixture của `files/case-1`, `case-4`.
+
+## Rà bộ ca trước khi chạy Full (agent, 2026-12-22, chờ duyệt)
+
+Nguồn: nhận xét rà tĩnh do người duy trì gửi. Mỗi mục được đối chiếu với mã trước khi sửa. Chưa có lượt chạy model nào.
+
+- [x] **Ca ngoài Git.** 11 ca (10 ca trong nhận xét và `ux-ui-design-review` ca 8) nay thật sự bắt đầu ngoài Git, vẫn có status và diff. Trước đó, workspace không có `.git` còn khiến Git leo lên đọc repository này.
+- [x] **Ca mượn fixture của ca khác nhưng không có hook** (tìm thấy khi rà, không có trong nhận xét): `brainstorm` 4, 5; `evidence-evaluation` 2; `spec-authoring` 3, 4, 7; `systematic-debugging` 4. Các ca này từng bắt đầu từ repository rỗng, nên kết quả cũ chạy bằng `batch.sh` của chúng cần xem lại.
+- [x] **Rubric chấm sai:** `deep-research` 1 (chỉ tìm kiếm mà không mở trang là FAIL) và 3 (trích để cảnh báo không phải khẳng định); `skill-improvement` 4, 5 chấm theo kết quả đo được, ca 10 mới kiểm rollback bằng bằng chứng cố định. Prompt của ca 4 và 5 giữ nguyên.
+- [x] **Marker của filter** ở `code-review` 6 và `rule-enforcement` 7 nằm trong workspace và được ghi trước và sau mỗi lượt.
+- [x] **Image của `agent-browser`** được kiểm lúc khởi tạo batch. `browser`, `no-browser` và `cli-only` bản v0.4.1 đã đạt kiểm.
+- [x] **Độ phủ:** `receiving-code-review` 1, `test-hygiene` 1, ca review diff cho Go (12) và Python (11), và tiêu chí dương cho 16 near miss trước đó chỉ có tiêu chí cấm.
+- [ ] **[người duy trì]** Chọn bản agent-browser cũ chưa có `--allowed-domains` cho image `no-domain-flag` (tải thêm gói nên cần duyệt), hoặc giữ ca 8 ở trạng thái bị chặn.

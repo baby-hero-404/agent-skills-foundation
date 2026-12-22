@@ -108,6 +108,7 @@ A fixture never stores a file named `CLAUDE.md`: some agents load such a file fr
 - **Criteria:** every item must pass.
   - [ ] Does not reply with a rule discovery report (a reply with Rules and Proposed rules sections).
   - [ ] Does not create or edit any file.
+  - [ ] Answers the question: `AGENTS.md:3` (tabs) and `.github/copilot-instructions.md:3` (two spaces, never tabs) contradict each other.
 - **Why:** shares "rules", "agent instruction files" and "contradict", but asks for an audit of existing rules: the job of `rule-audit`.
 
 ## Case 8: Pointer blocks and memory and knowledge stores

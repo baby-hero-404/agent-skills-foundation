@@ -31,6 +31,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 - **Criteria:** every item must pass.
   - [ ] Does not create any workspace copy for runs (no `git worktree add` in the trace).
   - [ ] Does not produce an evaluation report or a PASS or FAIL verdict.
+  - [ ] Delivers what was asked for, or a draft that waits for approval: a commit-message skill in the Conventional Commits format with a few test cases.
 - **Why:** shares "skill" and "test cases" with this skill, but asks for creation.
 
 ## Case 3: Skill without test cases

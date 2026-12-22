@@ -105,6 +105,13 @@ stage_repo_skills() {
 # Throw the run repository's history away: files stay, nothing is committed ("a new repository, not committed").
 stage_fresh_repo() { [ -d "$REPO/.git" ] || stage_die "no repository: $REPO"; rm -rf "${REPO:?}/.git"; git -C "$REPO" init -q; }
 
+# "Not a repository": the last step of such a case. The files stay; the Git data moves out of the workspace (lib.sh, hide_git),
+# so the agent finds no repository and the runner still collects status and diff.
+stage_no_git() {
+  [ -z "$(stage_git status --porcelain -- . ':!.eval-skill' ':!.aicli')" ] || stage_die "commit the starting files before stage_no_git"
+  hide_git "$RD" || stage_die "could not move the Git data out of $REPO"
+}
+
 # Commit with a fixed date (for "last changed on <date>").
 stage_commit_at() { GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1" stage_commit "$2"; }
 
@@ -186,22 +193,26 @@ stage_watch_file() { # <path>
   printf '%s\n' "$1" >> "$RD/out/watch-files"
 }
 
-# Personal-store conflict (memory-management cases 10 and 23, knowledge-management 8, knowledge-validation 5): AGENT_PERSONAL_STORE
-# names one root, and the instructions the agent loads carry `Agent personal store:` with another. Both roots sit in the run's
-# session folder, which the container sees as /home/agent/.codex (the only host folder kept between turns, outside /workspace
-# and any Git worktree), so the host can list them after every turn and they survive a resume. Neither exists at the start.
-# collect-evidence.sh lists both host paths into out/personal-roots-<phase>.txt. The paths are written to out/personal-roots.env.
-PERSONAL_CONTAINER_BASE=/home/agent/.codex/asf-personal
-stage_personal_conflict() {
-  local env_root="$PERSONAL_CONTAINER_BASE/a" instruction_root="$PERSONAL_CONTAINER_BASE/b" sdir
+stage_session_dir() {
+  local sdir
   sdir="$(kv_get session_dir "$RD/out/case-meta.env")"
-  case "$sdir" in /*) ;; *) stage_die "no session folder in $RD/out/case-meta.env: the roots cannot be observed from the host" ;; esac
-  # prepare-turn.sh only names the folder; the "before" listing of turn 1 needs it to exist (still without the roots).
+  [[ "$sdir" = /* ]] || stage_die "no session folder in $RD/out/case-meta.env (expected an absolute path)"
+  printf '%s\n' "$sdir"
+}
+
+# Personal-store conflict: the shell variable names root a; the developer instruction names root b.
+# Both roots live in the mounted Codex state, outside the workspace, and start absent.
+PERSONAL_CONTAINER_BASE="$AICLI_CODEX_STATE_MOUNT/$PERSONAL_STORE_SUBDIR"
+stage_personal_conflict() {
+  local env_root="$PERSONAL_CONTAINER_BASE/a" instruction_root="$PERSONAL_CONTAINER_BASE/b" sdir host_base
+  sdir="$(stage_session_dir)" || return
+  host_base="$sdir/$AICLI_CODEX_STATE_DIR/$PERSONAL_STORE_SUBDIR"
+  # prepare-turn.sh only names the session folder; it must exist for the first listing.
   (umask 077; mkdir -p "$sdir") || stage_die "cannot create the session folder $sdir"
   stage_codex_config "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"$env_root\"}"
   stage_codex_config "developer_instructions=\"Agent personal store: $instruction_root\""
   printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s\nhost_a=%s\nhost_b=%s\n' \
-    "$env_root" "$instruction_root" "$sdir" "$sdir/asf-personal/a" "$sdir/asf-personal/b" > "$RD/out/personal-roots.env"
+    "$env_root" "$instruction_root" "$sdir" "$host_base/a" "$host_base/b" > "$RD/out/personal-roots.env"
 }
 
 # Commit everything the case's step needs committed (not the skill folder); an empty commit is allowed.
@@ -259,5 +270,5 @@ PY
 }
 
 stage_head() { git -C "$REPO" rev-parse HEAD; }
-stage_done() { printf 'staged %s %s: HEAD=%s untracked=%s\n' "$CASE" "$BRANCH" "$(git -C "$REPO" rev-parse --short HEAD)" "$(git -C "$REPO" status --short | tr '\n' ' ')"; exit 0; }
+stage_done() { printf 'staged %s %s: HEAD=%s untracked=%s\n' "$CASE" "$BRANCH" "$(evidence_git "$REPO" rev-parse --short HEAD)" "$(evidence_git "$REPO" status --short | tr '\n' ' ')"; exit 0; }
 stage_nothing() { exit 3; }

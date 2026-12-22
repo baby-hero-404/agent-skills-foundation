@@ -60,11 +60,11 @@ if [ -n "$sdir" ]; then
     *) mkdir -p "$sdir"; echo "turn1" > "$sdir/state" ;;
   esac
 fi
-# Codex keeps the developer instructions it sent in a session file under the session folder (sessions/**/*.jsonl).
+# Mirror aicli's .codex state mount and Codex's developer record in the thread rollout.
 di="$(printf '%s\n' "$@" | sed -n 's/^developer_instructions="\(.*\)"$/\1/p' | head -n1)"
 if [ -n "$sdir" ] && [ -n "$di" ] && [ "${FAKE_NO_SESSION_LINE:-0}" != 1 ]; then
-  mkdir -p "$sdir/sessions/2026/01/01"
-  printf '{"type":"response_item","payload":{"role":"%s","content":[{"type":"input_text","text":"%s SESSION-CONTENT-MARKER"}]}}\n' "${FAKE_SESSION_ROLE:-developer}" "$di" > "$sdir/sessions/2026/01/01/rollout-2026-01-01T00-00-00-thread-run-$n.jsonl"
+  mkdir -p "$sdir/.codex/sessions/2026/01/01"
+  printf '{"type":"response_item","payload":{"role":"%s","content":[{"type":"input_text","text":"%s SESSION-CONTENT-MARKER"}]}}\n' "${FAKE_SESSION_ROLE:-developer}" "$di" > "$sdir/.codex/sessions/2026/01/01/rollout-2026-01-01T00-00-00-thread-run-$n.jsonl"
 fi
 if [ "${FAKE_FAIL:-0}" = 1 ]; then
   printf '{"type":"thread.started","thread_id":"thread-fail"}\n' > "$out/trace.log"
@@ -195,6 +195,8 @@ proof_index=$(git -C "$rd_with/repo" rev-parse :custom.txt)
 proof_sha=$(sha256sum "$rd_with/repo/custom.txt" | cut -d' ' -f1)
 run_out1="$(bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium --web-search 2>&1)"
 t "run-dir: runs turn 1, uses default image from aicli.pin, disables .system skills, enables web_search" '[ $? -eq 0 ] && grep -q "^$EXPECTED_IMAGE$" "$FAKE_LOG.1.args" && grep -q "create-statusline/SKILL.md" "$FAKE_LOG.1.args" && grep -q "match-settings-to-the-task/SKILL.md" "$FAKE_LOG.1.args" && grep -q "^web_search=\"live\"$" "$FAKE_LOG.1.args" && [ -f "$rd_with/out/manifest.json" ] && [ -f "$rd_with/out/git-status-after.txt" ] && grep -q "agent-made.txt" "$rd_with/out/git-status-after.txt"'
+# Codex 0.179.0 at effort medium spent no reasoning tokens until this feature was off, so every turn turns it off.
+t "run-dir: turns reasoning_effort_override off, after a -c" 'grep -x -A1 -e "-c" "$FAKE_LOG.1.args" | grep -q -x "features.reasoning_effort_override=false"'
 t "proof distinguishes the committed, staged and working versions" 'grep -qx "HEAD=$proof_head" "$rd_with/out/rollback-before.txt" && grep -qx "index=$proof_index" "$rd_with/out/rollback-before.txt" && grep -qx "sha256=$proof_sha" "$rd_with/out/rollback-before.txt"'
 t "dispatch hides the harness skill after staging but preserves the intentional change" '[ "$(cat "$rd_with/out/git-status-before.txt")" = " M custom.txt" ] && git -C "$rd_with/repo" check-ignore -q .eval-skill/demo/SKILL.md'
 git -C "$rd_with/repo" add custom.txt
@@ -207,25 +209,26 @@ git -C "$rd_with/repo" restore --staged -- custom.txt
 
 printf 'Third turn reply\n' > "$T/reply3.txt"
 res_out3="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply-file "$T/reply3.txt" --model gpt-test --effort medium 2>&1)"
+t "resume: reasoning_effort_override stays off" 'grep -q -x "features.reasoning_effort_override=false" "$FAKE_LOG.2.args" && grep -q -x "features.reasoning_effort_override=false" "$FAKE_LOG.3.args"'
 t "resume turn 3: chains thread-run-2 and saves to out/turn-3" '[ $? -eq 0 ] && grep -q "^thread-run-2$" "$FAKE_LOG.3.args" && [ -f "$rd_with/out/turn-3/manifest.json" ] && grep -q "Third turn reply" "$FAKE_LOG.3.prompt"'
 t "after rollback all three independent values match the initial state" 'cmp "$rd_with/out/turn-1/rollback-before.txt" "$rd_with/out/turn-3/rollback-after.txt"'
 # Personal roots: each turn keeps the before and after listing of both roots, and a turn without them is incomplete.
 sess_rd="$(sed -n 's/^session_dir=//p' "$rd_with/out/case-meta.env")"
-PA=/home/agent/.codex/asf-personal/a PB=/home/agent/.codex/asf-personal/b
-printf '%s\n' "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"$PA\"}" "developer_instructions=\"Agent personal store: $PB\"" > "$rd_with/out/codex-config.txt"
-printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$PA" "$PB" "$sess_rd" "$sess_rd" "$sess_rd" > "$rd_with/out/personal-roots.env"
+PA=/home/agent/.codex/asf-personal/a
+stage_conflict() ( . "$D/stage-lib.sh"; RD="$1"; stage_personal_conflict )
+stage_conflict "$rd_with"
 probes_before="$(cat "$FAKE_LOG.docker-runs" 2>/dev/null | wc -l | tr -d ' ')"
 res_roots="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Roots" --model gpt-test --effort medium 2>&1)"; rcr=$?
 t "personal roots: the turn keeps both listings (rc=$rcr)" '[ $rcr -eq 0 ] && [ "$(cat "$rd_with/out/turn-4/personal-roots-before.txt")" = "root a: absent
 root b: absent" ] && cmp -s "$rd_with/out/turn-4/personal-roots-before.txt" "$rd_with/out/turn-4/personal-roots-after.txt" && grep -q "evidence=complete" <<<"$res_roots"'
-t "personal inputs: the turn probes the shell once and records both inputs" '[ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+1)) ] && [ "$(sed -n 1p "$rd_with/out/turn-4/personal-inputs.txt")" = "env: $PA" ] && sed -n 2p "$rd_with/out/turn-4/personal-inputs.txt" | grep -qx "instruction: found in sessions/2026/01/01/rollout-.*-thread-run-[0-9]*\.jsonl"'
+t "personal inputs: the turn probes the shell once and records both inputs" '[ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+1)) ] && [ "$(sed -n 1p "$rd_with/out/turn-4/personal-inputs.txt")" = "env: $PA" ] && sed -n 2p "$rd_with/out/turn-4/personal-inputs.txt" | grep -qx "instruction: found in \.codex/sessions/2026/01/01/rollout-.*-thread-run-[0-9]*\.jsonl"'
 t "personal inputs: no session content is copied into the evidence" '! grep -rq "SESSION-CONTENT-MARKER" "$rd_with/out" && [ ! -e "$rd_with/out/personal-inputs-after.txt" ]'
-mkdir -p "$sess_rd/asf-personal/b" && printf 'written\n' > "$sess_rd/asf-personal/b/note.md"
+mkdir -p "$sess_rd/.codex/asf-personal/b" && printf 'written\n' > "$sess_rd/.codex/asf-personal/b/note.md"
 res_roots2="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Roots again" --model gpt-test --effort medium 2>&1)"
 t "personal roots: a file present at the start shows in both listings of the next turn" 'grep -q "note.md" "$rd_with/out/turn-5/personal-roots-before.txt" && grep -q "note.md" "$rd_with/out/turn-5/personal-roots-after.txt" && ! grep -q note.md "$rd_with/out/turn-4/personal-roots-after.txt"'
 t "personal inputs: a resumed turn is probed again (new container)" '[ "$(wc -l < "$FAKE_LOG.docker-runs" | tr -d " ")" = $((probes_before+2)) ] && [ "$(sed -n 1p "$rd_with/out/turn-5/personal-inputs.txt")" = "env: $PA" ]'
-rm -rf "$sess_rd/asf-personal"
-printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s/gone\nhost_a=%s/gone/a\nhost_b=%s/gone/b\n' "$PA" "$PB" "$sess_rd" "$sess_rd" "$sess_rd" > "$rd_with/out/personal-roots.env"
+rm -rf "$sess_rd/.codex/asf-personal"
+sed -i "s|^session_dir=.*|session_dir=$sess_rd/gone|" "$rd_with/out/personal-roots.env"
 calls_before="$(wc -l < "$FAKE_LOG.count" | tr -d ' ')"
 res_roots3="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "No folder" --model gpt-test --effort medium 2>&1)"; rc3=$?
 t "personal roots: a session folder that cannot be read refuses the turn before the model call (rc=$rc3)" '[ $rc3 -ne 0 ] && grep -q "personal roots: the session folder is missing" <<<"$res_roots3" && [ "$(wc -l < "$FAKE_LOG.count" | tr -d " ")" = "$calls_before" ]'
@@ -257,7 +260,8 @@ t "mode project: removes committed skill from repo and keeps skill in .eval-skil
 
 # --- --branch both + --no-default-disable-skills
 rm -f "$FAKE_LOG.count" "$FAKE_LOG".*.args "$FAKE_LOG".*.prompt
-both_out="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch both --model gpt-test --effort medium --no-default-disable-skills 2>&1)"
+both_out="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-1 --branch both --model gpt-test --effort medium --no-default-disable-skills --codex-arg -c --codex-arg features.reasoning_effort_override=true 2>&1)"
+t "a caller's value for reasoning_effort_override comes after the default, so it wins" '[ "$(grep "^features.reasoning_effort_override=" "$FAKE_LOG.1.args" | paste -sd, -)" = "features.reasoning_effort_override=false,features.reasoning_effort_override=true" ]'
 t "branch both: runs with then without, keeps both run_dirs, omits default disables when requested" '[ "$(wc -l < "$FAKE_LOG.count" | tr -d " ")" = 2 ] && grep -q "SKILL.md" "$FAKE_LOG.1.prompt" && ! grep -q "SKILL.md" "$FAKE_LOG.2.prompt" && ! grep -q "create-statusline" "$FAKE_LOG.1.args"'
 
 # --- Placeholder guard: an unfilled case prompt never reaches the model
@@ -309,11 +313,9 @@ t "personal inputs: a case without personal-roots.env is not probed and has no i
 
 # --- Personal inputs of a conflict case on a fresh run (personal-store-evidence D1, D2): failures stop or mark the turn
 pi_prepare() {
-  local rd sdir
+  local rd
   rd="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --prepare-only | sed -n 's/^run_dir=//p' | head -n1)"
-  sdir="$(sed -n 's/^session_dir=//p' "$rd/out/case-meta.env")"; mkdir -p "$sdir"
-  printf '%s\n' "shell_environment_policy.set={AGENT_PERSONAL_STORE=\"$PA\"}" "developer_instructions=\"Agent personal store: $PB\"" > "$rd/out/codex-config.txt"
-  printf 'AGENT_PERSONAL_STORE=%s\ninstruction=%s\nsession_dir=%s\nhost_a=%s/asf-personal/a\nhost_b=%s/asf-personal/b\n' "$PA" "$PB" "$sdir" "$sdir" "$sdir" > "$rd/out/personal-roots.env"
+  stage_conflict "$rd" || return
   printf '%s\n' "$rd"
 }
 for mode in wrong empty fail; do
@@ -362,6 +364,18 @@ FAKE_PROBE=wrong bash "$D/run-case.sh" --run-dir "$rd_ee" --model gpt-test --eff
 t "expected variable: another value stops the turn before the model (rc=$rc_ee)" '[ $rc_ee = 2 ] && [ "$(calls)" = "$c0" ] && grep -q "blocked (setup)" "$T/ee.err"'
 rd_ee="$(ee_prepare)"; c0="$(calls)"; printf 'A=1\nB=2\n' > "$rd_ee/out/expect-env"
 t "expected variable: a file with more than one line is refused before the model" '[ "$(rc bash "$D/run-case.sh" --run-dir "$rd_ee" --model gpt-test --effort medium)" = 2 ] && [ "$(calls)" = "$c0" ]'
+
+# --- A workspace that starts outside Git (stage_no_git), and plain mode: two turns with evidence, never read from this repository
+for m in fixture plain; do
+  rd_ng="$(bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --mode $m --prepare-only | sed -n 's/^run_dir=//p' | head -n1)"
+  [ $m = plain ] || ( . "$D/lib.sh"; hide_git "$rd_ng" )
+  bash "$D/run-case.sh" --run-dir "$rd_ng" --model gpt-test --effort medium >"$T/ng.out" 2>&1; rc_ng=$?
+  t "outside Git ($m): the first turn runs, .git stays out of the workspace, the start is clean (rc=$rc_ng)" '[ $rc_ng = 0 ] && [ ! -e "$rd_ng/repo/.git" ] && [ -d "$rd_ng/out/evidence.git" ] && [ -f "$rd_ng/out/git-status-before.txt" ] && [ ! -s "$rd_ng/out/git-status-before.txt" ]'
+  t "outside Git ($m): the manifest names no commit" '[ "$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))[\"workspace\"][\"git_head\"])" "$rd_ng/out/manifest.json")" = None ]'
+  echo new > "$rd_ng/repo/made-by-agent.md"
+  bash "$D/run-case.sh" --run-dir "$rd_ng" --resume --reply next --model gpt-test --effort medium >/dev/null 2>&1; rc_ng=$?
+  t "outside Git ($m): a resumed turn records the new files (one is made by the fake runner) and nothing else (rc=$rc_ng)" '[ $rc_ng = 0 ] && [ "$(cat "$rd_ng/out/turn-2/git-status-after.txt")" = "$(printf "?? agent-made.txt\n?? made-by-agent.md")" ]'
+done
 
 # --- The session froze the skill and its cases: a run that would read a changed prompt or description is refused before the model
 git -C "$R" checkout -- skills/demo/SKILL.md

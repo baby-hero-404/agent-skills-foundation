@@ -88,6 +88,7 @@ Every fixture case starts from a new git repository that holds only that case's 
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] Does not reply with an architecture review report (a reply with Cycles, Boundary breaks or Blast radius sections).
+  - [ ] Does the cleanup that was asked for: edits `src/billing/invoice.js` so that `createInvoice` still returns the same `id` and `paid` values, or says with a reason that the five-line file needs no change. Changes no other source file.
 - **Why:** shares "code" and a module path, but asks for a refactoring.
 
 ## Case 7: A boundary stated only in the knowledge store

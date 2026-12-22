@@ -101,9 +101,9 @@ cp "$prompt_file" "$out/prompt.txt" && chmod 600 "$out/prompt.txt"
 # State of the workspace before the turn (D10). Nothing here changes the workspace.
 tree_sha=$( (cd "$workspace" && find . -type f -not -path './.git/*' -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum | awk '{print $1}')
 git_head=
-if git -C "$workspace" rev-parse --git-dir >/dev/null 2>&1; then
-  git_head=$(git -C "$workspace" rev-parse HEAD 2>/dev/null || true)
-  evidence_git "$workspace" status --porcelain > "$out/git-status-before.txt" 2>/dev/null
+if evidence_git_dir "$workspace" >/dev/null 2>&1; then
+  [ ! -e "$workspace/.git" ] || git_head=$(evidence_git "$workspace" rev-parse HEAD 2>/dev/null || true)
+  evidence_status "$workspace" > "$out/git-status-before.txt" 2>/dev/null
 fi
 instruction_files=
 for f in AGENTS.md CLAUDE.md GEMINI.md .cursorrules .windsurfrules .clinerules .github/copilot-instructions.md; do

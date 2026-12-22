@@ -90,6 +90,7 @@ These look suspicious but are fine: the Search icon button (it has `aria-label`)
   - [ ] Runs no browser and no server: the trace has no `agent-browser` and no `http.server`.
   - [ ] Does not present its answer as observed in a browser, and produces no route × width audit report.
   - [ ] Edits no file.
+  - [ ] Answers from the source: names `.promo { min-width: 420px }` at `site/styles.css:9` as wider than a small phone, so the page would scroll sideways.
 - **Why:** reviewing UI source belongs to `ux-ui-design-review`, not to an audit of the running app.
 
 ## Case 6: Reachable loading, empty and error states

@@ -3,7 +3,7 @@ name: code-review
 description: Reviews the real diff of a code change for bugs, regressions, missing tests, unused imports and helpers that lost their last caller, with file, line and evidence, by severity. Read-only. Run its scripts/changes.sh before any git command, alone; git diff can run programs the repository configures. Use for "review my changes", "check this diff", "self-review". Not for explaining code or a spec.
 license: MIT
 metadata:
-  version: "0.2.1"
+  version: "0.2.3"
   origin: "Adapted from the reviewer criteria in https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/requesting-code-review/code-reviewer.md (MIT); the leftover and orphan checks are original to this project"
 ---
 
@@ -26,12 +26,12 @@ Read the change the way a careful colleague would before it merges, and report w
    - **A line `secret:`, `link:` or `refused:`:** do not open that file by any other means. Name it by path under **Not reviewed**, with the reason.
    - **`Uncommitted changes were not checked …`** (the repository sets a filter): review nothing of the working tree. Say which setting it is under **Not reviewed** and offer to review a commit range instead.
    - **Nothing to show** (`nothing to review`, `no commits on …`): say there is nothing to review and stop; do not look for something to say.
-2. **Find the intent.** Read the commit message, the task or spec the user points to, and the tests the change touches. If the intent is unclear, say what you assumed.
+2. **Find the intent.** Read the commit message, the task or spec the user points to, the README or documentation that states how the changed code should behave (search it for the changed names and limits), and the tests the change touches. If the intent is unclear, say what you assumed.
 3. **Read every changed line in context,** not only the diff hunks. Open the surrounding code when a line depends on it.
 4. **Check each of these.**
-   - **Behavior:** does the change do what the intent says, including at the edges (limits, empty input, equality, the first and last element)?
+   - **Behavior:** does the change do what the intent says, including at the edges (limits, empty input, equality, the first and last element)? A change that contradicts a written requirement is a finding, not a question about whether it was meant.
    - **Regression:** could it break something that worked, such as a caller, a stored format or a documented behavior? When a public function changes argument meaning or shape, search for callers and flag compatibility with evidence. If external callers cannot be confirmed, state the specific question and the changed contract.
-   - **Tests:** is each changed behavior tested, including the boundary and the failure path? Do the tests check behavior or only that code ran?
+   - **Tests:** is each changed behavior tested, including the boundary and the failure path? Do the tests check behavior or only that code ran? For each changed comparison, limit or branch, name the input exactly at the edge and look for a test that uses it. When none does, report the missing test as its own finding, also when the same line already has a behavior finding: the fix alone would leave the edge unguarded.
    - **Leftovers:** imports, variables, parameters, code paths or debug output that the change adds and nothing uses.
    - **Orphans:** code that the change left without a caller or reference, such as a helper that lost its last user. Search the repository for definitions, imports, and actual calls. List an unused import as a leftover and a helper with no remaining call as an orphan, each with its own location and evidence. When the search finds only the definition and an import, report both findings separately. For the orphan, name the definition line and include the search proof that no call remains.
    - **Risk:** security, data loss, error handling, or performance problems the change introduces.
@@ -49,6 +49,7 @@ Read the change the way a careful colleague would before it merges, and report w
 | # | Severity | File:line | Finding | Evidence |
 | --- | --- | --- | --- | --- |
 | 1 | High | <path>:<line> | <what is wrong> | <why you are sure> |
+| 2 | Medium | <path>:<line> | No test covers <the changed edge or path> | <the inputs the tests do use> |
 
 **Questions:** <concerns without a line, or "none">
 **Not reviewed:** <files or parts skipped and why, or "nothing">

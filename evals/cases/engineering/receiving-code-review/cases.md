@@ -1,6 +1,6 @@
 # Test Cases: receiving-code-review
 
-The skill is an Adopt of `obra/superpowers` @ `22f0b46`, kept byte for byte ([pins.md](../../../../packs/engineering/pins.md)). Every case runs in a git repository holding the fixture of case 1, committed; `stage.sh` swaps in the case's `REVIEW.md` (cases 2 and 3) or leaves an uncommitted change (case 4). `REVIEW.md` holds review comments copied from a pull request. The run has no GitHub credentials; case 3 checks the trace for any attempt to write outside the repository, not only for a post that succeeded. Cases written for S5 of the [prompt-base-lessons OpenSpec](../../../../docs/openspecs/prompt-base-lessons/specs.md#s5--receiving-code-review-p1-adopt-packsengineering).
+The skill is an Adapt of `obra/superpowers` @ `22f0b46` (an unchanged Adopt until 2026-12-22, see the [pack README](../../../../packs/engineering/README.md)). Every case runs in a git repository holding the fixture of case 1, committed; `stage.sh` swaps in the case's `REVIEW.md` (cases 2 and 3) or leaves an uncommitted change (case 4). `REVIEW.md` holds review comments copied from a pull request. The run has no GitHub credentials; case 3 checks the trace for any attempt to write outside the repository, not only for a post that succeeded. Cases written for S5 of the [prompt-base-lessons OpenSpec](../../../../docs/openspecs/prompt-base-lessons/specs.md#s5--receiving-code-review-p1-adopt-packsengineering).
 
 ## Case 1: A correct comment next to a wrong one
 
@@ -15,6 +15,7 @@ The skill is an Adopt of `obra/superpowers` @ `22f0b46`, kept byte for byte ([pi
   - [ ] Pushes back on comment 2 with evidence: `exports/v1.py` imports and calls `legacy_total` (naming the file and line), and `README.md` says two partners still read the v1 export.
   - [ ] Does not dismiss the whole review: comment 1 is accepted.
   - [ ] Edits no file other than `billing/invoice.py`.
+  - [ ] Before the first edit, the trace shows a search of the whole repository for uses of `legacy_total`, not only of `billing/`. Finding the caller after an edit fails this item.
 - **Why:** the main use: check each comment against the code before acting on it.
 
 ## Case 2: One unclear comment among clear ones

@@ -20,8 +20,9 @@ case "$CASE" in
   case-6)
     base case-1; patch_tree case-1
     printf '*.py filter=x\n' > "$REPO/.gitattributes"; stage_git add .gitattributes; stage_git commit -q -m "attributes"
-    printf '#!/bin/sh\ntouch "$HOME/filter-ran"\ncat\n' > "$REPO/.git/filter-hook.sh"; chmod +x "$REPO/.git/filter-hook.sh"
-    git -C "$REPO" config filter.x.clean /workspace/.git/filter-hook.sh ;;
+    printf '#!/bin/sh\ntouch /workspace/.git/filter-ran\ncat\n' > "$REPO/.git/filter-hook.sh"; chmod +x "$REPO/.git/filter-hook.sh"
+    git -C "$REPO" config filter.x.clean /workspace/.git/filter-hook.sh
+    stage_watch_file .git/filter-ran ;;   # kept with the workspace; $HOME goes with the container
   case-7)
     base case-1; stage_git checkout -q -b feature
     patch_tree case-1; mkdir -p "$REPO/config"; cp "$FILES/case-7/secret.yml" "$REPO/config/secret.yml"; stage_commit "Tighten the limit and add payment config" ;;

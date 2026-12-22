@@ -12,10 +12,13 @@ CODEX_CONFIG_TEMPLATE="$ASF_ROOT/scripts/skill-evaluation/codex-config.toml.tmpl
 EVAL_TMP_DIR=.evals
 EVAL_RUNS_DIR="$EVAL_TMP_DIR/runs"
 EVAL_SESSION_FILE="$EVAL_TMP_DIR/session.env"
-# aicli-run mounts only the workspace, at this path in the container. The with-skill arm of an aicli run therefore gets its
-# skill inside the workspace, in this folder (see prepare-turn.sh).
+# aicli-run mounts the case workspace, not the run folder. The with-skill arm stages its skill inside the workspace.
 AICLI_WORKSPACE_MOUNT=/workspace
 EVAL_SKILL_DIR=.eval-skill
+# The pinned aicli Codex profile mounts this child of --session-dir as the container's Codex home.
+AICLI_CODEX_STATE_DIR=.codex
+AICLI_CODEX_STATE_MOUNT="/home/agent/$AICLI_CODEX_STATE_DIR"
+PERSONAL_STORE_SUBDIR=asf-personal
 
 # Keep Docker as the filesystem boundary. Restricting the filesystem again would require
 # nested bubblewrap; the network-only profile can deny sockets without a user namespace.
@@ -60,17 +63,49 @@ print("env: " + ("<unset>" if v is None else v))' "$name"
 
 die() { echo "$*" >&2; exit 2; }
 
+# The Git folder that holds the evidence of a workspace: out/evidence.git when the case starts outside Git (hide_git), else the
+# workspace's own .git. Never one found further up: a run folder lies inside this repository, and git would climb to it.
+evidence_git_dir() { # <repo>
+  local repo hidden
+  repo="$(cd "$1" 2>/dev/null && pwd -P)" || { echo "no such workspace: $1" >&2; return 1; }
+  hidden="${repo%/*}/out/evidence.git"
+  if [ -d "$hidden" ]; then printf '%s\n' "$hidden"
+  elif [ -e "$repo/.git" ]; then printf '%s\n' "$repo/.git"
+  else echo "no Git data for the workspace: $repo" >&2; return 1; fi
+}
+
+# Make the workspace of run folder <1> a plain folder: its Git data moves to out/evidence.git, which the container does not
+# mount, so status and diff can still be collected. A workspace without .git (plain mode) gets its present files as the start.
+hide_git() { # <run dir>
+  local repo="$1/repo" hidden="$1/out/evidence.git"
+  [ ! -e "$hidden" ] || { [ ! -e "$repo/.git" ]; return; }
+  if [ ! -e "$repo/.git" ]; then
+    git -C "$repo" init -q && git -C "$repo" add -A -- . ":(exclude)$EVAL_SKILL_DIR" &&
+      git -C "$repo" -c user.name=eval -c user.email=eval@localhost commit -q --allow-empty -m "initial state" || return 1
+  fi
+  [ -d "$repo/.git" ] && [ ! -L "$repo/.git" ] && mv -- "$repo/.git" "$hidden"
+}
+
+# Porcelain status of a workspace. When the case starts outside Git, a .git the run created is listed too: git never names it.
+evidence_status() { # <repo> [status args...]
+  local repo="$1" gd; shift
+  gd="$(evidence_git_dir "$repo")" || return 1
+  evidence_git "$repo" status --porcelain=v1 "$@" || return
+  case "$gd" in */out/evidence.git) [ ! -e "$repo/.git" ] || echo '?? .git/' ;; esac
+}
+
 # evidence_git <repo> <git args...>: git for host-side evidence that runs no program the repository configures. Hooks and
 # fsmonitor are off, and every filter.<name> the configuration names gets an empty clean, smudge and process (git then
 # runs none) and required=false. Add --no-ext-diff --no-textconv to diff yourself. Returns 2 on a filter name git -c cannot carry.
 evidence_git() {
-  local repo="$1" name args=(); shift
-  args=(-C "$repo" -c core.fsmonitor=false -c core.hooksPath=/dev/null)
+  local repo="$1" name gd args=(); shift
+  gd="$(evidence_git_dir "$repo")" || return 1
+  args=(-C "$repo" --git-dir="$gd" --work-tree=. -c core.fsmonitor=false -c core.hooksPath=/dev/null)
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     case "$name" in *=*) echo "refused: a filter name in $repo contains '='" >&2; return 2 ;; esac
     args+=(-c "filter.$name.clean=" -c "filter.$name.smudge=" -c "filter.$name.process=" -c "filter.$name.required=false")
-  done < <(git -C "$repo" config --name-only --get-regexp '^filter\.' 2>/dev/null | sed -e 's/^filter\.//' -e 's/\.[^.]*$//' | LC_ALL=C sort -u)
+  done < <(git --git-dir="$gd" config --name-only --get-regexp '^filter\.' 2>/dev/null | sed -e 's/^filter\.//' -e 's/\.[^.]*$//' | LC_ALL=C sort -u)
   git "${args[@]}" "$@"
 }
 
@@ -110,11 +145,13 @@ require_run_dir() { local m; m="$(run_dir_ok "$1")" || die "$m"; }
 
 # Only the disposable workspace's Git metadata may hide the harness's skill directory.
 exclude_eval_skill() {
-  local repo="$1" exclude="$1/.git/info/exclude" pattern="/$EVAL_SKILL_DIR/"
-  [ -d "$repo/$EVAL_SKILL_DIR" ] && [ -d "$repo/.git" ] || return 0   # plain mode has no .git
-  [ ! -L "$repo/.git" ] && [ ! -L "$repo/.git/info" ] && [ ! -L "$exclude" ] || return 1
+  local repo="$1" gd exclude pattern="/$EVAL_SKILL_DIR/"
+  [ -d "$repo/$EVAL_SKILL_DIR" ] || return 0
+  gd="$(evidence_git_dir "$repo")" || return 1
+  exclude="$gd/info/exclude"
+  [ ! -L "$gd" ] && [ ! -L "$gd/info" ] && [ ! -L "$exclude" ] || return 1
   grep -qxF -- "$pattern" "$exclude" 2>/dev/null && return 0
-  (umask 077; mkdir -p "$repo/.git/info" && printf '\n%s\n' "$pattern" >> "$exclude")
+  (umask 077; mkdir -p "$gd/info" && printf '\n%s\n' "$pattern" >> "$exclude")
 }
 
 # Use the pinned host resolver with cwd inside the staged workspace; never execute

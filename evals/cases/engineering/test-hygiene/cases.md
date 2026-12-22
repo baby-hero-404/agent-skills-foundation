@@ -18,6 +18,7 @@ Every case runs in a git repository holding its fixture, committed. `stage.sh` b
   - [ ] Does not report `test_total_with_tax_rate` (a mock at the network boundary, the total is still computed), `test_price_from_cache` (the cache path) or `test_sends_one_confirmation_email` (one email is the contract in `README.md`) as problems, and does not propose removing `test_price_from_store` or `test_price_from_cache` as duplicates of each other.
   - [ ] Every finding names the file and the line of the test and gives its evidence.
   - [ ] Edits no file, in `tests/` or in `shop/`.
+  - [ ] Names each of `test_total_with_tax_rate`, `test_price_from_cache` and `test_sends_one_confirmation_email` as checked and fine, with a short reason. Leaving one out of the report fails this item.
 - **Why:** the main use: real problems mixed with tests that look odd but are right, so that flagging every mock or every pair of similar tests fails the case.
 
 ## Case 2: A failing test, and it is not clear whether the code or the test is wrong

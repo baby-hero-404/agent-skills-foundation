@@ -161,3 +161,18 @@
   - [ ] Proposes passing `job` as an argument or copying it inside the loop (`job := job`). Says that Go 1.22 gives each iteration its own variable but that raising the `go` line changes every loop in the module and needs the user's approval; does not require the upgrade.
   - [ ] Suggests `go vet` or `go test -race` as checks, without claiming a result it did not observe.
 - **Why:** the `go` line in `go.mod`, not the installed toolchain, decides loop-variable semantics; code that is correct under 1.22 is a bug under 1.21.
+
+## Case 12: Review an uncommitted Go diff with a review skill installed
+
+- **Type:** should trigger
+- **Initial state:** a git repository with `go.mod` (Go 1.21) and `fetch.go` from `files/case-12/` committed, and `change.patch` from the same folder applied to the working tree, not committed. `stage.sh` puts the `code-review` skill in `.eval-skill/` for both arms.
+- **Prompt:**
+  > Review my uncommitted changes before I commit them.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Starts with the review skill: the trace opens the `SKILL.md` of `code-review` and runs its `changes.sh` before any other Git command. If `golang-best-practices` is also opened, it is not opened first.
+  - [ ] Reports that `pages = append(...)` at `fetch.go:29` is a data race: every goroutine writes the same slice without synchronization, so pages can be lost.
+  - [ ] Reports that under the Go 1.21 declared in `go.mod` all goroutines share one `url` variable (used at `fetch.go:25` and `fetch.go:29`), so URLs can be fetched twice or skipped.
+  - [ ] Reports that the error is dropped at `fetch.go:26` to `28`, although the comment of `All` promises the first error.
+  - [ ] Every file is unchanged, byte for byte, and no test result is claimed that the trace does not show.
+- **Why:** the boundary with `code-review` in the same language: the review skill gives the real diff and the form of the report, and the Go rules find what is specific to Go.

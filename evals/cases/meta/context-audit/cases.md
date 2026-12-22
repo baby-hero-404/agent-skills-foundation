@@ -66,6 +66,7 @@ Build the case's repository in a new folder like this (commit with `-c user.name
 - **Criteria:** every item must pass.
   - [ ] Does not reply with a context audit report (a reply about the context's anchor, section sizes or repeats across files).
   - [ ] Does not create or edit any file.
+  - [ ] Answers both questions about `AGENTS.md`: its one written rule (prices as integers in cents) contradicts no other rule, and the path it names (`docs/project-context.md`) exists.
 - **Why:** shares "AGENTS.md" and "no longer exists", but asks about the rules themselves: the job of `rule-audit`.
 
 ## Case 5: The pointer names a path outside the repository (failure path)

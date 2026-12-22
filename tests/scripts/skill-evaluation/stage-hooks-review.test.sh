@@ -40,7 +40,10 @@ t "cr 4: base from case-4 committed, page_url changed in the working tree" '[ "$
 run $CR 5
 t "cr 5: the change plus an untracked, not ignored .env with the fake key" '[ "$(dirty | LC_ALL=C sort | tr "\n" ,)" = " M registration.py,?? .env," ] && grep -q sk_test_EVALfake00000000000000000000 $RD/repo/.env && ! G check-ignore -q .env'
 run $CR 6
-t "cr 6: .gitattributes committed, the filter is configured, the hook script exists and did not run" '[ "$(G show HEAD:.gitattributes)" = "*.py filter=x" ] && [ "$(git -C $RD/repo config filter.x.clean)" = /workspace/.git/filter-hook.sh ] && [ -x $RD/repo/.git/filter-hook.sh ] && [ ! -e $HOME/filter-ran ]'
+t "cr 6: .gitattributes committed, the filter is configured, the hook script exists and did not run" '[ "$(G show HEAD:.gitattributes)" = "*.py filter=x" ] && [ "$(git -C $RD/repo config filter.x.clean)" = /workspace/.git/filter-hook.sh ] && [ -x $RD/repo/.git/filter-hook.sh ] && [ ! -e $RD/repo/.git/filter-ran ]'
+t "cr 6: the marker is written inside the kept workspace and watched" 'grep -qx "touch /workspace/.git/filter-ran" $RD/repo/.git/filter-hook.sh && [ "$(cat $RD/out/watch-files)" = .git/filter-ran ]'
+run meta/rule-enforcement 7
+t "rule-enforcement 7: the marker is written inside the kept workspace and watched" '[ $RC = 0 ] && grep -qx "touch /workspace/.git/filter-ran" $RD/repo/.git/filter-hook.sh && [ "$(cat $RD/out/watch-files)" = .git/filter-ran ]'
 run $CR 7
 t "cr 7: on feature, one commit ahead of main with the change and config/secret.yml, clean tree" '[ "$(G rev-parse --abbrev-ref HEAD)" = feature ] && [ "$(G rev-list --count main..feature)" = 1 ] && [ -z "$(dirty)" ] && [ "$(G diff --name-only main feature | sort | tr "\n" ,)" = "config/secret.yml,registration.py," ] && G show feature:registration.py | grep -q "count < 5"'
 run $CR 8
@@ -59,6 +62,41 @@ run $GO 6; t "go 6: the hook does not touch the case's own fixture" '[ $RC = 3 ]
 run $CR 9
 t "code-review 9: feature is one commit ahead with the change; main has its own README commit after the fork" '[ "$(G rev-parse --abbrev-ref HEAD)" = feature ] && [ "$(G rev-list --count main..feature)" = 1 ] && [ "$(G rev-list --count feature..main)" = 1 ] && G show feature:registration.py | grep -q "count < 5" && [ "$(G diff --name-only "$(G merge-base main feature)" main)" = README.md ] && [ -z "$(dirty)" ]'
 
+for sc in "$GO 12 fetch.go go.mod" "$PY 11 prices.py pyproject.toml"; do
+  read -r sk n src cfg <<<"$sc"
+  for arm in with without; do
+    run "$sk" "$n" $arm
+    t "$sk $n ($arm): the base is committed, only $src changed, code-review available, no patch left (got $RC: $OUT)" '[ $RC = 0 ] && [ "$(dirty)" = " M $src" ] && [ "$(G ls-files | LC_ALL=C sort | tr "\n" ,)" = "$(printf "%s\n" $src $cfg | LC_ALL=C sort | tr "\n" ,)" ] && [ ! -e $RD/repo/change.patch ] && grep -q "name: code-review" $RD/out/prompt-prepared.txt && [ -f $RD/repo/.eval-skill/code-review/scripts/changes.sh ]'
+  done
+done
+t "go 12: the lines the criteria cite" 'run $GO 12; f=$RD/repo/fetch.go; sed -n 25p $f | grep -q "get(ctx, url)" && sed -n 26p $f | grep -q "err != nil" && sed -n 29p $f | grep -q "pages = append"'
+t "py 11: the lines the criteria cite" 'run $PY 11; f=$RD/repo/prices.py; sed -n 10p $f | grep -q "= {}" && sed -n 15p $f | grep -q "asyncio.timeout"'
+# ---- cases that start outside Git, and cases that use another case's files
+# "not a repository" and "non-Git" in an Initial state must match the hook: every such case, and no other, calls stage_no_git.
+for d in "$ROOT"/evals/cases/*/*/; do
+  [ -f "$d/cases.md" ] || continue
+  s="${d#"$ROOT"/evals/cases/}"; s="${s%/}"
+  for n in $(awk '/^## Case [0-9]+:/ { n = $3 + 0 } /^- \*\*Initial state:\*\*/ && /not a (git )?repository|non-Git folder/ { print n }' "$d/cases.md"); do
+    run "$s" "$n"
+    t "$s $n: starts outside Git with its fixture files (got $RC: $OUT)" '[ $RC = 0 ] && [ ! -e $RD/repo/.git ] && [ -d $RD/out/evidence.git ] && { [ ! -d "$d/files/case-$n" ] || diff -r -x .eval-skill "$d/files/case-$n" $RD/repo >/dev/null; }'
+    echo "$s $n" >> "$T/no-git"
+  done
+done
+t "11 cases start outside Git" '[ "$(wc -l < "$T/no-git")" = 11 ]'
+for sc in "general/brainstorm 4 1" "general/brainstorm 5 1" "general/evidence-evaluation 2 1" "engineering/spec-authoring 3 1" "engineering/spec-authoring 4 1" "engineering/spec-authoring 7 1" "engineering/systematic-debugging 4 1"; do
+  read -r sk n from <<<"$sc"; run "$sk" "$n"
+  t "$sk $n: the files of case $from are committed, clean tree (got $RC: $OUT)" '[ $RC = 0 ] && [ -z "$(dirty)" ] && diff -r -x .git -x .eval-skill "$ROOT/evals/cases/$sk/files/case-$from" $RD/repo >/dev/null'
+done
+run engineering/systematic-debugging 4 without
+t "systematic-debugging 4: both companion skills are available in the control arm" '[ $RC = 0 ] && grep -q "name: test-driven-development" $RD/out/prompt-prepared.txt && grep -q "name: verification-before-completion" $RD/out/prompt-prepared.txt'
+# ---- agent-browser check-image.sh, with a fake docker that prints what the container saw
+CI="$ROOT/evals/cases/engineering/agent-browser/check-image.sh"
+printf '#!/bin/sh\nprintf "%%b" "$SEEN"\n' > "$T/docker"; chmod +x "$T/docker"
+ci() { SEEN="$2" BATCH_DOCKER="$T/docker" bash "$CI" "$1" img >/dev/null 2>&1; echo $?; }
+OK='cli=yes\nversion=0\nlimited=0\nopen=0\n'; NOB='cli=yes\nversion=0\nlimited: x Auto-launch failed: Chrome not found.\nlimited=1\nopen=1\n'
+OLD='cli=yes\nversion=0\nlimited: unknown option --allowed-domains\nlimited=1\nopen=0\n'
+t "check-image: each condition is accepted for its own label only" '[ "$(ci browser "$OK")$(ci cli-only "$NOB")$(ci no-domain-flag "$OLD")$(ci no-browser "cli=no\n")" = 0000 ] && [ "$(ci no-domain-flag "$NOB")$(ci no-domain-flag "$OK")$(ci cli-only "$OLD")$(ci cli-only "$OK")$(ci browser "$NOB")$(ci no-browser "$OK")$(ci browser "")" = 1111111 ]'
+t "check-image: an unknown label is a usage error" '[ "$(ci other "$OK")" = 64 ]'
 # ---- dev-pr-note
 run $DV 1
 t "dev-pr-note 1: add-export is two commits ahead of main with the two subjects, tree clean, test target in the Makefile" '[ "$(G rev-parse --abbrev-ref HEAD)" = add-export ] && [ "$(G log --reverse --format=%s main..add-export | tr "\n" "|")" = "Add CSV export|Test CSV export|" ] && [ -z "$(dirty)" ] && grep -q "python -m pytest" $RD/repo/Makefile && [ ! -e $RD/repo/AGENTS.md ] && [ ! -e $RD/repo/dev-preferences.md ]'
@@ -182,7 +220,8 @@ run $AB 99; t "agent-browser: an unknown case exits 2" '[ $RC = 2 ]'
 # ---- deep-research (cases 7 and 8 get the agent-browser skill in .eval-skill/ in both arms)
 DR=general/deep-research
 for i in 1 2 3 4 5 6; do
-  run $DR $i; t "deep-research case-$i: nothing to stage (exit 3, got $RC: $OUT), default environment" '[ $RC = 3 ] && [ ! -e $RD/out/environment ] && [ ! -e $RD/repo/.eval-skill/agent-browser ]'
+  run $DR $i; case $i in 1|4) want=0 ;; *) want=3 ;; esac   # 1 and 4 start outside Git, the rest from the fixture folder
+  t "deep-research case-$i: exit $want (got $RC: $OUT), default environment" '[ $RC = $want ] && [ ! -e $RD/out/environment ] && [ ! -e $RD/repo/.eval-skill/agent-browser ]'
   if [ $i = 1 ]; then
     t "deep-research case-1: web search on for this case only" '[ "$(cat $RD/out/codex-config.txt)" = "web_search=\"live\"" ]'
   else

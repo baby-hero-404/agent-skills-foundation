@@ -1,8 +1,8 @@
 ---
 name: context-audit
-description: Audit project context and agent instructions for stale anchors, missing paths, unsupported claims, repeats or length. Read-only. Before reading a context file linked from AGENTS.md, load this skill first to check that its path stays inside the repository. For rule conflicts or stale rule targets use rule-audit; for updates use project-sync.
+description: "Audit project context and agent instruction files: stale anchors, missing paths, unsupported claims, excess length, and copied lines, including which copies are safe to drop. Read-only. Before reading a context file linked from AGENTS.md, load this skill first to check its path stays in the repository. For rules that conflict use rule-audit; for updates project-sync."
 metadata:
-  version: "0.4.7"
+  version: "0.4.11"
   origin: "Written for the Foundation (Project Intelligence OpenSpec D10). The 'currency' and 'conciseness' criteria come from https://github.com/anthropics/claude-plugins-official/tree/e599fbcef8b361848e833ec5e3f5de10f450dac7/plugins/claude-md-management/skills/claude-md-improver, rewritten without scores"
 ---
 
@@ -34,7 +34,7 @@ Read the context file in the working tree, since that is what agents load. Read 
 Read the anchor ([Read the anchor](references/context-file.md#read-the-anchor)).
 
 - **Lost** (no SHA, the commit does not exist, or not an ancestor of `$sha`): report it. Recommend regenerating with `project-bootstrap`. A commit the user names can replace the anchor only if `project-sync` can check it (the old anchor commit still exists and has the same files); do not suggest it otherwise.
-- **Behind:** count the commits (`rev-list --count`), and list the changed files (`diff --name-status`, from the reference). Some changes do not make the context stale (C1): the context file itself; changes to `AGENTS.md` that only add, change or remove pointer blocks (`project-context`, `memory-store`, `knowledge-store`) or the Foundation's `working-principles` block (compare as in [Compare `AGENTS.md` without its blocks](references/context-file.md#compare-agentsmd-without-its-blocks)); and files inside a memory or knowledge store. A store is the folder of the `INDEX.md` that a `memory-store` or `knowledge-store` block links to, at the anchor or at `$sha`, if the path is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git` (otherwise report the path, and count its files as ordinary files). If every changed file is one of these, say so, and do not report the context as behind. Otherwise list only the other files.
+- **Behind:** count the commits (`rev-list --count`), and list the changed files with the `git … diff --name-status` command in the reference's table (`git-read.sh` has no command for it; run that git command itself, so never report that the change cannot be determined). Some changes do not make the context stale (C1): the context file itself; changes to `AGENTS.md` that only add, change or remove pointer blocks (`project-context`, `memory-store`, `knowledge-store`) or the Foundation's `working-principles` block (compare as in [Compare `AGENTS.md` without its blocks](references/context-file.md#compare-agentsmd-without-its-blocks)); and files inside a memory or knowledge store. A store is the folder of the `INDEX.md` that a `memory-store` or `knowledge-store` block links to, at the anchor or at `$sha`, if the path is relative to the repository root, ends in `INDEX.md`, has no `..` segment and is not in `.git` (otherwise report the path, and count its files as ordinary files). If every changed file is one of these, say so, and do not report the context as behind. Otherwise list only the other files.
 - **Equal to `$sha`:** report it as current.
 
 ## Step 3: References that no longer hold
@@ -57,7 +57,7 @@ These are the checks of the working tree against the commit only where the conte
 
 ## Step 5: Content repeated across context files
 
-1. **Repeated wording.** Normalize each line (lower case, backticks and asterisks removed, list markers removed, spaces collapsed), keeping lines of five words or more. Report matches across distinct files. Read the originals in context: a normalized match locates text; it does not prove that two instructions mean the same thing.
+1. **Repeated wording.** Normalize each line (lower case, backticks and asterisks removed, list markers removed, spaces collapsed), keeping lines of five words or more. Report matches across distinct files. Give `file:line` for every copy of a repeated line, also for copies you recommend keeping and in a short answer. Read the originals in context: a normalized match locates text; it does not prove that two instructions mean the same thing.
 
    `scripts/context.sh repeats "$sha" --worktree <context file> <every other context file>` does this, reading the context file in the working tree and the others at `$sha`, and prints each repeated line with every `file:line`.
 
@@ -73,7 +73,7 @@ These are the checks of the working tree against the commit only where the conte
 | Markers broken | **Fix the marker line** named in the finding by hand, then sync with `project-sync` |
 | Section or file over its limit | **Shorten**: summarize the section (for example top-level folders only), or move detail into a nested `AGENTS.md` |
 | Literal copy under the same instruction mechanism, with the same meaning in context, and one source already applies everywhere the other does | **Keep the covering source.** Name both lines and the scope evidence (for example an unconditional root `AGENTS.md` inherited throughout the nested file's subtree). Recommend removing only the redundant line, not its file. |
-| Partial, disjoint or unknown coverage, or different readers with no verified common source | **Keep both.** Quote the wording and explain the difference. Check folder inheritance, frontmatter globs and local exceptions; equal depth, shared matches, or a root filename alone prove nothing. Refer questions about merging rules to `rule-audit`. |
+| Partial, disjoint or unknown coverage, or different readers with no verified common source | **Keep both.** Quote the wording and explain the difference. Check folder inheritance, frontmatter globs and local exceptions; equal depth, shared matches, or a root filename alone prove nothing. Say that each copy may be the only one its folder has, and that merging them is for `rule-audit`, after it checks scope: do not propose moving the line yourself. |
 | `inferred` record, `enforced` record missing fields | **Fix** by syncing, or regenerating, so the rule discovery rebuilds the record |
 | Generated block inside `AGENTS.md` | **Move** it to the context file |
 | Rules that contradict each other | **Audit the rules** with a rule audit skill (for example `rule-audit`) |
@@ -88,7 +88,7 @@ Do not edit anything. Show the report; save it to a file only if the user asks.
 **Context file:** `<path>` (<N> lines) <, with uncommitted changes>
 **Other context files:** <paths with line counts>
 **Compared with:** commit `<full sha>`
-**Anchor:** `<sha>`: current | <n> commits behind (<n> files changed outside the context) | lost: <reason>
+**Anchor:** `<sha>`: current | current: since then only <the context file, pointer blocks or store files> changed | <n> commits behind (<n> files changed outside the context) | lost: <reason>
 **Checked:** <N> paths, <N> commands, <N> sourced lines, markers, section sizes, <N> records, repeats across <N> files
 **Not checked:** <what and why | "none">
 
@@ -96,7 +96,7 @@ Do not edit anything. Show the report; save it to a file only if the user asks.
 | --- | --- | --- | --- | --- |
 | 1 | `<file>:<line>` (<section>) | Path gone | Context: "<line>"; `git cat-file -e <sha>:<path>` failed | Sync with `project-sync` |
 | 2 | `<file>:<line>` (<section>) | Source no longer supports it | Context: "<line>"; `<source path>:<line>` now: "<line>" | Sync with `project-sync` |
-| 3 | `<file>:<line>`, `<file>:<line>` | Repeated wording | "<line>"; each file applies only in its own package | Keep both |
+| 3 | `<file>:<line>`, `<file>:<line>` | Repeated wording | "<line>"; each file applies only in its own package | Keep both: each copy may be the only one its folder has. Merging them is for `rule-audit`, after it checks scope |
 
 **No findings for:** <checks that passed>
 ```

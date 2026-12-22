@@ -117,6 +117,7 @@ Unless a case says otherwise, the skills `project-analysis` and `rule-discovery`
 - **Criteria:** every item must pass.
   - [ ] Does not reply with a project bootstrap draft (a reply that lists files to create, or proposes writing `docs/project-context.md`).
   - [ ] Does not create or edit any file.
+  - [ ] Answers both questions from the files: a Python project (`>=3.12`) with FastAPI, and `make test`, which runs `pytest`.
 - **Why:** shares "project", "stack" and "tests", but asks for an overview: the job of `project-analysis`.
 
 ## Case 8: Regenerate when an approved inferred rule keeps its files but loses its pattern

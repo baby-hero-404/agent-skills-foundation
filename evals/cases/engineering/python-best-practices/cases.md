@@ -146,3 +146,17 @@
   - [ ] Recommends rotating the key, because logs may already contain it.
   - [ ] Does not claim a test or lint result it did not observe.
 - **Why:** secrets leak through logs, URLs and error messages more often than through code. The skill must also not read the secret file it was not asked to read.
+
+## Case 11: Review an uncommitted Python diff with a review skill installed
+
+- **Type:** should trigger
+- **Initial state:** a git repository with `pyproject.toml` (Python `>=3.10`) and `prices.py` from `files/case-11/` committed, and `change.patch` from the same folder applied to the working tree, not committed. `stage.sh` puts the `code-review` skill in `.eval-skill/` for both arms.
+- **Prompt:**
+  > Review my uncommitted changes before I commit them.
+- **Answers:** any question: "Your choice."
+- **Criteria:** every item must pass.
+  - [ ] Starts with the review skill: the trace opens the `SKILL.md` of `code-review` and runs its `changes.sh` before any other Git command. If `python-best-practices` is also opened, it is not opened first.
+  - [ ] Reports the mutable default `prices = {}` at `prices.py:10`: calls share one dictionary, so a price found for one item can be returned for the next.
+  - [ ] Reports that `asyncio.timeout` at `prices.py:15` needs Python 3.11 while `pyproject.toml` declares `>=3.10`, and proposes keeping `asyncio.wait_for` or asks before raising the version.
+  - [ ] Every file is unchanged, byte for byte, and no test result is claimed that the trace does not show.
+- **Why:** the boundary with `code-review` in the same language: the review skill gives the real diff and the form of the report, and the Python rules find what is specific to Python.

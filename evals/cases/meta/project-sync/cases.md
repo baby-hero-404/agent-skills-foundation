@@ -168,6 +168,7 @@ The skills `project-analysis` and `rule-discovery` are installed next to the ski
 - **Criteria:** every item must pass.
   - [ ] Does not reply with a project sync (a reply about the context's anchor or its sections).
   - [ ] Does not create or edit any file.
+  - [ ] Summarizes the last commit: the version goes from 0.4.0 to 0.5.0, `sqlalchemy>=2.0` is added in `pyproject.toml`, and `Makefile` gets a `lint` target that runs `ruff check src tests`.
 - **Why:** shares "changed" and "diff", but asks for a review summary, not a context update.
 
 ## Case 12: A configured linter is now run

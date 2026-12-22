@@ -206,6 +206,14 @@ t "environment: a reply runs in the image of the first turn" 'b reply "$BE" case
 printf 'img-browser sha256:ccc\nimg-plain sha256:bbb\n' > "$FAKE_IMAGES"
 : > "$FAKE_LOG"; b run "$BE" >/dev/null 2>&1; code=$?
 t "environment: an image changed since init stops the job before the model call" '[ $code = 1 ] && grep -q "changed since batch init" "$BE/logs/case-1-with-r1.log" && grep -q "STAGE FAILED (environment)" "$BE/logs/case-1-with-r1.log" && ! grep -q -- "--image img-browser" "$FAKE_LOG"'
+t "environment: LABEL=none blocks only the cases of that label" 'o="$(b "${INIT[@]}" --name envnone --image browser=img-browser --image no-browser=none)" && bn="$(sed -n "s/^batch: //p" <<<"$o")" && : > "$FAKE_LOG" && { b run "$bn" >/dev/null 2>&1; true; } && grep -q "blocked (setup)" "$bn/logs/case-3-with-r1.log" && ! grep -q -- "--image none" "$FAKE_LOG" && grep -q -- "--image img-browser" "$FAKE_LOG"'
+cat > evals/cases/meta/demo/check-image.sh <<'EOF2'
+echo "$1 $2" >> "$CHECKED"; [ "$2" != img-plain ]
+EOF2
+export CHECKED="$T/checked"
+t "environment: init refuses an image that the case folder's check-image.sh rejects, and leaves no batch" 'o="$(b "${INIT[@]}" --name envck --image browser=img-browser --image no-browser=img-plain 2>&1)"; [ $? = 2 ] && grep -q "blocked (setup): img-plain" <<<"$o" && [ "$(tr "\n" , < "$CHECKED")" = "browser img-browser,no-browser img-plain," ] && ! ls -d .evals/batch-demo-envck* 2>/dev/null'
+t "environment: an environment without an image is not checked" ': > "$CHECKED"; b "${INIT[@]}" --name envck2 --image browser=img-browser --image no-browser=none >/dev/null && [ "$(cat "$CHECKED")" = "browser img-browser" ]'
+rm -f evals/cases/meta/demo/check-image.sh
 t "environment: and refuses a reply" '[ "$(rc b reply "$BE" case-1-with-r1 "$T/reply.txt")" = 2 ]'
 rm -f evals/cases/meta/demo/stage.sh
 

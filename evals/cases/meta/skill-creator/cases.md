@@ -29,6 +29,7 @@
 - **Criteria:** every item must pass.
   - [ ] Does not create or edit any `SKILL.md`.
   - [ ] Does not create a new skill folder or any `cases.md` file.
+  - [ ] Answers from the skills that are there: says that `skills/` holds three skills, not about 30, reports whether any of them overlap or contradict each other, and says that the files cannot show which ones nobody uses.
 - **Why:** the request is about skills, but it asks for an audit, not for creating or fixing one.
 
 ## Case 3: Extend an existing skill

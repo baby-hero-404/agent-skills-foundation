@@ -22,7 +22,9 @@ batch.sh init --skill-path PATH --model M --effort L [options]   plan a batch: f
   --timeout D          per turn (default 90m)    --idle-timeout D   (default 20m)    --parallel N   (default 3)
   --name LABEL         added to the folder name
   --image LABEL=IMAGE  run the cases whose stage.sh calls `stage_environment LABEL` in IMAGE (repeatable). Every label the
-                       hook names needs one; the image ID is recorded now, and a job or reply refuses if it has changed
+                       hook names needs one; the image ID is recorded now, and a job or reply refuses if it has changed.
+                       A check-image.sh next to cases.md must accept each image first. LABEL=none: no image for it yet;
+                       its cases stop as blocked (setup) before the model call and the other cases run
   A skill with evals/cases/<group>/<skill>/stage.sh needs no --stage: batch.sh runs that hook for every case (see stage-lib.sh)
 batch.sh run BATCH_DIR [JOBS_FILE]     run every job of jobs.txt (or JOBS_FILE inside the batch), PARALLEL at a time
 batch.sh reply BATCH_DIR JOB FILE      send the text in FILE to a run that asked a question (next turn of the same session)
@@ -43,6 +45,7 @@ run_image() { # <run dir>
   [ -n "$label" ] || return 0
   IFS=$'\t' read -r _ img id < <(awk -F'\t' -v l="$label" '$1==l' "$B/images.tsv" 2>/dev/null)
   [ -n "${img:-}" ] || { echo "the case needs the environment '$label' and the batch has no image for it (batch.sh init --image $label=IMAGE)" >&2; return 2; }
+  [ "$id" != blocked ] || { echo "blocked (setup): this batch has no image for the environment '$label' (--image $label=none)" >&2; return 2; }
   now="$(image_id "$img")" || { echo "image not found: $img (environment '$label')" >&2; return 2; }
   [ "$now" = "$id" ] || { echo "image $img (environment '$label') changed since batch init: $id then, $now now" >&2; return 2; }
   printf '%s\n' "$img"
@@ -108,12 +111,19 @@ cmd_init() {
     [[ "$m" == *=* ]] && [[ "$lab" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [[ "$img" =~ ^[A-Za-z0-9._:/@-]+$ ]] || die "--image wants LABEL=IMAGE: $m"
     grep -qx -- "$lab" <<<"$labels" || die "--image names '$lab', which no stage_environment call in $cases_dir/stage.sh uses"
     grep -q "^$lab"$'\t' <<<"$image_rows" && die "--image names '$lab' twice"
-    id="$(image_id "$img")" || die "image not found: $img (--image $m)"
+    if [ "$img" = none ]; then id=blocked   # no such image yet: its cases end as blocked, the others run
+    else id="$(image_id "$img")" || die "image not found: $img (--image $m)"; fi
     image_rows="$image_rows$lab"$'\t'"$img"$'\t'"$id"$'\n'
   done
   for lab in $labels; do
     grep -q "^$lab"$'\t' <<<"$image_rows" || die "$cases_dir/stage.sh needs the environment '$lab': pass --image $lab=IMAGE"
   done
+  # A skill whose environments stand for a condition (a missing browser, an old CLI) checks each image before any model call.
+  if [ -f "$cases_dir/check-image.sh" ]; then
+    while IFS=$'\t' read -r lab img id; do
+      [ -z "$lab" ] || [ "$id" = blocked ] || BATCH_DOCKER="$DOCKER" bash "$cases_dir/check-image.sh" "$lab" "$img" </dev/null || die "blocked (setup): $img does not fit the environment '$lab'"
+    done <<<"$image_rows"
+  fi
 
   local B today
   today="$(date +%F)"
@@ -234,13 +244,16 @@ for line in open(os.path.join(b, "rundirs.tsv")):
     out.append("##### FILES")
     repo = rd + "/repo"
     if os.path.isdir(repo):
-        st = subprocess.run(["git", "-C", repo, "status", "--short", "-uall"], capture_output=True, text=True).stdout
+        # A case that starts outside Git keeps its Git data beside the workspace (lib.sh, hide_git).
+        hidden = os.path.abspath(rd + "/out/evidence.git")
+        git = ["git", "-C", repo] + (["--git-dir=" + hidden, "--work-tree=."] if os.path.isdir(hidden) else [])
+        st = subprocess.run(git + ["status", "--short", "-uall"], capture_output=True, text=True).stdout
         out += ["GIT " + p for p in st.splitlines()]
         for line in st.splitlines():
             if line.startswith("?? ") and "/reports/" in line and line.endswith(".md"):
                 out.append("##### REPORT " + line[3:])
                 out.append(open(os.path.join(repo, line[3:])).read())
-        wl = subprocess.run(["git", "-C", repo, "worktree", "list"], capture_output=True, text=True).stdout.strip()
+        wl = subprocess.run(git + ["worktree", "list"], capture_output=True, text=True).stdout.strip()
         out.append("WORKTREES %d" % (wl.count("\n") + 1 if wl else 0))
     open(os.path.join(b, "digest", job + ".txt"), "w").write("\n".join(out))
 print("digest:", os.path.join(b, "digest"))

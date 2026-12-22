@@ -1,8 +1,8 @@
 ---
 name: memory-management
-description: Use first to remember something for later, recall what we learned here, list, fix or forget memories, or apply a memory change set. Classify even a bare “Remember …” before writing. Store lessons and preferences; route facts and decisions to knowledge-management. Say why if nothing is stored. Not for a current task, a source note or a retro.
+description: Use first to remember something for later, recall what we learned here, list, fix or forget memories, or apply a memory change set. Classify even a bare “Remember …” before writing. Store lessons and preferences; route facts and decisions to knowledge-management. Say why if nothing is stored. Not for a source note, or for a reminder about the task in progress, which you just follow. To look back on a session, start with session-reflection, which proposes what to store.
 metadata:
-  version: "0.3.3"
+  version: "0.3.6"
   origin: "Written for the Foundation (Memory & Knowledge OpenSpec, Phase 1); ideas from prompt_base init-memory and project-memory (0e9f41f), Claude Code auto memory documentation, anthropics/knowledge-work-plugins memory-management (93a4bd1) and github/awesome-copilot remember (8d5f0a6); no text copied"
 ---
 
@@ -25,7 +25,7 @@ The command is `bash <this skill's folder>/scripts/store.sh read "<file>#<headin
 - A note about a source: use a source-note skill if available. Finding lessons in a session: use `session-reflection`. Neither is permission to store anything; handle a resulting memory change set only when asked.
 - Cleaning up duplicates and stale lessons across the store: use a consolidation skill (for example `memory-consolidation`).
 - Looking up current code or configuration is project context. If the user asks to **remember** it, classify it first and explain why no copy was stored.
-- "Remember to run the tests before you commit this change": an instruction for the current task, not a request to store anything. Just do it.
+- "Remember to run the tests before you commit this change": an instruction for the current task, not a request to store anything. Just do it: the reply says you will, for example that you will run the tests before committing, and then, only if useful, that nothing was stored.
 
 ## Before you start
 

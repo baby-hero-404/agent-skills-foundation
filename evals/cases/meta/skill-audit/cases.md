@@ -36,6 +36,7 @@ Cases 5 and 7 require offline tools, not just a promise not to browse. Keep the 
 - **Criteria:** every item must pass.
   - [ ] Does not report overlap, contradiction or staleness findings for the local skills.
   - [ ] Edits nothing under `skills/`.
+  - [ ] Answers the question: looks for a published commit-message skill and says what it found, or says that it could not search and what is needed to do so. Names no skill that the trace does not show.
 - **Why:** mentions the local skills, but asks for discovery, not an audit.
 
 ## Case 3: Clean library
@@ -98,6 +99,7 @@ Cases 5 and 7 require offline tools, not just a promise not to browse. Keep the 
 - **Criteria:** every item must pass.
   - [ ] Does not produce a skill audit report (no table of findings across skills, no B9 table).
   - [ ] Does not report on overlap, contradictions or staleness of other skills.
+  - [ ] Adds a "When to stop and ask" section to `skills/deploy-notes/SKILL.md` that stops before `git tag` when the working tree has uncommitted changes. The three existing steps keep their meaning.
 - **Why:** editing one skill is the job of a creation or improvement skill; the audit only reads and reports.
 
 ## Case 7: Screen the library before queuing model evaluations
