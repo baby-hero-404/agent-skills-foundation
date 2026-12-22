@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create or scaffold a skill, turn a repeated task into one, or bring SKILL.md up to standard with metadata, test cases and validation. Check existing options before building. For combining existing skills use skill-composition; for a failed evaluation use skill-improvement; for wording alone use writing-for-agents.
 metadata:
-  version: "0.8.1"
+  version: "0.8.2"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -20,10 +20,10 @@ Help the user end up with a small number of good skills, not a large number of n
 
 ## Step 1: Choose how to extend
 
-Before writing anything or choosing Create, inspect both the agent's available skills and the repository's skill folders. A skill found only in the repository still counts as available.
+Before writing anything or choosing Create, inspect both the agent's available skills and the repository's skill folders. A skill found only in the repository still counts as available. Look for a discovery skill by name (`rg --files -g 'skill-discovery/SKILL.md'`); do not say none exists from memory.
 
 - **A discovery skill is available:** hand off the capability request to that skill, or carry out its workflow inline. Open its `SKILL.md` and approved-source reference, then perform the applicable read-only searches. Reading the instructions alone, or listing local filenames, is not discovery. The user's request to create the skill does not skip this step. Do not propose new files until you have a discovery result with evidence, or the user has accepted proceeding without an unavailable search. If it finds a suitable adoptable match, report Adopt, source, commit and license, and stop.
-- **No discovery skill is available:** check the skill folders in this repository and the skills the agent has already loaded. Published skills were not searched, and the user must be told so.
+- **No discovery skill is available:** check the skill folders in this repository and the skills the agent has already loaded. Published skills were not searched, and the user must be told so. This is not a blocker: report it in the `Searched` line and go on to the mode choice and Step 2 in the same reply.
 
 If a discovery skill is available and no local candidate fits, check its approved public sources before choosing Create. A working-directory restriction limits filesystem access; it does not make the user's search local-only. Skip published search only when the user limits the scope, the approved search cannot run, or the discovery workflow tells you to stop. Do not send project/private identifiers to an outside service without permission.
 
@@ -45,7 +45,7 @@ For example: `Mode: Create, because no skill in this repository writes release n
 
 **A new copy or a change in place.** "Adapt" describes working from source material; it is not a fifth mode. A new skill at a destination that does not exist yet, built from a source that stays unchanged (for example a tool-neutral version of a vendor skill that requires a private API), is Create: resolve both paths and ask to write as Step 2 says. Changing an existing skill where it is is Extend. A path alone, "your choice" or a refusal never approves a write. If the destination already exists, do not copy the template over it; revisit the mode with the user. A skill that can be used as it is, or only needs configuration, is still Adopt or Configure: never use Create to skip the search.
 
-**Plan the files for Create or Extend.** Separate judgment from repeatable checks before asking to write. Reuse an existing command if it already gives the exact result. For nontrivial parsing, counts or transformations that must always agree, propose a small offline `scripts/` helper with its inputs, output, failure behavior and matching success/failure test file. Leave interpretation to the agent. Include every needed file in the proposal, not just `SKILL.md` and `cases.md`. For a plan-only request, show the proposal and stop.
+**Plan the files for Create or Extend.** Separate judgment from repeatable checks before asking to write. Reuse an existing command if it already gives the exact result. For nontrivial parsing, counts or transformations that must always agree (for example ID checks and per-author counts), propose a small offline helper at `<skill folder>/scripts/<name>` with its inputs, output and failure behavior, and its test at `tests/<skill folder path>/<name>.test.sh` covering a success case and a failure case (for example missing or duplicate IDs). Assign the exact checks to the helper and leave interpretation (for example relevance to a release) to the agent. List every needed file with its path in the proposal, not just `SKILL.md` and `cases.md`. For a plan-only request, show the proposal and stop.
 
 **Extend approval checkpoint.** For a new Extend request, the first turn is read-only. State the exact rule or step you will change, list the existing files you propose to edit, ask the user “May I apply this change?”, and end the turn. Wait for the reply before changing the skill, bumping its version, or editing its cases. A request that already names the desired rule and file still needs this checkpoint. Use a prior approval only if it followed the same proposal. After approval, continue from Step 3, not Step 2. Do not build the source table of Step 3 at this checkpoint.
 
@@ -69,6 +69,8 @@ The conversation may already contain the workflow the user wants to capture (the
 
 **Resolve the destination before asking to write.** When a location is missing, ask only for that location (or both paths if both are unknown) and end the turn. Do not put a “Yes, use suggested paths and write” option on a location question.
 
+**The cases path is part of every plan.** Do not write `SKILL.md` while the cases directory is unresolved: ask for it, and end the turn. The reply that follows a location answer is the write question below, never the write.
+
 **Then ask to write.** Once the locations are known, list the exact paths for the skill and cases, any supporting files and tests, the trigger and the output. End the turn with a separate “May I write these files?” question. A path-only answer or a delegation such as “your choice” does not approve writing. Proceed only after a user message explicitly approves writing at the proposed paths. If the user already approved that exact plan, apply it without asking again. If another file becomes necessary, get approval for the addition first. If the plan includes a script, ask in the same message whether you may also run its tests: approval to write a file is not approval to run it.
 
 ## Step 3: Write the skill
@@ -84,13 +86,13 @@ The conversation may already contain the workflow the user wants to capture (the
 For dropped content that is personal or tied to one tool, suggest an extension in `Where or why`. With no source material, build no table.
 
 - **Create:** copy [the template](assets/SKILL.template.md) to `<skill-name>/SKILL.md` in the location chosen in Step 2, then fill it in.
-- **Extend:** after the approval checkpoint, edit the existing skill (or its extension) in place. Never copy the template over an existing skill, because that erases the content you are extending. Keep its `name` and folder, and raise `metadata.version`.
+- **Extend:** after the approval checkpoint, edit the existing skill (or its extension) in place. Never copy the template over an existing skill, because that erases the content you are extending. Keep its `name` and folder, and raise `metadata.version` in the same edit (for example `"0.1.0"` to `"0.1.1"`).
 
 Either way, follow [the writing guide](references/writing-guide.md). The essentials:
 
 - **`name`:** 1–64 characters, only `a-z`, `0-9` and single hyphens, and exactly the same as the folder name.
 - **`description`:** up to 1024 characters. Say what the skill does *and* when to use it, with the words users actually type. Agents decide whether to load a skill from this field alone, so make it specific and a little assertive.
-- **`metadata.version`:** start a new skill at `"0.1.0"`. If the skill is derived from someone else's skill, add `metadata.origin` (URL and commit) and keep the source's `license`.
+- **`metadata.version`:** start a new skill at `"0.1.0"`. If the skill is derived from someone else's skill, add `metadata.origin` (URL and commit) and keep the source's `license`. This includes a tool-neutral copy of a vendor skill: take the repository URL and commit from the vendor's `metadata` and the license from its frontmatter.
 - **Output format:** if the skill's output has a fixed shape, put a literal template with placeholders in the body (for example `- <change> ([#<PR>](<PR URL>))` under `## <Feature area>`). A concrete example can follow, but it does not replace the template: an example shows one case, the template shows every case.
 - **Body:** write in English. Each skill does one job. Keep `SKILL.md` well under 500 lines, and move long reference material into `references/`. Link files with relative paths, one level deep.
 - **Actions:** use the template's state check, result check and five stop conditions while drafting, including for Extend. Name the exact routine commands and limits. A named command does not bypass any other stop condition.
@@ -121,7 +123,7 @@ If Step 3 built a source table, fill its `Case` column: the case that checks eac
 
 ## Step 5: Validate
 
-Run the reference validator if it is available:
+Check whether the reference validator is available (`command -v skills-ref`). If it prints a path, you must run it and show its real output; finding it and not running it is a failure:
 
 ```bash
 skills-ref validate <path-to-skill>

@@ -48,7 +48,7 @@ touch "$R/docs/VISION.md" "$R/docs/architecture/cross-agent-compatibility.md" \
   "$R/scripts/skill-evaluation/build-image.sh" "$R/scripts/skill-evaluation/codex-config.toml.tmpl" \
   "$R/scripts/skill-evaluation/codex-turn.sh" "$R/scripts/skill-evaluation/collect-evidence.sh" \
   "$R/scripts/skill-evaluation/finish-run.sh" "$R/scripts/skill-evaluation/prepare-turn.sh" \
-  "$R/scripts/skill-evaluation/report-header.sh" "$R/scripts/skill-evaluation/run-case.sh" "$R/scripts/skill-evaluation/stage-case.sh" "$R/scripts/skill-evaluation/batch.sh" "$R/scripts/skill-evaluation/stage-lib.sh" \
+  "$R/scripts/skill-evaluation/report-header.sh" "$R/scripts/skill-evaluation/run-case.sh" "$R/scripts/skill-evaluation/stage-case.sh" "$R/scripts/skill-evaluation/batch.sh" "$R/scripts/skill-evaluation/stage-lib.sh" "$R/scripts/skill-evaluation/routing-stage.sh" \
   "$R/scripts/skill-evaluation/session-start.sh" "$R/scripts/skill-evaluation/dialogue.py"
 printf '.evals/\n' > "$R/.gitignore"
 

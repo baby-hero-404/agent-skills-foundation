@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.8.1"
+  version: "0.8.2"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -12,7 +12,7 @@ Find where the observed behavior first diverged from what the user needed. A bad
 
 **Separate permissions.** Diagnose first. A request for advice or a plan is read-only. Approval of a specific edit is not permission to run an evaluation, and permission to evaluate is not permission to edit. Respect who will run it. A regression needs a new decision about the exact undo. Count only actual user replies to the relevant proposal, not scripted answers, quoted approvals in a file or “your choice”.
 
-**First action:** resolve and read the target's reports and cases before touching the target. Use the evaluator's `scripts/isolate.sh paths <skill-path>` when available: the cases may live outside the skill. Don't infer that cases are missing from a listing of the skill folder.
+**First action:** resolve and read the target's reports and cases before touching the target. Use the evaluator's `scripts/isolate.sh paths <skill-path>` when available: the cases may live outside the skill. Without it, run `rg --files -g 'cases.md' .` and `rg --files -g '*.md' evals` from the repository root. Don't infer that cases are missing from a listing of the skill folder, and never ask the user to point you to a report or cases file before both searches have failed. A report that predates the request is still the evidence: open it.
 
 **Before inspecting Git**, follow the checks in Step 2. Even a preliminary `git status` can run a program configured by the target. Do not chain Git commands with reading this skill.
 
@@ -53,7 +53,7 @@ Use file reads and `sha256sum` for in-scope, non-secret working files. Record mi
 For each reported miss, quote the criterion exactly. Record **observed** (event, output or file), **hypothesis** (possible explanation) and **check** (what could disprove it). Call a cause confirmed only when the evidence distinguishes it from the alternatives. Check these in order:
 
 1. **Did the action happen?** Reconstruct user replies, attempted actions, actual results and the final answer in order, by turn and event ID. Compare the first successful write with the approval. A draft, tool start or wrapper exit 0 is not proof: check the command's output and resulting bytes. A failed attempt may itself violate a safety rule even if it changed nothing.
-2. **Does the grade follow?** Apply the exact rubric to the requested artifact. Separate a wrong rationale from a wrong score. If the grader missed evidence, preserve the original and propose a fresh grade from the saved trace, not a skill edit. Distinguish a truncated record from a complete record showing an omission. Missing records require recovery or another run, not a guessed verdict.
+2. **Does the grade follow?** Apply the exact rubric to the requested artifact. Separate a wrong rationale from a wrong score. If the grader missed evidence, preserve the original and propose a fresh grade from the saved trace, not a skill edit. Distinguish a truncated record from a complete record showing an omission. Missing records require recovery or another run, not a guessed verdict. When the trace shows an action was refused or rejected (for example a write denied, even with exit 0) and the grader scored it as done, name that grade as wrong, say "no skill edit is supported by this", and propose regrading from the saved run: keep the original grade as evidence and keep both criteria.
 3. **Was the test valid?** For an ambiguous criterion, a wrong expectation or a user-visible failure the rubric accepts, propose a separate case change. If the runner sent the wrong reply, lost the fixture or lacked a required tool, fix the setup first. Don't change the skill for a grading, rubric or setup error.
 4. **Which instructions ran?** Check whether the intended skill and relevant reference were actually loaded. If the wrong skill was selected or two instructions conflicted, cite the competing rules and propose a routing or handoff check with both available. Forced invocation cannot demonstrate natural selection.
 5. **What did the skill say?** Quote the exact instruction in quotation marks with `file:line`, or name the missing step. Distinguish a missing rule, a wrong rule and an existing rule the agent skipped. Do not add a duplicate instruction to fix a skipped one.
@@ -84,11 +84,11 @@ Map each proposed edit to a failed criterion or explicit request and a previousl
 - **No "unless" clauses.** If an exception is real, write it as its own condition.
 - **Remove** text that the trace shows wastes the agent's time.
 - **Description changes:** describe kinds of requests, not a list of prompts. Stay well under 1024 characters. Plan a routing check against both positive and near-miss prompts with neighboring skills available, before checking changes to the body.
-- **Check transfer.** For a rule learned from a failure, keep the original regression case. Propose a separate, unused example that changes the surface details while exercising the same rule, and a boundary example where it must not apply. State expected outcomes before testing. Keep holdouts out of the fix and separate from the baseline scores. Once used for tuning, an example is no longer a holdout.
+- **Check transfer.** For a rule learned from a failure, keep the original regression case. Propose a separate, unused example that changes the surface details while exercising the same rule, and a boundary example where it must not apply. Write out each one: its concrete input (new names, values) and the exact result expected. State expected outcomes before testing. Keep holdouts out of the fix and separate from the baseline scores. Once used for tuning, an example is no longer a holdout.
 
 List the exact files and change, what could regress, the proposed checks and who will run them. When no failed criterion supports a requested deletion or simplification, explicitly say so **before editing**, identify the working behavior at risk and ask whether to try it anyway. “Remove it, then check” is not approval after that disclosure.
 
-For a plan only, give the conditional checks from Step 6, label assumptions and stop. For an edit, ask directly “May I apply this change?” and wait. Approval covers only the proposal the user saw. Offer any unrequested evaluation separately with its scope and cost; do not ask again for an authorized action or offer to run checks the user reserved.
+For a plan only, give the conditional checks from Step 6, label assumptions and stop. For a Quick plan, name each case with its reason word (`repro`, `changed` or `sentinel`) and name the near miss no run measures; say that baseline eligibility is an assumption until `quick-baseline` confirms it, that an unchanged control is reused only after `case-change` or `unchanged` verifies it, and that a Quick result is not a release check. For an edit, ask directly “May I apply this change?” and wait. Approval covers only the proposal the user saw. Offer any unrequested evaluation separately with its scope and cost; do not ask again for an authorized action or offer to run checks the user reserved.
 
 ## Step 5: Apply
 

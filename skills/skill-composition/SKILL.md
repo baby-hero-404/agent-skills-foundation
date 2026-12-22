@@ -2,7 +2,7 @@
 name: skill-composition
 description: Chain existing skills into a reusable workflow SKILL.md. Check compatibility, define handoffs, handle missing parts and failures, and call each skill by name. Use to compose, orchestrate or pipeline several skills, not to create a standalone skill or run a sequence once.
 metadata:
-  version: "0.6.1"
+  version: "0.6.2"
   origin: "Ideas from https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills (executing-plans: named sub-skills, shared ledger) and the Agent Skills best practices (coherent units); rewritten, no text copied"
 ---
 
@@ -21,7 +21,10 @@ Turn a sequence of skills the user keeps running by hand into one workflow skill
 Stop and wait for the user's reply at each of these. Do not go past one in the same reply, and write no file until every one that applies is cleared:
 
 - **A step has no skill** (Step 2): name it, ask “Would you like me to find or create the missing skill first, as a separate task?” and end the turn. Do not just ask the user to provide the skill.
-- **Two parts contradict each other** (Step 3): show both directives as literal quotations with their actual file and line numbers. Separately state **Description overlap:** which user request the two descriptions both claim (or “none”), with both source paths. Then ask which directive should win.
+- **Two parts contradict each other** (Step 3): reply with these lines, then ask which directive should win. A paraphrase or a question without them does not count.
+  `Contradiction 1: <path>:<line>: "<exact line>"`
+  `Contradiction 2: <path>:<line>: "<exact line>"`
+  `Description overlap: <the user request both descriptions claim, or "none">, <both paths>`
 - **The destination is unknown** (Step 5): ask where the workflow should live and end the turn. A suggested location is not a chosen location.
 - **The plan is not confirmed** (Step 5): once the destination is known, show the parts and both paths, then wait for explicit permission to write.
 - **Anything beyond writing the workflow and its cases:** stop and ask before installing a tool or a missing part (a new dependency), running a command that neither the user nor this skill names (a part's own scripts included), writing outside the workspace, reading or copying a file that may hold a secret (`.env`, keys, credentials), or overwriting an existing workflow or cases file, which cannot be undone.
@@ -40,7 +43,7 @@ For each step, record:
 
 Fill every cell. The first step's input is the user's request: say what it must contain (for example "the workflow to capture, and where the skill should live"). An output is a concrete path or a named section, taken from the part's own `SKILL.md` where it says where it saves its result (for example `<reports dir>/<YYYY-MM-DD>.md`), not a description such as "the report".
 
-Read each part's `SKILL.md` before listing it. A part may already call another part: for example a creation skill that runs a discovery skill in its own first step. Do not add a second step that repeats what a part already does.
+Read each part's `SKILL.md` before listing it, then search it for the names of the other skills the user wants to chain (`rg -n -i '<other skill name>' <part>/SKILL.md`). A part may already call another part: for example `skill-creator` runs a discovery skill in its own Step 1. When it does, list only the calling part. The called skill gets no row, and no step of its own in the workflow, even when the user did not name it.
 
 If a step has no skill, follow the missing-part stop above. Do not write the workflow or the missing skill in this turn. A decline ends the task with no files written.
 
@@ -59,7 +62,7 @@ Treat incompatible organization or ordering requirements as a contradiction when
 Pass work between steps through files or named sections of the output, not through the conversation history, which may be compressed mid-run. For each step, state:
 
 - **Hands over:** the file path or section name, and its format.
-  For an evaluation step, get `reports root:` from the evaluator's `scripts/isolate.sh paths --roots`. In the plan and generated hand-off, substitute that printed root in `<reports root>/<namespace>/<skill-name>/<YYYY-MM-DD>.md`. The namespace and name belong to the **input skill**, not the workflow. This is a pattern, not a filename to guess. The evaluator returns the exact report path at runtime, including any same-day label. Pass that path unchanged; the next step reads that file.
+  For an evaluation step, run the evaluator's `scripts/isolate.sh paths --roots` now and write the printed `reports root:` value into the plan and the generated step, in `<root>/<namespace>/<skill-name>/<YYYY-MM-DD>.md`. Leave no literal `<reports root>` in the generated file. `<namespace>` and `<skill-name>` stay as runtime values and belong to the **input skill**, not the workflow. That is a pattern, not a filename to guess: `isolate.sh paths` prints directories only. The evaluator returns the exact report path when it finishes, including any same-day label. The generated step must say so, pass that returned path unchanged, and the improvement step reads that file.
 - **If the skill is missing:** a fallback, or stop and name the missing skill. Prefer soft references ("use a `<role>` skill, for example `<name>`, if one is available; otherwise ..."). Make a part required only if the workflow is pointless without it, and then check for it before Step 1 of the workflow.
 - **If the step fails:** stop and report what was done so far, or repeat once if the step is safe to repeat.
 
@@ -71,7 +74,7 @@ If the user did not give a destination, ask “Where should the workflow live?�
 
 This workflow is an installable skill. **Before asking to write**, run the evaluator's `scripts/isolate.sh paths <skill-path>` with its proposed repository-relative skill directory. Use the printed `cases dir:` plus `/cases.md`. Do not use `paths --workflow`: that selects standalone tests of several skills. If the resolver is unavailable or prints `not a skill path of this layout`, ask the user for the cases directory. An unsupported destination does not invalidate the separate `paths --roots` result: keep that report root. Ask for a report root only if a step evaluates and the resolver is unavailable. Resolve both locations before asking to write. On any other resolver error, report it and stop.
 
-Check whether a file already exists at either path; if one does, name it, because writing there is the overwrite stop point above. Show the parts table and both exact filenames, then ask “May I write this workflow and its cases?” Wait for an affirmative reply to that plan. A location answer does not approve writing. Only then copy [the workflow template](assets/workflow.template.md) and fill it in.
+Check whether a file already exists at either path; if one does, name it, because writing there is the overwrite stop point above. Show the parts table and both exact filenames, then ask “May I write this workflow and its cases?” Wait for an affirmative reply to that plan. A location answer does not approve writing, and neither does "your choice". If the user delegates a decision that changes the workflow (for example whether it evaluates automatically), put the default you chose in the plan as your proposal, and do not write it down as the user's choice. Only then copy [the workflow template](assets/workflow.template.md) and fill it in.
 
 - Refer to each part by name. Do not copy its steps.
 - The `description` says what the whole workflow achieves and when to use it. It also says which single-step requests belong to the parts instead, so the workflow does not steal them.

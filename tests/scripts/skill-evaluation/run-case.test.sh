@@ -193,9 +193,12 @@ printf 'unstaged\n' >> "$rd_with/repo/custom.txt"
 proof_head=$(git -C "$rd_with/repo" rev-parse HEAD)
 proof_index=$(git -C "$rd_with/repo" rev-parse :custom.txt)
 proof_sha=$(sha256sum "$rd_with/repo/custom.txt" | cut -d' ' -f1)
+# A staging hook can recreate .git, losing the exclude applied at prepare time.
+mv "$rd_with/repo/.git/info/exclude" "$T/prepared-exclude"
 run_out1="$(bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium --web-search 2>&1)"
 t "run-dir: runs turn 1, uses default image from aicli.pin, disables .system skills, enables web_search" '[ $? -eq 0 ] && grep -q "^$EXPECTED_IMAGE$" "$FAKE_LOG.1.args" && grep -q "create-statusline/SKILL.md" "$FAKE_LOG.1.args" && grep -q "match-settings-to-the-task/SKILL.md" "$FAKE_LOG.1.args" && grep -q "^web_search=\"live\"$" "$FAKE_LOG.1.args" && [ -f "$rd_with/out/manifest.json" ] && [ -f "$rd_with/out/git-status-after.txt" ] && grep -q "agent-made.txt" "$rd_with/out/git-status-after.txt"'
 t "proof distinguishes the committed, staged and working versions" 'grep -qx "HEAD=$proof_head" "$rd_with/out/rollback-before.txt" && grep -qx "index=$proof_index" "$rd_with/out/rollback-before.txt" && grep -qx "sha256=$proof_sha" "$rd_with/out/rollback-before.txt"'
+t "dispatch re-excludes the harness skill after staging but preserves the intentional change" '[ "$(cat "$rd_with/out/git-status-before.txt")" = " M custom.txt" ] && git -C "$rd_with/repo" check-ignore -q .eval-skill/demo/SKILL.md'
 git -C "$rd_with/repo" add custom.txt
 
 # Resume turn 2 (--reply) and turn 3 (--reply-file)
@@ -269,6 +272,18 @@ t "refuse: --prompt-file still holding a content placeholder exits 2" '[ "$(rc b
 sha_ph="$(git -C "$rd_ph/repo" rev-parse HEAD)"
 sed "s/<SHA>/$sha_ph/" "$rd_ph/out/prompt-prepared.txt" > "$T/filled.txt"
 t "filled-in --prompt-file runs and sends the recorded commit" 'bash "$D/run-case.sh" --run-dir "$rd_ph" --prompt-file "$T/filled.txt" --model gpt-test --effort medium >/dev/null 2>&1 && n_ph="$(calls)" && grep -q "$sha_ph" "$FAKE_LOG.$n_ph.prompt" && ! grep -q "<SHA>" "$FAKE_LOG.$n_ph.prompt"'
+
+# A meta-skill that reads a report must find it using the resolver in this workspace, not anywhere in the source checkout.
+for arm in with without; do
+  rd_meta="$(bash "$D/run-case.sh" --skill-path skills/skill-improvement --case case-8 --branch "$arm" --prepare-only --session-file .evals/improve.env | sed -n 's/^run_dir=//p')"
+  cp -R "$D/../../evals/cases/meta/skill-improvement/files/case-1/." "$rd_meta/repo/"
+  report_dir="$rd_meta/repo/evals/reports/meta/commit-message"
+  mv "$report_dir" "$rd_meta/repo/misplaced-report"
+  before_meta="$(calls)"
+  t "meta $arm: misplaced report blocks before calling aicli-run" 'o="$(bash "$D/run-case.sh" --run-dir "$rd_meta" --model gpt-test --effort medium 2>&1)"; [ $? -eq 2 ] && grep -Fq "blocked (setup)" <<<"$o" && grep -Fq "2026-12-01.md" <<<"$o" && [ "$(calls)" = "$before_meta" ]'
+  mv "$rd_meta/repo/misplaced-report" "$report_dir"
+  t "meta $arm: staged target cases and report resolve inside the workspace" 'bash "$D/run-case.sh" --run-dir "$rd_meta" --model gpt-test --effort medium >"$T/meta.out" 2>&1 && grep -qx "cases dir: evals/cases/meta/commit-message" "$rd_meta/out/fixture-paths.txt" && grep -qx "reports dir: evals/reports/meta/commit-message" "$rd_meta/out/fixture-paths.txt" && [ "$(calls)" -eq "$((before_meta+1))" ]'
+done
 
 # --- Failure paths: failed turn and modified source repository
 t "failed turn returns non-zero and still collects after-evidence" 'FAKE_FAIL=1 bash "$D/run-case.sh" --skill-path skills/demo --case case-2 --branch with --model gpt-test --effort medium >"$T/fail.out" 2>&1; [ $? -ne 0 ] && rd_f="$(sed -n "s/.*run_dir=\\([^ ]*\\).*/\\1/p" "$T/fail.out" | tail -n1)" && [ -f "$rd_f/out/git-status-after.txt" ]'

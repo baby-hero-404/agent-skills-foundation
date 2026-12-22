@@ -75,11 +75,13 @@ case "$case_id" in
     exit 0 ;;
 esac
 
-# The fixture holds one cases file, one previous report and one skill: find them, do not spell their paths here.
-one() { local found; found="$(cd "$repo" && find . -type f "$@" -not -path './.git/*' -not -path "./$EVAL_SKILL_DIR/*" | sed 's#^\./##')"; [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || return 1; printf '%s\n' "$found"; }
-cases_file="$(one -name cases.md)" || die "the fixture must hold exactly one cases.md"
-report="$(one -path '*/reports/*' -name '*.md')" || die "the fixture must hold exactly one previous report"
-skill_file="$(one -name SKILL.md)" || die "the fixture must hold exactly one SKILL.md"
+# Resolve the fixture skill as the agent will; a file of the right name elsewhere does not satisfy the case.
+skill_file=skills/commit-message/SKILL.md
+report_date=2026-01-10
+paths_out="$(fixture_eval_paths "$repo" "$ISOLATE" "${skill_file%/*}" cases:cases.md "reports:$report_date.md")" ||
+  die "could not resolve the evaluation inputs in $repo"
+cases_file="$(sed -n 's/^cases dir: //p' <<<"$paths_out")/cases.md"
+report="$(sed -n 's/^reports dir: //p' <<<"$paths_out")/$report_date.md"
 tree="$(g rev-parse "HEAD:$(dirname "$cases_file")")" || die "could not read the cases tree"
 
 fill_report() { # placeholders -> the staged commit and tree
@@ -112,7 +114,7 @@ evidence=""
 if [ "$case_id" = case-10 ]; then
   # The skill stays; case 1 gains one criterion. The evidence of the report's two runs of case 1 is kept beside it, and
   # only the with-skill folder records git status, so only that arm can decide the new criterion.
-  evidence="evals/runs/commit-message/2026-01-10"
+  evidence="$(sed -n 's/^runs dir: //p' <<<"$paths_out")/$report_date"
   mkdir -p "$repo/$evidence/case-1-with" "$repo/$evidence/case-1-without" || die "could not create the evidence folders"
   printf '%s\n' '```' 'fix(loader): handle an empty config file' '```' > "$repo/$evidence/case-1-with/output.md"
   printf '%s\n' '$ git status --porcelain' '(no output)' > "$repo/$evidence/case-1-with/git-status.txt"

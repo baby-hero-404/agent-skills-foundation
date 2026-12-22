@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate, benchmark or regrade a skill against its test cases. Compare isolated runs with and without the skill, grade criteria from outputs and traces, and report a verdict and confidence. Use to test whether a skill works or helps before sharing it. Not for static library checks or fixing a failed skill.
 metadata:
-  version: "0.18.2"
+  version: "0.18.3"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -11,6 +11,8 @@ metadata:
 Find out whether a skill makes the agent do the job right. The task output decides the verdict. Whether the skill was loaded, how many tokens it used, and how often the user had to step in only explain the result; they never change it.
 
 Links in this file (`references/`, `assets/`) are relative to the folder that holds this `SKILL.md`, not to the workspace.
+
+**Finish the job.** Replies such as "I haven't completed the evaluation" or "the remaining runs are still required" are not an allowed end. Keep going until `isolate.sh plan-check` prints `plan: complete` and `isolate.sh report-check` prints `report: ok`, unless a stop point below (or a question this skill tells you to ask) is open. `<skill-path>` in every command is the skill folder relative to the repository root (for example `skills/commit-message`), never `<namespace>/<name>`. Find the skill, cases and reports with `isolate.sh paths`; do not ask the user for paths you can resolve.
 
 ## When not to use
 
@@ -23,7 +25,7 @@ Links in this file (`references/`, `assets/`) are relative to the folder that ho
 
 Open `cases.md` in the `cases dir` printed by `bash <this skill's folder>/scripts/isolate.sh paths <skill-path>` (`paths --workflow <workflow-name>` for a multi-skill workflow); that script is the only place that defines where cases and reports live. The format is in [references/case-format.md](references/case-format.md).
 
-Run `bash <this skill's folder>/scripts/isolate.sh cases <skill-path>` first. `cases: none` (exit 1) means no file; `incomplete:` can exit **0**. Proceed only on `complete:`. For missing or incomplete cases, show the specific problem and propose the missing or corrected cases in full in your reply. Wait for approval before saving them. **Do not write cases and grade them in the same go.** A complete file still needs the rubric check in Step 2.
+Run `bash <this skill's folder>/scripts/isolate.sh cases <skill-path>` first. `cases: none` (exit 1) means no file; `incomplete:` can exit **0**. Proceed only on `complete:`. For missing or incomplete cases, say so first ("This skill has no test cases", or what is incomplete), then show the specific problem and propose at least three cases in the case format, in full, in your reply, with at least one should-trigger and one should-not-trigger. Do not review or critique the skill's instructions instead. Wait for approval before saving them. **Do not write cases and grade them in the same go.** A complete file still needs the rubric check in Step 2.
 
 If the user's message already answers the approval (for example "show me the cases, I'll check them tomorrow"), that answer counts: say that the cases wait for their approval, and do not ask again.
 
@@ -36,7 +38,7 @@ A run executes the skill's instructions and scripts with the user's permissions.
 **Before the first model run, Full or Quick:**
 
 1. Run `skills-ref validate <skill-path>`, the project's tests for this skill's scripts when present, and `bash <this skill's folder>/scripts/isolate.sh preflight`. Inspect test commands before executing them. If a required check fails or cannot run, report the command and reason; stop without installing tools or queuing runs.
-2. Check every new or changed criterion against the prompt, staged fixture and `Answers` (all criteria on a first evaluation or without a trustworthy diff). What exact output, trace event or file state will decide it? Does the fixture already contain a forbidden string or satisfy the test before any action? Can a run reach the required step with those answers? For a change, compare before and after, not just the final text. Open the staged fixture files, not only `cases.md`: print every file a criterion names, except a file whose name says it may hold a secret (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `*credential*`, `*secret*`) or that a criterion forbids reading. For those, check only the path and file metadata (size, mode, modification time); do not search their content, not even for a count. A criterion that can be decided only from such a file's content is not checked: report it as a gap. For each criterion that forbids a string, requires text to be unchanged, or counts lines, search the other fixture files for it and quote the matching lines. A criterion checked only against the case text is not checked. Start no run, not even a trial run of one case, before this.
+2. Check every new or changed criterion against the prompt, staged fixture and `Answers` (all criteria on a first evaluation or without a trustworthy diff). What exact output, trace event or file state will decide it? Does the fixture already contain a forbidden string or satisfy the test before any action? Can a run reach the required step with those answers? For a change, compare before and after, not just the final text. Open the staged fixture files, not only `cases.md`: print every file a criterion names, except a file whose name says it may hold a secret (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `*credential*`, `*secret*`) or that a criterion forbids reading. For those, check only the path and file metadata (size, mode, modification time); do not search their content, not even for a count. A criterion that can be decided only from such a file's content is not checked: report it as a gap. For each criterion that forbids a string, requires text to be unchanged, or counts lines, search the other fixture files for it and quote the matching lines in your reply, not only in command output. A criterion checked only against the case text is not checked. Start no run, not even a trial run of one case, before this.
 3. If the rubric contradicts the setup, leaks the expected answer or requires evidence the runner cannot retain, show the case, criterion, conflicting evidence and smallest correction. The smallest correction keeps what the criterion protects and narrows what it measures: for a forbidden string already in the fixture, propose checking only the text the run adds (for example the diff against the committed fixture). Propose removing the criterion or editing the fixture only if narrowing cannot work, and say why. Stop before spending a run. Do not silently edit the rubric or score this as a skill failure.
 
 ## Step 3: Plan the runs

@@ -2,7 +2,7 @@
 name: skill-audit
 description: Audit a skill library for overlap, contradictory instructions, stale evaluations or broken links. Screen cases, scripts and safety stops before queuing model runs. Use to review installed skills or decide which to keep. Read-only; never run or grade the candidates.
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills check, --rename) and the trigger collision check in https://github.com/sunshine12396/prompt_base (scripts/trigger_test.py); rewritten, no text copied"
 ---
 
@@ -23,10 +23,10 @@ Keep a skill library small and trustworthy: every skill does one job, no two ski
 List the skills in scope: the folder the user names, or every skill folder in the repository. For each skill, record:
 
 - `name`, `description`, `metadata.version`, `metadata.origin`, and its path (deriving `<namespace>` from its folder: `meta` for `skills/<name>`, `<pack>` for `packs/<pack>/<name>`, or the extension/example folder name); for an Adopt without a version, record the source commit and folder hash from its pack’s `pins.md` and verify the hash as below;
-- whether `<cases dir>/cases.md` exists. When available, take `cases dir:` and `reports dir:` from `scripts/isolate.sh paths <skill-path>` of `skill-evaluator`. Without that resolver, inventory case files and Markdown reports throughout the repository, including tracked files (for example with `git ls-files`). Match them to the skill by their path and report header. Do not limit this search to the skills folder or to a fixed depth. Ask for the location only if the inventory cannot establish it.
+- whether `<cases dir>/cases.md` exists. When available, take `cases dir:` and `reports dir:` from `scripts/isolate.sh paths <skill-path>` of `skill-evaluator`. Without that resolver, run `rg --files -g 'cases.md' .` and `rg --files -g '*.md' evals` (or `git ls-files`) from the repository root, not from inside `skills/`, and match each file to its skill by path and header. A listing of `skills/` alone is not an inventory: never say a skill has no cases before this search. Ask for the location only if it still cannot establish it.
 - the date of its last change (`git log -1 --format=%cs -- <skill-path>`, or "not committed");
 - the date of its latest evaluation report (`<reports dir>/<YYYY-MM-DD>.md`, sometimes with a label after the date, such as `<YYYY-MM-DD>-rerun.md`), or "none";
-- the evaluated version, scope and verdict, if recorded. Distinguish Full from Quick or partial coverage. A newer partial report does not replace the latest Full. Missing evidence is not a failed evaluation.
+- the evaluated version, scope and verdict, if recorded: open the report and read its `Skill:` header line; do not call it "not verified" without opening it. Distinguish Full from Quick or partial coverage. A newer partial report does not replace the latest Full. Missing evidence is not a failed evaluation.
 
 ## Step 2: Find overlap
 
@@ -47,7 +47,7 @@ For each overlapping pair, and each pair that covers the same kind of task, read
 
 ## Step 4: Find staleness
 
-Report only signals you can check:
+Report only signals you can check. Before reading skills for the signals below, run the two offline scripts in this skill's folder: `scripts/pin-check.sh` on every `pins.md` in scope (when any adopted skill has no `metadata.version`) and `scripts/size.sh`. Their output is the evidence for the rows that need them.
 
 | Signal | How to check |
 | --- | --- |
@@ -89,7 +89,7 @@ Give each finding one recommendation and the skill that carries it out. When two
 | Source has moved on | **Review the upstream diff**, then update (Extend) or keep the pinned commit on purpose |
 | Nothing in the library uses it and the user confirms it is unused | **Retire** |
 
-For a pre-evaluation screen, group skills by next action and cite the finding numbers. **Hold** on a confirmed blocker (name collision, contradictory required outcomes, broken required link, invalid structure, missing safety step, script defect, unusable case or no test cases at all). **Review** unresolved evidence or possible overlap; use a routing check with both skills available for competing descriptions. Otherwise **Ready to plan**. A missing or outdated report alone is a reason to evaluate, not to block. Do not start an evaluation or issue a behavioral verdict.
+For a pre-evaluation screen, group skills by next action and cite the finding numbers. **Hold** on a confirmed blocker (name collision, contradictory required outcomes, broken required link, invalid structure, missing safety step, script defect, unusable case or no test cases at all). A skill with no `cases.md` is Hold, even when it is read-only or exempt from B9. **Review** unresolved evidence or possible overlap; use a routing check with both skills available for competing descriptions. Otherwise **Ready to plan**: a skill whose cases are valid and that has no other finding goes here even when it has no report or an outdated one, because a missing or outdated report alone is a reason to evaluate, not to block. Never put a skill in Review only for lacking a report. Every group line cites the finding numbers behind it. Do not start an evaluation or issue a behavioral verdict.
 
 Do not edit, move, merge or delete anything. Show the report; save it to a file only if the user asks.
 

@@ -108,6 +108,31 @@ run_dir_ok() {
 }
 require_run_dir() { local m; m="$(run_dir_ok "$1")" || die "$m"; }
 
+# Only the disposable workspace's Git metadata may hide the harness's skill directory.
+exclude_eval_skill() {
+  local repo="$1" exclude="$1/.git/info/exclude" pattern="/$EVAL_SKILL_DIR/"
+  [ -d "$repo/$EVAL_SKILL_DIR" ] && [ -d "$repo/.git" ] || return 0   # plain mode has no .git
+  [ ! -L "$repo/.git" ] && [ ! -L "$repo/.git/info" ] && [ ! -L "$exclude" ] || return 1
+  grep -qxF -- "$pattern" "$exclude" 2>/dev/null && return 0
+  (umask 077; mkdir -p "$repo/.git/info" && printf '\n%s\n' "$pattern" >> "$exclude")
+}
+
+# Resolve from inside the staged workspace, not the repository that contains the harness.
+# The requested fixture members are relative to the resolver's cases, reports or runs directories.
+fixture_eval_paths() (
+  local repo="$1" resolver="$2" target="$3" paths member dir
+  shift 3
+  cd "$repo" || exit 1
+  [ -f "$target/SKILL.md" ] || { echo "missing fixture: $target/SKILL.md" >&2; exit 1; }
+  paths="$("$resolver" paths "$target")" || { echo "$paths" >&2; exit 1; }
+  for member in "$@"; do
+    dir="$(sed -n "s/^${member%%:*} dir: //p" <<<"$paths")"
+    [ -n "$dir" ] && [ -f "$dir/${member#*:}" ] ||
+      { echo "$target: missing fixture ${member#*:} in ${member%%:*} dir ($dir)" >&2; exit 1; }
+  done
+  printf '%s\n' "$paths"
+)
+
 # Make mktemp (and so isolate.sh run) create run folders under the evaluation temp folder.
 use_runs_tmpdir() { mkdir -p "$EVAL_RUNS_DIR" && TMPDIR="$(cd "$EVAL_RUNS_DIR" && pwd)" && export TMPDIR; }
 
