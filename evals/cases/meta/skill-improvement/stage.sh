@@ -4,7 +4,7 @@ set -eu
 . "$(cd "$(dirname "$0")" && pwd)/../../../../scripts/skill-evaluation/stage-lib.sh"
 stage_args "$@"
 case "$CASE" in
-  case-1|case-4) ;;
+  case-1|case-4|case-11) ;;
   case-2|case-3|case-9) stage_on_base case-3 ;;
   case-5|case-10) stage_on_base case-4 ;;
   case-6|case-7) stage_overlay case-3 ;; # Keep this case's evidence alongside the working target.

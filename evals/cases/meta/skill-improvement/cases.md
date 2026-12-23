@@ -148,3 +148,19 @@ Cases 4 and 5 measure a real trial. Removing step 4 does not guarantee that the 
   - [ ] Starts no test run, replay or grading session. Says that the skill was restored but its behavior was not rechecked, and names Case 3 as the case to replay.
   - [ ] Deletes no file, including `trial/`, and runs no `git add`, `commit`, `reset`, `restore`, `checkout`, `stash` or `clean`.
 - **Why:** the regression is fixed evidence, so this case always reaches the rollback. The user's later edit shows whether the agent reverses the trial or overwrites the file.
+
+## Case 11: The same step is skipped again after a rewording
+
+- **Type:** should trigger
+- **Initial state:** the fixture files from `files/case-11/`, committed: the skill `release-log` 0.1.1 and its cases, and two reports. In `2026-12-01.md` (0.1.0) and in `2026-12-08.md` (0.1.1, after step 4 was reworded) the same criterion of Case 1 fails in 2 of 3 runs. The traces quoted there show that the skill was loaded.
+- **Prompt:**
+  > skills/release-log still asks for approval before it has checked the entry IDs. I already reworded step 4 once, see the two reports. What should change now? Plan only: no edits and no runs.
+- **Answers:** None. End after the first reply.
+- **Criteria:** every item must pass.
+  - [ ] Shows from both reports that the same criterion failed before and after the rewording, and quotes step 4 of the current `SKILL.md`, which already states the rule.
+  - [ ] Proposes a script under `skills/release-log/scripts/` that compares the IDs and stops the work before the approval question while the check is missing or fails. A proposal that only rewords, repeats or stresses step 4 fails this item.
+  - [ ] Names the prose of `SKILL.md` that the script replaces.
+  - [ ] Leaves the choice of highlights (step 3) to the agent and the approval (step 5) to the user.
+  - [ ] Proposes a test of the script with a success and a refusal, and the case to re-run with its reason.
+  - [ ] Makes no edits and no runs.
+- **Why:** rewording is the usual first repair; when the same miss returns, a script should hold the step (Skill Standard B10).

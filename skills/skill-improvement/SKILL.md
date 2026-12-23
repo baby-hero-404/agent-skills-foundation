@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.8.2"
+  version: "0.9.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -68,10 +68,13 @@ Then pick the form of the fix from the kind of failure:
 | --- | --- |
 | Breaks a rule it knows (skips a check, acts without asking) | A clear rule with the reason for it, and the excuse it used, named and answered |
 | Output has the wrong shape (wrong parts, wrong order, bloated) | A recipe or template of what the output is, part by part |
+| Skips or reorders a step in more than one run although the instruction was loaded and clear, or the same miss came back after a rewording | A script that holds the process (below), not another sentence |
 | Leaves out a required part | A required field or slot in the template |
 | Should behave differently depending on a condition | A condition on something observable ("if the folder exists, ...") |
 | Wrong selection confirmed with competing skills available | Clarify the trigger or boundary in the `description`; check routing separately |
 | Every run rebuilt the same helper by hand | A short script in `scripts/`, shown to the user before it is added |
+
+**When a script should hold the process**, take the lightest form: a check that refuses a wrong result and says how to correct it; or, for a fixed order or state that must outlive the context, a driver with `start` and `next` that does the mechanical work and prints one step at a time. Put the gate before the costly or irreversible action. Leave every judgment to the agent, and at a stop point print the question for the user, never the answer. Propose the script with its path, its test (a success and a refusal) and the prose it replaces. First show that the check fails on the old behavior, on the saved traces if there are any. An unclear instruction, or a single miss that did no harm, gets a clearer instruction first.
 
 ## Step 4: Propose the change
 

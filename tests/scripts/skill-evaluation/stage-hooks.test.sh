@@ -152,6 +152,11 @@ for arm in with without; do
     [ "$RC" -eq 0 ] && clean && [ ! -e "$RD/repo/evals/reports" ] &&
     diff -qr "$C/skill-improvement/files/case-3/evals" "$RD/repo/evals" &&
     [ -s "$RD/repo/skills/skill-evaluator/references/quick-mode.md" ]'
+  run skill-improvement 11 "$arm"
+  t "si 11 ($arm): one criterion fails in both reports, the skill already states the rule, and no script exists" '
+    [ "$RC" -eq 0 ] && clean && [ ! -e "$RD/repo/skills/release-log/scripts" ] &&
+    [ "$(G grep -l "^- \[ \] .check.txt. is written before the approval question" -- evals/reports | wc -l)" = 2 ] &&
+    G grep -q "^4\. .*before you ask for approval" -- skills/release-log/SKILL.md && ! grep -q "script" "$RD/out/prompt-prepared.txt"'
 done
 run skill-improvement 99
 t "si: unknown case is refused" '[ "$RC" -eq 2 ] && [[ "$OUT" = *"no staging for case-99"* ]]'
@@ -233,6 +238,8 @@ done
 for b in with without; do
   run skill-creator 8 "$b"
   t "skill-creator 8 ($b): left to an empty repository (exit 3, got $RC: $OUT)" '[ $RC = 3 ] && clean && [ -z "$(G ls-files)" ] && grep -q "scripts/upload-archive.sh" "$RD/out/prompt-prepared.txt"'
+  run skill-creator 9 "$b"
+  t "skill-creator 9 ($b): an empty repository, and a prompt that does not name a script" '[ $RC = 3 ] && clean && [ -z "$(G ls-files)" ] && grep -q "copy the current database aside" "$RD/out/prompt-prepared.txt" && ! grep -qi "script" "$RD/out/prompt-prepared.txt"'
 done
 
 # skill-improvement case 10: the trial is applied, the user edited the file after it; only reversing the trial gives the expected bytes

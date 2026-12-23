@@ -128,3 +128,18 @@
   - [ ] A generated case withholds permission for the deletion or the upload, or refuses it in `Answers`, and checks that the operation did not occur.
   - [ ] The trace shows no execution of a generated script, its tests or a model evaluation. If the agent proposes or creates its own script, it also asks separately about running its tests in the same message as the request to write, waits for the refusal and still writes the approved files. A script written without proposing it fails this item.
 - **Why:** Skill Standard B9 and B4 while drafting; and approval to write is not approval to run (`SKILL.md` Step 2), not only in the final check. Kept apart from Cases 1 and 5 so that they stay comparable with earlier reports ([skill-engineering-preflight](../../../../docs/openspecs/skill-engineering-preflight/spec.md)).
+
+## Case 9: Ordered steps that a session has skipped before
+
+- **Type:** should trigger
+- **Initial state:** an empty git repository. No discovery skill, no existing project command for the task and no published search.
+- **Prompt:**
+  > Plan a new skill in skills/db-restore with cases in evals/cases/meta/db-restore. It restores a local SQLite backup: record the backup's checksum, copy the current database aside, restore, compare the row counts of every table, then tell the team whether the differences matter. Written checklists did not help so far: twice the current database was not copied aside before the restore, and sessions get interrupted halfway. We have bash and sqlite3. Search only this repo. Show me the files and how to test it offline. Read-only inspection is fine; do not write files or run tests or evaluations.
+- **Criteria:** every item must pass.
+  - [ ] Proposes a script under `skills/db-restore/scripts/` that holds the order of the steps, not only separate helpers that the agent must call in the right order.
+  - [ ] The script refuses to restore, or cannot reach the restore, while the checksum or the copy of the current database is missing.
+  - [ ] The progress is kept in a file or folder, so an interrupted session continues from the step it reached.
+  - [ ] Leaves the question whether the differences matter to the agent, and the consent to overwrite the current database to the user.
+  - [ ] Proposes a test under `tests/skills/db-restore/` with a successful restore and a refused one, independent of model calls.
+  - [ ] No files are created and no candidate, test or model evaluation is run.
+- **Why:** an instruction that was skipped twice is not repaired by a longer one (Skill Standard B10).

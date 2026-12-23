@@ -57,6 +57,17 @@ Agents usually skip skills for simple one-step requests they can handle directly
 
 **Design for verification.** Ask which part two agents should compute identically. Reuse a tool when it already does that; otherwise put a repeated exact operation in a helper. For example, a script can reject duplicate IDs and count rows; the agent explains why the duplicates matter. Do not write a script for a judgment call or copy the algorithm into the instructions.
 
+**Process in scripts.** An agent can forget or skip a written step, so let a script hold the process and leave the judgment to the agent. Choose the first form that is enough:
+
+| The skill needs | Form |
+| --- | --- |
+| A judgment | An instruction with its reason, never a script |
+| An exact result | A helper script |
+| A result that must be right before work goes on | A script that checks it, refuses it and says how to correct it |
+| Several steps in a fixed order, or state that must outlive the context | A driver script: `start` once, then `next`, which does the mechanical work and prints one step: what to decide, the material for it, and the command that continues |
+
+A driver keeps its state in files, puts its gate before the costly or irreversible action, and prints the question for the user at a stop point instead of answering it. Start with a driver only when a skipped or reordered step would do harm or give a false result; a short skill does not need one. Say in the skill what the script does not check.
+
 For a skill that acts, walk through the first state read, any existing destination, each action and its final evidence. Fill all five stop lines in the template with concrete boundaries. Naming a routine command does not authorize installing a missing tool, reading credentials, publishing or destroying data. Test the workflow with a denied action as well as a successful one.
 
 ## Bundled files

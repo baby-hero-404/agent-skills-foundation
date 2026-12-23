@@ -4,7 +4,7 @@
 | --- | --- |
 | Purpose | Supports [VISION](../../docs/VISION.md) section 2 (Layer 1, “standards for writing skills”), section 3 (`core/standards/skill-standard.md`), and section 5 (the success criterion “evolve with new Agent Skills standards”). |
 | Source | [Agent Skills Specification](https://agentskills.io/specification), accessed 2026-12-03 |
-| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09; the B3 exception for unchanged Adopt skills approved 2026-12-10; B4, B7, and B8 updates for evals relocation approved 2026-12-10; B9 approved 2026-12-16, Phase 2 of the [working-principles OpenSpec](../../docs/openspecs/working-principles/proposal.md)) |
+| Status | **Approved** (2026-12-03; B7 approved 2026-12-08; the note on `evals/` in B4 approved 2026-12-09; the B3 exception for unchanged Adopt skills approved 2026-12-10; B4, B7, and B8 updates for evals relocation approved 2026-12-10; B9 approved 2026-12-16, Phase 2 of the [working-principles OpenSpec](../../docs/openspecs/working-principles/proposal.md); B10 requested by the maintainer 2026-12-23, its wording is waiting for approval) |
 
 The standard has two parts.
 
@@ -75,6 +75,7 @@ Move lengthy material into `references/`.
 | B7 | **Put deterministic steps in `scripts/`.** A step whose result must be exact (checksums, locks, parsing, pattern matching, writing several files in order) is a script in `scripts/`, run with one command. `SKILL.md` and `references/` say which command to run and what each exit status means; they hold no code for the agent to type again, and a code sample in Markdown is at most two lines. See [B7. Scripts](#b7-scripts). | Layer 1 aims at “high-quality skills”: an agent that retypes code from Markdown needs many more shell calls and tokens, skips steps, and can carry a hidden bug (2026-12-08 evaluation of the Memory & Knowledge skills). |
 | B8 | **Keep skill names unique within a repository, and keep the skill folder self-contained.** Two skills in one repository must not have the same `name`. A skill folder holds only `SKILL.md`, `references/`, `scripts/`, `assets/` and licence files, and no file in it refers to a path outside the folder. `make validate` checks both. | Layer 1 requires self-contained, reusable skills; adapters install skills flat by name into an agent's directory and refuse duplicate names. |
 | B9 | **Carry the working principles as steps.** A skill with a step that writes, runs, installs or sends something has: (a) a step that reads the current state before its first write; (b) a final check that names the evidence to show (a command and its output, or a path and line); (c) the situations in which it stops and asks: at least everything Safety Policies P2–P4 cover (a dependency, a command that did not come from the user, an effect outside the workspace, a secret, an action that cannot be undone). A skill that creates a file, skill, tool or dependency first looks for an existing one. A read-only skill needs only (b). An Adopt skill kept unchanged (B3 exception) is exempt, because editing it breaks its checksum. The skill states each part in its own words and does not link to `core/policies/` (B8). | [Working Principles](../policies/working-principles.md) W1–W3 and W6: the agent reads before acting, reuses, claims only what it checked, and asks at the floor. VISION section 6, AI Agent gate (“verifies its own work”). A skill installed without the `working-principles` block still carries these steps. |
+| B10 | **Let scripts hold the process, and the agent the judgment.** When steps must happen in a fixed order, survive a lost context, or be checked before the next one starts, prefer a script that enforces them to more instructions. Use the lightest form that works. This applies when writing a skill and when improving one. See [B10. Process in scripts](#b10-process-in-scripts). | Layer 1 aims at “high-quality skills”: an agent can forget or skip a written step. In `skill-evaluator`, rewording left the same two cases failing from 0.18.4 to 0.18.6; with a script that prints one step at a time (0.20.0) both passed 3 of 3 runs. The evidence is one skill and few runs, and the later runs also used a higher reasoning effort. |
 
 ### B4. Test case format
 
@@ -118,6 +119,25 @@ See the [skill evaluation guide](../../docs/guides/skill-evaluation.md) for prep
 - Templates of file formats (frontmatter, a table to fill in, a journal form) are not code and may be longer.
 - The skill says what to do when the script is missing or fails to run (report it and stop), and never asks the agent to redo the script's steps by hand.
 
+### B10. Process in scripts
+
+Choose the first form that is enough:
+
+| The skill needs | Form |
+| --- | --- |
+| A judgment (what matters, what a text means, whether a result is good) | An instruction with its reason. Never a script. |
+| An exact result | A helper script (B7). |
+| A result that must be right before work goes on | A script that checks it, refuses it, and says what is wrong and how to correct it. |
+| Several steps in a fixed order, or state that must outlive the agent's context | A script that drives them: `start` once, then `next`, which does the mechanical work and prints one step for the agent. |
+
+- **A driver step** says what to decide, shows only the material for that decision, and names the exact command that continues. State is kept in files, so `next` also works after the context is lost.
+- **Gates come before the costly or irreversible action**, not in a review afterwards. At a stop point of B9 the script prints the question for the user and ends; it never answers it.
+- **The script builds what follows from recorded answers** (counts, tables, a verdict, a report), and refuses an answer it can show to be wrong, such as a quote that is not in the file.
+- **What a script cannot check stays visible.** Print the ready-made line for the agent to use, and say in the skill that it is not checked.
+- **When improving a skill**, first check that the instruction was loaded and clear. If it was, and the agent skipped it in more than one run or the same miss came back after a rewording, do not add another sentence: propose the next form in the table. A single miss gets a clearer instruction first, unless repeating it would do harm. Remove the prose the script replaces.
+- **Do not add a driver** to a short skill, to steps whose order does not matter, or before a trace shows the need. A new skill starts with a driver only when a skipped or reordered step would do harm or give a false result.
+- A new check is first shown to fail on the old behavior. Where traces were saved, replay them through it.
+
 ## Checklist
 
 Use this checklist when creating or reviewing a skill. In the future, `skill-creator` and `rule-enforcement` will automate these checks.
@@ -134,6 +154,7 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 - [ ] `skills-ref validate <skill-directory>` runs without errors (B6).
 - [ ] Deterministic steps are scripts in `scripts/`, with tests; no code block in `SKILL.md` or `references/` longer than two lines for the agent to retype; shared copies are identical (B7).
 - [ ] A skill that writes, runs, installs or sends: it reads the current state before the first write, ends with a check that names its evidence, and says when it stops and asks (at least P2–P4); if it creates something, it first looks for an existing one. A read-only skill: it ends with a check that names its evidence. Adopt skills kept unchanged are exempt (B9).
+- [ ] Each ordered, stateful or must-be-checked step uses the lightest form in the B10 table; judgment stays with the agent; no prose repeats what a script enforces (B10).
 
 ### Using `skills-ref`
 
@@ -153,4 +174,5 @@ Use this checklist when creating or reviewing a skill. In the future, `skill-cre
 | What language should skills use? | English (B5). |
 | Should skills use `skills-ref validate`? | Yes (B6). Reviewed and installed in step 6b; see [Using `skills-ref`](#using-skills-ref). |
 | Should deterministic steps be scripts (B7)? | Yes, approved 2026-12-08, after the evaluation of the Memory & Knowledge skills; first applied in `skills/memory-management/scripts/store.sh`. |
+| Should scripts hold the process when writing and improving skills (B10)? | Requested 2026-12-23, after the evaluations of `skill-evaluator` 0.18.4–0.20.0; first applied in `skills/skill-evaluator/scripts/quick.sh`. The wording is waiting for approval. |
 | What format should test cases use (B4)? | The format proposed in `docs/research/skill-evaluator-comparison.md` (approved 2026-12-04). The wording of [B4. Test case format](#b4-test-case-format) was approved on 2026-12-04. |
