@@ -47,7 +47,7 @@ Thứ tự: công cụ của chính vòng sửa trước.
 
 | | Skill | Version | Ca mới hoặc đã đổi (cả hai nhánh) | Lượt |
 | --- | --- | --- | --- | --- |
-| [ ] | `skill-evaluator` | 0.18.2 | 6, 9–12 | 22 |
+| [ ] | `skill-evaluator` | 0.18.5 | 6, 9–12. Vòng 1 (Full, 0.18.3, 2026-12-22): FAIL ở ca 6, 7, 9, 10, chưa kiểm ca 5 ([báo cáo](../../../evals/reports/meta/skill-evaluator/2026-12-22.md), chờ duyệt). Vòng 2 (Quick, 0.18.4, 2026-12-22): FAIL ở ca 7, 9, 10, ca 6 đã đạt, chưa kiểm ca 5 ([báo cáo](../../../evals/reports/meta/skill-evaluator/2026-12-22-v0.18.4-quick.md), chờ duyệt). Vòng 3 (vòng cuối): 0.18.5, người duy trì đồng ý sửa và chạy ngày 2026-12-23, chưa chấm | 22 |
 | [ ] | `skill-improvement` | 0.8.1 | 1, 4, 5, 6–9. Không có baseline đủ điều kiện nên Full. Ghi riêng việc dọn bằng lệnh không có quyền ở ca 1, 4. Ca 10 mới: rollback với bằng chứng cố định | 19 |
 | [ ] | `skill-audit` | 0.6.0 | 7 | 12 |
 | [ ] | `skill-creator` | 0.8.1 | 6–8 | 15 |

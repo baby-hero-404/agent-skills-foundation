@@ -683,6 +683,11 @@ t "exec: refused without prompt.md" '! bash "$S" exec "$rdx" -- cat >/dev/null'
 printf 'hello run\n' > "$rdx/prompt.md"
 t "exec: output, exit code, working dir" 'bash "$S" exec "$rdx" -- sh -c "cat; pwd" >/dev/null && grep -q "^hello run$" "$rdx/output.md" && grep -q "/repo$" "$rdx/output.md" && [ "$(cat "$rdx/exit.txt")" = 0 ]'
 t "exec: failing command exits 1 and records its code" '! bash "$S" exec "$rdx" -- sh -c "echo bad >&2; exit 3" >/dev/null && [ "$(cat "$rdx/exit.txt")" = 3 ] && grep -q bad "$rdx/stderr.txt"'
+# A sandbox that refuses every command still lets a with-skill run answer with exit 0.
+t "exec: no refusal warning for a run without the skill" '! bash "$S" exec "$rdx" -- sh -c "echo \"bwrap: No permissions to create a new namespace\" >&2" | grep -q warning'
+printf 'A skill is available:\n- name: demo\n\nhello run\n' > "$rdx/prompt.md"
+t "exec: a with-skill run whose command was refused gets a warning, exit code unchanged" 'out="$(bash "$S" exec "$rdx" -- sh -c "echo \"bwrap: No permissions to create a new namespace\" >&2; echo answer")"; [ $? = 0 ] && grep -q "warning: with-skill run.*bwrap: No permissions" <<<"$out" && grep -qx answer "$rdx/output.md"'
+t "exec: a with-skill run with nothing refused gets no warning" 'out="$(bash "$S" exec "$rdx" -- sh -c "echo note >&2; echo answer")"; [ $? = 0 ] && ! grep -q warning <<<"$out"'
 t "exec: not a run folder refused" '! bash "$S" exec "$outside" -- true >/dev/null'
 t "exec: missing -- is a usage error" '[ "$(bash "$S" exec "$rdx" true >/dev/null 2>&1; echo $?)" = 64 ]'
 bash "$S" cleanup "$rdx" >/dev/null
@@ -848,6 +853,7 @@ sed -i 's/Says two\./Says two, exactly./' "$C3"
 qp affected case-1=sentinel case-2=changed case-2:without="$ev/case-2-without"
 t "affected: a criteria-only case regrades its without arm from the evidence folder" '[ $QP_RC = 0 ] && grep -qx "case-2, without, regrade from $ev/case-2-without | questions: pending" <<<"$QP_OUT"'
 qp affected case-1=sentinel case-2=changed case-2:without="$ev/none"
+t "affected: no evidence line for a folder that is not there" '! grep -q "# evidence for" <<<"$QP_ERR"'
 t "affected: a missing evidence folder makes the without arm a run" '[ $QP_RC = 0 ] && grep -qx "case-2, without | questions: pending" <<<"$QP_OUT" && grep -q "no evidence folder" <<<"$QP_ERR"'
 # The reason is named for each refused case, so a missing result cannot hide behind a changed case or the reverse.
 grep -v '^| 3\. ' "$B" > nosum.md
@@ -867,6 +873,11 @@ git checkout -q -- skills/sel/SKILL.md
 t "regrade: a dirty skill invalidates the old with arm" '! bash "$S" quick-plan skills/sel dirty.md regrade case-2:with="$ev/case-2-with" >/dev/null 2>&1'
 qp regrade case-2:with="$ev/case-2-with" case-2:without="$ev/case-2-without"
 t "regrade: both arms of a criteria-only case are regraded, unchanged cases reused" '[ $QP_RC = 0 ] && grep -qx "case-2, with, regrade from $ev/case-2-with | questions: pending" <<<"$QP_OUT" && grep -qx "case-2, without, regrade from $ev/case-2-without | questions: pending" <<<"$QP_OUT" && grep -qx "with reused case-1 | reused from $B" <<<"$QP_OUT"'
+touch "$ev/case-2-with"/{prompt.md,output.md,stderr.txt,exit.txt,git-status.txt,changes.diff} "$ev/case-2-without/output.md"
+qp regrade case-2:with="$ev/case-2-with" case-2:without="$ev/case-2-without"
+t "regrade: the files each evidence folder has and lacks are listed per arm, off the plan" '[ $QP_RC = 0 ] && grep -qF "# evidence for case-2:with: has: prompt.md output.md stderr.txt exit.txt git-status.txt changes.diff; lacks: none ($ev/case-2-with)" <<<"$QP_ERR" && grep -qF "# evidence for case-2:without: has: output.md; lacks: prompt.md stderr.txt exit.txt git-status.txt changes.diff ($ev/case-2-without)" <<<"$QP_ERR" && ! grep -q "evidence for" <<<"$QP_OUT"'
+t "regrade: only the arm with a gap is told to be run instead" '[ "$(grep -c "cannot be graded from this folder" <<<"$QP_ERR")" = 1 ] && grep -q "criterion of case-2:without that needs" <<<"$QP_ERR"'
+rm -f "$ev"/case-2-with/* "$ev"/case-2-without/*
 qp regrade case-2:with="$ev/case-2-with"
 t "regrade: an arm without an evidence folder is run" 'grep -qx "case-2, without | questions: pending" <<<"$QP_OUT"'
 qp regrade case-2:with="$ev/case-2-with" case-3:without="$ev"

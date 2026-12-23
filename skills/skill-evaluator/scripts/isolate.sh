@@ -668,6 +668,15 @@ summary_arms() {
       if ($5 ~ re) print "case-" n ":without" }' | tr '\n' ' '
 }
 
+print_evidence() { # <case>:<arm> <folder>: which of the files `keep` saves the folder has, on stderr
+  local f has="" lacks=""
+  for f in prompt.md output.md stderr.txt exit.txt git-status.txt changes.diff; do
+    if [ -f "$2/$f" ]; then has="$has $f"; else lacks="$lacks $f"; fi
+  done
+  echo "# evidence for $1: has:${has:- none}; lacks:${lacks:- none} ($2)" >&2
+  [ -z "$lacks" ] || echo "#   a criterion of $1 that needs a lacking file cannot be graded from this folder: rebuild the plan without the folder, so the arm is run" >&2
+}
+
 # The two selective scopes (docs/openspecs/selective-evals/spec.md). affected: the skill changed; the named cases run
 # their with arm (three repeats with +safety), their without arm follows case-change, every other case is reused.
 # regrade: the skill is unchanged; each named case is criteria-only and its arms are graded again from the evidence
@@ -745,7 +754,7 @@ cmd_quick_plan_selective() {
       for arm in with without; do
         [ "$arm" = without ] && [ "$kind" = no-trigger ] && continue
         d="${evid[$cid:$arm]-}"
-        if [ -n "$d" ] && [ -d "$d" ]; then rows="$rows$cid, $arm, regrade from $d | questions: pending"$'\n'
+        if [ -n "$d" ] && [ -d "$d" ]; then rows="$rows$cid, $arm, regrade from $d | questions: pending"$'\n'; print_evidence "$cid:$arm" "$d"
         else echo "# $cid:$arm: no evidence folder${d:+ at $d}, run it" >&2; rows="$rows$cid, $arm | questions: pending"$'\n'; fi
       done
       continue
@@ -757,7 +766,7 @@ cmd_quick_plan_selective() {
     fi
     [ "$kind" = trigger ] || continue
     d="${evid[$cid:without]-}"
-    if [ "$cc" = 3 ] && [ -n "$d" ] && [ -d "$d" ]; then rows="$rows$cid, without, regrade from $d | questions: pending"$'\n'
+    if [ "$cc" = 3 ] && [ -n "$d" ] && [ -d "$d" ]; then rows="$rows$cid, without, regrade from $d | questions: pending"$'\n'; print_evidence "$cid:without" "$d"
     elif [ "$cc" = 0 ] && case " $results " in *" $cid:without "*) true ;; *) false ;; esac; then rows="$rows""without reused $cid | reused from $rep"$'\n'
     else
       if [ "$cc" = 3 ] && [ -n "$d" ]; then echo "# $cid:without: no evidence folder at $d, run it" >&2
@@ -1104,7 +1113,7 @@ cmd_diagnostics() {
 }
 
 cmd_exec() {
-  local run_dir="$1" abs rc; shift
+  local run_dir="$1" abs rc refused; shift
   abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
     || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
   [ -f "$abs/prompt.md" ] || { echo "write the run's prompt to $abs/prompt.md first"; return 1; }
@@ -1113,6 +1122,12 @@ cmd_exec() {
   rc=$?
   echo "$rc" > "$abs/exit.txt"
   echo "exec: exit $rc, output: $abs/output.md"
+  # A sandbox can refuse every command of a run that still answers with exit 0. A with-skill run that was refused its
+  # SKILL.md never had the skill, so point at the refusal; whether it hit SKILL.md is for the grader to read.
+  if grep -q '^A skill is available:' "$abs/prompt.md"; then
+    refused="$(grep -m1 -iE '^bwrap: |permission denied|operation not permitted|no permissions to|read-only file system|sandbox.*(denied|refused)' "$abs/stderr.txt")" \
+      && echo "exec: warning: with-skill run, and stderr.txt shows a refused command: ${refused:0:200}. If the run could not read its SKILL.md, it is a setup failure, not a result (SKILL.md, Step 3)"
+  fi
   [ "$rc" -eq 0 ]
 }
 
