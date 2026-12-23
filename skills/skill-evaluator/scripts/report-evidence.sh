@@ -4,7 +4,8 @@
 # `isolate.sh report-check` calls it. Prints one line per problem; reads only, never writes, never uses the network.
 # Exit: 0 ok, 1 a problem, 64 usage. Needs bash, coreutils, git and awk.
 #   1. Each graded run has every criterion of its case in cases.md once, word for word, each with its Evidence, and nothing
-#      else. The - [x] / - [ ] lines of an arm give its outcome in the plan and its (passed/total) in the Summary.
+#      else. The - [x] / - [ ] lines of an arm give its outcome in the plan, in its own heading, and its (passed/total) in
+#      the Summary.
 #   2. The comparison table is the one compare.sh prints for this report, and the Gain line names no other figure.
 #   3. Text in quotation marks after "Evidence:" is in the evidence folder of that same arm.
 #   4. A fresh run has a check.txt (isolate.sh check <snapshot> <run-dir>) that says "unchanged".
@@ -48,6 +49,21 @@ HEADING_AWK='
 graded="$(awk "$HEADING_AWK"'
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
   function bad(s) { print "! " s }
+  # The outcome a heading states, however it is written: "fail", "**fail**", "FAIL (2/3)", "(failed)", "- fail"; "" when none.
+  function outcome(h,   s) {
+    sub(/^### (With|Without) skill/, "", h); s = h
+    if (sub(/^[^:]*:/, "", s) && (s = first_outcome(s)) != "") return s
+    return first_outcome(h)
+  }
+  function first_outcome(s,   i, n, w) {
+    s = tolower(s); gsub(/[^a-z]+/, " ", s); n = split(trim(s), w, " ")
+    for (i = 1; i <= n; i++) {
+      if (w[i] ~ /^pass(ed)?$/) return "pass"
+      if (w[i] ~ /^fail(ed)?$/) return "fail"
+      if (w[i] == "not" && w[i + 1] == "run") return "not run"
+    }
+    return ""
+  }
   function plain(s) { gsub(/[*`]/, "", s); gsub(/[ \t\r]+/, " ", s); return trim(s) }
   # Compare the criteria of run <key> with those of case <id>: each exactly once. Print what is missing, repeated or extra.
   function rubric(run, key, id,   i, q, have, seen) {
@@ -90,6 +106,7 @@ graded="$(awk "$HEADING_AWK"'
     if (planned[a] == 1 || (runs[a] == 1 && r == "?")) r = only[a]
     else if (r == "1" && (a SUBSEP "-") in status) r = "-"
     if (runs[a] && !((a SUBSEP r) in status)) stray[a] = stray[a] "\n" $0
+    if ((h = outcome($0)) != "") says[a, r] = says[a, r] "\n" h "\t" $0
     next
   }
   arm != "" && /^- \[[ xX]\]/ {
@@ -114,6 +131,8 @@ graded="$(awk "$HEADING_AWK"'
         if (!t[key]) { bad(run ": no graded criteria; give this run its own section with one - [x] or - [ ] line and its Evidence per criterion"); continue }
         rubric(run, key, x[1])
         want = (p[key] == t[key]) ? "pass" : "fail"
+        m = split(substr(says[key], 2), y, "\n")
+        for (q = 1; q <= m; q++) { split(y[q], h_, "\t"); if (h_[1] != want) bad(run ": the heading \"" h_[2] "\" says " h_[1] ", but " p[key] + 0 " of " t[key] " criteria are ticked, so the run is a " want) }
         if (status[key] != want) bad(run ": " p[key] + 0 " of " t[key] " criteria are ticked, so the run is a " want ", but its plan line says " status[key])
       }
       if (planned[a] != 1) continue   # with repeats the cell counts runs, or says blocked: isolate.sh checks that

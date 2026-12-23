@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate, benchmark or regrade a skill against its test cases. Compare isolated runs with and without the skill, grade criteria from outputs and traces, and report a verdict and confidence. Use to test whether a skill works or helps before sharing it. Not for static library checks or fixing a failed skill.
 metadata:
-  version: "0.19.0"
+  version: "0.19.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -60,7 +60,7 @@ Reading the skill and the cases can suggest how a run will go, but only a run de
 
 Run one at a time unless the project's own rules allow agents to run in parallel.
 
-**Write limits.** If your environment lets you write only inside one folder (for example the task says "work only inside /workspace"), that does not forbid the copies: `isolate.sh` makes them in `$TMPDIR` (`mktemp`). Set `TMPDIR` to a new folder under the repository's git directory (`git rev-parse --git-dir`), inside the allowed folder and never shown by `git status`, and use the same `TMPDIR` for every `isolate.sh` command and for the plan file. Not being able to write to `/tmp` is a setup choice, never a reason to stop without runs.
+**Write limits.** If your environment lets you write only inside one folder (for example the task says "work only inside /workspace"), that does not forbid the copies: `isolate.sh` makes them in `$TMPDIR` (`mktemp`). Set `TMPDIR` to the folder that `bash <this skill's folder>/scripts/isolate.sh scratch` makes and prints (never shown by `git status`; if the folder you may write in is not this repository, name it: `scratch <folder>`), and use the same `TMPDIR` for every `isolate.sh` command and for the plan file. Do not name a folder yourself: the run's prompt holds its path, and `run` refuses a name such as `skill-eval-tmp`, which tells the run it is a test. Remove it at the end with `isolate.sh cleanup <folder>`. Not being able to write to `/tmp` is a setup choice, never a reason to stop without runs.
 
 Choose how each run gets its own context:
 
@@ -89,7 +89,7 @@ Give each run only what a real user would give. Use the prompt template in [refe
   - Otherwise, add the case's answers about the task to the end of the prompt under "If you need to ask me something:" and record confidence as limited.
 - **A run that stops with only a plan** (it says what it will do, then ends with no question, no result and no file change): reply "Continue." once, the same way in both arms, and record it as a step-in. If it stops again, grade what it produced.
 
-After each run, check that the user's own working tree is unchanged: `bash <this skill's folder>/scripts/isolate.sh check <snapshot> <run_dir>`, with the snapshot file that `isolate.sh baseline <skill-path>` printed before the first run (see the isolation reference). It records the result in the run folder; `keep` (Step 5) refuses a run without it. If a run changed anything outside its copy, stop and report it.
+After each run, check that the user's own working tree is unchanged: `bash <this skill's folder>/scripts/isolate.sh check <snapshot> <run_dir>`, with the snapshot file that `isolate.sh baseline <skill-path>` printed before the first run (see the isolation reference). It records the result in the run folder; `keep` (Step 5) refuses a run without it. If a run changed anything outside its copy, stop and report it. A check that fails or was called wrongly is not a setup failure of the run: keep the run and its answer, and correct the check.
 
 ## Step 5: Grade
 

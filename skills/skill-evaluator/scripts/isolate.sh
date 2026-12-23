@@ -20,12 +20,14 @@ isolate.sh <command> [arguments]
   case-change <skill-path> <commit> case-N      what changed in one case since <commit>: "unchanged" (exit 0), "criteria-only" (exit 3),
                                                 or "changed: <parts>" (exit 4); the Why line is ignored; error exit 1
   companions <skill-path>                       list the skills the cases' stage.sh copies into every run (stage_add_skill, stage_repo_skills)
+  scratch [<folder>]                            make a folder for TMPDIR with a name that does not tell a run it is a test, and print it. It stays inside
+                                                <folder>, the one you may write in (default: this repository): in the git directory when that is inside, else in <folder>
   run <skill-path> <case-N> fixture [with]      new run folder with a fresh repository of the case's fixture files; "with" adds the skill copy
   run <skill-path> <case-N> project [with]      same, from a new repository of HEAD's files (no history) without the committed skill
   run <skill-path> <case-N> plain [with]        same, from a plain copy of the project (no git)
-  check <snapshot> [<run-dir>]                  compare the working tree (status and file contents) with the snapshot "baseline" printed;
+  check <snapshot> [<run-dir>]                  compare the working tree (status and file contents) with the snapshot "baseline" printed, from any folder;
                                                 with <run-dir>, also record the result there as check.txt, which "keep" needs
-  cleanup <run-dir>                             remove a run folder made by "run" (and its worktree); refuses any other folder
+  cleanup <run-dir>                             remove a run folder made by "run" (and its worktree) or a "scratch" folder with no run folder left in it; refuses any other folder
   keep <run-dir> <skill-path> <label> [<evaluation>]  copy the run's prompt, output, stderr, exit code, check.txt, git status and diff to <runs dir>/<evaluation>/<label> (label: case-N-with|without[-rN]; evaluation: the report's file name without .md, default today's date); all or nothing, never overwrites
   finish                                        prune worktrees and list them
   quick-baseline <skill-path> [--scope <scope>] [<report>]
@@ -36,7 +38,7 @@ isolate.sh <command> [arguments]
   quick-plan <skill-path> <report> affected case-N=repro|changed|sentinel[+safety] ... [case-N:without=<evidence dir> ...]
                                                 changed skill: run the with arm of the named cases (3 repeats with +safety), reuse every arm of the others
   quick-plan <skill-path> <report> regrade case-N:with|without=<evidence dir> ...
-                                                unchanged skill, criteria-only cases: grade the earlier runs again from their evidence folders
+                                                unchanged skill, criteria-only cases: grade the earlier runs again from their evidence folders; an arm without a folder is run
   plan <skill-path> [repeats]                   print the full run plan: a with row per case and repeat, a without row per should-trigger case
   report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan, and the
                                                 criterion lines against cases.md, and the comparison table, quotes and check.txt against the kept evidence (report-evidence.sh)
@@ -47,6 +49,7 @@ Exit: 0 ok, 1 refused or differs, 64 usage (case-change: 3 criteria-only, 4 chan
 EOF2
 }
 die_usage() { usage >&2; exit 64; }
+case "$0" in */*) SELF="${0%/*}/.." ;; *) SELF=.. ;; esac; SELF="$(cd -P . && cd "$SELF" && pwd)"   # this skill's folder, by the name it was called with
 RUN_ID=".isolate-run-id"   # which skill, case and arm `run` made the folder for, and where `keep` put it
 MARKER=".isolate-run-dir"   # written by `run` at the top of each run folder (outside repo/); `cleanup` removes nothing else
 # Single source of truth for the evaluation directory layout (AGENTS.md rule 9).
@@ -375,6 +378,8 @@ tree_state() {
   top="$(git rev-parse --show-toplevel)" || return 1
   (
     cd "$top" || exit 1
+    # Which working tree this is: `check` goes back to it, whatever folder it is called from.
+    printf 'root %s\n' "$top"
     # A run that commits leaves the working tree clean but moves HEAD: record it too.
     printf 'head %s\n' "$(git rev-parse -q --verify HEAD 2>/dev/null || echo none)"
     # Evidence kept by `keep` lives under the runs root: new evidence is not a change made by a run (see the evidence
@@ -412,6 +417,32 @@ rm_inside() {
   esac
 }
 
+# A run's prompt names its working directory, so the name of the folder that holds the run folders must not say "test".
+# Without an argument it stays inside this repository: the git directory of a linked worktree is somewhere else.
+cmd_scratch() {
+  local allowed="${1:-}" g base d
+  if [ $# -gt 0 ]; then [ -d "$allowed" ] || { echo "no such folder: $allowed" >&2; return 1; }
+  else allowed="$(git rev-parse --show-toplevel 2>/dev/null)" || allowed=""; fi
+  [ -z "$allowed" ] || allowed="$(cd "$allowed" && pwd -P)" || return 1
+  g="$(git rev-parse --absolute-git-dir 2>/dev/null)" && g="$(cd "$g" && pwd -P)" || g=""
+  base="${allowed:-/tmp}"
+  if [ -n "$g" ] && [ -w "$g" ]; then case "$g/" in "${allowed%/}"/*) base="$g" ;; esac; fi
+  d="$(mktemp -d "${base%/}/work.XXXXXX")" && d="$(cd "$d" && pwd -P)" && printf '%s\n' "$d" > "$d/$MARKER" \
+    || { echo "could not make a folder in $base; name one you may write in: isolate.sh scratch <folder>" >&2; return 1; }
+  # Outside the git directory the folder hides itself from git status, so that `check` does not see it as a change.
+  [ "$base" = "$g" ] || printf '*\n' > "$d/.gitignore" || return 1
+  printf '%s\n' "$d"
+}
+# Print the part of TMPDIR that was chosen for this evaluation when it gives the test away: everything below the git
+# directory, or the last folder elsewhere (the folders above it are the user's).
+telling_tmpdir() {
+  local d g part
+  d="$(cd "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P)" || return 1
+  g="$(git rev-parse --absolute-git-dir 2>/dev/null)" && g="$(cd "$g" && pwd -P)" || g=""
+  if [ -n "$g" ] && [ "${d#"$g"/}" != "$d" ]; then part="${d#"$g"/}"; else part="$(basename "$d")"; fi
+  grep -qiE '(^|[^a-z])(re)?(eval|skill|test|bench|grade|grading)' <<<"$part" && printf '%s\n' "$part"
+}
+
 cmd_run() {
   local skill="${1%/}" case_n="$2" mode="$3" with="$4" run_dir name evals_dir fixtures skill_rel evals_rel="" legacy_pack_evals=""
   [ -z "$with" ] || [ "$with" = with ] || die_usage
@@ -428,6 +459,10 @@ cmd_run() {
     legacy_pack_evals="$(dirname "$skill_rel")/evals/$name"
     evals_rel="$(repo_rel "$evals_dir" 2>/dev/null || true)"
   fi
+  local telling
+  if telling="$(telling_tmpdir)"; then
+    echo "TMPDIR is \"$telling\": the run's prompt names this folder, so the run would know it is a test. Make a neutral one, then run this again with it: TMPDIR=\"\$(bash $0 scratch)\""; return 1
+  fi
   run_dir="$(mktemp -d)" || return 1
   run_dir="$(cd "$run_dir" && pwd -P)" && printf '%s\n' "$run_dir" > "$run_dir/$MARKER" \
     && printf 'skill %s\ncase %s\narm %s\n' "$(resolve_skill_id "$skill" || printf '%s' "$skill")" "$case_n" "${with:-without}" > "$run_dir/$RUN_ID" \
@@ -440,6 +475,33 @@ cmd_run() {
       && rm_inside "$run_dir" "repo/$legacy_pack_evals" \
       && { [ -z "$evals_rel" ] || rm_inside "$run_dir" "repo/$evals_rel"; }
   }
+  # The evaluator that is running this evaluation, when it is installed in the project: a run that finds it knows it is a
+  # test. By both names when the skill folder is a link. Folders left empty go too: their name can tell as much.
+  strip_self() {
+    local top self rel
+    top="$(git rev-parse --show-toplevel)" && top="$(cd "$top" && pwd -P)" || return 1
+    for self in "$SELF" "$(cd "$SELF" && pwd -P)"; do
+      [ -f "$self/SKILL.md" ] || continue
+      case "$self" in "$top"/?*) rel="${self#"$top"/}" ;; *) continue ;; esac
+      [ -e "$run_dir/repo/$rel" ] || [ -L "$run_dir/repo/$rel" ] || continue
+      rm_inside "$run_dir" "repo/$rel" || return 1
+      while rel="$(dirname "$rel")"; [ "$rel" != . ] && rmdir "$run_dir/repo/$rel" 2>/dev/null; do :; done
+    done
+  }
+  # Copy the project without .git (its history still holds the evals/ that strip_evals removes) and without the folder
+  # that holds the run folders, when that is inside the project: copying it into itself fails, and it holds other runs.
+  copy_plain() {
+    local here hold rel="" c src=. dst="$run_dir/repo"
+    here="$(pwd -P)"; hold="$(dirname "$run_dir")"; [ "$hold" != "$here" ] || hold="$run_dir"
+    case "$hold" in "$here"/?*) rel="${hold#"$here"/}" ;; esac
+    mkdir "$dst" || return 1
+    while :; do
+      c="${rel%%/*}"
+      find "$src" -mindepth 1 -maxdepth 1 ! -path ./.git ${c:+! -name "$c"} -exec cp -R {} "$dst/" \; || return 1
+      case "$rel" in .git/*) return 0 ;; */*) ;; *) return 0 ;; esac
+      src="$src/$c"; dst="$dst/$c"; rel="${rel#*/}"; mkdir "$dst" || return 1
+    done
+  }
   # Each arm is one && chain: a failing step falls through to the cleanup below (a `return` here would skip it).
   # `add -A -f`: a file tracked at HEAD stays in the copy even when the source's .gitignore matches it.
   case "$mode" in
@@ -451,15 +513,10 @@ cmd_run() {
       # where the run could read the committed criteria and skill (git log, git show). A private index leaves the user's alone.
       mkdir "$run_dir/repo" && GIT_INDEX_FILE="$run_dir/index" git read-tree HEAD \
         && GIT_INDEX_FILE="$run_dir/index" git checkout-index -a -f --prefix="$run_dir/repo/" && rm -f "$run_dir/index" \
-        && strip_evals && add_fixtures && git -C "$run_dir/repo" init -q && git -C "$run_dir/repo" add -A -f \
+        && strip_evals && strip_self && add_fixtures && git -C "$run_dir/repo" init -q && git -C "$run_dir/repo" add -A -f \
         && git_eval -C "$run_dir/repo" commit -q --allow-empty -m "initial state" ;;
     plain)
-      # The run folder may sit inside the project (a temp folder under the repository): copying it into itself fails, so
-      # the top-level entry that holds it is left out. It holds only run folders and scratch files, which the run never needs.
-      plain_skip="$(pwd -P)"; plain_skip="${run_dir#"$plain_skip"/}"; [ "$plain_skip" = "$run_dir" ] && plain_skip="" || plain_skip="${plain_skip%%/*}"
-      # .git is left out: its history still holds the evals/ that strip_evals removes from the copy.
-      mkdir "$run_dir/repo" && find . -mindepth 1 -maxdepth 1 ! -name .git ${plain_skip:+! -name "$plain_skip"} -exec cp -R {} "$run_dir/repo/" \; \
-        && strip_evals && add_fixtures ;;
+      copy_plain && strip_evals && strip_self && add_fixtures ;;
   esac || { echo "could not build the run folder"; cmd_cleanup "$run_dir" >/dev/null; return 1; }
   if [ "$with" = with ]; then
     mkdir -p "$run_dir/skill" && cp -R "$skill" "$run_dir/skill/" && rm_inside "$run_dir" "skill/$name/evals" && rm_inside "$run_dir" "skill/$name/tests" \
@@ -469,13 +526,17 @@ cmd_run() {
 }
 
 cmd_check() {
-  local snap="$1" run_dir="${2:-}" abs out rc
+  local snap="$1" run_dir="${2:-}" abs out rc root
   if [ -d "$snap" ]; then echo "check needs the snapshot file that \"isolate.sh baseline\" printed, not a folder: isolate.sh check <snapshot> $snap"; return 1; fi
   [ -f "$snap" ] || { echo "no such snapshot: $snap"; return 1; }
   if [ -n "$run_dir" ]; then
     abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
       || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
   fi
+  # Called from inside a run's copy, the working tree here is the copy, not the user's: compare the one of the snapshot.
+  root="$(sed -n 's/^root //p' "$snap" | head -n1)"
+  snap="$(cd "$(dirname "$snap")" && pwd -P)/$(basename "$snap")"
+  if [ -n "$root" ]; then cd "$root" 2>/dev/null || { echo "not checked: the working tree of this snapshot is not there: $root"; return 1; }; fi
   out="$(compare_state "$snap")"; rc=$?
   # A snapshot taken after the run's copy was made cannot show what the run changed. Where file times have whole seconds,
   # one taken in the same second as the copy is not noticed.
@@ -495,8 +556,8 @@ compare_state() {
   local cur lost rc=0
   cur="$(mktemp)" || return 1
   tree_state > "$cur" || { rm -f "$cur"; echo "changed: the working tree cannot be read"; return 1; }
-  if ! diff -q <(grep -v '^evidence ' "$snap") <(grep -v '^evidence ' "$cur") >/dev/null; then
-    echo "changed: a run wrote outside its copy"; diff <(grep -v '^evidence ' "$snap") <(grep -v '^evidence ' "$cur"); rc=1
+  if ! diff -q <(grep -vE '^(evidence|root) ' "$snap") <(grep -vE '^(evidence|root) ' "$cur") >/dev/null; then
+    echo "changed: a run wrote outside its copy"; diff <(grep -vE '^(evidence|root) ' "$snap") <(grep -vE '^(evidence|root) ' "$cur"); rc=1
   fi
   # New evidence is fine; a kept file that changed, vanished or moved is not (its line is missing from the new state).
   lost="$(LC_ALL=C comm -23 <(grep '^evidence ' "$snap" | LC_ALL=C sort) <(grep '^evidence ' "$cur" | LC_ALL=C sort))"
@@ -508,9 +569,17 @@ compare_state() {
 
 # Remove only a folder that `run` made: it holds the marker, and the marker names this exact folder.
 cmd_cleanup() {
-  local run_dir="$1" abs
+  local run_dir="$1" abs inner
   abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
     || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
+  # A scratch folder: remove it only when a complete search shows that no run folder is left in it.
+  if [ ! -e "$abs/$RUN_ID" ]; then
+    inner="$(find "$abs" -mindepth 2 -name "$MARKER")" \
+      || { echo "not removed: $abs could not be searched to the end, so it may still hold run folders; nothing was deleted"; return 1; }
+    if [ -n "$inner" ]; then
+      echo "not removed, it still holds run folders; keep and clean up each one first:"; sed 's|/[^/]*$||' <<<"$inner"; return 1
+    fi
+  fi
   if [ -e "$abs/repo/.git" ] && [ ! -d "$abs/repo/.git" ]; then
     git worktree remove --force "$abs/repo" 2>/dev/null || echo "worktree not removed; isolate.sh finish prunes it: $abs/repo"
   fi
@@ -728,7 +797,7 @@ print_evidence() { # <case>:<arm> <folder>: which of the files `keep` saves the 
 cmd_quick_plan_selective() {
   local skill="${1%/}" rep="$2" scope="$3" id cdir base scommit a cid kind arm d st cc why; shift 3
   [ $# -ge 1 ] || die_usage
-  local -A reason=() safety=() evid=() named=() type=()
+  local -A reason=() safety=() evid=() bare=() named=() type=()
   for a in "$@"; do
     if [ "$scope" = affected ] && [[ "$a" =~ ^(case-[0-9]+)=(repro|changed|sentinel)(\+safety)?$ ]]; then
       cid="${BASH_REMATCH[1]}"; [ -z "${named[$cid]-}" ] || { echo "$cid is named twice" >&2; die_usage; }
@@ -736,20 +805,27 @@ cmd_quick_plan_selective() {
     elif [[ "$a" =~ ^(case-[0-9]+):(with|without)=(.+)$ ]]; then
       cid="${BASH_REMATCH[1]}"; arm="${BASH_REMATCH[2]}"
       [ "$scope" = regrade ] || [ "$arm" = without ] || { echo "affected regrades only a without arm: $a" >&2; die_usage; }
-      [ -z "${evid[$cid:$arm]-}" ] || { echo "$cid:$arm is named twice" >&2; die_usage; }
+      [ -z "${evid[$cid:$arm]-}${bare[$cid:$arm]-}" ] || { echo "$cid:$arm is named twice" >&2; die_usage; }
       evid[$cid:$arm]="${BASH_REMATCH[3]}"; [ "$scope" = affected ] || named[$cid]=1
+    elif [[ "$a" =~ ^(case-[0-9]+):(with|without)=?$ ]]; then
+      # An arm without a folder has no evidence: regrade runs it, like an arm whose folder is missing.
+      cid="${BASH_REMATCH[1]}"; arm="${BASH_REMATCH[2]}"
+      [ "$scope" = regrade ] || [ "$arm" = without ] || { echo "affected regrades only a without arm: $a" >&2; die_usage; }
+      [ -z "${evid[$cid:$arm]-}${bare[$cid:$arm]-}" ] || { echo "$cid:$arm is named twice" >&2; die_usage; }
+      bare[$cid:$arm]=1; [ "$scope" = affected ] || named[$cid]=1
     else
       echo "not a $scope argument: $a" >&2; die_usage
     fi
   done
-  for a in "${!evid[@]}"; do [ -n "${named[${a%%:*}]-}" ] || { echo "evidence for ${a%%:*}, which is not named" >&2; die_usage; }; done
+  for a in "${!evid[@]}" "${!bare[@]}"; do [ -n "${named[${a%%:*}]-}" ] || { echo "$a: ${a%%:*} is not named" >&2; die_usage; }; done
+  if [ "$scope" = regrade ] && [ ${#evid[@]} = 0 ]; then echo "no arm has an evidence folder, so there is nothing to regrade: use affected or a full evaluation" >&2; exit 64; fi
   id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
   cdir="$(resolve_evals_dir "$skill")"
   [ -f "$cdir/cases.md" ] || { echo "no cases.md in $cdir"; return 1; }
   local -a order=()
   while read -r cid kind; do type[$cid]="$kind"; order+=("$cid"); done < <(case_types "$cdir/cases.md")
   for cid in "${!named[@]}"; do [ -n "${type[$cid]-}" ] || { echo "no $cid in $cdir/cases.md"; return 1; }; done
-  for a in "${!evid[@]}"; do
+  for a in "${!evid[@]}" "${!bare[@]}"; do
     [ "${a#*:}" = with ] || [ "${type[${a%%:*}]}" = trigger ] || { echo "${a%%:*} is should not trigger: it has no without arm"; return 1; }
   done
   base="$(check_quick_baseline "$id" "$cdir" "$rep" "$scope")" || { printf '%s\n' "$base"; return 1; }
@@ -812,6 +888,7 @@ cmd_quick_plan_selective() {
     d="${evid[$cid:without]-}"
     if [ "$cc" = 3 ] && [ -n "$d" ] && [ -d "$d" ]; then rows="$rows$cid, without, regrade from $d | questions: pending"$'\n'; print_evidence "$cid:without" "$d"
     elif [ "$cc" = 0 ] && case " $results " in *" $cid:without "*) true ;; *) false ;; esac; then rows="$rows""without reused $cid | reused from $rep"$'\n'
+      [ -z "${bare[$cid:without]-}" ] || echo "# $cid:without: the case is unchanged, so its earlier result is reused; it is not run" >&2
     else
       if [ "$cc" = 3 ] && [ -n "$d" ]; then echo "# $cid:without: no evidence folder at $d, run it" >&2
       elif [ -n "$d" ]; then echo "# $cid:without: $st, so the evidence is not used; run it" >&2; fi
@@ -1175,7 +1252,9 @@ cmd_exec() {
   [ -d "$abs/repo" ] || { echo "no repo/ in $abs"; return 1; }
   # An earlier check says nothing about this run, and a link an earlier run left must not be written through.
   rm -f -- "$abs/output.md" "$abs/stderr.txt" "$abs/check.txt" || return 1
-  (cd "$abs/repo" && "$@") < "$abs/prompt.md" > "$abs/output.md" 2> "$abs/stderr.txt"
+  # The run folder may sit inside a git directory (scratch): without the ceiling, git in a copy that is no repository of
+  # its own would open the user's, whose history holds the criteria.
+  (cd "$abs/repo" && GIT_CEILING_DIRECTORIES="$abs" "$@") < "$abs/prompt.md" > "$abs/output.md" 2> "$abs/stderr.txt"
   rc=$?
   { rm -f -- "$abs/exit.txt" && echo "$rc" > "$abs/exit.txt"; } || { echo "cannot write $abs/exit.txt"; return 1; }
   echo "exec: exit $rc, output: $abs/output.md"
@@ -1202,6 +1281,7 @@ case "$cmd" in
   check) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_check "$@" ;;
   cleanup) [ $# -eq 1 ] || die_usage; cmd_cleanup "$@" ;;
   keep) [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_keep "$@" ;;
+  scratch) [ $# -le 1 ] || die_usage; cmd_scratch "$@" ;;
   finish) [ $# -eq 0 ] || die_usage; cmd_finish ;;
   quick-baseline) [ $# -ge 1 ] || die_usage; cmd_quick_baseline "$@" ;;
   cases) [ $# -eq 1 ] || die_usage; cmd_cases "$1" ;;

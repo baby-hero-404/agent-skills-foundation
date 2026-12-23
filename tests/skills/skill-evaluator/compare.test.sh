@@ -44,6 +44,14 @@ sed '/Case 3, without skill/d' "$T/a.md" | sed 's/# Evaluation: alpha/# Evaluati
 run "$T/b.md"; r="$(row beta)"
 ok "$(printf '%s' "$r" | grep -q -F '| 1/2 | 300 | 100 | 75 / 100 | +200% |'; echo $?)" "case without tokens in both arms is left out of token figures (got: $r)"
 
+# ---- thousands separators, as agents print them ----
+sed -e 's/| 300 |/| 2,673 |/' -e 's/| 100 |/| 1,002,596 |/' -e 's/alpha/zeta/' "$T/a.md" > "$T/k.md"
+run "$T/k.md"; r="$(row zeta)"
+ok "$(printf '%s' "$r" | grep -q -F '| 2/2 | 2873 | 2005192 |'; echo $?)" "2,673 and 1,002,596 are numbers (got: $r)"
+sed -e 's/| 300 |/| 2,67 |/' -e 's/alpha/eta/' "$T/a.md" > "$T/k2.md"
+run "$T/k2.md"; r="$(row eta)"
+ok "$(printf '%s' "$r" | grep -q -F '| 1/2 | 200 | 100 |'; echo $?)" "2,67 is not a number and its case is left out (got: $r)"
+
 # ---- no tokens at all ----
 awk '!/^\| Case [0-9]+, /' "$T/a.md" | sed 's/alpha/gamma/' > "$T/c.md"
 run "$T/c.md"; r="$(row gamma)"

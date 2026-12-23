@@ -123,6 +123,20 @@ refused() { out="$(rc)"; [ $? = 1 ] && grep -qF -- "$1" <<<"$out" && ! grep -q '
 
 report
 t "a true report is ok: curly and straight quotes, an ellipsis, marks, a command in backticks" ok
+
+# Headings that contradict the ticks: case 7 r2 and case 10 r2 of the 0.19.0 evaluation (2026-12-23) both got "report: ok".
+hw=fail report; t "heading: fail over criteria that are all ticked is refused" 'refused "Case 1, with skill: the heading \"### With skill: fail\" says fail, but 2 of 2 criteria are ticked, so the run is a pass"'
+hw='not run' report; t "heading: not run over graded criteria is refused" 'refused "says not run, but 2 of 2"'
+hw='pass (2/2)' report; t "heading: a count after the outcome is ok" ok
+report; sed -i 's/^### Without skill: fail/### Without skill: pass/' "$R"; t "heading: pass over a criterion that is not ticked is refused" 'refused "Case 1, without skill: the heading \"### Without skill: pass\" says pass, but 1 of 2"'
+# However the outcome is written, it is compared; one that agrees, or none at all, is no problem.
+for h in ': **fail**' ': FAIL' ' (failed)' ' - fail' ': `fail` (0/2)'; do
+  unset hw; report; sed -i "s|^### With skill: pass.*|### With skill$h|" "$R"; t "heading: \"With skill$h\" over ticked criteria is refused" 'refused "says fail, but 2 of 2"'
+done
+for h in ': **PASS** (2/2)' ' (passed)' '' ': pass (the other arm failed)'; do
+  report; sed -i "s|^### With skill: pass.*|### With skill$h|" "$R"; t "heading: \"With skill$h\" over ticked criteria is ok" ok
+done
+unset hw; report
 gain='+50 pp' report; t "Gain: the figure of the table is ok" ok
 gain='+50 percentage points over one case' report; t "Gain: spelled out is ok" ok
 

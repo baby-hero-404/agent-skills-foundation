@@ -80,7 +80,7 @@ FNR == 1 { flush(); file = FILENAME; skill = FILENAME; seen = 0; maxn = 0; tc = 
 /^\| Run \|/ { tc = 0; n = split($0, c, "|"); for (i = 2; i < n; i++) if (trim(c[i]) == "Tokens") tc = i }
 /^\| Case [0-9]+, (with|without) skill \|/ {
   split($0, c, "|"); n = trim(c[2]); arm = (n ~ /without/) ? "o" : "w"; sub(/^Case /, "", n); sub(/,.*/, "", n)
-  if (tc) { t = trim(c[tc]); if (t ~ /^[0-9]+$/) { tok[n, arm] += t; tkn[n, arm]++ } }
+  if (tc) { t = trim(c[tc]); if (t ~ /^[0-9][0-9]?[0-9]?(,[0-9][0-9][0-9])+$/) gsub(/,/, "", t); if (t ~ /^[0-9]+$/) { tok[n, arm] += t; tkn[n, arm]++ } }
 }
 END {
   flush()

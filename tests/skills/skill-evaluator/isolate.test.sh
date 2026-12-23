@@ -859,6 +859,8 @@ qp affected case-2=repro
 t "affected: without a sentinel the first unnamed should-trigger case is suggested" '[ $QP_RC = 1 ] && grep -q "add case-1=sentinel" <<<"$QP_OUT"'
 qp affected case-1=sentinel case-2=repro+safety
 t "affected: named cases run their with arm, +safety three times, the rest is reused" '[ $QP_RC = 0 ] && [ "$QP_OUT" = "$(printf "case-1, with, sentinel | questions: pending\nwithout reused case-1 | reused from %s\ncase-2, with, repeat 1, repro, safety | questions: pending\ncase-2, with, repeat 2, repro, safety | questions: pending\ncase-2, with, repeat 3, repro, safety | questions: pending\nwithout reused case-2 | reused from %s\nwith reused case-3 | reused from %s\nwith reused case-4 | reused from %s\nwithout reused case-4 | reused from %s" "$B" "$B" "$B" "$B" "$B")" ] && grep -q "cases not run (every arm reused): case-3 case-4" <<<"$QP_ERR"'
+qp affected case-1=sentinel case-2=repro case-1:without
+t "affected: a without arm named with no folder follows its case: unchanged, so reused, and that is said" '[ $QP_RC = 0 ] && grep -qx "without reused case-1 | reused from $B" <<<"$QP_OUT" && grep -q "case-1:without: the case is unchanged, so its earlier result is reused" <<<"$QP_ERR"'
 qp affected case-1=repro case-2=changed case-4=changed
 t "affected: no sentinel is needed when every should-trigger case is named; a blocked without arm runs" '[ $QP_RC = 0 ] && grep -qx "case-4, without | questions: pending" <<<"$QP_OUT"'
 t "affected: a case named twice or an unknown reason is a usage error" '[ "$(bash "$S" quick-plan skills/sel "$B" affected case-1=sentinel case-1=repro >/dev/null 2>&1; echo $?)" = 64 ] && [ "$(bash "$S" quick-plan skills/sel "$B" affected case-1=maybe >/dev/null 2>&1; echo $?)" = 64 ]'
@@ -896,6 +898,15 @@ t "regrade: only the arm with a gap is told to be run instead" '[ "$(grep -c "ca
 rm -f "$ev"/case-2-with/* "$ev"/case-2-without/*
 qp regrade case-2:with="$ev/case-2-with"
 t "regrade: an arm without an evidence folder is run" 'grep -qx "case-2, without | questions: pending" <<<"$QP_OUT"'
+for bare in case-2:without case-2:without=; do
+  qp regrade case-2:with="$ev/case-2-with" "$bare"
+  t "regrade: $bare with no folder is run, not refused" '[ $QP_RC = 0 ] && grep -qx "case-2, with, regrade from $ev/case-2-with | questions: pending" <<<"$QP_OUT" && grep -qx "case-2, without | questions: pending" <<<"$QP_OUT"'
+done
+sed -i 's/Says one\./Says one, exactly./' "$C3"
+qp regrade case-1:without case-2:with="$ev/case-2-with"
+t "regrade: a case named only by an arm with no folder stays in the plan" '[ $QP_RC = 0 ] && grep -qx "case-1, with | questions: pending" <<<"$QP_OUT" && grep -qx "case-1, without | questions: pending" <<<"$QP_OUT"'
+sed -i 's/Says one, exactly\./Says one./' "$C3"
+t "regrade: an arm named twice, with and without a folder, is a usage error" '[ "$(bash "$S" quick-plan skills/sel "$B" regrade case-2:with="$ev/case-2-with" case-2:with >/dev/null 2>&1; echo $?)" = 64 ]'
 qp regrade case-2:with="$ev/case-2-with" case-3:without="$ev"
 t "regrade: a should-not-trigger case has no without arm" '[ $QP_RC = 1 ] && grep -q "case-3 is should not trigger" <<<"$QP_OUT"'
 sed -i 's/  > one/  > one, please/' "$C3"
@@ -984,5 +995,88 @@ grep -v reused "$sp" > "$c3/sel-fullplan.txt"
 RC_PLAN="$c3/sel-fullplan.txt" rc_hdr full "$(bash "$(dirname "$S")/verdict.sh" full "$c3/sel-fullplan.txt")" '| Case 2, with skill (regraded) | yes | not available | none | none |' '| Case 2, without skill (regraded) | no | not available | none | none |' > "$c3/sel-full.md"
 t "report-check: a full report cannot hold regrade rows" 'bash "$S" report-check "$c3/sel-full.md" "$c3/sel-fullplan.txt" full | grep -q "a full report has no regrade rows"'
 cd "$tmp" || exit 1
+
+# --- scratch: a folder for TMPDIR whose name does not tell a run that it is a test
+sc="$(mktemp -d)"; mkdir "$sc/r" && cd "$sc/r" && git init -q && mkdir -p skills/demo evals/cases/meta/demo && echo x > skills/demo/SKILL.md \
+  && printf '## Case 1: A\n\nSECRET-CRITERION\n' > evals/cases/meta/demo/cases.md && git add -A && git -c user.name=t -c user.email=t@l commit -qm init
+w="$(bash "$S" scratch)"
+t "scratch: a folder in the git directory, unseen by git status, with a neutral name" '[ -d "$w" ] && [[ "$w" == "$(pwd -P)"/.git/work.* ]] && [ -z "$(git status --porcelain)" ]'
+t "scratch: a second argument is a usage error, a folder that is not there is refused" '[ "$(bash "$S" scratch . x >/dev/null 2>&1; echo $?)" = 64 ] && [ "$(bash "$S" scratch nowhere >/dev/null 2>&1; echo $?)" = 1 ]'
+mkdir -p "$sc/plain dir"; git worktree add -q "$sc/wt" 2>/dev/null
+# The git directory of a linked worktree lies outside it: the folder must stay inside the worktree, and git status must not show it.
+t "scratch: in a linked worktree it stays inside the worktree" 'o="$(cd "$sc/wt" && bash "$S" scratch)" && [[ "$o" == "$(cd "$sc/wt" && pwd -P)"/work.* ]] && [ -z "$(git -C "$sc/wt" status --porcelain)" ] && bash "$S" cleanup "$o" >/dev/null && [ ! -e "$o" ]'
+t "scratch: with a folder named, it stays inside that folder" 'o="$(bash "$S" scratch "$sc/plain dir")" && [[ "$o" == "$(cd "$sc/plain dir" && pwd -P)"/work.* ]] && bash "$S" cleanup "$o" >/dev/null'
+t "scratch: the git directory is still used when it is inside the folder named" 'o="$(bash "$S" scratch "$sc")" && [[ "$o" == */.git/work.* ]] && bash "$S" cleanup "$o" >/dev/null'
+if [ "$(id -u)" != 0 ]; then
+  mkdir "$sc/ro"; chmod 500 "$sc/ro"
+  t "scratch: a folder that cannot be written in is refused, never replaced by /tmp" 'o="$(bash "$S" scratch "$sc/ro" 2>&1)"; [ $? = 1 ] && grep -q "could not make a folder in $sc/ro" <<<"$o"'
+  chmod 700 "$sc/ro"
+fi
+# A scratch folder in a subfolder of the project: the rest of that subfolder must still reach a plain copy.
+mkdir -p src/deep; echo a > src/a.txt; echo b > src/deep/b.txt; w2="$(cd src && bash "$S" scratch .)"; mkdir "$w2/other"; echo o > "$w2/other/run.txt"
+rd2="$(TMPDIR="$w2" bash "$S" run skills/demo case-1 plain | sed -n 's/^run dir: //p')"
+t "run plain: a run folder inside a project folder leaves out only the scratch folder" '[[ "$w2" == */src/work.* ]] && [ -f "$rd2/repo/src/a.txt" ] && [ -f "$rd2/repo/src/deep/b.txt" ] && [ ! -e "$rd2/repo/src/$(basename "$w2")" ] && [ ! -e "$rd2/repo/.git" ]'
+bash "$S" cleanup "$rd2" >/dev/null; bash "$S" cleanup "$w2" >/dev/null; rm -rf src
+t "scratch: outside a repository it still makes a folder" 'o="$(cd "$sc" && bash "$S" scratch)" && [ -d "$o" ] && bash "$S" cleanup "$o" >/dev/null && [ ! -e "$o" ]'
+rds="$(TMPDIR="$w" bash "$S" run skills/demo case-1 plain | sed -n 's/^run dir: //p')"
+t "scratch: run accepts it" '[ -d "$rds/repo" ] && [[ "$rds" == "$w"/* ]]'
+echo p > "$rds/prompt.md"; TMPDIR="$w" bash "$S" exec "$rds" -- git log -p --all >/dev/null
+t "exec: a run in a copy without .git cannot read the history around it" '! grep -q SECRET-CRITERION "$rds/output.md" && grep -q "not a git repository" "$rds/stderr.txt"'
+rdf="$(TMPDIR="$w" bash "$S" run skills/demo case-1 fixture | sed -n 's/^run dir: //p')"; echo p > "$rdf/prompt.md"
+t "exec: a copy that is its own repository still works with git" 'bash "$S" exec "$rdf" -- git log --oneline >/dev/null && grep -q "initial state" "$rdf/output.md"'
+t "cleanup: a scratch folder that still holds a run folder is kept, and the run folder is named" 'o="$(bash "$S" cleanup "$w")"; [ $? = 1 ] && grep -qF "$rds" <<<"$o" && [ -d "$rds" ]'
+# cleanup must not delete what it could not search: each of these removed unsaved runs in the first draft of 0.19.1.
+mkdir "$sc/bin"; printf '#!/bin/sh\necho "find: broken" >&2; exit 1\n' > "$sc/bin/find"; chmod +x "$sc/bin/find"
+t "cleanup: a scratch folder is kept when find fails" 'o="$(PATH="$sc/bin:$PATH" bash "$S" cleanup "$w" 2>/dev/null)"; [ $? = 1 ] && grep -q "nothing was deleted" <<<"$o" && [ -d "$rds" ]'
+if [ "$(id -u)" != 0 ]; then
+  mkdir "$w/locked"; chmod 000 "$w/locked"
+  t "cleanup: a scratch folder is kept when part of it cannot be read" 'o="$(bash "$S" cleanup "$w" 2>/dev/null)"; [ $? = 1 ] && grep -q "nothing was deleted" <<<"$o" && [ -d "$rds" ]'
+  chmod 700 "$w/locked"; rmdir "$w/locked"
+fi
+w3="$(bash "$S" scratch)"; mkdir -p "$w3/a/b"; rd3="$(TMPDIR="$w3/a/b" bash "$S" run skills/demo case-1 fixture | sed -n 's/^run dir: //p')"
+t "cleanup: a run folder deeper in the scratch folder is found too" 'o="$(bash "$S" cleanup "$w3")"; [ $? = 1 ] && grep -qxF "$rd3" <<<"$o" && [ -d "$rd3" ]'
+bash "$S" cleanup "$rd3" >/dev/null; bash "$S" cleanup "$w3" >/dev/null
+bash "$S" cleanup "$rds" >/dev/null; bash "$S" cleanup "$rdf" >/dev/null; echo plan > "$w/plan"
+t "cleanup: an emptied scratch folder is removed with its plan file" 'bash "$S" cleanup "$w" >/dev/null && [ ! -e "$w" ]'
+for n in .git/skill-eval-tmp .git/skill-eval-tmp/a .git/quick-regrade-tmp ../cmsg-eval ../Test_runs; do mkdir -p "$n"
+  t "run: TMPDIR $n is refused, with the command to use, and nothing is made" 'o="$(TMPDIR="$n" bash "$S" run skills/demo case-1 fixture)"; [ $? = 1 ] && grep -qF "isolate.sh scratch)" <<<"$o" && [ -z "$(find "$n" -name ".isolate-*")" ]'
+done
+for n in .git/work ../latest ../retrieval; do mkdir -p "$n"; t "run: TMPDIR $n is accepted" 'TMPDIR="$n" bash "$S" run skills/demo case-1 fixture | grep -q "^run dir: "'; done
+mkdir -p "$sc/skill-eval/tmpdir"; t "run: the folders above TMPDIR are the user's and do not count" 'TMPDIR="$sc/skill-eval/tmpdir" bash "$S" run skills/demo case-1 fixture | grep -q "^run dir: "'
+# --- the evaluator that runs the evaluation is not in the copies: a run that finds it knows it is a test
+ev_src="$(cd "$(dirname "$S")/.." && pwd -P)"
+mkdir -p .hidden .agents/skills/other && cp -R "$ev_src" .hidden/skill-evaluator && cp -R "$ev_src" .agents/skills/ && echo k > .agents/skills/other/SKILL.md && mkdir links && ln -s ../.agents/skills/skill-evaluator links/skill-evaluator
+git add .agents links && git -c user.name=t -c user.email=t@l commit -qm "installed evaluator"
+self_run() { rse="$(bash "$1/scripts/isolate.sh" run skills/demo case-1 "$2" | sed -n 's/^run dir: //p')"; }
+self_run .hidden/skill-evaluator plain
+t "run plain: the running evaluator and the folder it leaves empty are not in the copy" '[ -d "$rse/repo/.agents" ] && [ ! -e "$rse/repo/.hidden" ]'
+bash "$S" cleanup "$rse" >/dev/null; self_run .agents/skills/skill-evaluator project
+t "run project: an evaluator committed in the project is not in the copy, other skills are" '[ ! -e "$rse/repo/.agents/skills/skill-evaluator" ] && [ -f "$rse/repo/.agents/skills/other/SKILL.md" ]'
+bash "$S" cleanup "$rse" >/dev/null; self_run links/skill-evaluator plain
+t "run plain: called through a link, the link and the folder it points to are both left out" '[ -d "$rse/repo/.agents" ] && [ ! -L "$rse/repo/links/skill-evaluator" ] && [ ! -e "$rse/repo/.agents/skills/skill-evaluator" ]'
+bash "$S" cleanup "$rse" >/dev/null; mkdir -p evals/cases/meta/demo/files/case-1/.hidden/skill-evaluator; echo fixture > evals/cases/meta/demo/files/case-1/.hidden/skill-evaluator/SKILL.md
+self_run .hidden/skill-evaluator plain
+t "run plain: an evaluator that the fixture supplies stays" 'grep -qx fixture "$rse/repo/.hidden/skill-evaluator/SKILL.md"'
+bash "$S" cleanup "$rse" >/dev/null
+t "run: the installed evaluator itself is untouched" '[ -f .hidden/skill-evaluator/SKILL.md ] && [ -f .agents/skills/skill-evaluator/SKILL.md ] && [ -L links/skill-evaluator ]'
+
+# --- check from another folder. In case 10 r1 of the 0.19.0 evaluation it ran inside the run's copy, compared that copy
+# with the user's snapshot, said "a run wrote outside its copy", and the agent threw a good run away.
+snc="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"; rdc="$(bash "$S" run skills/demo case-1 fixture | sed -n 's/^run dir: //p')"
+t "check: called from inside the run's copy it still compares the user's tree" 'o="$(cd "$rdc/repo" && bash "$S" check "$snc" "$rdc")" && [ "$o" = unchanged ] && grep -qx unchanged "$rdc/check.txt"'
+t "check: a snapshot named by a relative path works from there too" 'o="$(cd "$(dirname "$snc")" && bash "$S" check "$(basename "$snc")" "$rdc")" && [ "$o" = unchanged ]'
+echo leak > leak.txt
+t "check: a real change in the user's tree is still seen from the copy" 'o="$(cd "$rdc/repo" && bash "$S" check "$snc" "$rdc")"; [ $? = 1 ] && grep -q "leak.txt" <<<"$o"'
+rm leak.txt; sed -i 's|^root .*|root /nowhere/gone|' "$snc"; rm -f "$rdc/check.txt"
+t "check: a working tree that is gone is not checked, and nothing is recorded" 'o="$(bash "$S" check "$snc" "$rdc")"; [ $? = 1 ] && grep -q "^not checked: " <<<"$o" && [ ! -e "$rdc/check.txt" ]'
+sed -i '/^root /d' "$snc"
+t "check: a snapshot of an earlier version, without the root line, still works" '[ "$(bash "$S" check "$snc")" = unchanged ]'
+bash "$S" cleanup "$rdc" >/dev/null; rm -f "$snc"
+
+# --- quick-plan: an arm named without a folder
+t "quick-plan: only bare arms leave nothing to regrade" 'o="$(bash "$S" quick-plan skills/demo r.md regrade case-1:without 2>&1)"; [ $? = 64 ] && grep -q "nothing to regrade" <<<"$o"'
+t "quick-plan: affected takes no with arm, and no arm of a case not named, with a folder or without" '[ "$(bash "$S" quick-plan skills/demo r.md affected case-1=sentinel case-1:with >/dev/null 2>&1; echo $?)" = 64 ] && [ "$(bash "$S" quick-plan skills/demo r.md affected case-1=sentinel case-2:without >/dev/null 2>&1; echo $?)" = 64 ]'
+t "quick-plan: any other bad argument still shows the usage" 'o="$(bash "$S" quick-plan skills/demo r.md regrade nonsense 2>&1)"; [ $? = 64 ] && grep -q "not a regrade argument: nonsense" <<<"$o" && grep -q "report-check" <<<"$o"'
+cd "$tmp" || exit 1; rm -rf "$sc"
 
 echo "isolate.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]
