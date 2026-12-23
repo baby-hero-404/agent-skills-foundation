@@ -329,6 +329,12 @@ report
 echo "changed: x" > "$E/case-1-with/check.txt"; t "a regrade of a run that wrote outside its copy is refused" 'out="$(bash "$scripts/report-evidence.sh" "$R" "$tmp/plan" "" evals/cases/meta/demo/cases.md)"; [ $? = 1 ] && grep -q "wrote outside its copy" <<<"$out"'
 sed -i 's/^- \*\*Confidence.*/- **Confidence:** limited/' "$R"
 t "a regrade is checked against its folder, with no check.txt needed" 'rm "$E/case-1-with/check.txt"; bash "$scripts/report-evidence.sh" "$R" "$tmp/plan"'
+# One section on its own: the arguments name the run, so its headings do not matter.
+section() { printf -- "$1"'- [x] a\n  Evidence: "%s"\n- [x] b\n  Evidence: "handle an empty"\n' "$2" > "$tmp/section"; bash "$scripts/report-evidence.sh" --quotes "$tmp/section" 1 with "$E/case-1-with"; }
+for h in '' '## Case 1: A\n\n### With skill: pass\n\n' '## Case 2: B\n\n### Without skill: fail\n\n' '### With skill: blocked\n\n'; do
+  t "--quotes: a made-up quote is refused (headings: ${h:-none})" 'out="$(section "$h" "never said")"; [ $? = 1 ] && grep -q "\"never said\" is not in" <<<"$out"'
+  t "--quotes: true quotes are ok (headings: ${h:-none})" 'section "$h" "an empty config file"'
+done
 t "a large trace is searched quickly" 'yes "a line of a long trace with some words" | head -n 60000 > "$E/case-1-with/stderr.txt"; timeout 10 bash "$scripts/report-evidence.sh" "$R" "$tmp/plan"'
 t "usage exit 64, unreadable file exit 1" '[ "$(bash "$scripts/report-evidence.sh" a >/dev/null 2>&1; echo $?)" = 64 ] && [ "$(bash "$scripts/report-evidence.sh" a b >/dev/null 2>&1; echo $?)" = 1 ]'
 

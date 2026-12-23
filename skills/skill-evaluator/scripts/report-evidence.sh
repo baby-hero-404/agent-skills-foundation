@@ -39,11 +39,12 @@ one_line() {
 # Evidence ends at the next criterion or heading, or at a paragraph after it that is not indented.
 # Markdown marks and line breaks are ignored; "..." or "…" inside a quote stands for text left out. Text in backticks
 # and in code fences is not a quote (a command, a path, a string that must be absent).
+section=""   # not empty: $rep is one section, not a report
 missing_quotes() {
   local id="$1" arm="$2" pick="$3" dir="$4"
   { one_line "$dir/output.md" "$dir/git-status.txt" "$dir/changes.diff" "$dir/exit.txt"
     one_line "$dir/stderr.txt"; one_line "$dir/prompt.md"; cat "$rep"; } |
-  LC_ALL=C awk -v id="$id" -v want="$arm" -v pick="$pick" "$HEADING_AWK"'
+  LC_ALL=C awk -v id="$id" -v want="$arm" -v pick="$pick" -v section="$section" "$HEADING_AWK"'
     function found(q) { return index(text, q) || (index(err, q) && !index(prompt, q)) }
     function check(s,   n, i, q) {
       gsub(/“|”/, "\"", s); gsub(/[*`]/, "", s); gsub(/[ \t\r]+/, " ", s)
@@ -89,7 +90,8 @@ missing_quotes() {
     function flush() { if (ev != "") scan(ev); ev = ""; on = gap = 0 }
     NR == 1 { text = $0; next }
     NR == 2 { err = $0; next }
-    NR == 3 { prompt = $0; next }
+    NR == 3 { prompt = $0; if (section) { cur = id; arm = want }; next }
+    section && /^##+ / { flush(); next }
     /^## / { flush(); cur = ""; arm = ""; if (match($0, /^## Case [0-9]+/)) cur = substr($0, 9, RLENGTH - 8); next }
     /^### / {
       flush(); arm = ""; if (match($0, /^### (With|Without) skill/)) arm = tolower(substr($0, 5, RLENGTH - 10))
@@ -115,10 +117,11 @@ report_quotes() { # <name of the run> <folder text> <arguments of missing_quotes
   done < <(missing_quotes "$@")
 }
 
-# One graded section on its own, before there is a report: quick.sh checks its quotes right after grading.
+# One graded section on its own, before there is a report: quick.sh checks its quotes right after grading. The arguments
+# say which run it is, so the whole file counts, whatever headings the agent left out or changed.
 if [ "${1:-}" = --quotes ]; then
   if [ $# != 5 ] || [ ! -f "$2" ]; then echo 'usage: report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>' >&2; exit 64; fi
-  rep="$2"; bad=0; report_quotes "Case $3, $4 skill" "$5" "$3" "$4" - "$5"; [ "$bad" = 0 ]; exit
+  rep="$2"; bad=0; section=1; report_quotes "Case $3, $4 skill" "$5" "$3" "$4" - "$5"; [ "$bad" = 0 ]; exit
 fi
 if [ $# -lt 2 ] || [ $# -gt 4 ]; then echo 'usage: report-evidence.sh <report> <plan> [<evidence folder> [<cases.md>]]' >&2; exit 64; fi
 rep="$1"; plan="$2"; base="${3:-}"; cases="${4:-}"

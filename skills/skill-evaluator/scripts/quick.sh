@@ -631,8 +631,11 @@ finish_report() {
   sed -n 's/^- \*\*\(Confidence\|Mode\|Evidence kept\):\*\* /\1: /p' "$rep"; echo "Report: $rep"
   out="$(awk '/^## Case /{c = $0; sub(/^## /, "", c)} /^### With skill/ { a = $0; sub(/^### /, "", a); on = 1; next } /^##/ { on = 0 } on && /^- \[ \]/ { print "  " c ", " a ": " $0; f = 1; next } on && f && /Evidence:/ { print "  " $0; f = 0 }' "$rep")"
   [ -z "$out" ] || { echo "Failed criteria with the skill:"; echo "$out"; }
+  out="**$(sed -n 's/^- \*\*Verdict:\*\* //p' "$rep")**, $(sed -n 's/^- \*\*Confidence:\*\* \([a-z]*\).*/\1/p' "$rep") confidence. It covers only the cases that were run and does not replace a full report."
   close_state; show finish
-  echo "Now reply to the user: the verdict, the confidence, every failed criterion with its evidence, the report and the evidence folder, which results are reused and from which report, and, in its own sentence, that a quick result does not replace a full report."
+  echo "Now reply to the user. Begin with this line as it is; the label (quick) is part of the verdict wherever you name it:"
+  echo "  | $out"
+  echo "Then: why the confidence is limited if it is, every failed criterion with its evidence, the report and the evidence folder, and which results are reused and from which report."
 }
 close_state() {
   local n rd

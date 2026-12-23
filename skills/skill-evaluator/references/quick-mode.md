@@ -91,5 +91,5 @@ After the environment gate passed, add no fresh control of your own. When the us
 ## Verdict and report
 
 - The verdict is `PASS (quick)`, `FAIL (quick)` or `INCOMPLETE (quick)`, from `verdict.sh`. Reused rows do not count.
-- A quick PASS says nothing about the cases that were not run. Say in the reply, in its own sentence, that it does not replace a full report, and which results are reused from which report.
+- A quick PASS says nothing about the cases that were not run. Begin the reply with the line that `DONE` prints for it: the verdict with its label ` (quick)`, and that it does not replace a full report. Then say which results are reused from which report.
 - The report is `<YYYY-MM-DD>-quick.md` in the `reports dir`, with a number when that name is taken. Its `Mode` line, Summary, criteria, Diagnostics and comparison table come from the graded rows. A reused cell ends with ` (reused)`, a regraded one with ` (regraded)`. The gain is then over reused results.

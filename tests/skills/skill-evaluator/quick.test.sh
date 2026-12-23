@@ -88,13 +88,24 @@ s_failures() {
   t "notes: asked once every run is graded" 'has "ticked: with pass case-3 | questions: no question" && has "plan: complete" && has "STEP: NOTES"'
   sed -i 's/^\(- \)\[x\]\( The message\)/\1[ ]\2/' "$G"; q next; notes
   t "a grade corrected later changes plan, report and verdict" 'has "DONE: FAIL (quick)" && has "report: ok" && grep -qF "| 3. Breaking change | should trigger | fail (1/2) |" "$new"'
-  t "done: failed criterion, reply rules, state removed" 'has "Failed criteria with the skill:" && has "does not replace a full report" && clean'
+  t "done: failed criterion, reply rules, state removed" 'has "Failed criteria with the skill:" && has "  | **FAIL (quick)**, full confidence. " && has "does not replace a full report" && clean'
   t "report: mode and reused cells" 'grep -q "^- \*\*Mode:\*\* quick: failures only; previous report $rep (commit [0-9a-f]*); not run: 1, 2$" "$new" && grep -qF "| pass (3/3, 1/1) (reused) | fail (1/3, 0/1) (reused) |" "$new"'
   t "report: tokens and plan kept" 'grep -q "| Case 3, with skill | no | 1234 |" "$new" && [ -f "$kept/plan.txt" ]'
   t "the earlier report is unchanged" '[ -z "$(git status --porcelain "$rep")" ]'
   q next; t "next: nothing open after DONE" '[ $rc = 1 ] && has "no evaluation is open"'
   git add -A; git commit -qm r; echo "feat(cli)!: another subject --out" > "$STUB/answer"; opened failures-only; drive
   t "a second quick on one day gets its own name" 'has "DONE" && [ -f "${new%-quick.md}-2-quick.md" ]'
+}
+s_headings() {
+  stage headings; opened failures-only; q ready
+  local g; g="$(sed -n 's/^Do: fill in //p' <<<"$o")"; sed -i '/^##/d' "$g"; grade x '"words the run never said"'
+  t "grade: a made-up quote is refused in a file without its headings" 'has "STEP: CORRECT THE GRADES" && has "words the run never said"'
+  { printf '## Case 1: Bug fix\n\n### Without skill: pass\n\n'; cat "$G"; } > "$STUB/g"; cat "$STUB/g" > "$G"; q next
+  t "grade: a made-up quote is refused under the headings of another run" 'has "STEP: CORRECT THE GRADES" && has "words the run never said"'
+  sed -i '/^##/d; s/words the run never said/feat(cli)!: rename --out/' "$G"; q next
+  t "grade: true quotes count without the headings" 'has "STEP: NOTES"'; notes
+  t "done: the reply opens with the labelled verdict, ready to copy" 'has "  | **PASS (quick)**, full confidence. It covers only the cases that were run and does not replace a full report."'
+  t "done: the report has its headings" 'has "report: ok" && grep -q "^## Case 3: " "$new" && grep -q "^### With skill: pass" "$new"'
 }
 s_scopes() {
   stage scopes; q start skills/commit-message with-skill-only --plan-only
@@ -144,7 +155,7 @@ s_accept() {
 }
 s_blocked() {
   stage blocked; opened failures-only; q blocked "needs replies | mid-run"; drive
-  t "blocked: INCOMPLETE, and the reason in the report" 'has "DONE: INCOMPLETE (quick)" && grep -q "Blocked runs:\*\* case 3, with the skill: needs replies" "$new"'
+  t "blocked: INCOMPLETE, and the reason in the report" 'has "DONE: INCOMPLETE (quick)" && has "  | **INCOMPLETE (quick)**, " && grep -q "Blocked runs:\*\* case 3, with the skill: needs replies" "$new"'
 }
 s_wait() {
   stage wait; opened failures-only; echo 4 > "$STUB/sleep"; q next; q runner codex --model model-x; bash "$Q" ready > "$STUB/first" 2>&1 & local me=$!
