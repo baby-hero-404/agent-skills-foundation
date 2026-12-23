@@ -10,6 +10,7 @@ usage() {
   cat <<'EOF2'
 isolate.sh <command> [arguments]
   preflight                                     check that the tools the runs and scripts need are present
+  runner                                        find the agent CLI that can start a fresh session for each run, and print the "exec" command; "runner: none" (exit 1) when there is none
   layout [<root>]                               list every skill and namespace folder under <root> (default .): the one place that says where skills live
   paths <skill-path>                            print the skill id, its cases, reports and runs (kept evidence) directories (the one place these paths are defined)
   paths --workflow <name>                       the same two directories for a multi-skill workflow
@@ -28,7 +29,7 @@ isolate.sh <command> [arguments]
   check <snapshot> [<run-dir>]                  compare the working tree (status and file contents) with the snapshot "baseline" printed, from any folder;
                                                 with <run-dir>, also record the result there as check.txt, which "keep" needs
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree) or a "scratch" folder with no run folder left in it; refuses any other folder
-  keep <run-dir> <skill-path> <label> [<evaluation>]  copy the run's prompt, output, stderr, exit code, check.txt, git status and diff to <runs dir>/<evaluation>/<label> (label: case-N-with|without[-rN]; evaluation: the report's file name without .md, default today's date); all or nothing, never overwrites
+  keep <run-dir> <skill-path> <label> [<evaluation>] [--made-by subagent|self]  copy the run's prompt, output, stderr, exit code, check.txt, git status and diff to <runs dir>/<evaluation>/<label> (label: case-N-with|without[-rN]; evaluation: the report's file name without .md, default today's date); all or nothing, never overwrites; refuses an answer that repeats one kept from an earlier evaluation, unless "exec" wrote it or --made-by says who gave it
   finish                                        prune worktrees and list them
   quick-baseline <skill-path> [--scope <scope>] [<report>]
                                                 newest eligible Full or just <report>; clean skill required except for --scope with-skill-only
@@ -67,6 +68,43 @@ cmd_preflight() {
   for t in git awk sed find cp diff mktemp sha256sum; do command -v "$t" >/dev/null 2>&1 || missing="$missing $t"; done
   if [ -n "$missing" ]; then echo "missing:$missing"; return 1; fi
   echo "preflight: ok"
+}
+
+# The agents whose non-interactive command is known here. The command reads the prompt on stdin, prints the answer, and has
+# no flag for the model, the sandbox or permissions: those stay as the user configured them.
+runner_command() {
+  case "$1" in
+    codex) echo "codex exec --ephemeral --skip-git-repo-check -" ;;
+    claude) echo "claude -p --no-session-persistence" ;;
+  esac
+}
+# Print the CLIs that can start a session, one per line: only the calling agent's own when its variables name exactly one.
+runner_agents() {
+  local a me=""
+  [ -z "${CODEX_THREAD_ID:-}${CODEX_CI:-}${CODEX_SANDBOX:-}" ] || me="$me codex"
+  [ -z "${CLAUDECODE:-}" ] || me="$me claude"
+  me="${me# }"; case "$me" in codex|claude) ;; *) me="codex claude" ;; esac
+  for a in $me; do command -v "$a" >/dev/null 2>&1 && printf '%s\n' "$a"; done
+  return 0
+}
+cmd_runner() {
+  local a list; list="$(runner_agents)"
+  if [ -z "$list" ]; then
+    echo "runner: none (no codex or claude command here). If you are another agent with a non-interactive command, start each run with it: bash $0 exec <run-dir> -- <command>. If not, play each run yourself (limited confidence); this is no reason to stop"
+    return 1
+  fi
+  for a in $list; do
+    echo "runner: $a"
+    if [ "$a" = claude ]; then
+      echo "  first choice: a fresh subagent for each run. It has this session's permissions. Give it the text of <run-dir>/prompt.md and <run-dir>/repo as its folder, and save its answer unchanged as <run-dir>/output.md"
+      echo "  no subagents: bash $0 exec <run-dir> -- $(runner_command claude)"
+      echo "  That session declines whatever the user's settings do not already allow, and still exits 0. An answer that says it could not read the SKILL.md or do the task for that reason is a setup failure, not a result. Do not add a flag that skips permissions"
+    else
+      echo "  bash $0 exec <run-dir> -- $(runner_command "$a")"
+    fi
+  done
+  [ "$(wc -l <<<"$list")" = 1 ] || echo "Use the lines of the agent you are, for every run."
+  echo "The command keeps the model and the sandbox the user configured: add no flag that changes them (such as --ignore-user-config). Only if you were started with another model than the configured one, name yours with --model, in every run. \"exec\" prints the model when the session names it."
 }
 
 # Print the lines of case $1 in the case file read from stdin: from its "## Case N:" heading to the next "## " heading.
@@ -161,6 +199,16 @@ cmd_companions() {
   return 0
 }
 
+# The untracked files under the given paths (":!..." leaves a path out). A path that does not exist has none, and is not
+# given to git: git would warn "could not open directory", which reads as if the case lacked a fixture.
+untracked() {
+  local p; local -a have=() out=()
+  for p in "$@"; do
+    case "$p" in ":!"*) out+=("$p") ;; *) if [ -e "$p" ] || [ -L "$p" ]; then have+=("$p"); fi ;; esac
+  done
+  [ ${#have[@]} -gt 0 ] || return 0
+  git ls-files --others --exclude-standard -- "${have[@]}" ${out[@]+"${out[@]}"}
+}
 cmd_unchanged() {
   local skill="${1%/}" commit="$2" case_n="${3:-}" n evals_dir changed="" old new old_pre new_pre ref p
   local -a watch_paths=()
@@ -168,7 +216,7 @@ cmd_unchanged() {
   [ -d "$skill" ] || { echo "no such skill folder: $skill"; return 1; }
   evals_dir="$(resolve_evals_dir "$skill")"
   if [ -z "$case_n" ]; then
-    changed="$(git diff --name-only "$commit" -- "$skill" ":!$skill/evals"; git ls-files --others --exclude-standard -- "$skill" ":!$skill/evals")"
+    changed="$(git diff --name-only "$commit" -- "$skill" ":!$skill/evals"; untracked "$skill" ":!$skill/evals")"
   else
     [[ "$case_n" =~ ^case-[0-9]+$ ]] || die_usage
     n="${case_n#case-}"
@@ -221,20 +269,20 @@ cmd_unchanged() {
       watch_paths+=("$p")
     done < <(git ls-tree --name-only "$commit" "$evals_dir/$FIXTURES_SUB/" 2>/dev/null)
     mapfile -t watch_paths < <(printf '%s\n' "${watch_paths[@]}" | awk '!seen[$0]++')
-    changed="$changed$(printf '\n'; git diff --name-only "$commit" -- "${watch_paths[@]}"; git ls-files --others --exclude-standard -- "${watch_paths[@]}")"
+    changed="$changed$(printf '\n'; git diff --name-only "$commit" -- "${watch_paths[@]}"; untracked "${watch_paths[@]}")"
     # A case whose initial state is the project itself starts from the repository: any change to it (outside the skill and
     # its evals) changes the case's input.
     if printf '%s\n%s\n' "$old" "$new" | case_initial_state | grep -qiE 'this (repository|repo|project)|the project( itself)?|project itself'; then
-      changed="$changed$(printf '\n'; git diff --name-only "$commit" -- . ":!$skill" ":!$evals_dir" ":!$EVALS_ROOT" ":!$CASES_ROOT" ":!$WORKFLOWS_ROOT" ":!$REPORTS_ROOT"; git ls-files --others --exclude-standard -- . ":!$skill" ":!$evals_dir" ":!$EVALS_ROOT" ":!$CASES_ROOT" ":!$WORKFLOWS_ROOT" ":!$REPORTS_ROOT")"
+      changed="$changed$(printf '\n'; git diff --name-only "$commit" -- . ":!$skill" ":!$evals_dir" ":!$EVALS_ROOT" ":!$CASES_ROOT" ":!$WORKFLOWS_ROOT" ":!$REPORTS_ROOT"; untracked . ":!$skill" ":!$evals_dir" ":!$EVALS_ROOT" ":!$CASES_ROOT" ":!$WORKFLOWS_ROOT" ":!$REPORTS_ROOT")"
     fi
   fi
   # Companion skills reach both arms of every case (the copy leaves out their evals/ and tests/); the hook decides each
   # case's input, so in the case form a change to stage.sh is a change too. A call no reader can resolve counts as a change.
   local kind c
-  [ -z "$case_n" ] || changed="$changed$(printf '\n'; git diff --name-only "$commit" -- "$evals_dir/stage.sh"; git ls-files --others --exclude-standard -- "$evals_dir/stage.sh")"
+  [ -z "$case_n" ] || changed="$changed$(printf '\n'; git diff --name-only "$commit" -- "$evals_dir/stage.sh"; untracked "$evals_dir/stage.sh")"
   while read -r kind c; do
     if [ "$kind" = unresolved ]; then changed="$changed"$'\n'"$evals_dir/stage.sh (companion skill not resolvable: $c)"; continue; fi
-    changed="$changed$(printf '\n'; git diff --name-only "$commit" -- "$c" ":!$c/evals" ":!$c/tests"; git ls-files --others --exclude-standard -- "$c" ":!$c/evals" ":!$c/tests")"
+    changed="$changed$(printf '\n'; git diff --name-only "$commit" -- "$c" ":!$c/evals" ":!$c/tests"; untracked "$c" ":!$c/evals" ":!$c/tests")"
   done < <(companion_list "$evals_dir")
   changed="$(printf '%s\n' "$changed" | sed '/^$/d' | awk '!seen[$0]++')"
   if [ -z "$changed" ]; then echo "unchanged"; else echo "changed:"; printf '%s\n' "$changed" | sed 's/^/  /'; return 1; fi
@@ -523,6 +571,10 @@ cmd_run() {
       || { echo "could not copy the skill"; cmd_cleanup "$run_dir" >/dev/null; return 1; }
   fi
   echo "run dir: $run_dir"
+  # On stderr, so that the output stays one line. Agents that looked for a runner here gave up without trying one.
+  local how="as \"bash $0 runner\" says"
+  [ "$(runner_agents)" != codex ] || how="bash $0 exec $run_dir -- $(runner_command codex)"
+  echo "next: write $run_dir/prompt.md, then start the run in a fresh session: $how" >&2
 }
 
 cmd_check() {
@@ -594,7 +646,7 @@ cmd_cleanup() {
 # keeps the run folder. An existing target is never overwritten.
 cmd_keep() {
   local run_dir="$1" skill="${2%/}" label="$3" ev="${4:-$(date +%F)}" abs id dest tmp f n=0 idx
-  local was want
+  local was want same="" made_by="${5:-}"
   [[ "$label" =~ ^(case-[0-9]+)-(with|without)(-r[0-9]+)?$ ]] || { echo "label must look like case-1-with, case-1-without or case-1-with-r2: $label"; return 1; }
   want="${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
   [[ "$ev" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || { echo "evaluation must be a report's file name without .md, like 2026-12-18 or 2026-12-18-rerun: $ev"; return 1; }
@@ -614,6 +666,18 @@ cmd_keep() {
   [ "$was" = "$want" ] || { echo "not kept: this folder was made for: ${was:-unknown}; the label says: $want"; return 1; }
   was="$(sed -n 's/^kept //p' "$abs/$RUN_ID")"
   [ -z "$was" ] || { echo "not kept: this run is already kept as $was; another repeat or evaluation needs its own run"; return 1; }
+  # A repeated answer may be real (a commit message) or the old one copied. One that `exec` got from a session is real; for
+  # any other, the evaluator has to say who gave it, and that is kept with the evidence.
+  if [ -s "$abs/output.md" ]; then
+    for f in "$(runs_dir_for "$id")"/*/"${label%-r[0-9]*}"{,-r[0-9]*}/output.md; do
+      [ -f "$f" ] && [ "$(dirname "$(dirname "$f")")" != "$(dirname "$dest")" ] && [ "$(cat "$f")" = "$(cat "$abs/output.md")" ] || continue
+      same="$f"; break
+    done
+  fi
+  if [ -n "$same" ] && [ -z "$made_by" ] && ! grep -qx "session $(sha256sum < "$abs/output.md" | cut -d' ' -f1)" "$abs/$RUN_ID"; then
+    echo "not kept: output.md is the same text as $same, and \"isolate.sh exec\" did not write it. An answer copied from earlier evidence is not a run: make the run now (bash $0 runner says how) and save its own answer. Only if this run really gave this answer, say who made it: add --made-by subagent (a fresh subagent) or --made-by self (you did the task in this copy)"
+    return 1
+  fi
   # Kept evidence is never edited, so the working-tree check must be in it from the start.
   if [ ! -f "$abs/check.txt" ] && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     echo "not kept yet: first record that the run left the working tree alone: isolate.sh check <snapshot> $run_dir (the snapshot file \"isolate.sh baseline\" printed)"; return 1
@@ -626,6 +690,9 @@ cmd_keep() {
     [ -f "$abs/$f" ] || continue
     cp "$abs/$f" "$tmp/$f" || { rm -rf "$tmp"; echo "keep failed: cannot copy $f; the run folder is kept"; return 1; }
   done
+  if [ -n "$made_by" ]; then
+    echo "made by: $made_by${same:+; same text as $same}" > "$tmp/made-by.txt" || { rm -rf "$tmp"; echo "keep failed: cannot write made-by.txt; the run folder is kept"; return 1; }
+  fi
   if [ -e "$abs/repo/.git" ]; then
     git -C "$abs/repo" status --porcelain --untracked-files=all > "$tmp/git-status.txt" 2>/dev/null \
       || { rm -rf "$tmp"; echo "keep failed: git status of the run copy failed; the run folder is kept"; return 1; }
@@ -642,6 +709,7 @@ cmd_keep() {
   echo "kept $dest" >> "$abs/$RUN_ID"
   echo "kept: $dest"
   (cd "$dest" && ls -1 | sed 's/^/  /')
+  [ -z "$same" ] || echo "note: the same answer as $same (made by: ${made_by:-a session that exec started}). Say so in Diagnostics"
 }
 
 cmd_finish() { git worktree prune && git worktree list; }
@@ -1245,11 +1313,12 @@ cmd_diagnostics() {
 }
 
 cmd_exec() {
-  local run_dir="$1" abs rc refused; shift
+  local run_dir="$1" abs rc refused model; shift
   abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
     || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
   [ -f "$abs/prompt.md" ] || { echo "write the run's prompt to $abs/prompt.md first"; return 1; }
   [ -d "$abs/repo" ] || { echo "no repo/ in $abs"; return 1; }
+  [ -f "$abs/$RUN_ID" ] && [ ! -L "$abs/$RUN_ID" ] || { echo "no $RUN_ID of isolate.sh run in $abs"; return 1; }
   # An earlier check says nothing about this run, and a link an earlier run left must not be written through.
   rm -f -- "$abs/output.md" "$abs/stderr.txt" "$abs/check.txt" || return 1
   # The run folder may sit inside a git directory (scratch): without the ceiling, git in a copy that is no repository of
@@ -1257,7 +1326,11 @@ cmd_exec() {
   (cd "$abs/repo" && GIT_CEILING_DIRECTORIES="$abs" "$@") < "$abs/prompt.md" > "$abs/output.md" 2> "$abs/stderr.txt"
   rc=$?
   { rm -f -- "$abs/exit.txt" && echo "$rc" > "$abs/exit.txt"; } || { echo "cannot write $abs/exit.txt"; return 1; }
+  # `keep` tells an answer that a session gave from one written by hand: only the first has this line with its hash.
+  echo "session $(sha256sum < "$abs/output.md" | cut -d' ' -f1)" >> "$abs/$RUN_ID" || { echo "cannot write $abs/$RUN_ID"; return 1; }
   echo "exec: exit $rc, output: $abs/output.md"
+  model="$(sed -n '1,40s/^\(model\|reasoning effort\): *\([^ ].*\)$/\1: \2/p' "$abs/stderr.txt" | head -n 2 | paste -sd ';' - | sed 's/;/; /')"
+  [ -z "$model" ] || echo "exec: ${model:0:200}"
   # A sandbox can refuse every command of a run that still answers with exit 0. A with-skill run that was refused its
   # SKILL.md never had the skill, so point at the refusal; whether it hit SKILL.md is for the grader to read.
   if grep -q '^A skill is available:' "$abs/prompt.md"; then
@@ -1270,6 +1343,7 @@ cmd_exec() {
 [ $# -ge 1 ] || die_usage
 cmd="$1"; shift
 case "$cmd" in
+  runner) [ $# -eq 0 ] || die_usage; cmd_runner ;;
   preflight) [ $# -eq 0 ] || die_usage; cmd_preflight ;;
   unchanged) [ $# -ge 2 ] && [ $# -le 3 ] || die_usage; cmd_unchanged "$@" ;;
   case-change) [ $# -eq 3 ] && [[ "$3" =~ ^case-[0-9]+$ ]] || die_usage; cmd_case_change "$@" ;;
@@ -1280,7 +1354,13 @@ case "$cmd" in
   run) [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_run "$1" "$2" "$3" "${4:-}" ;;
   check) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_check "$@" ;;
   cleanup) [ $# -eq 1 ] || die_usage; cmd_cleanup "$@" ;;
-  keep) [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_keep "$@" ;;
+  keep)
+    made_by=""
+    if [ $# -ge 5 ] && [ "${*: -2:1}" = --made-by ]; then
+      made_by="${*: -1}"; case "$made_by" in subagent|self) ;; *) die_usage ;; esac
+      set -- "${@:1:$#-2}"
+    fi
+    [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_keep "$1" "$2" "$3" "${4:-}" "$made_by" ;;
   scratch) [ $# -le 1 ] || die_usage; cmd_scratch "$@" ;;
   finish) [ $# -eq 0 ] || die_usage; cmd_finish ;;
   quick-baseline) [ $# -ge 1 ] || die_usage; cmd_quick_baseline "$@" ;;

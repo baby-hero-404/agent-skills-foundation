@@ -61,6 +61,9 @@ git checkout -q skills/demo/SKILL.md skills/demo/evals/cases.md
 echo new > skills/demo/evals/files/case-1/b.txt
 t "unchanged: a new fixture file is detected for its case" 'o="$(bash "$S" unchanged skills/demo "$c1" case-1)"; [ $? -eq 1 ] && grep -q "b.txt" <<<"$o"'
 rm skills/demo/evals/files/case-1/b.txt
+nofix="$(mktemp -d)"
+t "unchanged: a skill with no fixture folder gives no git warning" 'o="$(cd "$nofix" && git init -q && mkdir -p skills/n/evals && echo s > skills/n/SKILL.md && printf "# C\n\n## Case 1: a\n\n- **Prompt:** p\n" > skills/n/evals/cases.md && git add -A && git -c user.name=t -c user.email=t@l commit -qm i && bash "$S" unchanged skills/n "$(git rev-parse HEAD)" case-1 2>&1)"; [ "$o" = unchanged ]'
+rm -rf "$nofix"
 t "unchanged: unknown commit and unknown case refused" '! bash "$S" unchanged skills/demo deadbeef >/dev/null && o="$(bash "$S" unchanged skills/demo "$c1" case-9)"; [ $? -eq 1 ]'
 t "usage exit 64" 'bash "$S" >/dev/null 2>&1; [ $? -eq 64 ]'
 
@@ -101,7 +104,7 @@ t "keep: the run copy itself is untouched (its index and files)" '[ -f "$rd/repo
 t "keep: evidence under the runs root is not a change a run made" 'bash "$S" check "$snap5" | grep -q unchanged'
 t "keep: never overwrites kept evidence" 'out="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; [ $? = 1 ] && grep -q "never overwritten" <<<"$out" && [ "$(cat $kdir/output.md)" = "the answer" ]'
 keep_new() { # <arm> <keep arguments...>: keep a new run of case 1, already checked
-  local d; d="$(bash "$S" run skills/demo case-1 fixture ${1/without/} | sed -n 's/^run dir: //p')"; echo x > "$d/output.md"; echo unchanged > "$d/check.txt"
+  local d; d="$(bash "$S" run skills/demo case-1 fixture ${1/without/} | sed -n 's/^run dir: //p')"; echo "answer of ${*:2}" > "$d/output.md"; echo unchanged > "$d/check.txt"
   bash "$S" keep "$d" "${@:2}" >/dev/null; local r=$?; bash "$S" cleanup "$d" >/dev/null; return $r
 }
 t "keep: a without arm and a repeat get their own folders" 'keep_new without skills/demo case-1-without 2026-02-03 && keep_new with skills/demo case-1-with-r2 2026-02-03 >/dev/null && [ -d evals/runs/meta/demo/2026-02-03/case-1-without ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with-r2 ]'
@@ -110,6 +113,39 @@ t "keep: a failed step publishes nothing, leaves no temporary folder and keeps t
 t "keep: a label or date that is not well formed is refused" '! bash "$S" keep "$rd" skills/demo ../x 2026-02-03 >/dev/null 2>&1 && ! bash "$S" keep "$rd" skills/demo case-1-with 3-2-2026 >/dev/null 2>&1 && ! bash "$S" keep "$rd" skills/demo case-1 2026-02-03 >/dev/null 2>&1'
 t "keep: a folder that run did not make is refused" '! bash "$S" keep "$outside/fake" skills/demo case-2-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-2-with ]'
 t "keep: a run folder with nothing to keep is refused" 'e="$(bash "$S" run skills/demo case-9 fixture with | sed -n "s/^run dir: //p")"; ! bash "$S" keep "$e" skills/demo case-9-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-9-with ]; bash "$S" cleanup "$e" >/dev/null'
+# A repeated answer: the old one copied is refused; a session's own, or one whose maker is stated, is kept
+again() { bash "$S" run skills/demo case-1 fixture "$@" 2>/dev/null | sed -n 's/^run dir: //p'; }
+e="$(again with)"; printf 'the answer\n\n' > "$e/output.md"; echo unchanged > "$e/check.txt"
+t "keep: an answer copied from an earlier evaluation is refused and names it" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-05)"; [ $? = 1 ] && grep -q "same text as $kdir/output.md" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-05/case-1-with ]'
+t "keep: a repeat label does not get round it" 'e2="$(again with)"; cp "$e/output.md" "$e/check.txt" "$e2/"; ! bash "$S" keep "$e2" skills/demo case-1-with-r3 2026-02-05 >/dev/null; r=$?; bash "$S" cleanup "$e2" >/dev/null; [ $r = 0 ]'
+t "keep: an unknown --made-by is a usage error" 'bash "$S" keep "$e" skills/demo case-1-with 2026-02-05 --made-by someone >/dev/null 2>&1; [ $? = 64 ]'
+t "keep: a stated maker keeps the repeated answer and records it" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-05 --made-by subagent)" && grep -q "^note: the same answer as $kdir/output.md" <<<"$out" && grep -qx "made by: subagent; same text as $kdir/output.md" evals/runs/meta/demo/2026-02-05/case-1-with/made-by.txt'
+bash "$S" cleanup "$e" >/dev/null
+e="$(again with)"; echo p > "$e/prompt.md"; bash "$S" exec "$e" -- echo "the answer" >/dev/null; echo unchanged > "$e/check.txt"
+t "keep: a repeated answer that exec wrote is kept with a note" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-06)" && grep -q "^note: the same answer.*exec started" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-06/case-1-with/made-by.txt ]'
+bash "$S" cleanup "$e" >/dev/null
+e="$(again with)"; echo p > "$e/prompt.md"; bash "$S" exec "$e" -- echo "another answer" >/dev/null; echo "the answer" > "$e/output.md"; echo unchanged > "$e/check.txt"
+t "keep: an old answer pasted over the session's own is refused" '! bash "$S" keep "$e" skills/demo case-1-with 2026-02-07 >/dev/null'
+bash "$S" cleanup "$e" >/dev/null
+e="$(again)"; echo "the answer" > "$e/output.md"; echo unchanged > "$e/check.txt"
+t "keep: the same text in the other arm is no repeat" 'bash "$S" keep "$e" skills/demo case-1-without 2026-02-05 >/dev/null'
+bash "$S" cleanup "$e" >/dev/null
+e="$(again with)"; : > "$e/output.md"; echo unchanged > "$e/check.txt"; mkdir -p evals/runs/meta/demo/2026-02-01/case-1-with; : > evals/runs/meta/demo/2026-02-01/case-1-with/output.md
+t "keep: an empty output is not a repeated answer" 'bash "$S" keep "$e" skills/demo case-1-with 2026-02-08 --made-by self >/dev/null && grep -qx "made by: self" evals/runs/meta/demo/2026-02-08/case-1-with/made-by.txt'
+bash "$S" cleanup "$e" >/dev/null
+# runner: which agent can start fresh sessions
+rb="$outside/bin"; mkdir "$rb" "$rb/both" "$rb/cl" "$rb/no"
+for c in bash git sed wc cat dirname basename mktemp awk grep; do ln -s "$(command -v $c)" "$rb/no/$c"; done; cp -P "$rb/no/"* "$rb/both/"; cp -P "$rb/no/"* "$rb/cl/"
+printf '#!/bin/sh\n' | tee "$rb/both/codex" "$rb/both/claude" > "$rb/cl/claude"; chmod +x "$rb/both/codex" "$rb/both/claude" "$rb/cl/claude"
+rn() { env -u CLAUDECODE -u CODEX_THREAD_ID -u CODEX_CI -u CODEX_SANDBOX "$@"; } # <VAR=value...> <command>: outside any agent
+t "runner: inside Codex, only the Codex command" 'out="$(rn PATH="$rb/both" CODEX_THREAD_ID=1 bash "$S" runner)" && grep -q "exec <run-dir> -- codex exec --ephemeral --skip-git-repo-check -$" <<<"$out" && ! grep -q "^runner: claude" <<<"$out"'
+t "runner: inside Claude Code, a subagent first, then the command" 'out="$(rn PATH="$rb/both" CLAUDECODE=1 bash "$S" runner)" && grep -q "first choice: a fresh subagent" <<<"$out" && grep -q -- "-- claude -p --no-session-persistence$" <<<"$out" && ! grep -q "^runner: codex" <<<"$out"'
+t "runner: agent unknown or two signalled, both are listed" '( for v in A=1 "CLAUDECODE=1 CODEX_CI=1"; do out="$(rn PATH="$rb/both" $v bash "$S" runner)" && [ "$(grep -c "^runner: " <<<"$out")" = 2 ] && grep -q "of the agent you are" <<<"$out" || exit 1; done )'
+t "runner: a CLI that is not installed is not listed" 'out="$(rn PATH="$rb/cl" bash "$S" runner)" && [ "$(grep "^runner: " <<<"$out")" = "runner: claude" ]'
+t "runner: none exits 1 and says it is no reason to stop" 'out="$(rn PATH="$rb/no" bash "$S" runner)"; [ $? = 1 ] && grep -q "^runner: none.*no reason to stop" <<<"$out"'
+t "runner: no printed command skips permissions" '! rn PATH="$rb/both" bash "$S" runner | grep -qiE -- "--(dangerously|yolo|full-auto|permission-mode)"'
+t "runner: an argument is a usage error" 'bash "$S" runner x >/dev/null 2>&1; [ $? = 64 ]'
+t "run: stdout is only the run dir, the next step is on stderr" 'out="$(CLAUDECODE= CODEX_CI=1 bash "$S" run skills/demo case-1 fixture 2>"$outside/next")"; d="${out#run dir: }"; bash "$S" cleanup "$d" >/dev/null; [ "$(wc -l <<<"$out")" = 1 ] && grep -q "^next: write $d/prompt.md" "$outside/next"'
 t "keep: usage exit 64" 'bash "$S" keep "$rd" skills/demo >/dev/null 2>&1; [ $? -eq 64 ]'
 # Kept evidence is immutable, whether Git ignores it or not: new evidence is fine, a changed, removed or renamed file is not.
 echo 'evals/runs' >> .git/info/exclude
@@ -699,6 +735,8 @@ t "exec: refused without prompt.md" '! bash "$S" exec "$rdx" -- cat >/dev/null'
 printf 'hello run\n' > "$rdx/prompt.md"
 t "exec: output, exit code, working dir" 'bash "$S" exec "$rdx" -- sh -c "cat; pwd" >/dev/null && grep -q "^hello run$" "$rdx/output.md" && grep -q "/repo$" "$rdx/output.md" && [ "$(cat "$rdx/exit.txt")" = 0 ]'
 t "exec: failing command exits 1 and records its code" '! bash "$S" exec "$rdx" -- sh -c "echo bad >&2; exit 3" >/dev/null && [ "$(cat "$rdx/exit.txt")" = 3 ] && grep -q bad "$rdx/stderr.txt"'
+t "exec: prints the model the session names" 'bash "$S" exec "$rdx" -- sh -c "printf \"model: m-1\nreasoning effort: medium\n\" >&2; echo a" | grep -qx "exec: model: m-1; reasoning effort: medium"'
+t "exec: no model line when the session names none" '[ "$(bash "$S" exec "$rdx" -- echo a | grep -c "^exec: ")" = 1 ]'
 # A sandbox that refuses every command still lets a with-skill run answer with exit 0.
 t "exec: no refusal warning for a run without the skill" '! bash "$S" exec "$rdx" -- sh -c "echo \"bwrap: No permissions to create a new namespace\" >&2" | grep -q warning'
 printf 'A skill is available:\n- name: demo\n\nhello run\n' > "$rdx/prompt.md"

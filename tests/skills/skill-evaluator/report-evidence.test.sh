@@ -34,7 +34,7 @@ echo stray > stray.txt
 t "check: a change outside the copy is recorded, and exits 1" '! bash "$S" check "$snap" "$d" >/dev/null && grep -q "^changed" "$d/check.txt"'
 rm stray.txt
 t "keep: one run is not kept twice" 'out="$(bash "$S" keep "$d" skills/demo case-1-without 2026-01-04)"; [ $? = 1 ] && grep -q "already kept as evals/runs/meta/demo/2026-01-03/case-1-without" <<<"$out"'
-d="$(new_run)"; echo a > "$d/output.md"; echo stray > stray.txt; bash "$S" check "$snap" "$d" >/dev/null; rm stray.txt
+d="$(new_run)"; echo b > "$d/output.md"; echo stray > stray.txt; bash "$S" check "$snap" "$d" >/dev/null; rm stray.txt
 bash "$S" keep "$d" skills/demo case-1-without 2026-01-04 >/dev/null
 t "keep: check.txt is part of the evidence" 'grep -q "^changed" evals/runs/meta/demo/2026-01-04/case-1-without/check.txt'
 # The run folder knows what it is for; the label does not decide it.
