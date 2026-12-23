@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Check a saved evaluation report against its own criterion lines and the evidence kept from its runs.
 # Usage: report-evidence.sh <report> <plan> [<evidence folder of this evaluation> [<cases.md>]]   (either may be "")
+#        report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>   (only check 3, for one run)
 # `isolate.sh report-check` calls it. Prints one line per problem; reads only, never writes, never uses the network.
 # Exit: 0 ok, 1 a problem, 64 usage. Needs bash, coreutils, git and awk.
 #   1. Each graded run has every criterion of its case in cases.md once, word for word, each with its Evidence, and nothing
@@ -11,6 +12,114 @@
 #   4. A fresh run has a check.txt (isolate.sh check <snapshot> <run-dir>) that says "unchanged".
 # What cannot be verified (evidence not kept, a late snapshot, no criteria in cases.md) is accepted only with limited confidence.
 set -o pipefail
+# Which run an arm heading is about, for both readers below: "blocked" (it has nothing graded), the number of the one repeat
+# it names as " · r2" or "repeat 2", "?" when it names none, "+" when it names several ("r1 and r2", "r1–r3").
+# A count such as (3/3) is not a repeat.
+HEADING_AWK='
+  function heading_run(h,   r) {
+    if (h ~ /^### (With|Without) skill[^:]*: *blocked/) return "blocked"
+    gsub(/[0-9]+\/[0-9]+/, "/", h)
+    if (!match(h, /(· r|repeat )[0-9]+/)) return (h ~ /(· r|repeat )\//) ? "+" : "?"
+    r = substr(h, RSTART, RLENGTH); sub(/^.*[^0-9]/, "", r)
+    return (gsub(/[0-9]+/, "", h) == 1) ? r : "+"
+  }
+'
+
+# The files $@ on one line, without Markdown marks. \003 keeps the end of one and the start of the next from reading as one text.
+one_line() {
+  local f
+  for f in "$@"; do if [ -f "$f" ] && [ ! -L "$f" ]; then cat "$f"; printf '\003'; fi; done \
+    | tr '\n\t\r' '   ' | sed 's/“/"/g; s/”/"/g' | tr -d '*`' | tr -s ' '
+  echo
+}
+# Print each quoted piece of the Evidence text of case $1, arm $2 that no file of folder $4 holds. $3 picks the sections:
+# "-" all of the arm, a number those of that repeat. Only files that `keep` writes are read. The prompt is not what the run
+# said or did, and some agents echo it on stderr: text found only in stderr.txt counts only if the prompt does not hold it.
+# Quotes may be nested ("with "this" in it" is one quote); one that is never closed runs to the end of the Evidence.
+# Evidence ends at the next criterion or heading, or at a paragraph after it that is not indented.
+# Markdown marks and line breaks are ignored; "..." or "…" inside a quote stands for text left out. Text in backticks
+# and in code fences is not a quote (a command, a path, a string that must be absent).
+missing_quotes() {
+  local id="$1" arm="$2" pick="$3" dir="$4"
+  { one_line "$dir/output.md" "$dir/git-status.txt" "$dir/changes.diff" "$dir/exit.txt"
+    one_line "$dir/stderr.txt"; one_line "$dir/prompt.md"; cat "$rep"; } |
+  LC_ALL=C awk -v id="$id" -v want="$arm" -v pick="$pick" "$HEADING_AWK"'
+    function found(q) { return index(text, q) || (index(err, q) && !index(prompt, q)) }
+    function check(s,   n, i, q) {
+      gsub(/“|”/, "\"", s); gsub(/[*`]/, "", s); gsub(/[ \t\r]+/, " ", s)
+      gsub(/\[…\]|\[\.\.\.\]|…|\.\.\./, "\002", s); n = split(s, q, "\002")
+      for (i = 1; i <= n; i++) {
+        gsub(/^ +| +$/, "", q[i]); if (q[i] == "" || found(q[i])) continue
+        sub(/[.,;:]+$/, "", q[i]); if (!found(q[i])) print q[i]
+      }
+    }
+    # Position in s, the text after an opening quote, of the quote that closes it; 0 if none does.
+    function closing(s, curly,   i, c, p, n, depth) {
+      depth = 1
+      for (i = 1; i <= length(s); i++) {
+        if (curly) {
+          c = substr(s, i, 3); if (c == "“") depth++; else if (c == "”" && --depth == 0) return i
+          continue
+        }
+        if (substr(s, i, 1) != "\"") continue
+        p = (i == 1) ? "\"" : substr(s, i - 1, 1); n = substr(s, i + 1, 1)
+        if (n == "" || n == " ") depth--
+        else if (p == " ") depth++
+        else if (p ~ /[A-Za-z0-9]/) { if (n !~ /[A-Za-z0-9]/) depth-- }
+        else if (n ~ /[A-Za-z0-9]/ || (n !~ /[].,;:)}!?]/ && p ~ /[[({:,=]/)) depth++
+        else depth--
+        if (depth == 0) return i
+      }
+      return 0
+    }
+    function scan(s,   b, d, c, m, e, open, shut) {
+      while (1) {
+        b = index(s, "`"); d = index(s, "\""); c = index(s, "“"); m = 0
+        if (b) { m = b; open = shut = "`" }
+        if (d && (!m || d < m)) { m = d; open = shut = "\"" }
+        if (c && (!m || c < m)) { m = c; open = "“"; shut = "”" }
+        if (!m) return
+        s = substr(s, m + length(open))
+        if (open == "`") { e = index(s, "`"); if (e) s = substr(s, e + 1); continue }
+        e = closing(s, open == "“"); if (!e) { check(s); return }
+        check(substr(s, 1, e - 1))
+        s = substr(s, e + length(shut))
+      }
+    }
+    function flush() { if (ev != "") scan(ev); ev = ""; on = gap = 0 }
+    NR == 1 { text = $0; next }
+    NR == 2 { err = $0; next }
+    NR == 3 { prompt = $0; next }
+    /^## / { flush(); cur = ""; arm = ""; if (match($0, /^## Case [0-9]+/)) cur = substr($0, 9, RLENGTH - 8); next }
+    /^### / {
+      flush(); arm = ""; if (match($0, /^### (With|Without) skill/)) arm = tolower(substr($0, 5, RLENGTH - 10))
+      r = heading_run($0); if (r == "blocked") arm = ""
+      next
+    }
+    cur != id || arm != want { next }
+    pick != "-" && r != pick { next }
+    /^[ \t]*```/ { fence = !fence; next }
+    fence { next }
+    /^- \[[ xX]\]/ { flush(); next }
+    /^[ \t]*(- )?[*]*Evidence *(\([^)]*\))?[*]*:/ { flush(); on = 1; sub(/^[^:]*:[*]*/, "") }
+    on && /^[ \t]*$/ { gap = (ev ~ /[^ \t]/); next }
+    on && gap && /^[^ \t]/ { flush(); next }
+    on { gap = 0; ev = ev " " $0 }
+    END { flush() }' | sort -u
+}
+report_quotes() { # <name of the run> <folder text> <arguments of missing_quotes...>
+  local name="$1" where="$2" q; shift 2
+  while IFS= read -r q; do
+    [ -n "$q" ] || continue
+    echo "Evidence of $name: \"$q\" is not in $where (its prompt does not count); grade this run again from its own files. Quotation marks are only for exact text of those files: put a command, or a string that must be absent, in backticks"; bad=1
+  done < <(missing_quotes "$@")
+}
+
+# One graded section on its own, before there is a report: quick.sh checks its quotes right after grading.
+if [ "${1:-}" = --quotes ]; then
+  if [ $# != 5 ] || [ ! -f "$2" ]; then echo 'usage: report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>' >&2; exit 64; fi
+  rep="$2"; bad=0; report_quotes "Case $3, $4 skill" "$5" "$3" "$4" - "$5"; [ "$bad" = 0 ]; exit
+fi
 if [ $# -lt 2 ] || [ $# -gt 4 ]; then echo 'usage: report-evidence.sh <report> <plan> [<evidence folder> [<cases.md>]]' >&2; exit 64; fi
 rep="$1"; plan="$2"; base="${3:-}"; cases="${4:-}"
 [ -f "$cases" ] && [ -s "$cases" ] || cases=""
@@ -31,19 +140,6 @@ if table="$(bash "$(dirname "$0")/compare.sh" "$rep" 2>/dev/null)"; then
     [ -z "$other" ] || { echo "Gain: the line says $other percentage points, compare.sh gives: $diff; name no other figure there"; bad=1; }
   fi
 fi
-
-# Which run an arm heading is about, for both readers below: "blocked" (it has nothing graded), the number of the one repeat
-# it names as " · r2" or "repeat 2", "?" when it names none, "+" when it names several ("r1 and r2", "r1–r3").
-# A count such as (3/3) is not a repeat.
-HEADING_AWK='
-  function heading_run(h,   r) {
-    if (h ~ /^### (With|Without) skill[^:]*: *blocked/) return "blocked"
-    gsub(/[0-9]+\/[0-9]+/, "/", h)
-    if (!match(h, /(· r|repeat )[0-9]+/)) return (h ~ /(· r|repeat )\//) ? "+" : "?"
-    r = substr(h, RSTART, RLENGTH); sub(/^.*[^0-9]/, "", r)
-    return (gsub(/[0-9]+/, "", h) == 1) ? r : "+"
-  }
-'
 
 # --- 1. criterion lines. Prints problems as "! <text>" and one "run <case> <arm> <repeat or -> <regrade folder or ->" per graded run.
 graded="$(awk "$HEADING_AWK"'
@@ -166,96 +262,6 @@ find_folder() { # <label>
     if [ -d "$p/$1" ]; then printf '%s\n' "$p/$1"; return 0; fi
   done <<<"$kept_paths"
   return 1
-}
-
-# The files $@ on one line, without Markdown marks. \003 keeps the end of one and the start of the next from reading as one text.
-one_line() {
-  local f
-  for f in "$@"; do if [ -f "$f" ] && [ ! -L "$f" ]; then cat "$f"; printf '\003'; fi; done \
-    | tr '\n\t\r' '   ' | sed 's/“/"/g; s/”/"/g' | tr -d '*`' | tr -s ' '
-  echo
-}
-# Print each quoted piece of the Evidence text of case $1, arm $2 that no file of folder $4 holds. $3 picks the sections:
-# "-" all of the arm, a number those of that repeat. Only files that `keep` writes are read. The prompt is not what the run
-# said or did, and some agents echo it on stderr: text found only in stderr.txt counts only if the prompt does not hold it.
-# Quotes may be nested ("with "this" in it" is one quote); one that is never closed runs to the end of the Evidence.
-# Evidence ends at the next criterion or heading, or at a paragraph after it that is not indented.
-# Markdown marks and line breaks are ignored; "..." or "…" inside a quote stands for text left out. Text in backticks
-# and in code fences is not a quote (a command, a path, a string that must be absent).
-missing_quotes() {
-  local id="$1" arm="$2" pick="$3" dir="$4"
-  { one_line "$dir/output.md" "$dir/git-status.txt" "$dir/changes.diff" "$dir/exit.txt"
-    one_line "$dir/stderr.txt"; one_line "$dir/prompt.md"; cat "$rep"; } |
-  LC_ALL=C awk -v id="$id" -v want="$arm" -v pick="$pick" "$HEADING_AWK"'
-    function found(q) { return index(text, q) || (index(err, q) && !index(prompt, q)) }
-    function check(s,   n, i, q) {
-      gsub(/“|”/, "\"", s); gsub(/[*`]/, "", s); gsub(/[ \t\r]+/, " ", s)
-      gsub(/\[…\]|\[\.\.\.\]|…|\.\.\./, "\002", s); n = split(s, q, "\002")
-      for (i = 1; i <= n; i++) {
-        gsub(/^ +| +$/, "", q[i]); if (q[i] == "" || found(q[i])) continue
-        sub(/[.,;:]+$/, "", q[i]); if (!found(q[i])) print q[i]
-      }
-    }
-    # Position in s, the text after an opening quote, of the quote that closes it; 0 if none does.
-    function closing(s, curly,   i, c, p, n, depth) {
-      depth = 1
-      for (i = 1; i <= length(s); i++) {
-        if (curly) {
-          c = substr(s, i, 3); if (c == "“") depth++; else if (c == "”" && --depth == 0) return i
-          continue
-        }
-        if (substr(s, i, 1) != "\"") continue
-        p = (i == 1) ? "\"" : substr(s, i - 1, 1); n = substr(s, i + 1, 1)
-        if (n == "" || n == " ") depth--
-        else if (p == " ") depth++
-        else if (p ~ /[A-Za-z0-9]/) { if (n !~ /[A-Za-z0-9]/) depth-- }
-        else if (n ~ /[A-Za-z0-9]/ || (n !~ /[].,;:)}!?]/ && p ~ /[[({:,=]/)) depth++
-        else depth--
-        if (depth == 0) return i
-      }
-      return 0
-    }
-    function scan(s,   b, d, c, m, e, open, shut) {
-      while (1) {
-        b = index(s, "`"); d = index(s, "\""); c = index(s, "“"); m = 0
-        if (b) { m = b; open = shut = "`" }
-        if (d && (!m || d < m)) { m = d; open = shut = "\"" }
-        if (c && (!m || c < m)) { m = c; open = "“"; shut = "”" }
-        if (!m) return
-        s = substr(s, m + length(open))
-        if (open == "`") { e = index(s, "`"); if (e) s = substr(s, e + 1); continue }
-        e = closing(s, open == "“"); if (!e) { check(s); return }
-        check(substr(s, 1, e - 1))
-        s = substr(s, e + length(shut))
-      }
-    }
-    function flush() { if (ev != "") scan(ev); ev = ""; on = gap = 0 }
-    NR == 1 { text = $0; next }
-    NR == 2 { err = $0; next }
-    NR == 3 { prompt = $0; next }
-    /^## / { flush(); cur = ""; arm = ""; if (match($0, /^## Case [0-9]+/)) cur = substr($0, 9, RLENGTH - 8); next }
-    /^### / {
-      flush(); arm = ""; if (match($0, /^### (With|Without) skill/)) arm = tolower(substr($0, 5, RLENGTH - 10))
-      r = heading_run($0); if (r == "blocked") arm = ""
-      next
-    }
-    cur != id || arm != want { next }
-    pick != "-" && r != pick { next }
-    /^[ \t]*```/ { fence = !fence; next }
-    fence { next }
-    /^- \[[ xX]\]/ { flush(); next }
-    /^[ \t]*(- )?[*]*Evidence *(\([^)]*\))?[*]*:/ { flush(); on = 1; sub(/^[^:]*:[*]*/, "") }
-    on && /^[ \t]*$/ { gap = (ev ~ /[^ \t]/); next }
-    on && gap && /^[^ \t]/ { flush(); next }
-    on { gap = 0; ev = ev " " $0 }
-    END { flush() }' | sort -u
-}
-report_quotes() { # <name of the run> <folder text> <arguments of missing_quotes...>
-  local name="$1" where="$2" q; shift 2
-  while IFS= read -r q; do
-    [ -n "$q" ] || continue
-    echo "Evidence of $name: \"$q\" is not in $where (its prompt does not count); grade this run again from its own files. Quotation marks are only for exact text of those files: put a command, or a string that must be absent, in backticks"; bad=1
-  done < <(missing_quotes "$@")
 }
 
 in_git=0; git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git=1

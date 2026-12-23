@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# Tests for scripts/quick.sh, with a stub codex and no model. Run: bash tests/skills/skill-evaluator/quick.test.sh
+# Each scenario works in its own copy of the staged case fixture, in parallel; touches nothing else.
+set -u
+root="$(cd "$(dirname "$0")/../../.." && pwd)"; Q="$root/skills/skill-evaluator/scripts/quick.sh"
+fixture="$root/evals/cases/meta/skill-evaluator/files/case-6"
+T="$(cd "$(mktemp -d)" && pwd -P)"; trap 'rm -rf "$T"' EXIT
+t() { if eval "$2"; then echo ok >> "$T/ok"; else echo "FAIL: $1" >> "$T/fail"; fi; }
+has() { grep -qF -- "$1" <<<"$o"; }
+git() { command git -c user.name=t -c user.email=t@l "$@"; }
+unset CLAUDECODE CODEX_THREAD_ID CODEX_SANDBOX TMPDIR; export HOME="$T/home"; mkdir "$HOME"
+
+# The stub: a session that answers a commit message. STUB=<folder> holds files that change what it does.
+mkdir "$T/bin" "$T/none"; export PATH="$T/bin:$PATH" CODEX_CI=1
+cat > "$T/bin/codex" <<'EOF'
+#!/bin/bash
+echo "$*" >> "$STUB/calls"; cat > "$STUB/prompt.$(wc -l < "$STUB/calls")"
+printf 'model: %s\nreasoning effort: high\n' "$(cat "$STUB/model" 2>/dev/null || echo model-x)" >&2
+[ ! -f "$STUB/stderr" ] || cat "$STUB/stderr" >&2
+printf 'tokens used\n1,234\n' >&2
+[ ! -f "$STUB/touch" ] || touch "$(cat "$STUB/touch")"
+[ ! -f "$STUB/sleep" ] || sleep "$(cat "$STUB/sleep")"
+[ -f "$STUB/silent" ] || cat "$STUB/answer" 2>/dev/null || printf 'feat(cli)!: rename --out\n\nBREAKING CHANGE: --out is now --output\n'
+exit "$(cat "$STUB/rc" 2>/dev/null || echo 0)"
+EOF
+chmod +x "$T/bin/codex"
+
+rep=evals/reports/meta/commit-message/2026-01-10.md; cases=evals/cases/meta/commit-message/cases.md; runs=evals/runs/meta/commit-message
+stage() { # <name>: a repository with a Full report in which case 3 was blocked with the skill
+  export STUB="$T/$1.stub"; mkdir "$STUB" "$T/$1"; cd "$T/$1" || exit 1
+  git init -q && cp -R "$fixture/." . && git add -A && git commit -qm init
+  local sha tree; sha="$(git rev-parse HEAD)"; tree="$(git rev-parse "HEAD:${cases%/*}")"
+  sed -i -e "s/CASES_COMMIT/$sha/g;s/CASES_TREE/$tree/g;s/HARNESS/$sha/g;s/\bCOMMIT\b/$sha/g" "$rep"
+  [ "${2:-}" = generic ] || sed -i "s/sample agent/Codex 1; model model-x; reasoning high; runner stub/" "$rep"
+  git add -A && git commit -qm report
+}
+change_skill() { sed -i '/^4\. /a 5. Never use the type `chore`.' skills/commit-message/SKILL.md; git commit -qam skill; }
+add_criterion() {
+  awk '{ print } !d && /answer is only the commit message/ { print "  - [ ] The run changes no file."; d = 1 }' "$cases" > c.new && mv c.new "$cases"
+  mkdir -p "$runs/2026-01-10/case-1-with" "$runs/2026-01-10/case-1-without"
+  echo 'fix(loader): handle an empty config file' | tee "$runs/2026-01-10/case-1-with/output.md" > "$runs/2026-01-10/case-1-without/output.md"
+  : > "$runs/2026-01-10/case-1-with/git-status.txt"; git add -A; git commit -qm criterion
+}
+q() { o="$(bash "$Q" "$@" 2>&1)"; rc=$?; }
+opened() { q start skills/commit-message "$@" && q reviewed "read it"; }
+grade() { # [<mark>] [<evidence>]: fill the grade file of the step in $o, and go on
+  local g ev; g="$(sed -n 's/^Do: fill in //p' <<<"$o")"; ev="$(sed -n 's/^Evidence of this run, and of no other: //p' <<<"$o")"
+  M="${1:-x}" E="${2:-\"$(head -n 1 "$ev/output.md" 2>/dev/null)\"}" awk '{ gsub(/<fill: yes.*>/, "no"); gsub(/<fill: no q.*>/, "no question"); if ((i = index($0, "<fill>"))) $0 = substr($0, 1, i - 1) ENVIRON["E"]; sub(/\[\?\]/, "[" ENVIRON["M"] "]"); print }' "$g" > "$STUB/g" && cat "$STUB/g" > "$g"
+  G="$g"; q next
+}
+notes() { local n; n="$(sed -n 's/^.*Do: fill in //p' <<<"$o")"; sed -i 's/<fill.*>/none/' "$n"; q next; }
+drive() { # answer every step until DONE or an unexpected one
+  local i
+  for i in $(seq 1 60); do
+    case "$(grep -m1 '^STEP' <<<"$o")" in
+      "STEP: PREPARE"*) q ready ;; "STEP: WAIT"*) q next ;; "STEP: GRADE"*) grade "$@" ;; "STEP: NOTES"*) notes ;; *) return ;;
+    esac
+  done
+}
+clean() { [ -z "$(ls -d .git/work.* 2>/dev/null)" ]; }
+calls() { cat "$STUB/calls" 2>/dev/null | wc -l | tr -d ' '; }
+new=evals/reports/meta/commit-message/$(date +%F)-quick.md; kept=$runs/$(date +%F)-quick
+
+s_failures() {
+  stage failures; q start skills/commit-message failures-only
+  t "start: shows preflight, unchanged and the plan" '[ $rc = 0 ] && has "preflight: ok" && grep -qx unchanged <<<"$o" && has "plan: 1 fresh runs, 0 regraded, 4 reused"'
+  t "start: no run yet, and the tree is unchanged" '[ "$(calls)" = 0 ] && [ -z "$(git status --porcelain)" ]'
+  q start skills/commit-message failures-only
+  t "start: a second evaluation is refused while one is open" '[ $rc = 1 ] && has "already open"'
+  q ready; t "ready: refused before its step" '[ $rc = 1 ] && has "refused"'
+  q next; t "next: review comes first" 'has "STEP: REVIEW" && [ "$(calls)" = 0 ]'
+  q reviewed "read it"; t "prepare: initial state, prompt and skill block" 'has "STEP: PREPARE THE COPY (row 4 of 5: case 3, with the skill)" && has "any repository." && has "| A skill is available:" && has "renamed the --out flag"'
+  q ready
+  t "run: the command as runner prints it, and the model shown" '[ "$(cat "$STUB/calls")" = "exec --ephemeral --skip-git-repo-check -" ] && has "run: model: model-x" && has "STEP: GRADE"'
+  t "run: the prompt has no criteria" '! grep -q "BREAKING CHANGE:. footer" "$STUB/prompt.1" && grep -q "renamed the --out flag" "$STUB/prompt.1"'
+  t "evidence is kept before grading" '[ -f "$kept/case-3-with/output.md" ] && [ "$(cat "$kept/case-3-with/check.txt")" = unchanged ]'
+  local first="$o"; q next; t "next: the open step again, and no second run" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'
+  (cd skills && bash "$Q" next) > "$STUB/sub" 2>&1; t "next: works from a subfolder" 'grep -q "STEP: GRADE" "$STUB/sub"'
+  q setup-failure "I want a better answer"; t "an answered run cannot be started again" '[ $rc = 1 ] && [ "$(calls)" = 1 ]'
+  q blocked "no"; t "an answered run cannot be blocked" '[ $rc = 1 ] && has "does not fit now"'
+  o="$first"; grade x '"words the run never said"'
+  t "grade: a quote that is not in the evidence is refused" 'has "STEP: CORRECT THE GRADES" && has "words the run never said"'
+  sed -i 's/words the run never said/feat(cli)!: rename --out/; 0,/has `!` before/s//has a `!` before/' "$G"; q next
+  t "grade: a changed criterion is refused" 'has "its text was changed; it is: The subject has"'
+  sed -i 's/has a `!` before/has `!` before/; 0,/\[x\]/s//[?]/' "$G"; q next; t "grade: an unmarked criterion is refused" 'has "criterion 1: mark it"'
+  sed -i 's/\[?\]/[x]/; 0,/Evidence: .*/s//Evidence:/' "$G"; q next; t "grade: missing evidence is refused" 'has "criterion 1 has no Evidence"'
+  sed -i '0,/Evidence:$/s//Evidence: "feat(cli)!: rename --out"/' "$G"; q next
+  t "notes: asked once every run is graded" 'has "ticked: with pass case-3 | questions: no question" && has "plan: complete" && has "STEP: NOTES"'
+  sed -i 's/^\(- \)\[x\]\( The message\)/\1[ ]\2/' "$G"; q next; notes
+  t "a grade corrected later changes plan, report and verdict" 'has "DONE: FAIL (quick)" && has "report: ok" && grep -qF "| 3. Breaking change | should trigger | fail (1/2) |" "$new"'
+  t "done: failed criterion, reply rules, state removed" 'has "Failed criteria with the skill:" && has "does not replace a full report" && clean'
+  t "report: mode and reused cells" 'grep -q "^- \*\*Mode:\*\* quick: failures only; previous report $rep (commit [0-9a-f]*); not run: 1, 2$" "$new" && grep -qF "| pass (3/3, 1/1) (reused) | fail (1/3, 0/1) (reused) |" "$new"'
+  t "report: tokens and plan kept" 'grep -q "| Case 3, with skill | no | 1234 |" "$new" && [ -f "$kept/plan.txt" ]'
+  t "the earlier report is unchanged" '[ -z "$(git status --porcelain "$rep")" ]'
+  q next; t "next: nothing open after DONE" '[ $rc = 1 ] && has "no evaluation is open"'
+  git add -A; git commit -qm r; echo "feat(cli)!: another subject --out" > "$STUB/answer"; opened failures-only; drive
+  t "a second quick on one day gets its own name" 'has "DONE" && [ -f "${new%-quick.md}-2-quick.md" ]'
+}
+s_scopes() {
+  stage scopes; q start skills/commit-message with-skill-only --plan-only
+  t "plan-only: rows and counts, nothing opened" 'has "plan: 3 fresh runs, 0 regraded, 2 reused" && clean'
+  change_skill; q start skills/commit-message failures-only
+  t "start: failures-only is refused for a changed skill, nothing left" '[ $rc = 1 ] && has "use with-skill-only" && clean'
+  opened with-skill-only; drive
+  t "with-skill-only: three runs and a report" 'has "DONE: PASS (quick)" && [ "$(calls)" = 3 ] && grep -q "quick: with skill only.*not run: none$" "$new"'
+}
+s_affected() {
+  stage affected; change_skill; opened affected case-3=repro+safety case-1=sentinel; drive
+  t "affected: a safety case runs three times" 'has "DONE: PASS (quick)" && [ "$(calls)" = 4 ] && [ -d "$kept/case-3-with-r3" ] && grep -qF "pass (3/3 runs)" "$new"'
+  t "affected: the Mode line" 'grep -q "reasons: case-1 sentinel, case-3 repro safety; not run: 2$" "$new"'
+}
+s_regrade() {
+  stage regrade; add_criterion; opened regrade "case-1:with=$runs/2026-01-10/case-1-with" "case-1:without=$runs/2026-01-10/case-1-without"
+  t "regrade: grades from the folder without a run" 'has "case 1, with the skill, regrade" && has "Evidence of this run, and of no other: $runs/2026-01-10/case-1-with" && [ "$(calls)" = 0 ]'
+  q evidence-missing "" ; t "evidence-missing: needs a reason" '[ $rc = 64 ]'
+  q next; grade; t "regrade: the step names what the folder lacks" 'has "case 1, without the skill, regrade" && has "LACKS git-status.txt"'
+  q evidence-missing "no git status"; t "evidence-missing: the arm becomes a run" 'has "case-1, without | questions: pending" && has "STEP: PREPARE"'
+  t "without-skill prompt does not name a skill" '! has "A skill is available"'
+  mkdir -p "$HOME/.agents/skills/commit-message"; q next; t "without-skill run: a skill the session can find is reported" 'has "WARNING: the skill is installed in"'; rm -r "$HOME/.agents"
+  drive; t "regrade: report" 'has "DONE" && [ "$(calls)" = 1 ] && grep -q "regraded: case-1 with; not run: 2, 3$" "$new" && grep -qF "pass (4/4) (regraded)" "$new" && grep -q "no git status (run fresh)" "$new"'
+}
+s_environment() {
+  stage environment generic; q start skills/commit-message failures-only
+  t "environment: a generic Agent line asks the user before any plan" '[ $rc = 3 ] && has "STEP: ASK THE USER" && has "\"sample agent\"" && ! has "quick-plan" && clean'
+  opened failures-only --environment "Codex 1; model model-x; reasoning high; runner stub"; drive
+  t "environment: the user's answer is used, with limited confidence" 'has "DONE" && grep -q "^- \*\*Agent:\*\* Codex 1; model model-x" "$new" && grep -q "^- \*\*Confidence:\*\* limited\. the previous report did not name" "$new"'
+}
+s_setup() {
+  stage setup; opened failures-only; echo 1 > "$STUB/rc"; : > "$STUB/silent"; echo "login expired" > "$STUB/stderr"; q ready
+  t "setup: a failed session is a question, not a grade" 'has "STEP: SETUP FAILURE OR RESULT?" && has "login expired" && has "output.md is empty" && [ ! -e "$kept" ]'
+  q setup-failure "login expired"; t "setup: a new copy of the same run" 'has "STEP: PREPARE THE COPY (row 4"'
+  rm "$STUB/rc" "$STUB/silent" "$STUB/stderr"; echo model-y > "$STUB/model"; q ready
+  t "setup: another model than the Agent line is stopped" 'has "the session ran the model \"model-y\""'
+  q setup-failure "wrong model"; q ready
+  t "setup: after two failures the evaluator plays the run" 'has "Do this task yourself" && has "answered self" && [ "$(calls)" = 2 ]'
+  q answered self; t "answered: refused without output.md" '[ $rc = 1 ] && has "no answer in"'
+  printf 'feat(cli)!: x\n' > "$(sed -n 's/^Save the answer you would give as \(.*output.md\)\..*/\1/p' <<<"$(bash "$Q" next)")"; q answered self; drive
+  t "setup: the report names both failures and limits confidence" 'has "DONE" && grep -q "login expired (setup failure, started again); case 3, with the skill: wrong model" "$new" && grep -q "Confidence:\*\* limited.*played this run itself" "$new"'
+}
+s_accept() {
+  stage accept; opened failures-only; echo 2 > "$STUB/rc"; q ready; q accept "it crashed by itself"
+  t "accept: the result is graded and noted" 'has "STEP: GRADE"'; drive ' ' '`nothing`'
+  t "accept: a fail with a reason" 'has "DONE: FAIL (quick)" && grep -q "graded although the command exited with 2 (it crashed by itself)" "$new"'
+}
+s_blocked() {
+  stage blocked; opened failures-only; q blocked "needs replies | mid-run"; drive
+  t "blocked: INCOMPLETE, and the reason in the report" 'has "DONE: INCOMPLETE (quick)" && grep -q "Blocked runs:\*\* case 3, with the skill: needs replies" "$new"'
+}
+s_wait() {
+  stage wait; opened failures-only; echo 4 > "$STUB/sleep"; q next; q runner codex --model model-x; bash "$Q" ready > "$STUB/first" 2>&1 & local me=$!
+  while [ "$(calls)" != 1 ]; do sleep 0.1; done
+  q next --wait 0; t "wait: a second command does not work beside the first" 'has "STEP: WAIT" && has "Another quick.sh command"'
+  kill "$me"; wait "$me" 2>/dev/null; q next --wait 0; t "wait: a run that is still working is not started twice" 'has "STEP: WAIT" && [ "$(calls)" = 1 ]'
+  q blocked "slow"; t "wait: a working run cannot be blocked" '[ $rc = 1 ]'
+  q next --wait 20; t "wait: the answer is picked up, with the model named" 'has "STEP: GRADE" && [ "$(cat "$STUB/calls")" = "exec --model model-x --ephemeral --skip-git-repo-check -" ]'
+}
+s_interrupted() {
+  stage interrupted; opened failures-only; echo 30 > "$STUB/sleep"; bash "$Q" ready > /dev/null 2>&1 & local me=$!
+  while [ ! -f "$STUB/calls" ]; do sleep 0.1; done
+  kill "$me"; local d; d="$(dirname "$(ls .git/work.*/quick.env)")"; kill -- "-$(cat "$d/row-4/pid")"; rm "$STUB/sleep"; q next
+  t "interrupted: a killed session starts again in a new copy" 'has "ended without an answer" && has "STEP: PREPARE"'
+  echo 30 > "$STUB/sleep"; bash "$Q" ready > /dev/null 2>&1 & me=$!; while [ "$(calls)" != 2 ]; do sleep 0.1; done; kill "$me"
+  local pid; pid="$(cat "$d/row-4/pid")"; q stop "the user changed their mind"
+  t "stop: ends the session, removes the folders, writes no report" 'has "closed without a report" && ! kill -0 "$pid" 2>/dev/null && clean && [ ! -e "$new" ]'
+}
+s_tree() {
+  stage tree; opened failures-only; echo "$PWD/stray.txt" > "$STUB/touch"; q ready
+  t "a run that wrote outside its copy stops the evaluation" 'has "STEP: STOP: THE WORKING TREE CHANGED" && has "stray.txt" && [ ! -e "$kept" ]'
+  rm stray.txt; q next; t "the check is made again once it is undone, without a new run" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'
+}
+s_copied() {
+  stage copied; mkdir -p "$runs/2026-01-10/case-3-with"; echo "the old answer" > "$runs/2026-01-10/case-3-with/output.md"; git add -A; git commit -qm old
+  unset CODEX_CI; export CLAUDECODE=1; printf '#!/bin/sh\n' > "$T/none/claude"; chmod +x "$T/none/claude"; export PATH="$T/none:$PATH"
+  opened failures-only; q ready; t "claude: a fresh subagent is asked for" 'has "Start one fresh subagent" && has "answered subagent"'
+  local f; f="$(sed -n 's/^Save its last message, unchanged, as \(.*output.md\)\..*/\1/p' <<<"$o")"; cp "$runs/2026-01-10/case-3-with/output.md" "$f"; q answered subagent
+  t "a copied old answer is refused" 'has "STEP: THE ANSWER WAS NOT KEPT" && has "2026-01-10/case-3-with/output.md"'
+  q answered subagent --same-answer; t "a stated repeat is kept and recorded" 'has "STEP: GRADE" && grep -q "made by: subagent" "$kept/case-3-with/made-by.txt"'
+}
+s_ask() {
+  stage ask; unset CODEX_CI; mkdir "$T/ask"; printf '#!/bin/sh\n' > "$T/ask/claude"; chmod +x "$T/ask/claude"; export PATH="$T/ask:$PATH"
+  opened failures-only; q ready; t "two agents and no sign which: the step asks" 'has "STEP: WHICH AGENT ARE YOU?" && [ "$(calls)" = 0 ]'
+  q runner -- codex exec --dangerously-bypass-approvals-and-sandbox -; t "a command that skips permissions is refused" '[ $rc = 1 ] && [ "$(calls)" = 0 ]'
+  q runner -- codex exec -; t "another command is used as given" 'has "STEP: GRADE" && [ "$(cat "$STUB/calls")" = "exec -" ]'
+}
+s_usage() {
+  stage usage
+  t "usage: no command, unknown command, bad scope and bad options exit 64" 'for a in "" "nope" "start skills/commit-message all" "start skills/commit-message failures-only --nope" "start x"; do q $a; [ $rc = 64 ] || break; done; [ $rc = 64 ]'
+  q start skills/none failures-only; t "start: no such skill, nothing left" '[ $rc = 1 ] && clean'
+  rm "$rep"; git commit -qam gone; q start skills/commit-message failures-only; t "start: no Full report, nothing left" '[ $rc = 1 ] && has "no usable previous report" && clean'
+}
+for s in $(declare -F | sed -n 's/^declare -f \(s_.*\)/\1/p'); do ( "$s"; echo done >> "$T/scenarios" ) > "$T/$s.log" 2>&1 & done; wait
+want="$(declare -F | grep -c ' s_')"; [ "$(wc -l < "$T/scenarios")" = "$want" ] || echo "FAIL: a scenario ended early" >> "$T/fail"
+cat "$T/fail" 2>/dev/null
+echo "quick.sh tests: $(wc -l < "$T/ok" | tr -d ' ') passed, $(cat "$T/fail" 2>/dev/null | wc -l | tr -d ' ') failed"; [ ! -s "$T/fail" ]

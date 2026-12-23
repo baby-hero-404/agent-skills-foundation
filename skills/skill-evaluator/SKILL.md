@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate, benchmark or regrade a skill against its test cases. Compare isolated runs with and without the skill, grade criteria from outputs and traces, and report a verdict and confidence. Use to test whether a skill works or helps before sharing it. Not for static library checks or fixing a failed skill.
 metadata:
-  version: "0.19.2"
+  version: "0.20.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -12,7 +12,7 @@ Find out whether a skill makes the agent do the job right. The task output decid
 
 Links in this file (`references/`, `assets/`) are relative to the folder that holds this `SKILL.md`, not to the workspace.
 
-**Finish the job.** Replies such as "I haven't completed the evaluation" or "the remaining runs are still required" are not an allowed end. Keep going until `isolate.sh plan-check` prints `plan: complete` and `isolate.sh report-check` prints `report: ok`, unless a stop point below (or a question this skill tells you to ask) is open. `<skill-path>` in every command is the skill folder relative to the repository root (for example `skills/commit-message`), never `<namespace>/<name>`. Find the skill, cases and reports with `isolate.sh paths`; do not ask the user for paths you can resolve.
+**Finish the job.** Replies such as "I haven't completed the evaluation" or "the remaining runs are still required" are not an allowed end. Keep going until `isolate.sh plan-check` prints `plan: complete` and `isolate.sh report-check` prints `report: ok` (Quick mode: until `quick.sh` prints `DONE`), unless a stop point below (or a question this skill tells you to ask) is open. `<skill-path>` in every command is the skill folder relative to the repository root (for example `skills/commit-message`), never `<namespace>/<name>`. Find the skill, cases and reports with `isolate.sh paths`; do not ask the user for paths you can resolve.
 
 ## When not to use
 
@@ -29,7 +29,7 @@ Run `bash <this skill's folder>/scripts/isolate.sh cases <skill-path>` first. `c
 
 If the user's message already answers the approval (for example "show me the cases, I'll check them tomorrow"), that answer counts: say that the cases wait for their approval, and do not ask again.
 
-**Quick mode.** For a quick or partial re-run, read [references/quick-mode.md](references/quick-mode.md) now. It changes Steps 3, 5 and 6. Its environment gate comes first: if the previous report's `Agent` line does not name agent, model, reasoning and runner, ask the user and stop before `quick-plan`. First evaluations, release checks, comparisons for sharing and confirmed changes to the agent, model, reasoning or runner need Full. A Quick request never authorizes a switch to Full. A changed description needs a separate routing check before body tests. For a plan only, show the proposed rows and counts (fresh runs including repeats, regrades, reused arms) and stop without a verdict.
+**Quick mode.** For a quick or partial re-run, read [references/quick-mode.md](references/quick-mode.md) now and follow it instead of Steps 3 to 6. `bash <this skill's folder>/scripts/quick.sh` holds the order: `start` once, then do what each step says and call `next` until it prints `DONE`. Steps 1 and 2 and "When to stop and ask" still apply. If `start` prints `ASK THE USER`, ask that and end your turn. First evaluations, release checks, comparisons for sharing and confirmed changes of agent, model, reasoning or runner need Full. A Quick request never authorizes a switch to Full. A changed description needs a separate routing check before the body tests. For a plan only, use `start … --plan-only`, show the rows and counts, and stop without a verdict.
 
 ## Step 2: Read the skill before running it
 
@@ -52,7 +52,7 @@ Every run starts from the same initial state: a fresh, clean copy that holds exa
 
 If the user asks for repeats, each repeat is its own line in the plan with its own copy. A should-trigger case then passes when at least two thirds of its with-skill runs pass; a should-not-trigger case still needs every run to pass. Report each arm as a rate of runs, such as `pass (2/3 runs)`, its `pass` or `fail` following that rule. Never write a bare `2/3` for runs: `compare.sh` reads it as criteria passed.
 
-Print the plan with `bash <this skill's folder>/scripts/isolate.sh plan <skill-path> [repeats] > <plan>` (quick mode: `quick-plan`, see its reference), then keep its rows. Write the run plan before the first run: one line per run (case, with or without the skill), ending in `questions: pending`. Create it before the first `isolate.sh run`, in a file outside the user's working tree and outside every workspace copy (for example in `$TMPDIR`): a plan inside the working tree shows up in `isolate.sh check` as a change made by a run. If you made the plan late, finish the runs anyway: a late plan is never a reason to stop. Step 5 says how to tick a line. The plan file is the question log: the report is written after many runs, and a question kept only in memory gets reported as `none`. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
+Print the plan with `bash <this skill's folder>/scripts/isolate.sh plan <skill-path> [repeats] > <plan>`, then keep its rows. Write the run plan before the first run: one line per run (case, with or without the skill), ending in `questions: pending`. Create it before the first `isolate.sh run`, in a file outside the user's working tree and outside every workspace copy (for example in `$TMPDIR`): a plan inside the working tree shows up in `isolate.sh check` as a change made by a run. If you made the plan late, finish the runs anyway: a late plan is never a reason to stop. Step 5 says how to tick a line. The plan file is the question log: the report is written after many runs, and a question kept only in memory gets reported as `none`. The evaluation is finished only when every line is ticked and the report is saved. Stopping after some runs leaves the user with no verdict.
 
 Keep one physical line per run, with no headings. When ticking a line, prefix its existing text with the arm (`with` or `without`) and the outcome (`pass`, `fail` or `blocked`), separated by spaces. For example: `without fail case-1, repeat 1 | questions: no question`. A quick-mode line kept from an earlier report starts with `with reused` or `without reused`; a line graded again from an earlier run's evidence holds `regrade from <folder>`.
 
