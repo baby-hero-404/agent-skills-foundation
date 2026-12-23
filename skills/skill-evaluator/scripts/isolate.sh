@@ -23,9 +23,10 @@ isolate.sh <command> [arguments]
   run <skill-path> <case-N> fixture [with]      new run folder with a fresh repository of the case's fixture files; "with" adds the skill copy
   run <skill-path> <case-N> project [with]      same, from a new repository of HEAD's files (no history) without the committed skill
   run <skill-path> <case-N> plain [with]        same, from a plain copy of the project (no git)
-  check <snapshot>                              compare the working tree (status and file contents) with the snapshot
+  check <snapshot> [<run-dir>]                  compare the working tree (status and file contents) with the snapshot "baseline" printed;
+                                                with <run-dir>, also record the result there as check.txt, which "keep" needs
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree); refuses any other folder
-  keep <run-dir> <skill-path> <label> [<evaluation>]  copy the run's prompt, output, stderr, exit code, git status and diff to <runs dir>/<evaluation>/<label> (label: case-N-with|without[-rN]; evaluation: the report's file name without .md, default today's date); all or nothing, never overwrites
+  keep <run-dir> <skill-path> <label> [<evaluation>]  copy the run's prompt, output, stderr, exit code, check.txt, git status and diff to <runs dir>/<evaluation>/<label> (label: case-N-with|without[-rN]; evaluation: the report's file name without .md, default today's date); all or nothing, never overwrites
   finish                                        prune worktrees and list them
   quick-baseline <skill-path> [--scope <scope>] [<report>]
                                                 newest eligible Full or just <report>; clean skill required except for --scope with-skill-only
@@ -37,7 +38,8 @@ isolate.sh <command> [arguments]
   quick-plan <skill-path> <report> regrade case-N:with|without=<evidence dir> ...
                                                 unchanged skill, criteria-only cases: grade the earlier runs again from their evidence folders
   plan <skill-path> [repeats]                   print the full run plan: a with row per case and repeat, a without row per should-trigger case
-  report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan
+  report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan, and the
+                                                criterion lines against cases.md, and the comparison table, quotes and check.txt against the kept evidence (report-evidence.sh)
   plan-check <plan>                             list unfinished rows and missing question logs; "plan: complete" when none
   diagnostics <plan>                            print the Diagnostics table of a complete plan: Run and Questions filled from the plan, placeholders for the rest
   exec <run-dir> -- <command...>                run <command> in <run-dir>/repo with <run-dir>/prompt.md on stdin; save output.md, stderr.txt, exit.txt
@@ -45,6 +47,7 @@ Exit: 0 ok, 1 refused or differs, 64 usage (case-change: 3 criteria-only, 4 chan
 EOF2
 }
 die_usage() { usage >&2; exit 64; }
+RUN_ID=".isolate-run-id"   # which skill, case and arm `run` made the folder for, and where `keep` put it
 MARKER=".isolate-run-dir"   # written by `run` at the top of each run folder (outside repo/); `cleanup` removes nothing else
 # Single source of truth for the evaluation directory layout (AGENTS.md rule 9).
 # Every script and checker reads these roots from `isolate.sh layout` / `isolate.sh paths`.
@@ -426,7 +429,9 @@ cmd_run() {
     evals_rel="$(repo_rel "$evals_dir" 2>/dev/null || true)"
   fi
   run_dir="$(mktemp -d)" || return 1
-  run_dir="$(cd "$run_dir" && pwd -P)" && printf '%s\n' "$run_dir" > "$run_dir/$MARKER" || { rm -rf "$run_dir"; return 1; }
+  run_dir="$(cd "$run_dir" && pwd -P)" && printf '%s\n' "$run_dir" > "$run_dir/$MARKER" \
+    && printf 'skill %s\ncase %s\narm %s\n' "$(resolve_skill_id "$skill" || printf '%s' "$skill")" "$case_n" "${with:-without}" > "$run_dir/$RUN_ID" \
+    || { rm -rf "$run_dir"; return 1; }
   add_fixtures() { if [ -d "$fixtures" ]; then cp -R "$fixtures/." "$run_dir/repo/"; fi; }
   strip_evals() {
     rm_inside "$run_dir" "repo/$skill_rel" && rm_inside "$run_dir" "repo/$EVALS_ROOT" \
@@ -464,8 +469,28 @@ cmd_run() {
 }
 
 cmd_check() {
-  local snap="$1"
+  local snap="$1" run_dir="${2:-}" abs out rc
+  if [ -d "$snap" ]; then echo "check needs the snapshot file that \"isolate.sh baseline\" printed, not a folder: isolate.sh check <snapshot> $snap"; return 1; fi
   [ -f "$snap" ] || { echo "no such snapshot: $snap"; return 1; }
+  if [ -n "$run_dir" ]; then
+    abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
+      || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
+  fi
+  out="$(compare_state "$snap")"; rc=$?
+  # A snapshot taken after the run's copy was made cannot show what the run changed. Where file times have whole seconds,
+  # one taken in the same second as the copy is not noticed.
+  if [ -n "$run_dir" ] && [ "$rc" = 0 ] && [ "$snap" -nt "$abs/$MARKER" ]; then
+    out="not verified: the snapshot is newer than the run folder, so it cannot show what this run changed (limited confidence); take it with \"isolate.sh baseline\" before \"isolate.sh run\""
+  fi
+  printf '%s\n' "$out"
+  # The run could have left a link here: remove the link, never write through it.
+  [ -z "$run_dir" ] || { rm -f -- "$abs/check.txt" && printf '%s\n' "$out" > "$abs/check.txt"; } || { echo "cannot write $abs/check.txt"; return 1; }
+  return "$rc"
+}
+
+# Compare the working tree with snapshot $1: print "unchanged", or what differs and exit 1.
+compare_state() {
+  local snap="$1"
   # If the tree cannot be read, its state differs from the snapshot: reported as changed, never as unchanged.
   local cur lost rc=0
   cur="$(mktemp)" || return 1
@@ -493,14 +518,16 @@ cmd_cleanup() {
 }
 
 # Copy what a later regrade needs out of run folder $1 before `cleanup` removes it: the prompt, the output, stderr and the
-# exit code the run left, plus `git status` and the full diff (new files included) of its repository copy. The target is
+# exit code the run left, the check.txt of `check`, plus `git status` and the full diff (new files included) of its repository copy. The target is
 # <runs dir>/<evaluation>/<label>, built here from `paths`, never typed by hand. <evaluation> is the report's file name
 # without ".md" (default: today's date), so two evaluations on one day keep apart. Everything is staged in a temporary
 # folder next to the target and published by one rename: a failed step prints why, leaves nothing at the target and
 # keeps the run folder. An existing target is never overwritten.
 cmd_keep() {
   local run_dir="$1" skill="${2%/}" label="$3" ev="${4:-$(date +%F)}" abs id dest tmp f n=0 idx
-  [[ "$label" =~ ^case-[0-9]+-(with|without)(-r[0-9]+)?$ ]] || { echo "label must look like case-1-with, case-1-without or case-1-with-r2: $label"; return 1; }
+  local was want
+  [[ "$label" =~ ^(case-[0-9]+)-(with|without)(-r[0-9]+)?$ ]] || { echo "label must look like case-1-with, case-1-without or case-1-with-r2: $label"; return 1; }
+  want="${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
   [[ "$ev" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || { echo "evaluation must be a report's file name without .md, like 2026-12-18 or 2026-12-18-rerun: $ev"; return 1; }
   abs="$(cd "$run_dir" 2>/dev/null && pwd -P)" && [ -f "$abs/$MARKER" ] && [ "$(cat "$abs/$MARKER")" = "$abs" ] \
     || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
@@ -509,8 +536,24 @@ cmd_keep() {
   [ ! -e "$dest" ] || { echo "evidence already kept, never overwritten: $dest"; return 1; }
   for f in prompt.md output.md stderr.txt exit.txt; do [ -f "$abs/$f" ] && n=$((n + 1)); done
   [ "$n" -gt 0 ] || { echo "nothing to keep: $run_dir has no prompt.md, output.md, stderr.txt or exit.txt"; return 1; }
-  mkdir -p "$(dirname "$dest")" && tmp="$(mktemp -d "$(dirname "$dest")/.keep.XXXXXX")" || { echo "cannot create a folder under $(dirname "$dest")"; return 1; }
+  # The label is typed by hand; the run folder knows which skill, case and arm it was made for.
+  for f in "$RUN_ID" prompt.md output.md stderr.txt exit.txt check.txt; do
+    [ ! -L "$abs/$f" ] || { echo "not kept: $f is a link, not a file of this run"; return 1; }
+  done
+  was="$(sed -n 's/^\(skill\|case\|arm\) //p' "$abs/$RUN_ID" 2>/dev/null | tr '\n' ' ')"
+  want="$id $want "
+  [ "$was" = "$want" ] || { echo "not kept: this folder was made for: ${was:-unknown}; the label says: $want"; return 1; }
+  was="$(sed -n 's/^kept //p' "$abs/$RUN_ID")"
+  [ -z "$was" ] || { echo "not kept: this run is already kept as $was; another repeat or evaluation needs its own run"; return 1; }
+  # Kept evidence is never edited, so the working-tree check must be in it from the start.
+  if [ ! -f "$abs/check.txt" ] && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "not kept yet: first record that the run left the working tree alone: isolate.sh check <snapshot> $run_dir (the snapshot file \"isolate.sh baseline\" printed)"; return 1
+  fi
   for f in prompt.md output.md stderr.txt exit.txt; do
+    [ ! -f "$abs/check.txt" ] || [ ! "$abs/$f" -nt "$abs/check.txt" ] || { echo "not kept yet: $f is newer than the working-tree check: run isolate.sh check <snapshot> $run_dir again"; return 1; }
+  done
+  mkdir -p "$(dirname "$dest")" && tmp="$(mktemp -d "$(dirname "$dest")/.keep.XXXXXX")" || { echo "cannot create a folder under $(dirname "$dest")"; return 1; }
+  for f in prompt.md output.md stderr.txt exit.txt check.txt; do
     [ -f "$abs/$f" ] || continue
     cp "$abs/$f" "$tmp/$f" || { rm -rf "$tmp"; echo "keep failed: cannot copy $f; the run folder is kept"; return 1; }
   done
@@ -527,6 +570,7 @@ cmd_keep() {
     rm -rf "$idx"
   fi
   chmod 755 "$tmp" && mv "$tmp" "$dest" || { rm -rf "$tmp"; echo "keep failed: cannot publish $dest; the run folder is kept"; return 1; }
+  echo "kept $dest" >> "$abs/$RUN_ID"
   echo "kept: $dest"
   (cd "$dest" && ls -1 | sed 's/^/  /')
 }
@@ -994,6 +1038,17 @@ cmd_report_check() {
   fi
   check_summary "$rep" "$plan" || bad=1
   cmd_plan_check "$plan" "$rep" || bad=1
+  # <reports root>/<id>/<name>.md has its evidence in <runs root>/<id>/<name>/; a report saved elsewhere names its folder itself.
+  local ev="" id="" cases="" path
+  case "/$rep" in */"$REPORTS_ROOT"/*.md) id="$(dirname "${rep##*"$REPORTS_ROOT"/}")"; ev="${rep%"$REPORTS_ROOT"/*}"; ev="$ev$RUNS_ROOT${rep#"$ev$REPORTS_ROOT"}"; ev="${ev%.md}" ;; esac   # the last one in the path
+  [ -n "$id" ] || id="$(sed -n 's/^- \*\*Skill:\*\*//p' "$rep" | grep -oE '[A-Za-z0-9._-]+/[A-Za-z0-9._-]+' | head -n1)"
+  case "$id" in
+    '') ;;
+    workflows/*) cases="$WORKFLOWS_ROOT/${id#workflows/}/cases.md" ;;
+    *) path="$(cmd_layout . | awk -v id="$id" '$1 == "skill" && $2 == id { print $3; exit }')"
+       if [ -n "$path" ]; then cases="$(resolve_evals_dir "$path")/cases.md"; else cases="$CASES_ROOT/$id/cases.md"; fi ;;
+  esac
+  bash "$(dirname "$0")/report-evidence.sh" "$rep" "$plan" "$ev" "$cases" || bad=1
   [ "$bad" = 0 ] && echo "report: ok"
   [ "$bad" = 0 ]
 }
@@ -1118,9 +1173,11 @@ cmd_exec() {
     || { echo "not a run folder made by isolate.sh run: $run_dir"; return 1; }
   [ -f "$abs/prompt.md" ] || { echo "write the run's prompt to $abs/prompt.md first"; return 1; }
   [ -d "$abs/repo" ] || { echo "no repo/ in $abs"; return 1; }
+  # An earlier check says nothing about this run, and a link an earlier run left must not be written through.
+  rm -f -- "$abs/output.md" "$abs/stderr.txt" "$abs/check.txt" || return 1
   (cd "$abs/repo" && "$@") < "$abs/prompt.md" > "$abs/output.md" 2> "$abs/stderr.txt"
   rc=$?
-  echo "$rc" > "$abs/exit.txt"
+  { rm -f -- "$abs/exit.txt" && echo "$rc" > "$abs/exit.txt"; } || { echo "cannot write $abs/exit.txt"; return 1; }
   echo "exec: exit $rc, output: $abs/output.md"
   # A sandbox can refuse every command of a run that still answers with exit 0. A with-skill run that was refused its
   # SKILL.md never had the skill, so point at the refusal; whether it hit SKILL.md is for the grader to read.
@@ -1142,7 +1199,7 @@ case "$cmd" in
   paths) if [ "${1:-}" = "--roots" ]; then [ $# -eq 1 ] || die_usage; elif [ "${1:-}" = "--workflow" ]; then [ $# -eq 2 ] || die_usage; else [ $# -eq 1 ] || die_usage; fi; cmd_paths "$@" ;;
   baseline) [ $# -eq 1 ] || die_usage; cmd_baseline "$@" ;;
   run) [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_run "$1" "$2" "$3" "${4:-}" ;;
-  check) [ $# -eq 1 ] || die_usage; cmd_check "$@" ;;
+  check) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_check "$@" ;;
   cleanup) [ $# -eq 1 ] || die_usage; cmd_cleanup "$@" ;;
   keep) [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_keep "$@" ;;
   finish) [ $# -eq 0 ] || die_usage; cmd_finish ;;

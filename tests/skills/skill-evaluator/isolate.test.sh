@@ -91,6 +91,8 @@ t "paths: a runs dir next to the cases and reports dirs, and a runs root" '[ "$(
 printf 'the prompt\n' > "$rd/prompt.md"; printf 'the answer\n' > "$rd/output.md"; printf '0\n' > "$rd/exit.txt"
 echo made > "$rd/repo/new.txt"; echo edited >> "$rd/repo/AGENTS.md" 2>/dev/null || echo edited > "$rd/repo/AGENTS.md"
 snap5="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
+t "keep: refused before the working-tree check is recorded, nothing published" 'out="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; [ $? = 1 ] && grep -q "isolate.sh check <snapshot>" <<<"$out" && [ ! -e evals/runs ]'
+bash "$S" check "$snap5" "$rd" >/dev/null
 kout="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; krc=$?
 kdir=evals/runs/meta/demo/2026-02-03/case-1-with
 t "keep: copies prompt, output and exit code and prints the folder" '[ $krc = 0 ] && grep -qx "kept: $kdir" <<<"$kout" && [ "$(cat $kdir/output.md)" = "the answer" ] && [ "$(cat $kdir/prompt.md)" = "the prompt" ] && [ "$(cat $kdir/exit.txt)" = 0 ] && [ ! -e $kdir/stderr.txt ]'
@@ -98,19 +100,23 @@ t "keep: git-status.txt and changes.diff hold the run copy changes, a new file i
 t "keep: the run copy itself is untouched (its index and files)" '[ -f "$rd/repo/new.txt" ] && [ -n "$(git -C "$rd/repo" status --porcelain)" ] && git -C "$rd/repo" diff --cached --quiet'
 t "keep: evidence under the runs root is not a change a run made" 'bash "$S" check "$snap5" | grep -q unchanged'
 t "keep: never overwrites kept evidence" 'out="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; [ $? = 1 ] && grep -q "never overwritten" <<<"$out" && [ "$(cat $kdir/output.md)" = "the answer" ]'
-t "keep: a without arm and a repeat get their own folders" 'bash "$S" keep "$rd" skills/demo case-1-without 2026-02-03 >/dev/null && bash "$S" keep "$rd" skills/demo case-1-with-r2 2026-02-03 >/dev/null && [ -d evals/runs/meta/demo/2026-02-03/case-1-without ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with-r2 ]'
-t "keep: two evaluations on one day keep apart when named after their report" 'bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03-rerun >/dev/null && [ -d evals/runs/meta/demo/2026-02-03-rerun/case-1-with ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with ]'
-t "keep: a failed step publishes nothing, leaves no temporary folder and keeps the run folder" 'e="$(bash "$S" run skills/demo case-9 fixture | sed -n "s/^run dir: //p")"; echo x > "$e/output.md"; echo garbage > "$e/repo/.git/HEAD"; out="$(bash "$S" keep "$e" skills/demo case-9-with 2026-02-04)"; r=$?; [ $r = 1 ] && grep -q "keep failed" <<<"$out" && grep -q "the run folder is kept" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-04/case-9-with ] && [ -z "$(ls -A evals/runs/meta/demo/2026-02-04 2>/dev/null)" ] && [ -f "$e/output.md" ]; bash "$S" cleanup "$e" >/dev/null'
+keep_new() { # <arm> <keep arguments...>: keep a new run of case 1, already checked
+  local d; d="$(bash "$S" run skills/demo case-1 fixture ${1/without/} | sed -n 's/^run dir: //p')"; echo x > "$d/output.md"; echo unchanged > "$d/check.txt"
+  bash "$S" keep "$d" "${@:2}" >/dev/null; local r=$?; bash "$S" cleanup "$d" >/dev/null; return $r
+}
+t "keep: a without arm and a repeat get their own folders" 'keep_new without skills/demo case-1-without 2026-02-03 && keep_new with skills/demo case-1-with-r2 2026-02-03 >/dev/null && [ -d evals/runs/meta/demo/2026-02-03/case-1-without ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with-r2 ]'
+t "keep: two evaluations on one day keep apart when named after their report" 'keep_new with skills/demo case-1-with 2026-02-03-rerun && [ -d evals/runs/meta/demo/2026-02-03-rerun/case-1-with ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with ]'
+t "keep: a failed step publishes nothing, leaves no temporary folder and keeps the run folder" 'e="$(bash "$S" run skills/demo case-9 fixture with | sed -n "s/^run dir: //p")"; echo x > "$e/output.md"; echo unchanged > "$e/check.txt"; echo garbage > "$e/repo/.git/HEAD"; out="$(bash "$S" keep "$e" skills/demo case-9-with 2026-02-04)"; r=$?; [ $r = 1 ] && grep -q "keep failed" <<<"$out" && grep -q "the run folder is kept" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-04/case-9-with ] && [ -z "$(ls -A evals/runs/meta/demo/2026-02-04 2>/dev/null)" ] && [ -f "$e/output.md" ]; bash "$S" cleanup "$e" >/dev/null'
 t "keep: a label or date that is not well formed is refused" '! bash "$S" keep "$rd" skills/demo ../x 2026-02-03 >/dev/null 2>&1 && ! bash "$S" keep "$rd" skills/demo case-1-with 3-2-2026 >/dev/null 2>&1 && ! bash "$S" keep "$rd" skills/demo case-1 2026-02-03 >/dev/null 2>&1'
 t "keep: a folder that run did not make is refused" '! bash "$S" keep "$outside/fake" skills/demo case-2-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-2-with ]'
-t "keep: a run folder with nothing to keep is refused" 'e="$(bash "$S" run skills/demo case-9 fixture | sed -n "s/^run dir: //p")"; ! bash "$S" keep "$e" skills/demo case-9-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-9-with ]; bash "$S" cleanup "$e" >/dev/null'
+t "keep: a run folder with nothing to keep is refused" 'e="$(bash "$S" run skills/demo case-9 fixture with | sed -n "s/^run dir: //p")"; ! bash "$S" keep "$e" skills/demo case-9-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-9-with ]; bash "$S" cleanup "$e" >/dev/null'
 t "keep: usage exit 64" 'bash "$S" keep "$rd" skills/demo >/dev/null 2>&1; [ $? -eq 64 ]'
 # Kept evidence is immutable, whether Git ignores it or not: new evidence is fine, a changed, removed or renamed file is not.
 echo 'evals/runs' >> .git/info/exclude
 t "evidence: the folder is ignored by Git here, so only the snapshot can protect it" '[ -z "$(git status --porcelain --untracked-files=all | grep evals/runs)" ]'
 snap6="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
 t "evidence: nothing changed since the snapshot" 'bash "$S" check "$snap6" | grep -q unchanged'
-bash "$S" keep "$rd" skills/demo case-1-with-r3 2026-02-03 >/dev/null
+keep_new with skills/demo case-1-with-r3 2026-02-03
 t "evidence: a new kept folder after the snapshot is not a change" 'bash "$S" check "$snap6" | grep -q unchanged'
 cp -R evals/runs "$tmp/evidence.bak"
 echo tampered >> evals/runs/meta/demo/2026-02-03/case-1-with/output.md
@@ -125,7 +131,7 @@ rm -rf evals/runs && cp -R "$tmp/evidence.bak" evals/runs
 rm evals/runs/meta/demo/2026-02-03/case-1-with/output.md && ln -s /etc/hostname evals/runs/meta/demo/2026-02-03/case-1-with/output.md
 t "evidence: a kept file replaced by a link is detected" '! bash "$S" check "$snap6" >/dev/null'
 rm -rf evals/runs "$tmp/evidence.bak"
-t "evidence: a snapshot taken with no evidence lets new evidence in" 'snap7="$(bash "$S" baseline skills/demo | sed -n "s/^snapshot: //p")"; bash "$S" keep "$rd" skills/demo case-1-with 2026-03-01 >/dev/null && bash "$S" check "$snap7" | grep -q unchanged'
+t "evidence: a snapshot taken with no evidence lets new evidence in" 'snap7="$(bash "$S" baseline skills/demo | sed -n "s/^snapshot: //p")"; keep_new with skills/demo case-1-with 2026-03-01 && bash "$S" check "$snap7" | grep -q unchanged'
 rm -rf evals/runs
 sed -i '/^evals\/runs$/d' .git/info/exclude
 
@@ -492,7 +498,7 @@ rc_summary() {
     function cell(id, arm,   k, w) {
       k = id SUBSEP arm
       if (reused[k]) return "pass (1/1) (reused)"
-      if (regr[k]) return (rp[k] ? "pass" : "fail") " (1/1) (regraded)"
+      if (regr[k]) return (rp[k] ? "pass (1/1)" : "fail (0/1)") " (regraded)"
       if (!n[k]) return "not run"
       if (b[k] == n[k]) return "blocked"
       if (arm == "with") {
@@ -500,7 +506,7 @@ rc_summary() {
         else w = (p[k] + b[k] < n[k]) ? "fail" : (b[k] ? "blocked" : "pass")
       } else w = (p[k] == n[k]) ? "pass" : "fail"
       if (w == "blocked") return w
-      return w (n[k] > 1 ? " (" p[k] + 0 "/" n[k] " runs)" : " (1/1)")
+      return w (n[k] > 1 ? " (" p[k] + 0 "/" n[k] " runs)" : (w == "pass" ? " (1/1)" : " (0/1)"))
     }
     {
       id = $3; sub(/,$/, "", id)
@@ -519,18 +525,27 @@ rc_skipped() {
     if (match(meta, /repeat [0-9]+/)) r = " · r" substr(meta, RSTART + 7, RLENGTH - 7)
     printf "| Case %d, %s skill (%s) | not measurable%s | not available | none | none |\n", substr(id, 6), $1, $2, r }' "$1"
 }
+# One criterion per run of plan $1 that passed or failed, under the headings report-check reads.
+rc_cases() {
+  awk '$1 ~ /^(with|without)$/ && $2 ~ /^(pass|fail)$/ { id = $3; sub(/,$/, "", id); meta = $0; sub(/[|].*/, "", meta); r = ""
+    if (match(meta, /repeat [0-9]+/)) r = " · r" substr(meta, RSTART + 7, RLENGTH - 7)
+    printf "## Case %d: x\n\n### %s skill: %s%s\n\n- [%s] c\n  Evidence: `x`\n\n", substr(id, 6), ($1 == "with" ? "With" : "Without"), $2, r, ($2 == "pass" ? "x" : " ") }' "$1"
+}
 rc_hdr() {
-  printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** %s\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n' "$1" "$2"
-  [ -z "${RC_PLAN:-}" ] || rc_summary "$RC_PLAN"
+  local row f; f="$(mktemp)"
+  {
+  printf -- '# Evaluation: demo\n\n- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** %s\n- **Verdict:** %s\n- **Confidence:** limited\n\n## Summary\n\n' "$1" "$2"
+  [ -z "${RC_PLAN:-}" ] || { rc_summary "$RC_PLAN"; echo; rc_cases "$RC_PLAN"; }
   printf '\n## Diagnostics\n\n'
   printf '%s\n' '| Run | Skill loaded | Tokens | Questions | Step-ins |' '| --- | --- | --- | --- | --- |' "${@:3}"
   if [ -n "${RC_PLAN:-}" ]; then   # a row for each blocked or reused plan row the caller did not write itself
     while IFS= read -r row; do
-      key="${row%% | *}"; key="${key} |"; [[ "$row" == *" · r"* ]] && rkey=" · r${row##* · r}" || rkey=""
       [[ "$*" == *"${row%% | not*}"* ]] || printf '%s\n' "$row"
     done < <(rc_skipped "$RC_PLAN")
   fi
-  printf '\n## Notes on the criteria\n'
+  } > "$f"
+  cat "$f"; echo; bash "$(dirname "$S")/compare.sh" "$f"; rm -f "$f"
+  printf '\n- **Evidence kept:** not kept\n\n## Notes on the criteria\n'
 }
 # The reports that plans reuse results from ("reused from r"): a Summary with one result per arm.
 printf '## Summary\n\n| Case | Type | With | Without |\n| --- | --- | --- | --- |\n| 1. A | should trigger | pass (1/1) | pass (1/1) |\n| 2. B | should trigger | pass (1/1) | pass (1/1) |\n| 3. C | should trigger | pass (1/1) | pass (1/1) |\n' > r
@@ -545,10 +560,10 @@ sed 's/^## Summary$/## Results/' rc-full.md > rc-nosum.md
 sum_bad() { # <sed expression> <expected message part>: a Summary edited by sed is refused with that message
   sed "$1" rc-full.md > rc-sum.md; out="$(bash "$S" report-check rc-sum.md rc-plan.txt full)"; [ $? = 1 ] && grep -q -- "$2" <<<"$out"
 }
-t "report-check: a Summary cell that contradicts the plan is caught" 'sum_bad "s/| pass (1\/1) | fail (1\/1) |/| fail (1\/1) | fail (1\/1) |/" "case-1, with skill: the plan gives pass"'
+t "report-check: a Summary cell that contradicts the plan is caught" 'sum_bad "s/| pass (1\/1) | fail (0\/1) |/| fail (1\/1) | fail (1\/1) |/" "case-1, with skill: the plan gives pass"'
 t "report-check: a Summary without a table is caught" 'sed "/^| [0-9]*\. /d" rc-full.md > rc-sum.md; out="$(bash "$S" report-check rc-sum.md rc-plan.txt full)"; [ $? = 1 ] && grep -q "Summary: no row for case-1" <<<"$out"'
-t "report-check: an arm the plan ran cannot be not run in the Summary" 'sum_bad "s/| fail (1\/1) |$/| not run |/" "case-1, without skill: the cell must start with pass, fail or blocked"'
-t "report-check: a fresh run cannot be marked reused in the Summary" 'sum_bad "s/| fail (1\/1) |$/| fail (1\/1) (reused) |/" "marked reused or regraded"'
+t "report-check: an arm the plan ran cannot be not run in the Summary" 'sum_bad "s/| fail (0\/1) |$/| not run |/" "case-1, without skill: the cell must start with pass, fail or blocked"'
+t "report-check: a fresh run cannot be marked reused in the Summary" 'sum_bad "s/| fail (0\/1) |$/| fail (0\/1) (reused) |/" "marked reused or regraded"'
 t "report-check: a Summary row for a case the plan does not have is caught" 'sum_bad "/^| 1\\. /a | 9. Extra | should trigger | pass (1\/1) | not run |" "row for case-9, which the plan does not have"'
 printf 'with pass case-1, repeat 1 | questions: no question\nwith fail case-1, repeat 2 | questions: no question\nwith pass case-1, repeat 3 | questions: no question\nwithout fail case-1 | questions: no question\nwith blocked case-2 | blocked: no awk\n' > rc-sp.txt
 RC_PLAN=rc-sp.txt rc_hdr full INCOMPLETE '| Case 1, with skill | yes · r1 | 1 | none | none |' > rc-sp.md
@@ -657,7 +672,8 @@ t "diagnostics: blocked and reused rows are labelled and need no filling" 'grep 
 # A full plan has no reused row: drop it, then build the report from the printed table.
 head -n4 rc-d.txt > rc-df.txt; out="$(bash "$S" diagnostics rc-df.txt)"
 filled="$(printf '%s\n' "$out" | tail -n +3 | sed -e 's/<yes: evidence, no, or not measurable>/yes/' -e 's/<number or not available>/10/' -e 's/<none or "Continue." after what the run said>/none/')"
-{ printf -- '- **Date:** d\n- **Skill:** s\n- **Cases:** c\n- **Mode:** full\n- **Verdict:** %s\n- **Confidence:** full\n\n## Summary\n\n' "$(bash "$(dirname "$S")/verdict.sh" full rc-df.txt)"; rc_summary rc-df.txt; printf '\n## Diagnostics\n\n'; printf '%s\n' "$out" | head -n2; printf '%s\n' "$filled"; printf '\n## Notes on the criteria\n'; } > rc-d.md
+mapfile -t rows <<<"$filled"
+RC_PLAN=rc-df.txt rc_hdr full "$(bash "$(dirname "$S")/verdict.sh" full rc-df.txt)" "${rows[@]}" > rc-d.md
 t "diagnostics: its table, once filled, passes report-check" 'bash "$S" report-check rc-d.md rc-df.txt full | grep -q "^report: ok$"'
 sed 's/^| Case 1, with skill | yes · r3 | 10 |/| Case 1, with skill | <yes: evidence, no, or not measurable> · r3 | 10 |/' rc-d.md > rc-d2.md
 t "diagnostics: an unfilled placeholder fails report-check" '! bash "$S" report-check rc-d2.md rc-df.txt full >/dev/null'

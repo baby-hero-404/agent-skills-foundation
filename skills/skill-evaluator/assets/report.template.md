@@ -21,7 +21,9 @@
 ### With skill: <pass | fail>
 
 <!-- Evidence, for a pass and for a fail alike: about what the run said, "its own words, quoted"; about a file, its path and
-     the relevant content; about a command, the command and its real output. A summary of what the run said is not evidence. -->
+     the relevant content; about a command, the command and its real output. A summary of what the run said is not evidence.
+     Quotation marks are only for exact text of this run's kept files, not its prompt: report-check looks it up there. Commands, and strings
+     that must be absent, go in backticks. A repeat has its own section: "### With skill: pass · r2". -->
 - [x] <criterion>
   Evidence: <quote, file and content, or command and output that shows it holds>
 - [ ] <criterion>
@@ -52,7 +54,7 @@ Paste the table that `scripts/isolate.sh diagnostics <plan>` prints (one row per
 
 - **Blocked runs:** <each run blocked by its setup, with the reason and what to fix before the re-run, or "none">
 - **Global instructions loaded by the agent:** <files, "none", or "not known">
-- **Evidence kept:** <the folder under the `runs dir` that `isolate.sh keep` filled, or "not kept">
+- **Evidence kept:** <the folder under the `runs dir` that `isolate.sh keep` filled, or "not kept" (limited confidence)>
 
 
 ## Notes on the criteria
