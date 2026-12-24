@@ -18,7 +18,7 @@ make_run() { # <label> <evaluation> <output>: a real run folder, checked and kep
   git checkout -q evals/cases
   local d arm=with; [[ "$1" != *without* ]] || arm=""
   d="$(new_run "$arm")"; printf 'prompt\n' > "$d/prompt.md"; printf '%b\n' "$3" > "$d/output.md"
-  bash "$S" check "$snap" "$d" >/dev/null && bash "$S" keep "$d" skills/demo "$1" "$2" >/dev/null && bash "$S" cleanup "$d" >/dev/null
+  bash "$S" check "$snap" "$d" >/dev/null && bash "$S" keep "$d" skills/demo "$1" "$2" --made-by subagent >/dev/null && bash "$S" cleanup "$d" >/dev/null
 }
 
 # --- the recorded check
@@ -29,13 +29,13 @@ t "check: the result is recorded in the run folder" 'bash "$S" check "$snap" "$d
 t "check: without a run folder nothing is recorded" 'rm "$d/check.txt"; bash "$S" check "$snap" | grep -qx unchanged && [ ! -e "$d/check.txt" ]'
 touch -d '+1 hour' "$tmp/late"; cat "$snap" > "$tmp/late"; touch -d '+1 hour' "$tmp/late"
 t "check: a snapshot newer than the run is recorded as not verified" 'bash "$S" check "$tmp/late" "$d" | grep -q "^not verified" && grep -q "^not verified" "$d/check.txt"'
-bash "$S" keep "$d" skills/demo case-1-without 2026-01-03 >/dev/null
+bash "$S" keep "$d" skills/demo case-1-without 2026-01-03 --made-by subagent >/dev/null
 echo stray > stray.txt
 t "check: a change outside the copy is recorded, and exits 1" '! bash "$S" check "$snap" "$d" >/dev/null && grep -q "^changed" "$d/check.txt"'
 rm stray.txt
 t "keep: one run is not kept twice" 'out="$(bash "$S" keep "$d" skills/demo case-1-without 2026-01-04)"; [ $? = 1 ] && grep -q "already kept as evals/runs/meta/demo/2026-01-03/case-1-without" <<<"$out"'
 d="$(new_run)"; echo b > "$d/output.md"; echo stray > stray.txt; bash "$S" check "$snap" "$d" >/dev/null; rm stray.txt
-bash "$S" keep "$d" skills/demo case-1-without 2026-01-04 >/dev/null
+bash "$S" keep "$d" skills/demo case-1-without 2026-01-04 --made-by subagent >/dev/null
 t "keep: check.txt is part of the evidence" 'grep -q "^changed" evals/runs/meta/demo/2026-01-04/case-1-without/check.txt'
 # The run folder knows what it is for; the label does not decide it.
 d="$(new_run with case-7)"; echo a > "$d/output.md"; bash "$S" check "$snap" "$d" >/dev/null
@@ -44,7 +44,7 @@ for l in case-1-with case-7-without; do
 done
 mkdir skills/other; echo x > skills/other/SKILL.md
 t "keep: a run of another skill is refused" '! bash "$S" keep "$d" skills/other case-7-with 2026-01-06 >/dev/null'; rm -r skills/other
-t "keep: a repeat of the right case and arm is kept" 'bash "$S" keep "$d" skills/demo case-7-with-r2 2026-01-06 >/dev/null'
+t "keep: a repeat of the right case and arm is kept" 'bash "$S" keep "$d" skills/demo case-7-with-r2 2026-01-06 --made-by subagent >/dev/null'
 # A check is about the run as it was then.
 d="$(new_run)"; echo p > "$d/prompt.md"; bash "$S" exec "$d" -- echo one >/dev/null; bash "$S" check "$snap" "$d" >/dev/null
 t "exec: a new run removes the earlier check, so keep refuses" 'bash "$S" exec "$d" -- echo two >/dev/null && [ ! -e "$d/check.txt" ] && ! bash "$S" keep "$d" skills/demo case-1-without 2026-01-07 >/dev/null'
@@ -275,6 +275,29 @@ conf=limited report; t "a late snapshot with limited confidence is ok, with a no
 cp evals/runs/meta/demo/2026-01-04/case-1-without/check.txt "$E/case-1-without/check.txt"
 conf=limited report; t "a run that wrote outside its copy is refused at any confidence" 'refused "wrote outside its copy"'
 echo unchanged > "$E/case-1-without/check.txt"
+# What a run was given can limit it too. All three case 8 runs of the 0.22.2 evaluation wrote "full" for runs with the answers in their prompt.
+cp "$E/case-1-with/prompt.md" "$tmp/prompt.keep"; printf 'Do it.\n\nIf you need to ask me something: "a"\n' >> "$E/case-1-with/prompt.md"
+report; t "answers added to a prompt: full confidence is refused, and the run is named" 'refused "Confidence is full" && grep -q "^note: Case 1, with skill: the case.s answers were added to its prompt" <<<"$out"'
+conf='limited. x' report; t "answers added to a prompt: ok with limited confidence" ok
+cp "$tmp/prompt.keep" "$E/case-1-with/prompt.md"; echo 'made by: self' > "$E/case-1-with/made-by.txt"
+report; t "a run the evaluator played itself: full confidence is refused" 'refused "Confidence is full" && grep -q "played this run itself" <<<"$out"'
+echo 'made by: subagent; same text as x' > "$E/case-1-with/made-by.txt"; report; t "a run of a subagent: full confidence stays possible" ok
+rm "$E/case-1-with/made-by.txt"
+# The Diagnostics table may not deny what the kept trace shows. In the 0.22.2 evaluation 3 of 9 reports wrote Tokens "not
+# available" although every trace ended with the number, and 4 of 9 filled Skill loaded from something else than the trace.
+printf "exec\n/bin/bash -lc 'cat /r/skill/demo/SKILL.md' in /r\n succeeded in 0ms:\nname: demo\ntokens used\n2,513\n" > "$E/case-1-with/stderr.txt"
+row() { rows="| Case 1, with skill | $1 | $2 | none | none |" report; }
+row "yes: it said so" "2,513"; t "diagnostics that agree with the trace are ok" ok
+row "yes" "not available"; t "Tokens: a number the trace shows cannot be not available" 'refused "Tokens of Case 1, with skill: the cell says \"not available\", its trace says 2513"'
+row "yes" "2531"; t "Tokens: another number is refused" 'refused "its trace says 2513"'
+for c in no "not measurable"; do row "$c" 2513; t "Skill loaded: \"$c\" is refused when the trace shows the skill read" 'refused "Skill loaded of Case 1, with skill: the cell says \"$c\", but the trace shows"'; done
+printf 'codex\nHi\ntokens used\n2,513\n' > "$E/case-1-with/stderr.txt"
+# 8 of 72 cells of the 0.22.2 evaluation said "yes" for a run in whose trace no command came near the skill; one named a command that was never run.
+row 'yes: stderr names `cat /r/skill/demo/SKILL.md`' 2513; t "Skill loaded: \"yes\" is refused when no command of the trace came near the skill" 'refused "Skill loaded of Case 1, with skill: the cell says \"yes" && grep -q "not measurable: <how you know>" <<<"$out"'
+for c in no "not measurable: it named a step only the skill has"; do row "$c" 2513; t "Skill loaded: \"${c%%:*}\" is ok then" ok; done
+printf "exec\n/bin/bash -lc 'sed -n 5,9p /r/skill/demo/SKILL.md' in /r\n succeeded in 0ms:\nstep\ntokens used\n2,513\n" > "$E/case-1-with/stderr.txt"
+for c in "yes: sed read it" no; do row "$c" 2513; t "Skill loaded: a trace that does not decide it leaves \"${c%%:*}\" to the evaluator" ok; done
+rm "$E/case-1-with/stderr.txt"; row "not measurable" "not available"; t "no trace: nothing to compare" ok
 
 # Repeats: each has its own folder, and its own section when the heading names it
 crit=a to="- [ ] a
@@ -286,6 +309,9 @@ rows='| Case 1, with skill | yes · r1 | 10 | none | none |
 cw='pass (2/2 runs)'; hw='pass · r1'
 two() { printf -- '- [x] a\n  Evidence: "%s"\n\n### With skill: pass · r2\n\n- [x] a\n  Evidence: "%s"' "$1" "$2"; }
 tw="$(two alpha beta)" report; t "repeats: each section quotes its own run" ok
+echo 'If you need to ask me something: a' >> "$E/case-1-with-r2/prompt.md"; printf 'tokens used\n77\n' > "$E/case-1-with-r2/stderr.txt"
+tw="$(two alpha beta)" report; t "repeats: the trace and the prompt of one repeat are held against its own row" 'refused "Tokens of Case 1, with skill · r2" && grep -q "^note: Case 1, with skill · r2: the case.s answers" <<<"$out" && ! grep -q "skill · r1" <<<"$out"'
+rm "$E/case-1-with-r2/stderr.txt"; echo prompt > "$E/case-1-with-r2/prompt.md"
 tw="$(two alpha alpha)" report; t "repeats: a quote from another repeat is refused" 'refused "Evidence of Case 1, with skill · r2: \"alpha\""'
 hw=pass tw='- [x] a
   Evidence: "alpha", "beta"' report; t "repeats: one section for all is refused" 'refused "Case 1, with skill · r2: no graded criteria"'
@@ -342,6 +368,23 @@ for h in '' '## Case 1: A\n\n### With skill: pass\n\n' '## Case 2: B\n\n### With
   t "--quotes: true quotes are ok (headings: ${h:-none})" 'section "$h" "an empty config file"'
 done
 t "a large trace is searched quickly" 'yes "a line of a long trace with some words" | head -n 60000 > "$E/case-1-with/stderr.txt"; timeout 10 bash "$scripts/report-evidence.sh" "$R" "$tmp/plan"'
+# --- what the files of one run say about it (--trace): isolate.sh diagnostics and quick.sh fill the table from it
+trace() { rm -rf "$tmp/tr"; mkdir "$tmp/tr"; printf "$1" > "$tmp/tr/stderr.txt"; o="$(bash "$scripts/report-evidence.sh" --trace "$tmp/tr" demo)"; }
+F=/r/skill/demo/SKILL.md; top="OpenAI Codex v0\nuser\n- name: demo\n- location: $F\nname: demo\n\ncodex\nI will read $F.\n"; bottom='codex\nDone.\ntokens used\n2,513\n'
+ran() { printf '%s' "exec\n/bin/bash -lc '$1' in /r/repo\n $2 in 0ms:\n$3\n"; }
+trace "$top$(ran "cat $F && git status" succeeded '---\nname: demo\n---')$bottom"; t "trace: the skill was read, and the tokens" '[ "$o" = "tokens: 2513
+loaded: yes: the trace shows \`$F\` read" ]'
+trace "$top$(ran "cat $F\ngit diff" "exited 128" 'name: demo\nfatal: no git')$bottom"; t "trace: read by a command that failed later" 'grep -q "^loaded: yes" <<<"$o"'
+trace "$top$(ran "ls" succeeded a)$bottom"; t "trace: no command names the skill; the prompt and the words of the run do not count" '[ "$o" = "tokens: 2513
+loaded: no" ]'
+for c in "cat $F|exited 1|cat: Permission denied" "ls /r/skill/demo|succeeded|SKILL.md" "cat /r/skill/*/*|succeeded|name: demo"; do IFS='|' read -r c how what <<<"$c"
+  trace "$top$(ran "$c" "$how" "$what")$bottom"; t "trace: not decided, so left to the evaluator: $c, $how" '[ "$o" = "tokens: 2513" ]'; done
+trace "$top"; t "trace: a session that did not end says nothing" '[ -z "$o" ]'
+trace 'Warning: x\n'; t "trace: an agent without a trace says nothing" '[ -z "$o" ]'
+printf 'Hi\nIf you need to ask me something: a\n' > "$tmp/tr/prompt.md"; echo 'made by: self' > "$tmp/tr/made-by.txt"
+t "trace: what limits the run" '[ "$(bash "$scripts/report-evidence.sh" --trace "$tmp/tr" demo | grep -c "^limited: ")" = 2 ]'
+t "trace: usage" '[ "$(bash "$scripts/report-evidence.sh" --trace "$tmp/tr" >/dev/null 2>&1; echo $?)" = 64 ] && [ "$(bash "$scripts/report-evidence.sh" --trace "$tmp/none" demo >/dev/null 2>&1; echo $?)" = 64 ]'
+
 t "usage exit 64, unreadable file exit 1" '[ "$(bash "$scripts/report-evidence.sh" a >/dev/null 2>&1; echo $?)" = 64 ] && [ "$(bash "$scripts/report-evidence.sh" a b >/dev/null 2>&1; echo $?)" = 1 ]'
 
 echo "report-evidence.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

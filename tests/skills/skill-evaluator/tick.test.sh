@@ -46,6 +46,28 @@ tick case-1-with-r1 pass "$tmp/kept/other" "no question"; t "refused: evidence o
 t "usage exits 64" 'for a in "p case-1-with pass" "p case-1-with maybe d q" "p case-1-with blocked d q"; do bash "$S" tick $a >/dev/null 2>&1; [ $? = 64 ] || break; done; [ "$(bash "$S" tick p case-1-with pass d >/dev/null 2>&1; echo $?)" = 64 ]'
 t "no temporary file stays beside the plan" '[ "$(ls "$tmp"/plan* | wc -l)" = 1 ]'
 
+# A reply that nobody sent. Case 8, run 2, of the 0.22.2 evaluation (2026-12-24): the case's answers were in the prompt, and
+# the run that ended with a question was recorded as if one of them had been sent.
+P2="$tmp/plan-replies"; P0="$P"; P="$P2"; bash "$S" plan skills/demo > "$P"; before="$(cat "$P")"
+session() { echo p > "$1/prompt.md"; bash "$S" exec "$1" -- printf "$2" >/dev/null; }
+a1="$(new_run case-1 with)"; session "$a1" 'Nothing to do yet.\n\n**Which file** should I change? Or none.\n'
+for q in '"Which file should I change?" — "Your choice."' '“**Which file** should I change? Or none.” — “Your choice.”' '"Which place?" — run ended; "Which file should I change? Or none." — "a"'; do
+  tick case-1-with pass "$a1" "$q"; t "refused: a reply to the question that ends the answer: $q" '[ $rc = 1 ] && [ "$(cat "$P")" = "$before" ] && grep -q "nothing was sent after it" <<<"$o"'; done
+mkdir -p "$tmp/kept/case-1-with" && cp "$a1/output.md" "$tmp/kept/case-1-with/"
+tick case-1-with pass "$tmp/kept/case-1-with" '"Which file should I change? Or none." — "Your choice."'; t "refused: the same from the kept evidence" '[ $rc = 1 ] && grep -q "nothing was sent after it" <<<"$o"'
+tick case-1-with pass "$a1" '"Which file should I change? Or none." — run ended'; t "accepted: the run ended there" '[ $rc = 0 ]'
+rm -r "$a1"; a1="$(new_run case-1 with)"; session "$a1" 'Which name? I took a.\n\nDone.\n'
+tick case-1-with pass "$a1" '"Which name?" — "a"'; t "refused: a reply to a run that exec started once" '[ $rc = 1 ] && grep -q "one session" <<<"$o"'
+tick case-1-with pass "$a1" '"Which name?" — run ended'; t "accepted: the same run without the reply" '[ $rc = 0 ]'
+session "$a1" 'Done with a.\n'; tick case-1-with pass "$a1" '"Which name?" — "a"'; t "accepted: a second session of that run gave the last answer" '[ $rc = 0 ]'
+rm -r "$a1"; a1="$(new_run case-1 with)"; session "$a1" 'Which name?\n'; echo 'Done with a.' > "$a1/output.md"
+tick case-1-with pass "$a1" '"Which name?" — "a"'; t "accepted: the last answer came after the session" '[ $rc = 0 ]'
+a2="$(new_run case-1 with)"; printf 'Which name?\n' > "$a2/output.md"
+tick case-1-with pass "$a2" '"Which name?" — "a"; "Which name?" — run ended'; t "accepted: answered once, asked again at the end" '[ $rc = 0 ]'
+printf 'Is it "a"?\n\nAnything else?\n' > "$a2/output.md"
+tick case-1-with pass "$a2" '"Is it "a"?" — "yes"; "Anything else?" — run ended'; t "accepted: a reply to an earlier question of a run that was not exec" '[ $rc = 0 ]'
+P="$P0"; rm "$P2"
+
 # plan-check, diagnostics and verdict read what tick wrote
 bash "$S" plan skills/demo > "$P"; sed -i '/case-[2-5]/d' "$P"
 printf 'Here is the FAQ entry you gave me:\n\nIs it safe? It is.\n' > "$w1/output.md"

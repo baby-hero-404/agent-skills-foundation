@@ -29,7 +29,7 @@ isolate.sh <command> [arguments]
   check <snapshot> [<run-dir>]                  compare the working tree (status and file contents) with the snapshot "baseline" printed, from any folder;
                                                 with <run-dir>, also record the result there as check.txt, which "keep" needs
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree) or a "scratch" folder with no run folder left in it; refuses any other folder
-  keep <run-dir> <skill-path> <label> [<evaluation>] [--made-by subagent|self]  copy the run's prompt, output, stderr, exit code, check.txt, git status and diff to <runs dir>/<evaluation>/<label> (label: case-N-with|without[-rN]; evaluation: the report's file name without .md, default today's date); all or nothing, never overwrites; refuses an answer that repeats one kept from an earlier evaluation, unless "exec" wrote it or --made-by says who gave it
+  keep <run-dir> <skill-path> <label> [<evaluation>] [--made-by subagent|self [--same-answer]]  copy the run's prompt, output, stderr, exit code, check.txt, git status and diff to <runs dir>/<evaluation>/<label> (label: case-N-with|without[-rN]; evaluation: the report's file name without .md, default today's date); all or nothing, never overwrites; made-by.txt says who gave the answer: "exec" is seen from the run folder, any other needs --made-by; one that repeats an answer kept from an earlier evaluation also needs --same-answer
   finish                                        prune worktrees and list them
   quick-baseline <skill-path> [--scope <scope>] [<report>]
                                                 newest eligible Full or just <report>; clean skill required except for --scope with-skill-only
@@ -44,12 +44,15 @@ isolate.sh <command> [arguments]
   tick <plan> <label> pass|fail <run-dir> <questions>
                                                 record a graded run in its plan line (label: as for "keep"; run-dir: its run folder or kept evidence).
                                                 <questions>: no question, or each one as "<question>" — "<reply sent>" or "<question>" — run ended;
-                                                refuses "no question" when the run's answer ends with one. Again for the same run: corrects the line
+                                                refuses "no question" when the run's answer ends with one, and a reply that cannot have been sent.
+                                                Again for the same run: corrects the line
   tick <plan> <label> blocked <reason>          record a run that could not be made
   report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan, and the
                                                 criterion lines against cases.md, and the comparison table, quotes and check.txt against the kept evidence (report-evidence.sh)
   plan-check <plan>                             list unfinished rows and missing question logs; "plan: complete" when none
-  diagnostics <plan>                            print the Diagnostics table of a complete plan: Run and Questions filled from the plan, placeholders for the rest
+  diagnostics <plan> [<evidence folder>]        print the Diagnostics table of a complete plan: Run and Questions filled from the plan; with the folder
+                                                that "keep" filled for this evaluation, also Skill loaded and Tokens where a run's trace shows them,
+                                                and the Confidence line when a run was given something that limits it; placeholders for the rest
   exec <run-dir> -- <command...>                run <command> in <run-dir>/repo with <run-dir>/prompt.md on stdin; save output.md, stderr.txt, exit.txt
 Exit: 0 ok, 1 refused or differs, 64 usage (case-change: 3 criteria-only, 4 changed).
 EOF2
@@ -659,7 +662,7 @@ cmd_cleanup() {
 # keeps the run folder. An existing target is never overwritten.
 cmd_keep() {
   local run_dir="$1" skill="${2%/}" label="$3" ev="${4:-$(date +%F)}" abs id dest tmp f n=0 idx
-  local was want same="" made_by="${5:-}"
+  local was want same="" made_by="${5:-}" same_ok="${6:-}"
   [[ "$label" =~ ^(case-[0-9]+)-(with|without)(-r[0-9]+)?$ ]] || { echo "label must look like case-1-with, case-1-without or case-1-with-r2: $label"; return 1; }
   want="${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
   [[ "$ev" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || { echo "evaluation must be a report's file name without .md, like 2026-12-18 or 2026-12-18-rerun: $ev"; return 1; }
@@ -679,16 +682,19 @@ cmd_keep() {
   [ "$was" = "$want" ] || { echo "not kept: this folder was made for: ${was:-unknown}; the label says: $want"; return 1; }
   was="$(sed -n 's/^kept //p' "$abs/$RUN_ID")"
   [ -z "$was" ] || { echo "not kept: this run is already kept as $was; another repeat or evaluation needs its own run"; return 1; }
-  # A repeated answer may be real (a commit message) or the old one copied. One that `exec` got from a session is real; for
-  # any other, the evaluator has to say who gave it, and that is kept with the evidence.
+  # Who gave the answer is kept with the evidence, because it decides the confidence. The run folder shows an answer that
+  # `exec` got from a session; for any other the evaluator has to say it.
+  if [ -f "$abs/output.md" ] && grep -qx "session $(sha256sum < "$abs/output.md" | cut -d' ' -f1)" "$abs/$RUN_ID"; then made_by="a session that exec started"; fi
+  # A repeated answer may be real (a commit message) or the old one copied. One of a session is real; any other has to be
+  # confirmed.
   if [ -s "$abs/output.md" ]; then
     for f in "$(runs_dir_for "$id")"/*/"${label%-r[0-9]*}"{,-r[0-9]*}/output.md; do
       [ -f "$f" ] && [ "$(dirname "$(dirname "$f")")" != "$(dirname "$dest")" ] && [ "$(cat "$f")" = "$(cat "$abs/output.md")" ] || continue
       same="$f"; break
     done
   fi
-  if [ -n "$same" ] && [ -z "$made_by" ] && ! grep -qx "session $(sha256sum < "$abs/output.md" | cut -d' ' -f1)" "$abs/$RUN_ID"; then
-    echo "not kept: output.md is the same text as $same, and \"isolate.sh exec\" did not write it. An answer copied from earlier evidence is not a run: make the run now (bash $0 runner says how) and save its own answer. Only if this run really gave this answer, say who made it: add --made-by subagent (a fresh subagent) or --made-by self (you did the task in this copy)"
+  if [ -n "$same" ] && [ -z "$same_ok" ] && [ "$made_by" != "a session that exec started" ]; then
+    echo "not kept: output.md is the same text as $same, and \"isolate.sh exec\" did not write it. An answer copied from earlier evidence is not a run: make the run now (bash $0 runner says how) and save its own answer. Only if this run really gave this answer, say so and who made it: add --made-by subagent --same-answer (a fresh subagent) or --made-by self --same-answer (you did the task in this copy)"
     return 1
   fi
   # Kept evidence is never edited, so the working-tree check must be in it from the start.
@@ -698,6 +704,9 @@ cmd_keep() {
   for f in prompt.md output.md stderr.txt exit.txt; do
     [ ! -f "$abs/check.txt" ] || [ ! "$abs/$f" -nt "$abs/check.txt" ] || { echo "not kept yet: $f is newer than the working-tree check: run isolate.sh check <snapshot> $run_dir again"; return 1; }
   done
+  if [ -f "$abs/output.md" ] && [ -z "$made_by" ]; then
+    echo "not kept yet: \"isolate.sh exec\" did not write this output.md, so say who gave the answer: add --made-by subagent (a fresh subagent, or another session that you started) or --made-by self (you did the task in this copy: limited confidence)"; return 1
+  fi
   mkdir -p "$(dirname "$dest")" && tmp="$(mktemp -d "$(dirname "$dest")/.keep.XXXXXX")" || { echo "cannot create a folder under $(dirname "$dest")"; return 1; }
   for f in prompt.md output.md stderr.txt exit.txt check.txt; do
     [ -f "$abs/$f" ] || continue
@@ -722,7 +731,7 @@ cmd_keep() {
   echo "kept $dest" >> "$abs/$RUN_ID"
   echo "kept: $dest"
   (cd "$dest" && ls -1 | sed 's/^/  /')
-  [ -z "$same" ] || echo "note: the same answer as $same (made by: ${made_by:-a session that exec started}). Say so in Diagnostics"
+  [ -z "$same" ] || echo "note: the same answer as $same (made by: $made_by). Say so in Diagnostics"
 }
 
 cmd_finish() { git worktree prune && git worktree list; }
@@ -1321,6 +1330,10 @@ cmd_tick() {
     grep -qE '^([Nn]o questions?(\.?$|: *[^ ])|["“].* — )' <<<"$q" \
       || { echo "not ticked: write: no question, or each question as \"<question>\" — \"<reply sent>\" or \"<question>\" — run ended"; return 1; }
     bash "$(dirname "$0")/report-evidence.sh" --question "$dir" "$q" || { echo "not ticked: $label"; return 1; }
+    # output.md is what the only session of `exec` wrote: it read its prompt and ended, so no reply reached it.
+    if grep -qE '("|”) — ("|“)' <<<"$q" && [ "$(grep '^session ' "$dir/$RUN_ID" 2>/dev/null)" = "session $(sha256sum < "$dir/output.md" | cut -d' ' -f1)" ]; then
+      echo "not ticked: $label: \"isolate.sh exec\" ran one session, which ended with this answer, so no reply was sent. Record each question as \"<question>\" — run ended. An answer that was in the prompt from the start is not a reply"; return 1
+    fi
   fi
   tmp="$(mktemp "$plan.XXXXXX")" || return 1
   if ! Q="$q" awk -v id="$id" -v arm="$arm" -v rep="$rep" -v outcome="$outcome" '
@@ -1336,18 +1349,34 @@ cmd_tick() {
 }
 
 # Print the Diagnostics table from a complete plan: the Run and Questions cells come from the plan, so they are
-# never typed by hand. The evaluator fills only the placeholders (Skill loaded, keeping its " · rN", Tokens, Step-ins).
+# never typed by hand. With the evidence folder of the evaluation, Skill loaded and Tokens come from the kept trace of each
+# run (report-evidence.sh --trace). The evaluator fills only the placeholders that are left (Skill loaded, keeping its
+# " · rN", Tokens, Step-ins).
 cmd_diagnostics() {
-  local out
+  local out facts="" d name
   out="$(cmd_plan_check "$1")" || { printf '%s\n' "$out"; return 1; }
-  awk "$PLAN_ROW_AWK"'
+  if [ $# = 2 ]; then
+    name="$(basename "$(dirname "$(cd "$2" 2>/dev/null && pwd -P)")")"   # <runs root>/<group>/<skill>/<evaluation>
+    for d in "$2"/case-*/; do
+      [ ! -d "$d" ] || facts="$facts$(bash "$(dirname "$0")/report-evidence.sh" --trace "${d%/}" "$name" | sed "s/^/$(basename "$d") /")"$'\n'
+    done
+    [ -n "$facts" ] || { echo "no kept run in $2: name the folder that holds case-1-with and the others (\"isolate.sh keep\" printed it)"; return 1; }
+  elif grep -qE '^(with|without) (pass|fail) ' "$1"; then
+    echo "note: with the evidence folder of this evaluation as a second argument, Skill loaded and Tokens are filled in from the traces" >&2
+  fi
+  FACTS="$facts" awk "$PLAN_ROW_AWK"'
     function esc(s) { gsub(/[|]/, "\\|", s); return s }
-    BEGIN { print "| Run | Skill loaded | Tokens | Questions | Step-ins |"; print "| --- | --- | --- | --- | --- |" }
+    function fact(what, other) { return ((label " " what) in facts) ? facts[label " " what] : other }
+    BEGIN {
+      n = split(ENVIRON["FACTS"], line, "\n")   # <label> <what>: <value>
+      for (i = 1; i <= n; i++) if (match(line[i], /^[^ ]+ (tokens|loaded): /)) facts[substr(line[i], 1, RLENGTH - 2)] = substr(line[i], RLENGTH + 1)
+      print "| Run | Skill loaded | Tokens | Questions | Step-ins |"; print "| --- | --- | --- | --- | --- |"
+    }
     !NF { next }
     {
       parse_row()
       suffix = hasrep ? " · r" rep : ""
-      run = "Case " substr(id, 6) ", " arm " skill"
+      run = "Case " substr(id, 6) ", " arm " skill"; label = id "-" arm (hasrep ? "-r" rep : "")
       if (status == "blocked" || status == "reused") {
         t = tail; sub(/^questions:[ \t]*/, "", t)
         print "| " run " (" status ") | not measurable" suffix " | not available | " esc(t) " | none |"
@@ -1355,7 +1384,17 @@ cmd_diagnostics() {
         # A regrade reads an earlier run: Skill loaded and Step-ins come from that run, its tokens belong to its report.
         print "| " run " (regraded) | <yes: evidence, no, or not measurable, from the earlier run>" suffix " | not available | " esc(q) " | <none or \"Continue.\" from the earlier run> |"
       else
-        print "| " run " | <yes: evidence, no, or not measurable>" suffix " | <number or not available> | " esc(q) " | <none or \"Continue.\" after what the run said> |"
+        print "| " run " | " fact("loaded", "<yes: evidence, no, or not measurable>") suffix " | " fact("tokens", "<number or not available>") " | " esc(q) " | <none or \"Continue.\" after what the run said> |"
+      if (status == "pass" || status == "fail") for (i = 1; i <= n; i++) if (index(line[i], label " limited: ") == 1) {
+        why = substr(line[i], length(label " limited: ") + 1)
+        if (!(why in runs)) order[++whys] = why
+        runs[why] = runs[why] (why in runs && runs[why] != "" ? ", " : "") label
+      }
+    }
+    END {
+      if (!whys) exit
+      for (i = 1; i <= whys; i++) reasons = reasons " " toupper(substr(order[i], 1, 1)) substr(order[i], 2) ": " runs[order[i]] "."
+      print ""; print "For the header of the report, not the table:"; print "- **Confidence:** limited." reasons
     }' "$1"
 }
 
@@ -1402,12 +1441,13 @@ case "$cmd" in
   check) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_check "$@" ;;
   cleanup) [ $# -eq 1 ] || die_usage; cmd_cleanup "$@" ;;
   keep)
-    made_by=""
+    made_by=""; same_ok=""
+    if [ $# -ge 6 ] && [ "${*: -1}" = --same-answer ]; then same_ok=1; set -- "${@:1:$#-1}"; [ "${*: -2:1}" = --made-by ] || die_usage; fi
     if [ $# -ge 5 ] && [ "${*: -2:1}" = --made-by ]; then
       made_by="${*: -1}"; case "$made_by" in subagent|self) ;; *) die_usage ;; esac
       set -- "${@:1:$#-2}"
     fi
-    [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_keep "$1" "$2" "$3" "${4:-}" "$made_by" ;;
+    [ $# -ge 3 ] && [ $# -le 4 ] && [[ "${4:-}" != --* ]] || die_usage; cmd_keep "$1" "$2" "$3" "${4:-}" "$made_by" "$same_ok" ;;
   scratch) [ $# -le 1 ] || die_usage; cmd_scratch "$@" ;;
   finish) [ $# -eq 0 ] || die_usage; cmd_finish ;;
   quick-baseline) [ $# -ge 1 ] || die_usage; cmd_quick_baseline "$@" ;;
@@ -1420,7 +1460,7 @@ case "$cmd" in
     case "$3" in pass|fail) [ $# -eq 5 ] || die_usage ;; blocked) [ $# -eq 4 ] || die_usage ;; *) die_usage ;; esac
     cmd_tick "$@" ;;
   plan-check) [ $# -eq 1 ] || die_usage; cmd_plan_check "$1" ;;
-  diagnostics) [ $# -eq 1 ] || die_usage; cmd_diagnostics "$1" ;;
+  diagnostics) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_diagnostics "$@" ;;
   exec) [ $# -ge 3 ] && [ "$2" = "--" ] || die_usage; rd="$1"; shift 2; cmd_exec "$rd" "$@" ;;
   *) die_usage ;;
 esac

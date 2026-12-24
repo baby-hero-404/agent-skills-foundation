@@ -3,6 +3,7 @@
 # Usage: report-evidence.sh <report> <plan> [<evidence folder of this evaluation> [<cases.md>]]   (either may be "")
 #        report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>   (only check 3, for one run)
 #        report-evidence.sh --question <run or evidence folder> <questions text of its plan line>    (only check 5, for one run)
+#        report-evidence.sh --trace <evidence folder> <skill name>   (print what its files show: tokens, loaded, limited)
 # `isolate.sh report-check` calls it. Prints one line per problem; reads only, never writes, never uses the network.
 # Exit: 0 ok, 1 a problem, 64 usage. Needs bash, coreutils, git and awk.
 #   1. Each graded run has every criterion of its case in cases.md once, word for word, each with its Evidence, and nothing
@@ -11,8 +12,11 @@
 #   2. The comparison table is the one compare.sh prints for this report, and the Gain line names no other figure.
 #   3. Text in quotation marks after "Evidence:" is in the evidence folder of that same arm.
 #   4. A fresh run has a check.txt (isolate.sh check <snapshot> <run-dir>) that says "unchanged".
-#   5. A run whose plan line says "no question" does not end its answer with one.
-# What cannot be verified (evidence not kept, a late snapshot, no criteria in cases.md) is accepted only with limited confidence.
+#   5. A run whose plan line says "no question" does not end its answer with one, and a question that ends the answer has no
+#      reply in that line.
+#   6. The Diagnostics row of a run agrees with what its kept trace shows: whether the skill was read, the number of tokens.
+# What cannot be verified (evidence not kept, a late snapshot, no criteria in cases.md), and a run whose prompt held the
+# case's answers or that the evaluator played itself, is accepted only with limited confidence.
 set -o pipefail
 # Which run an arm heading is about, for both readers below: "blocked" (it has nothing graded), the number of the one repeat
 # it names as " · r2" or "repeat 2", "?" when it names none, "+" when it names several ("r1 and r2", "r1–r3").
@@ -135,16 +139,66 @@ open_question() {
       }
     }' "$1"
 }
+# Print the question of log $2 that has a reply there although it is $1, the question that ends the answer. The log holds
+# entries "<question>" — "<reply>" or "<question>" — run ended; one that was answered and then asked again has both.
+replied_at_end() {
+  ASKS="$1" LOG="$2" LC_ALL=C awk '
+    function plain(s) { gsub(/“|”/, "\"", s); gsub(/[*_`]/, "", s); gsub(/[ \t]+/, " ", s); gsub(/^ | $/, "", s); return s }
+    BEGIN {
+      asks = plain(ENVIRON["ASKS"]); sub(/^([-+]|[0-9]+[.)]) /, "", asks); log_ = plain(ENVIRON["LOG"]); n = split(log_, part, /" — "/)
+      for (i = 1; i < n; i++) {
+        q = part[i]; if (i == 1) sub(/^"/, "", q); else sub(/^[^"]*"[^"]*"/, "", q)   # from the second on it starts with a reply
+        sub(/.*— run ended[^"]*"/, "", q)
+        if (q != "" && (index(asks, q) || index(q, asks)) && !index(log_, q "\" — run ended")) { print q; exit }
+      }
+    }'
+}
 question_problem() { # <name of the run> <its folder> <questions text>: print the problem and fail, or nothing
-  local asks
-  grep -qiE '^[ \t]*no questions?\.?[ \t]*$' <<<"$3" || return 0   # "no question: <why>" is the evaluator's own reading of it
+  local asks q
   asks="$(open_question "$2/output.md")"; [ -n "$asks" ] || return 0
-  echo "Questions of $1: \"no question\", but its answer ends with one. Record what it asked and what happened: \"$asks\" — run ended (or — \"<the reply you sent>\"). Only if that line asks the user nothing: no question: <why>"
+  if grep -qiE '^[ \t]*no questions?\.?[ \t]*$' <<<"$3"; then   # "no question: <why>" is the evaluator's own reading of it
+    echo "Questions of $1: \"no question\", but its answer ends with one. Record what it asked and what happened: \"$asks\" — run ended (or — \"<the reply you sent>\"). Only if that line asks the user nothing: no question: <why>"
+    return 1
+  fi
+  q="$(replied_at_end "$asks" "$3")"; [ -n "$q" ] || return 0
+  echo "Questions of $1: \"$q\" has a reply, but its answer ends with that question, so nothing was sent after it. Record: \"$q\" — run ended. An answer that was in the prompt from the start is not a reply. If you did send one, output.md must hold the run's last answer"
   return 1
 }
 if [ "${1:-}" = --question ]; then
   if [ $# != 3 ] || [ ! -d "$2" ]; then echo 'usage: report-evidence.sh --question <run or evidence folder> <questions text>' >&2; exit 64; fi
   question_problem "this run" "$2" "$3"; exit
+fi
+
+# What the files of a run show about the run itself. Each prints nothing when they do not show it: the evaluator decides then.
+run_tokens() { # the total an agent's trace ends with
+  awk 'tolower($0) ~ /^tokens used/ { v = $0; gsub(/[^0-9]/, "", v); if (v == "") { getline v; gsub(/[^0-9]/, "", v) } t = v } END { if (t != "") print t }' "$1/stderr.txt" 2>/dev/null
+}
+# "yes" when a command of the trace names SKILL.md and its output holds the "name:" line of skill $2; "no" when the trace is
+# complete and no command came near the skill. A trace is a list of blocks, each under its own marker line (Codex); under
+# "exec" come the command, a line with its result, and its output. The prompt and the agent's own words are not commands.
+run_loaded() {
+  [ -f "$1/stderr.txt" ] || return 0
+  NAME="$2" LC_ALL=C awk '
+    function near(s) { return index(s, "SKILL") || index(s, name) || index(s, "skill/") }
+    BEGIN { name = ENVIRON["NAME"] }
+    /^(user|codex|thinking|exec|tokens used)\r?$/ { if (at == "command") unsure = 1; at = ($1 == "exec") ? "command" : ""; cmd = ""; if ($1 == "tokens") complete = 1; next }
+    at == "command" && /^ (succeeded|exited|failed|declined|timed out)/ { at = "output"; if (near(cmd)) unsure = 1; next }
+    at == "command" { cmd = cmd "\n" $0; next }
+    at == "output" {
+      line = $0; gsub(/["\r]|\047/, "", line); sub(/^[ \t]*([0-9]+[:\t ]*)?/, "", line); sub(/[ \t]+$/, "", line)
+      if (line != "name: " name) next
+      if (match(cmd, /[^ \n\t"`|;&()\047]*SKILL\.md/)) { print "yes: the trace shows `" substr(cmd, RSTART, RLENGTH) "` read"; found = 1; exit }
+      unsure = 1
+    }
+    END { if (!found && complete && !unsure) print "no" }' "$1/stderr.txt"
+}
+run_limits() { # why a run cannot have full confidence, whatever it did
+  ! grep -qs '^If you need to ask me something:' "$1/prompt.md" || echo "the case's answers were added to its prompt"
+  ! grep -qs '^made by: self' "$1/made-by.txt" || echo "the evaluator played this run itself"
+}
+if [ "${1:-}" = --trace ]; then
+  if [ $# != 3 ] || [ ! -d "$2" ] || [ -z "$3" ]; then echo 'usage: report-evidence.sh --trace <evidence folder> <skill name>' >&2; exit 64; fi
+  run_tokens "$2" | sed 's/^/tokens: /'; run_loaded "$2" "$3" | sed 's/^/loaded: /'; run_limits "$2" | sed 's/^/limited: /'; exit
 fi
 
 # One graded section on its own, before there is a report: quick.sh checks its quotes right after grading. The arguments
@@ -304,12 +358,33 @@ plan_questions() { # <case number> <arm> <repeat or ->: the questions text of th
     if (n == id && r == rep && match($0, /[|][ \t]*questions:[ \t]*/)) { print substr($0, RSTART + RLENGTH); exit } }' "$plan"
 }
 
+diagnostics_cell() { # <case number> <arm> <repeat or -> <column>: that cell of the run's row; nothing when there is no such row
+  sed 's/\\|/\x01/g' "$rep" | awk -F'|' -v run="Case $1, $2 skill" -v rep="$3" -v col="$4" '
+    function t(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    /^## / { on = ($0 ~ /^## Diagnostics/) }
+    on && /^\|/ {
+      name = t($2); sub(/ \([a-z]+\)$/, "", name); if (name != run) next
+      loaded = t($3); r = "-"; if (match(loaded, / · r[0-9]+$/)) { r = substr(loaded, RSTART); gsub(/[^0-9]/, "", r); loaded = substr(loaded, 1, RSTART - 1) }
+      if (r == rep) { print (col == 3 ? loaded : t($col)); exit }
+    }'
+}
+diagnostics_problems() { # <name> <folder> <case number> <arm> <repeat or -> <folder of the regrade or ->
+  local cell shown
+  cell="$(diagnostics_cell "$3" "$4" "$5" 3)"; shown="$(run_loaded "$2" "$(basename "$(dirname "$(dirname "$(cd "$2" && pwd -P)")")")")"
+  if [ -n "$cell" ] && [[ "$shown" == yes* ]] && [[ "$cell" != [Yy]es* ]]; then echo "Skill loaded of $1: the cell says \"$cell\", but ${shown#yes: }"; fi
+  # An agent could load a skill in a way the trace does not show; then the cell says that, not "yes".
+  if [ "$shown" = no ] && [[ "$cell" == [Yy]es* ]]; then echo "Skill loaded of $1: the cell says \"$cell\", but no command of its trace came near the skill (its prompt names the path; that is no read). Write: no. Only if something else shows that it was loaded: not measurable: <how you know>"; fi
+  [ "$6" = - ] || return 0   # the tokens of a regraded run belong to its own report
+  cell="$(diagnostics_cell "$3" "$4" "$5" 4)"; shown="$(run_tokens "$2")"
+  if [ -n "$cell" ] && [ -n "$shown" ] && [ "$(grep -oE '[0-9][0-9., ]*' <<<"$cell" | head -n 1 | tr -cd 0-9)" != "$shown" ]; then echo "Tokens of $1: the cell says \"$cell\", its trace says $shown"; fi
+}
+
 in_git=0; git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git=1
 while IFS= read -r arm_key; do
   read -r id arm <<<"$arm_key"
   n="$(grep -c "^run $id $arm " <<<"$graded")"
   while read -r _ _ _ r dir; do
-    name="Case $id, $arm skill"; label="case-$id-$arm"; need_check=0; [ "$r" = - ] || { name="$name · r$r"; label="$label-r$r"; }
+    from="$dir"; name="Case $id, $arm skill"; label="case-$id-$arm"; need_check=0; [ "$r" = - ] || { name="$name · r$r"; label="$label-r$r"; }
     if [ "$dir" != - ]; then
       [ -d "$dir" ] || { echo "$name: the evidence folder of the regrade does not exist: $dir"; bad=1; continue; }
       # Older evidence may have no check.txt; one that is there counts.
@@ -332,6 +407,8 @@ while IFS= read -r arm_key; do
       unverified+=("$name: $dir has no output.md, stderr.txt or changes.diff to look quotes up in"); continue
     fi
     question_problem "$name" "$dir" "$(plan_questions "$id" "$arm" "$r")" || bad=1
+    while IFS= read -r q; do [ -z "$q" ] || unverified+=("$name: $q"); done <<<"$(run_limits "$dir")"
+    q="$(diagnostics_problems "$name" "$dir" "$id" "$arm" "$r" "$from")"; [ -z "$q" ] || { printf '%s\n' "$q"; bad=1; }
     if [ "$n" = 1 ]; then report_quotes "$name" "$dir" "$id" "$arm" - "$dir"
     else report_quotes "$name" "$dir" "$id" "$arm" "${r/#-/1}" "$dir"; fi
   done < <(grep "^run $id $arm " <<<"$graded")
@@ -340,7 +417,7 @@ done < <(sed -n 's/^run \([0-9]*\) \([a-z]*\) .*/\1 \2/p' <<<"$graded" | sort -u
 if [ ${#unverified[@]} -gt 0 ]; then
   printf 'note: %s\n' "${unverified[@]}"
   if grep -qiE '^- \*\*Confidence:\*\* *full' "$rep"; then
-    echo "Confidence is full, but the runs in the notes above could not be verified: write limited and the reason"; bad=1
+    echo "Confidence is full, but the notes above limit it: write limited and the reason"; bad=1
   fi
 fi
 [ "$bad" = 0 ]

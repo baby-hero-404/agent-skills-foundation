@@ -193,6 +193,21 @@ take_over() { # give the current row an earlier answer; fails when there is none
   return 1
 }
 ours() { case "$(rget evidence)" in "$(get runs_dir)/$(get name)"/*) ;; *) return 1 ;; esac; }   # not of an earlier evaluation
+# An answer that was set aside (a setup failure, or a new run the user asked for) limits every evaluation until a report names
+# it: otherwise `stop` and a new `start` would make it disappear.
+set_aside_before() { # for the current row
+  local d by want; want="input: $(run_input)"
+  for d in "$(get runs_dir)"/*-quick/{set-aside/,}"case-$id-$arm"{,-*}; do
+    [ -s "$d/output.md" ] && [ "$(head -n 1 "$d/origin.txt" 2>/dev/null)" = "$want" ] || continue
+    case "$d" in
+      */set-aside/*) by="$(basename "${d%/set-aside/*}")" ;;
+      *) [ -f "$d/taken-over.txt" ] || continue; by="$(sed -n '1s/^set aside by \([^:]*\):.*/\1/p' "$d/taken-over.txt")" ;;
+    esac
+    [ -n "$by" ] && [ "$by" != "$(get name)" ] && [ ! -e "$(get runs_dir)/$by/plan.txt" ] || continue
+    ! grep -qsF -- "the answer in $d was set aside" "$(get reports_dir)"/*-quick.md || continue
+    limited "case $id, $arm the skill: the answer in $d was set aside by an evaluation that was closed without a report"
+  done
+}
 adopt() { # <folder of an earlier evaluation>: its answer is the one of the current row
   local d="$1" dest why l; why="$(cat "${d%/*}/closed.txt" 2>/dev/null)"
   dest="$(get runs_dir)/$(get name)/case-$id-$arm${rep:+-r$rep}"
@@ -399,7 +414,7 @@ print_setup() {
   echo "output.md:"; head -n 15 "$ev/output.md" 2>/dev/null | cut -c1-300 | sed 's/^/  | /'
   echo "End of stderr.txt:"; tail -n 15 "$ev/stderr.txt" 2>/dev/null | cut -c1-300 | sed 's/^/  | /'
   echo "The setup failed before the task began (access denied, login, command not found, the SKILL.md was refused, another model): $ME setup-failure \"<reason>\""
-  [ ! -s "$ev/output.md" ] || echo "  It answered, so the reason must quote the words of output.md or stderr.txt that show the failure. An exit code alone shows none."
+  [ ! -s "$ev/output.md" ] || echo "  It answered, so the reason must quote the words of output.md or stderr.txt that name the failure (login, API key, permission denied, command not found, usage limit). An exit code alone shows none. Setting an answer aside limits the confidence."
   echo "It is the run's own result (it could work, and crashed or answered nothing): $ME accept \"<reason>\""
 }
 print_outside() {
@@ -423,7 +438,7 @@ collect() { # working-tree check and evidence, as soon as the session ended; wha
 }
 keep_run() {
   local out
-  out="$(iso keep "$(rget run_dir)" "$(get skill)" "case-$id-$arm${rep:+-r$rep}" "$(get name)" $([ ! -f "$R/same" ] || printf -- '--made-by %s' "$(rget made_by)"))" || {
+  out="$(iso keep "$(rget run_dir)" "$(get skill)" "case-$id-$arm${rep:+-r$rep}" "$(get name)" $([ ! -f "$R/made_by" ] || printf -- '--made-by %s' "$(rget made_by)") $([ ! -f "$R/same" ] || echo --same-answer))" || {
     step "THE ANSWER WAS NOT KEPT ($(row_name))"; echo "${out%%: make the run now*}"
     if [ -f "$R/made_by" ]; then
       echo "Make this run now, for real, and save its own answer as $(rget run_dir)/output.md. Then: $ME answered $(rget made_by)"
@@ -446,6 +461,7 @@ make_grade() {
     v="$(earlier_cell "Skill loaded")"; [ -z "$v" ] || loaded="$v"
     v="$(earlier_cell Questions)"; case "$v" in '') ;; none|None) q="no question" ;; *) q="$v" ;; esac
   fi
+  v="$(trace loaded)"; [ -z "$v" ] || loaded="$v"
   {
     echo "## Case $id: $(case_title "$id")"; echo
     echo "### $([ "$arm" = with ] && echo With || echo Without) skill${rep:+ · r$rep}"; echo
@@ -507,7 +523,7 @@ row_step() { # work on the current row; 0 it is finished, 1 a step was printed
     case "$(rget state)" in
       ''|new)
         if [ -n "$from" ]; then rput evidence "$from"; make_grade; rput state grade; continue; fi
-        ! take_over || continue
+        set_aside_before; ! take_over || continue
         p=fixture; ! project_case || p=project
         build_copy "$p" || { step "THE COPY COULD NOT BE BUILT ($(row_name))"; echo "Correct the reason above and use: $ME next. Or: $ME blocked \"<reason>\""; return 1; }
         rput state prepared ;;
@@ -623,7 +639,7 @@ show_figures() { # <comparison table>: before the question about them, or it is 
 make_notes() { # <comparison table>
   local ask="is the gain worth the cost"; case "$(figure "$1" 13)" in *%) ;; *) ask="what the skill gained; the token cost was not measured, say so" ;; esac
   {
-    echo "Reading: <fill: one line: $ask; name a case where the skill gained nothing>"
+    echo "Reading: <fill: one line: $ask; if the skill gained nothing in a case, name it>"
     echo "Not checked by any criterion: <fill: important outcomes, or none>"
     echo "Global instructions loaded by the agent: <fill: files, none, or not known>"
     echo; echo "Next steps:"
@@ -632,13 +648,13 @@ make_notes() { # <comparison table>
     else echo "- <fill: what to do next, or none>"; fi
   } > "$D/notes.md"
 }
-note() { sed -n "s/^$1: *//p" "$D/notes.md" | head -n 1; }
-tokens() { # of the current row's run, when its session printed them
-  awk 'tolower($0) ~ /^tokens used/ { v = $0; gsub(/[^0-9]/, "", v); if (v == "") { getline v; gsub(/[^0-9]/, "", v) } t = v } END { print (t == "" ? "not available" : t) }' "$(rget evidence)/stderr.txt" 2>/dev/null || echo "not available"
-}
+# The draft for the comparison table is built before there are notes.
+note() { [ ! -f "$D/notes.md" ] || sed -n "s/^$1: *//p" "$D/notes.md" | head -n 1; }
+trace() { bash "$HERE/report-evidence.sh" --trace "$(rget evidence)" "$(basename "$(get skill)")" | sed -n "s/^$1: //p"; }   # of the current row's run: tokens or loaded, when its files show it
+tokens() { local t; t="$(trace tokens)"; echo "${t:-not available}"; }
 diagnostics() {
   local n=0 l v
-  iso diagnostics "$D/plan.txt" | while IFS= read -r l; do
+  iso diagnostics "$D/plan.txt" 2>/dev/null | while IFS= read -r l; do
     n=$((n + 1))
     if [ "$n" -gt 2 ]; then
       set_row $((n - 2))
@@ -708,7 +724,7 @@ build_report() { # <comparison table>
   v="$(for c in $(case_numbers); do both_pass; done | paste -sd ';' - | sed 's/;/; /g')"; echo "- **Passed with and without the skill:** ${v:-none among the arms graded here}"
   echo "- **Not checked by any criterion:** $(note 'Not checked by any criterion')"
   v="$(for c in $(case_numbers); do case "$(case_type "$c") $(cell "$c" with) / $(cell "$c" without)" in "should trigger pass"*"/ pass"*) echo "$c" ;; esac; done | join)"; echo "- **No difference observed:** ${v:+case }${v:-none}"
-  echo; echo "## Next steps"; echo; sed '1,/^Next steps:/d' "$D/notes.md"
+  echo; echo "## Next steps"; echo; [ ! -f "$D/notes.md" ] || sed '1,/^Next steps:/d' "$D/notes.md"
 }
 finish_report() {
   local rep table out rc again=0
@@ -728,7 +744,7 @@ finish_report() {
     out="$(show report-check "$rep" "$D/plan.txt" quick)"; rc=$?
     [ "$rc" != 0 ] || break
     rm -f "$rep"   # this function made it, a line above
-    if [ "$again" = 0 ] && grep -q '^Confidence is full, but' <<<"$out"; then again=1; limited "some runs could not be verified: $(sed -n 's/^note: //p' <<<"$out" | paste -sd ';' -)"; continue; fi
+    if [ "$again" = 0 ] && grep -q '^Confidence is full, but' <<<"$out"; then again=1; limited "limits that the check of the report found: $(sed -n 's/^note: //p' <<<"$out" | paste -sd ';' -)"; continue; fi
     step "CORRECT THE REPORT"; echo "$out"
     echo "The report is built from the files below; correct those, never the draft ($D/draft.md). Then: $ME next"
     ls "$D"/row-*/grade.md "$D/notes.md"; return 0
@@ -775,10 +791,13 @@ cmd_answered() {
   rm -f "$R/same"; [ -z "${2:-}" ] || : > "$R/same"
   rput made_by "$by"; rput state answered; cmd_next
 }
-shown() { # <reason>: a run that answered was a setup failure only when its own files say so
+# How agents, shells and services name a failure that is not the run's own. Words cannot prove it, so an answer that is set
+# aside always limits the confidence too.
+SETUP_WORDS='not logged in|logged out|please (re-?)?(run |use )?(/|codex |claude )?(log ?in|sign in)|(login|session|token|credentials?) (has |have |is |was |were )?(expired|required|failed|revoked|invalid)|token_(expired|revoked)|(invalid|missing|incorrect|no) (api[ _-]?key|credentials|(access |auth |bearer )?token)|api[ _-]?key (is |was )?(invalid|missing|not)|(401|403):? (unauthori[sz]ed|forbidden)|authentication (has |is |was )?(failed|required|error|expired)|not authenticated|(access|permissions?) (was |were |is )?(denied|not granted|declined)|(denied|declined|refused) (the |this |your )?(permission|access|command)|operation not permitted|no permissions? to|read-only file system|(needs?|requires?|waiting for|without) (your |user )?(approval|permission)|command not found|SKILL\.md.*(no such file|not found|denied|refused)|(limit|quota)( was| is| has been)? (exceeded|reached)|(hit|exceeded|reached) (your|the) [a-z ]*(limit|quota)|too many requests|insufficient (credit|balance|quota)|credit balance is too low|(could not|cannot|failed to|unable to) (resolve|connect)|connection (refused|reset|timed out)|network is unreachable|model .*(not (found|available|supported)|does not exist)|^"bwrap: '
+shown() { # <reason>: a run that answered was a setup failure only when its own files say so, in words that name one
   local ev; ev="$(rget evidence)"
   [ -s "$ev/output.md" ] && ! grep -q '^the session ran the model ' "$R/doubt" || return 0
-  [[ "$1" =~ \"[^\"]{8,}\" ]] || return 1
+  grep -oE '"[^"]{8,}"' <<<"$1" | grep -qiE "$SETUP_WORDS" || return 1
   printf -- '- [x] setup\n  Evidence: %s\n' "$(one_line "$1")" > "$R/reason.md"
   bash "$HERE/report-evidence.sh" --quotes "$R/reason.md" "$id" "$arm" "$ev" >/dev/null
 }
@@ -786,7 +805,8 @@ cmd_setup_failure() { # a new copy; the second failure leaves the run to the eva
   [ -n "${1:-}" ] || die_usage
   want_state setup-failure unclassified
   local why ev to tries; why="$(one_line "$1")"; ev="$(rget evidence)"
-  shown "$1" || refuse "this run answered. Only a failure that its own files show lets it run again: quote the exact words of $ev/output.md or stderr.txt in the reason, in quotation marks. There are none: $ME accept \"<reason>\""
+  shown "$1" || refuse "this run answered. Only a failure of the setup that its own files show lets it run again: quote, in quotation marks, the exact words of $ev/output.md or stderr.txt that name the failure (login, API key, permission denied, command not found, usage limit). There are none: $ME accept \"<reason>\". You think it was one all the same: only the user decides that; show them these files, end your turn, and when they ask for a new run: $ME stop \"<reason>\", then the same start with --run-again \"<their words>\""
+  [ ! -s "$ev/output.md" ] || limited "case $id, $arm the skill: an answer was set aside as a setup failure: $why"
   if ours; then
     tries=$(( $(rget tries || echo 0) + 1 )); rput tries "$tries"; to="set-aside/$(basename "$ev")-$tries"
     mkdir -p "$(dirname "$ev")/set-aside" && mv "$ev" "$(dirname "$ev")/$to" || refuse "cannot move $ev"

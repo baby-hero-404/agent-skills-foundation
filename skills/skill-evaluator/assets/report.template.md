@@ -37,7 +37,7 @@
 
 These explain the result. They do not change the verdict.
 
-Paste the table that `scripts/isolate.sh diagnostics <plan>` prints (one row per plan row, blocked, reused and regraded arms labelled; a regraded run has Tokens `not available`), then replace only its `<…>` placeholders. Run and Questions cells come from the plan; do not retype them.
+Paste the table that `scripts/isolate.sh diagnostics <plan> <evidence folder>` prints (one row per plan row, blocked, reused and regraded arms labelled; a regraded run has Tokens `not available`), then replace only the `<…>` placeholders it left. Run and Questions cells come from the plan, Skill loaded and Tokens from the kept traces; do not retype them.
 
 | Run | Skill loaded | Tokens | Questions | Step-ins |
 | --- | --- | --- | --- | --- |

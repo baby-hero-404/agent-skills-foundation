@@ -41,7 +41,13 @@ add_criterion() {
   echo 'fix(loader): handle an empty config file' | tee "$runs/2026-01-10/case-1-with/output.md" > "$runs/2026-01-10/case-1-without/output.md"
   : > "$runs/2026-01-10/case-1-with/git-status.txt"; git add -A; git commit -qm criterion
 }
-q() { o="$(bash "$Q" "$@" 2>&1)"; rc=$?; }
+# Every step of every scenario: an error of the script's own tools is not for the agent to read (four "sed: can't read" lines
+# in each Quick run of 0.22.2).
+q() {
+  local leak; o="$(bash "$Q" "$@" 2>&1)"; rc=$?
+  leak="$(grep -m1 -E '^((/[^ :]*/)?(sed|grep|awk|cat|cp|mv|rm|ls|head|tail|sort|find|mkdir|sha256sum|git)|[^ ]*\.sh: line [0-9]+): ' <<<"$o")"
+  [ -z "$leak" ] || t "quick.sh $1: no error of its own tools reaches the agent: $leak" false
+}
 opened() { q start skills/commit-message "$@" && q reviewed "read it"; }
 grade() { # [<mark>] [<evidence>]: fill the grade file of the step in $o, and go on
   local g ev; g="$(sed -n 's/^Do: fill in //p' <<<"$o")"; ev="$(sed -n 's/^Evidence of this run, and of no other: //p' <<<"$o")"
@@ -197,7 +203,7 @@ s_copied() {
   opened failures-only; q ready; t "claude: a fresh subagent is asked for" 'has "Start one fresh subagent" && has "answered subagent"'
   local f; f="$(sed -n 's/^Save its last message, unchanged, as \(.*output.md\)\..*/\1/p' <<<"$o")"; cp "$runs/2026-01-10/case-3-with/output.md" "$f"; q answered subagent
   t "a copied old answer is refused" 'has "STEP: THE ANSWER WAS NOT KEPT" && has "2026-01-10/case-3-with/output.md"'
-  q answered subagent --same-answer; t "a stated repeat is kept and recorded" 'has "STEP: GRADE" && grep -q "made by: subagent" "$kept/case-3-with/made-by.txt"'
+  q answered subagent --same-answer; t "a stated repeat is kept and recorded" 'has "STEP: GRADE" && grep -q "made by: subagent; same text as" "$kept/case-3-with/made-by.txt"'
 }
 s_ask() {
   stage ask; unset CODEX_CI; mkdir "$T/ask"; printf '#!/bin/sh\n' > "$T/ask/claude"; chmod +x "$T/ask/claude"; export PATH="$T/ask:$PATH"
@@ -275,9 +281,54 @@ s_unclassified_rerun() {
   local two="${new%-quick.md}-2-quick.md"
   stage urerun; opened failures-only; echo 1 > "$STUB/rc"; echo "Invalid API key, please run login" | tee "$STUB/answer" > "$STUB/stderr"; q ready; q stop "login"; rm "$STUB"/{rc,answer,stderr}
   opened failures-only; q setup-failure 'not logged in: "Invalid API key, please run login"'; t "setup-failure: with the run's own words a new run starts" 'has "STEP: PREPARE" && [ "$(calls)" = 1 ]'
-  drive; t "setup-failure: the report names it, and its files stay" 'has "DONE: PASS (quick)" && [ "$(calls)" = 2 ] && grep -q "Invalid API key.*its files: $kept/case-3-with" "$two" && [ -s "$kept/case-3-with/output.md" ]'
+  drive; t "setup-failure: the report names it and limits confidence, and its files stay" 'has "DONE: PASS (quick)" && [ "$(calls)" = 2 ] && grep -q "Confidence:\*\* limited.*set aside as a setup failure" "$two" && grep -q "Invalid API key.*its files: $kept/case-3-with" "$two" && [ -s "$kept/case-3-with/output.md" ]'
   opened failures-only; t "setup-failure: the old session is not asked about again" 'has "STEP: PREPARE"'; q stop "x"
   stage umodel; opened failures-only; echo model-y > "$STUB/model"; q ready; q setup-failure "another model"; t "setup-failure: another model needs no quote" 'has "STEP: PREPARE" && [ -s "$kept/set-aside/case-3-with-1/output.md" ]'
+}
+s_unclassified_own_words() { # its own words must also name a failure of the setup: quoting a good answer is no reason to try for a better one
+  local two="${new%-quick.md}-2-quick.md" three="${new%-quick.md}-3-quick.md" login='session expired: "Not logged in, please run login"'
+  stage uown; opened failures-only; echo 1 > "$STUB/rc"; q ready
+  q setup-failure 'it crashed: "feat(cli)!: rename --out"'; t "setup-failure: refused when the quoted words name no failure of the setup" '[ $rc = 1 ] && has "name the failure" && has "--run-again" && [ "$(calls)" = 1 ] && [ -s "$kept/case-3-with/output.md" ]'
+  q setup-failure 'login failed, see "feat(cli)!: rename --out"'; t "setup-failure: the words must be in the quote, not around it" '[ $rc = 1 ] && [ "$(calls)" = 1 ]'
+  stage ulimit; opened failures-only; echo 1 > "$STUB/rc"; echo "ERROR: Not logged in, please run login" > "$STUB/stderr"; q ready; q setup-failure "$login"; rm "$STUB"/{rc,stderr}; q stop "x"
+  opened failures-only; drive; t "setup-failure, then stop: the next report still says that an answer was set aside" 'has "DONE" && [ "$(calls)" = 2 ] && grep -q "Confidence:\*\* limited.*set-aside/case-3-with-1.*set aside" "$two"'
+  opened failures-only; drive; t "an answer that a report names does not limit the one after it" 'has "DONE" && [ "$(calls)" = 3 ] && grep -q "Confidence:\*\* full" "$three"'
+  stage unone; opened failures-only; echo 1 > "$STUB/rc"; : > "$STUB/silent"; q ready; q setup-failure "login"; rm "$STUB"/{rc,silent}; drive
+  t "setup-failure: without an answer nothing was set aside" 'has "DONE" && grep -q "Confidence:\*\* full" "$new"'
+}
+s_setup_words() { # which quotes name a failure of the setup, and which are only an answer or an exit code
+  local SETUP_WORDS l bad=""; eval "$(grep '^SETUP_WORDS=' "$Q")"
+  while IFS= read -r l; do grep -qiE "$SETUP_WORDS" <<<"\"$l\"" || bad="$bad [$l]"; done <<'EOF'
+Not logged in. Please run codex login
+Invalid API key · Please run /login
+OAuth token has expired
+code: "token_revoked"
+Your access token could not be refreshed because you have since logged out
+unexpected status 401 Unauthorized
+You've hit your usage limit
+Claude AI usage limit reached
+Credit balance is too low
+bash: line 1: git: command not found
+cat: /r/skill/demo/SKILL.md: Permission denied
+cat: /r/skill/demo/SKILL.md: No such file or directory
+bwrap: setting up uid map
+This command requires approval
+dial tcp: connection refused
+The model gpt-x does not exist
+EOF
+  t "setup words: each of these names a failure:$bad" '[ -z "$bad" ]'; bad=""
+  while IFS= read -r l; do ! grep -qiE "$SETUP_WORDS" <<<"\"$l\"" || bad="$bad [$l]"; done <<'EOF'
+feat(cli)!: rename --out
+feat(auth): allow users to log in with a token
+feat(api): add a rate limit per user
+fix(login): handle an empty password
+docs: explain authentication and permissions
+feat(storage): add a quota for each team
+it exited with 1
+fatal: not a git repository
+error: pathspec 'x' did not match any file
+EOF
+  t "setup words: none of these does:$bad" '[ -z "$bad" ]'
 }
 s_unclassified_blocked() {
   stage ublocked; opened failures-only; echo 1 > "$STUB/rc"; q ready; q blocked "it exited with 1"; t "blocked: the row can be given up" 'has "STEP: NOTES"'
@@ -299,6 +350,15 @@ s_notes() { # the figures come before the question about them
   notes; t "notes: the report has the same figures" 'has "DONE" && has "report: ok" && grep -q "^- \*\*Cost:\*\* token overhead not available" "$new"'
   stage notes2; sed -i '/^## Case 1/,/^## Case 2/ s/when the config file is empty/when the config file has no lines/' "$cases"; git commit -qam prompt; opened failures-only; to_notes
   t "notes: a measured cost is shown, and asked about" 'has "STEP: NOTES" && has "Token overhead: +0%" && has "worth the cost"'
+}
+s_trace() { # what the trace shows is filled in before the agent grades, and the report cannot deny it
+  stage trace; opened failures-only; q next
+  printf "exec\n/bin/bash -lc 'cat /r/skill/commit-message/SKILL.md' in /r\n succeeded in 0ms:\nname: commit-message\n" > "$STUB/stderr"
+  q ready; G="$(sed -n 's/^.*Do: fill in //p' <<<"$o")"
+  t "trace: Skill loaded is filled in from it" 'grep -qF "Skill loaded: yes: the trace shows \`/r/skill/commit-message/SKILL.md\` read" "$G"'
+  grade; sed -i 's/^Skill loaded: .*/Skill loaded: no/' "$G"; q next; to_notes; notes
+  t "trace: a grade that denies it does not reach a report" 'has "STEP: CORRECT THE REPORT" && has "Skill loaded of Case 3, with skill" && [ -z "$(ls evals/reports/meta/commit-message/*-quick.md 2>/dev/null)" ]'
+  sed -i 's/^Skill loaded: .*/Skill loaded: yes/' "$G"; q next; t "trace: corrected in the grade, the report is written" 'has "DONE" && has "report: ok"'
 }
 s_usage() {
   stage usage

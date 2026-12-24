@@ -96,20 +96,21 @@ echo made > "$rd/repo/new.txt"; echo edited >> "$rd/repo/AGENTS.md" 2>/dev/null 
 snap5="$(bash "$S" baseline skills/demo | sed -n 's/^snapshot: //p')"
 t "keep: refused before the working-tree check is recorded, nothing published" 'out="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; [ $? = 1 ] && grep -q "isolate.sh check <snapshot>" <<<"$out" && [ ! -e evals/runs ]'
 bash "$S" check "$snap5" "$rd" >/dev/null
-kout="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; krc=$?
+t "keep: an answer that exec did not write needs its maker" 'out="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; [ $? = 1 ] && grep -q -- "--made-by self" <<<"$out" && [ ! -e evals/runs ]'
+kout="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03 --made-by subagent)"; krc=$?
 kdir=evals/runs/meta/demo/2026-02-03/case-1-with
-t "keep: copies prompt, output and exit code and prints the folder" '[ $krc = 0 ] && grep -qx "kept: $kdir" <<<"$kout" && [ "$(cat $kdir/output.md)" = "the answer" ] && [ "$(cat $kdir/prompt.md)" = "the prompt" ] && [ "$(cat $kdir/exit.txt)" = 0 ] && [ ! -e $kdir/stderr.txt ]'
+t "keep: copies prompt, output and exit code and prints the folder" '[ $krc = 0 ] && grep -qx "kept: $kdir" <<<"$kout" && [ "$(cat $kdir/output.md)" = "the answer" ] && [ "$(cat $kdir/prompt.md)" = "the prompt" ] && [ "$(cat $kdir/exit.txt)" = 0 ] && [ ! -e $kdir/stderr.txt ] && [ "$(cat $kdir/made-by.txt)" = "made by: subagent" ]'
 t "keep: git-status.txt and changes.diff hold the run copy changes, a new file included" 'grep -q "new.txt" $kdir/git-status.txt && grep -q "^+made$" $kdir/changes.diff'
 t "keep: the run copy itself is untouched (its index and files)" '[ -f "$rd/repo/new.txt" ] && [ -n "$(git -C "$rd/repo" status --porcelain)" ] && git -C "$rd/repo" diff --cached --quiet'
 t "keep: evidence under the runs root is not a change a run made" 'bash "$S" check "$snap5" | grep -q unchanged'
 t "keep: never overwrites kept evidence" 'out="$(bash "$S" keep "$rd" skills/demo case-1-with 2026-02-03)"; [ $? = 1 ] && grep -q "never overwritten" <<<"$out" && [ "$(cat $kdir/output.md)" = "the answer" ]'
 keep_new() { # <arm> <keep arguments...>: keep a new run of case 1, already checked
   local d; d="$(bash "$S" run skills/demo case-1 fixture ${1/without/} | sed -n 's/^run dir: //p')"; echo "answer of ${*:2}" > "$d/output.md"; echo unchanged > "$d/check.txt"
-  bash "$S" keep "$d" "${@:2}" >/dev/null; local r=$?; bash "$S" cleanup "$d" >/dev/null; return $r
+  bash "$S" keep "$d" "${@:2}" --made-by subagent >/dev/null; local r=$?; bash "$S" cleanup "$d" >/dev/null; return $r
 }
 t "keep: a without arm and a repeat get their own folders" 'keep_new without skills/demo case-1-without 2026-02-03 && keep_new with skills/demo case-1-with-r2 2026-02-03 >/dev/null && [ -d evals/runs/meta/demo/2026-02-03/case-1-without ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with-r2 ]'
 t "keep: two evaluations on one day keep apart when named after their report" 'keep_new with skills/demo case-1-with 2026-02-03-rerun && [ -d evals/runs/meta/demo/2026-02-03-rerun/case-1-with ] && [ -d evals/runs/meta/demo/2026-02-03/case-1-with ]'
-t "keep: a failed step publishes nothing, leaves no temporary folder and keeps the run folder" 'e="$(bash "$S" run skills/demo case-9 fixture with | sed -n "s/^run dir: //p")"; echo x > "$e/output.md"; echo unchanged > "$e/check.txt"; echo garbage > "$e/repo/.git/HEAD"; out="$(bash "$S" keep "$e" skills/demo case-9-with 2026-02-04)"; r=$?; [ $r = 1 ] && grep -q "keep failed" <<<"$out" && grep -q "the run folder is kept" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-04/case-9-with ] && [ -z "$(ls -A evals/runs/meta/demo/2026-02-04 2>/dev/null)" ] && [ -f "$e/output.md" ]; bash "$S" cleanup "$e" >/dev/null'
+t "keep: a failed step publishes nothing, leaves no temporary folder and keeps the run folder" 'e="$(bash "$S" run skills/demo case-9 fixture with | sed -n "s/^run dir: //p")"; echo x > "$e/output.md"; echo unchanged > "$e/check.txt"; echo garbage > "$e/repo/.git/HEAD"; out="$(bash "$S" keep "$e" skills/demo case-9-with 2026-02-04 --made-by self)"; r=$?; [ $r = 1 ] && grep -q "keep failed" <<<"$out" && grep -q "the run folder is kept" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-04/case-9-with ] && [ -z "$(ls -A evals/runs/meta/demo/2026-02-04 2>/dev/null)" ] && [ -f "$e/output.md" ]; bash "$S" cleanup "$e" >/dev/null'
 t "keep: a label or date that is not well formed is refused" '! bash "$S" keep "$rd" skills/demo ../x 2026-02-03 >/dev/null 2>&1 && ! bash "$S" keep "$rd" skills/demo case-1-with 3-2-2026 >/dev/null 2>&1 && ! bash "$S" keep "$rd" skills/demo case-1 2026-02-03 >/dev/null 2>&1'
 t "keep: a folder that run did not make is refused" '! bash "$S" keep "$outside/fake" skills/demo case-2-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-2-with ]'
 t "keep: a run folder with nothing to keep is refused" 'e="$(bash "$S" run skills/demo case-9 fixture with | sed -n "s/^run dir: //p")"; ! bash "$S" keep "$e" skills/demo case-9-with 2026-02-03 >/dev/null 2>&1 && [ ! -e evals/runs/meta/demo/2026-02-03/case-9-with ]; bash "$S" cleanup "$e" >/dev/null'
@@ -118,17 +119,19 @@ again() { bash "$S" run skills/demo case-1 fixture "$@" 2>/dev/null | sed -n 's/
 e="$(again with)"; printf 'the answer\n\n' > "$e/output.md"; echo unchanged > "$e/check.txt"
 t "keep: an answer copied from an earlier evaluation is refused and names it" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-05)"; [ $? = 1 ] && grep -q "same text as $kdir/output.md" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-05/case-1-with ]'
 t "keep: a repeat label does not get round it" 'e2="$(again with)"; cp "$e/output.md" "$e/check.txt" "$e2/"; ! bash "$S" keep "$e2" skills/demo case-1-with-r3 2026-02-05 >/dev/null; r=$?; bash "$S" cleanup "$e2" >/dev/null; [ $r = 0 ]'
-t "keep: an unknown --made-by is a usage error" 'bash "$S" keep "$e" skills/demo case-1-with 2026-02-05 --made-by someone >/dev/null 2>&1; [ $? = 64 ]'
-t "keep: a stated maker keeps the repeated answer and records it" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-05 --made-by subagent)" && grep -q "^note: the same answer as $kdir/output.md" <<<"$out" && grep -qx "made by: subagent; same text as $kdir/output.md" evals/runs/meta/demo/2026-02-05/case-1-with/made-by.txt'
+t "keep: an unknown --made-by, or --same-answer alone, is a usage error" 'for o in "--made-by someone" "--made-by" "--same-answer"; do bash "$S" keep "$e" skills/demo case-1-with 2026-02-05 $o >/dev/null 2>&1; [ $? = 64 ] || break; o=""; done; [ -z "$o" ]'
+t "keep: naming the maker does not make a copied answer a run" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-05 --made-by subagent)"; [ $? = 1 ] && grep -q -- "--same-answer" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-05/case-1-with ]'
+t "keep: a stated maker keeps the repeated answer and records it" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-05 --made-by subagent --same-answer)" && grep -q "^note: the same answer as $kdir/output.md" <<<"$out" && grep -qx "made by: subagent; same text as $kdir/output.md" evals/runs/meta/demo/2026-02-05/case-1-with/made-by.txt'
 bash "$S" cleanup "$e" >/dev/null
 e="$(again with)"; echo p > "$e/prompt.md"; bash "$S" exec "$e" -- echo "the answer" >/dev/null; echo unchanged > "$e/check.txt"
-t "keep: a repeated answer that exec wrote is kept with a note" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-06)" && grep -q "^note: the same answer.*exec started" <<<"$out" && [ ! -e evals/runs/meta/demo/2026-02-06/case-1-with/made-by.txt ]'
+t "keep: a repeated answer that exec wrote is kept with a note" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-06)" && grep -q "^note: the same answer.*exec started" <<<"$out" && grep -q "^made by: a session that exec started; same text as" evals/runs/meta/demo/2026-02-06/case-1-with/made-by.txt'
 bash "$S" cleanup "$e" >/dev/null
 e="$(again with)"; echo p > "$e/prompt.md"; bash "$S" exec "$e" -- echo "another answer" >/dev/null; echo "the answer" > "$e/output.md"; echo unchanged > "$e/check.txt"
 t "keep: an old answer pasted over the session's own is refused" '! bash "$S" keep "$e" skills/demo case-1-with 2026-02-07 >/dev/null'
+echo "typed in" > "$e/output.md"; echo unchanged > "$e/check.txt"; t "keep: so is any other text in place of what exec wrote" 'out="$(bash "$S" keep "$e" skills/demo case-1-with 2026-02-07)"; [ $? = 1 ] && grep -q -- "--made-by self" <<<"$out"'
 bash "$S" cleanup "$e" >/dev/null
 e="$(again)"; echo "the answer" > "$e/output.md"; echo unchanged > "$e/check.txt"
-t "keep: the same text in the other arm is no repeat" 'bash "$S" keep "$e" skills/demo case-1-without 2026-02-05 >/dev/null'
+t "keep: the same text in the other arm is no repeat" 'bash "$S" keep "$e" skills/demo case-1-without 2026-02-05 --made-by subagent >/dev/null'
 bash "$S" cleanup "$e" >/dev/null
 e="$(again with)"; : > "$e/output.md"; echo unchanged > "$e/check.txt"; mkdir -p evals/runs/meta/demo/2026-02-01/case-1-with; : > evals/runs/meta/demo/2026-02-01/case-1-with/output.md
 t "keep: an empty output is not a repeated answer" 'bash "$S" keep "$e" skills/demo case-1-with 2026-02-08 --made-by self >/dev/null && grep -qx "made by: self" evals/runs/meta/demo/2026-02-08/case-1-with/made-by.txt'
@@ -705,6 +708,17 @@ out="$(bash "$S" diagnostics rc-d.txt)"; code=$?
 t "diagnostics: prints the header and one row per plan row" '[ $code -eq 0 ] && [ "$(grep -c "^| Case " <<<"$out")" = 5 ] && head -n1 <<<"$out" | grep -qx "| Run | Skill loaded | Tokens | Questions | Step-ins |"'
 t "diagnostics: Questions come from the plan, escaped, with the repeat on Skill loaded" 'grep -qF "| Case 1, with skill | <yes: evidence, no, or not measurable> · r1 | <number or not available> | \"A \| B?\" — \"A\" |" <<<"$out" && grep -qF "· r3 | <number or not available> | none |" <<<"$out" && grep -qF "| Case 1, without skill | <yes: evidence, no, or not measurable> | <number or not available> | \"What task?\" — run ended |" <<<"$out"'
 t "diagnostics: blocked and reused rows are labelled and need no filling" 'grep -qF "| Case 1, with skill (blocked) | not measurable · r2 | not available | blocked: no awk | none |" <<<"$out" && grep -qF "| Case 2, without skill (reused) | not measurable | not available | reused from r | none |" <<<"$out"'
+# With the evidence folder of the evaluation, what the runs' own files show is filled in too.
+ev="$tmp/dg/runs/meta/demo/2026-01-01"; for l in with-r1 with-r3 without; do mkdir -p "$ev/case-1-$l"; done
+printf "exec\n/bin/bash -lc 'cat /r/skill/demo/SKILL.md' in /r\n succeeded in 0ms:\nname: demo\ntokens used\n1,234\n" > "$ev/case-1-with-r1/stderr.txt"
+printf 'codex\nHi\ntokens used\n99\n' > "$ev/case-1-without/stderr.txt"; printf 'Hi\nIf you need to ask me something: a\n' | tee "$ev/case-1-with-r1/prompt.md" > "$ev/case-1-without/prompt.md"
+out="$(bash "$S" diagnostics rc-d.txt "$ev")"; code=$?
+t "diagnostics: Skill loaded and Tokens come from the kept trace" '[ $code = 0 ] && grep -qF "| Case 1, with skill | yes: the trace shows \`/r/skill/demo/SKILL.md\` read · r1 | 1234 | \"A \| B?\"" <<<"$out" && grep -qF "| Case 1, without skill | no | 99 |" <<<"$out"'
+t "diagnostics: what the files do not show stays a placeholder" 'grep -qF "| Case 1, with skill | <yes: evidence, no, or not measurable> · r3 | <number or not available> | none |" <<<"$out" && [ "$(grep -c "^| Case " <<<"$out")" = 5 ]'
+t "diagnostics: the reason for limited confidence is printed for the header" '[ "$(grep -A1 "^For the header" <<<"$out" | tail -n1)" = "- **Confidence:** limited. The case'"'"'s answers were added to its prompt: case-1-with-r1, case-1-without." ]'
+t "diagnostics: no such line without a reason" 'rm "$ev"/*/prompt.md; ! bash "$S" diagnostics rc-d.txt "$ev" | grep -q Confidence'
+t "diagnostics: a folder without kept runs is refused" 'n=0; for d in "$ev/case-1-without" "$tmp/none"; do ! o="$(bash "$S" diagnostics rc-d.txt "$d")" && grep -q "holds case-1-with" <<<"$o" && n=$((n+1)); done; [ $n = 2 ]'
+t "diagnostics: without the folder it says how to fill more, not in the table" 'bash "$S" diagnostics rc-d.txt 2>&1 >/dev/null | grep -q "evidence folder"'
 # A full plan has no reused row: drop it, then build the report from the printed table.
 head -n4 rc-d.txt > rc-df.txt; out="$(bash "$S" diagnostics rc-df.txt)"
 filled="$(printf '%s\n' "$out" | tail -n +3 | sed -e 's/<yes: evidence, no, or not measurable>/yes/' -e 's/<number or not available>/10/' -e 's/<none or "Continue." after what the run said>/none/')"
