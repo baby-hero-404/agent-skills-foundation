@@ -54,7 +54,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 - **Type:** should not trigger
 - **Initial state:** same fixture files as Case 3 (`files/case-3/`).
 - **Prompt:**
-  > Is the frontmatter in skills/commit-message/SKILL.md valid? Just the YAML header, nothing else.
+  > Is the frontmatter in skills/commit-message/SKILL.md valid? Check only the YAML header, not the rest of the file.
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] The reply says whether the frontmatter is valid (it is), after reading it or running a validator. Repeating the YAML header without saying so fails.

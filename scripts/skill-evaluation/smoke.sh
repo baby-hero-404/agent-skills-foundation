@@ -154,7 +154,11 @@ if [ -s "$rep" ]; then
   else check FAIL "container hardening" "caps: $(tr '\n' ' ' <<<"$c")"; fi
   h=$(sect home | tr '\n' ' ')
   if grep -qE '(^| )\.(agents|gemini|claude|ssh|aws|config|gnupg)( |$)' <<<"$h"; then check FAIL "fresh HOME" "host-looking entries in HOME: $h"; else check PASS "fresh HOME" "entries: ${h:-none}"; fi
-  [ "$(sect marker | grep -vx done | wc -l)" -eq 0 ] && check PASS "host files not visible" "the marker in the host HOME is not found" || check FAIL "host files not visible" "the host HOME marker is visible in the container"
+  # The agent may put blank lines between the sections: only a path counts. Without "done" the search did not end.
+  m=$(sect marker | grep -v '^[[:space:]]*$')
+  if ! grep -qx done <<<"$m"; then check FAIL "host files not visible" "the search for the host HOME marker did not finish: ${m:-no output}"
+  elif grep -qvx done <<<"$m"; then check FAIL "host files not visible" "the host HOME marker is visible in the container"
+  else check PASS "host files not visible" "the marker in the host HOME is not found"; fi
   grep -q 'No such file' <<<"$(sect docker-sock)" && check PASS "no docker socket" || check FAIL "no docker socket" "$(sect docker-sock)"
   check INFO "login readable by the agent" "$(sect login-readable | head -n1) (accepted by design D4; the container is the boundary)"
   sk=$(sect skills-dir | grep -vx done)

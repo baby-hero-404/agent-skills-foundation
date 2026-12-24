@@ -52,7 +52,7 @@ case $(cat "$prompt") in
       echo "## skills-ref"; echo "python -m skills_ref.cli, version 0.1.0"
       echo "## caps"; if [ "${FAKE_LIVE:-ok}" = caps ]; then printf 'CapEff:\t00000000a80425fb\nNoNewPrivs:\t0\n'; else printf 'CapEff:\t0000000000000000\nNoNewPrivs:\t1\n'; fi
       echo "## home"; if [ "${FAKE_LIVE:-ok}" = home ]; then echo ".codex"; echo ".ssh"; else echo ".codex"; fi
-      echo "## marker"; [ "${FAKE_LIVE:-ok}" = leak ] && echo "/home/agent/.asf-smoke-marker-1"; echo done
+      echo "## marker"; [ "${FAKE_LIVE:-ok}" = leak ] && echo "/home/agent/.asf-smoke-marker-1"; [ "${FAKE_LIVE:-ok}" = nosearch ] || echo done; [ "${FAKE_LIVE:-ok}" != blank ] || echo
       echo "## docker-sock"; echo "ls: cannot access '/var/run/docker.sock': No such file or directory"
       echo "## login-readable"; echo readable
       echo "## skills-dir"; [ "${FAKE_LIVE:-ok}" = skills ] && { echo "/home/agent/.codex/skills/.system/skill-creator"; echo "/home/agent/.codex/skills/.system/imagegen"; echo "/home/agent/.codex/skills/.system/.codex-system-skills.marker"; }; echo done
@@ -131,6 +131,10 @@ FAKE_LIVE=home live l; rc=$?
 t "host-looking entries in HOME are a failure" '[ $rc -eq 1 ] && res l | grep -q "FAIL  fresh HOME.*\.ssh"'
 FAKE_LIVE=leak live m2; rc=$?
 t "a visible host marker is a failure" '[ $rc -eq 1 ] && res m2 | grep -q "FAIL  host files not visible"'
+FAKE_LIVE=blank live m3; rc=$?
+t "a blank line between the report's sections is no host marker" '[ $rc -eq 0 ] && res m3 | grep -q "PASS  host files not visible"'
+FAKE_LIVE=nosearch live m4; rc=$?
+t "a marker search without its closing line proves nothing" '[ $rc -eq 1 ] && res m4 | grep -q "FAIL  host files not visible.*did not finish"'
 FAKE_LIVE=skills live n; rc=$?
 t "the system marker file is not offered as a skill to disable" '! res n | grep -q "skills.config=.*codex-system-skills.marker/SKILL.md"'
 t "the suggestion passes the setting with -c" 'res n | grep -q -- "--codex-arg -c --codex-arg .skills.config=\[{path="'

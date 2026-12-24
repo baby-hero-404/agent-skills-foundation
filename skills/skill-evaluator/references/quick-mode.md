@@ -31,7 +31,7 @@ What it leaves to you, because it needs judgment:
 - **Scope:** whether the fresh runs it lists fit the request. A run the user allowed on a condition (for example "run an arm fresh only if its evidence cannot decide") is allowed once the condition is met: say why and go on, without asking again. Other extra runs: list them and ask.
 - **Review:** the skill's instructions and scripts, and each criterion against its fixture (SKILL.md, Step 2). For a regrade, look at the real evidence folders.
 - **The copy:** whether it holds exactly the case's initial state.
-- **Setup failure or result:** a session that could not do its task (access denied, no login, the skill was refused, another model) is a setup failure. A run that could work and answered badly, or not at all, is a result, and it is final.
+- **Setup failure or result:** a session that could not do its task (access denied, no login, the skill was refused, another model) is a setup failure. A run that could work and answered badly, or not at all, is a result, and it is final. An exit code alone shows no setup failure: when the run answered, `setup-failure` takes only a reason that quotes the words of its `output.md` or `stderr.txt` that show the failure.
 - **Grades:** each criterion from the files of that one run. When a command in the copy can decide it (a file exists, a count, `git status`), run the command and write its real output. Uncertain means fail.
 - **Notes:** what the numbers mean, and the cause of each failure.
 
@@ -41,7 +41,7 @@ Rules:
 - A `WAIT` step is a run that is still working. It is not blocked: call `next` again (`--wait <seconds>` waits longer).
 - Lost your place, or a new session? `quick.sh next` prints the open step again, and `quick.sh status` lists the rows.
 - Correct a grade in its `grade.md`, never in the report: the plan and the report are built from those files. The report is written only when `report-check` accepts it.
-- To give up, `quick.sh stop "<reason>"` ends the run it started and removes its folders. The answers it has stay, and they count: a new `start` with the same skill, prompt and fixture prints `already answered` and grades them instead of running again. Never stop to get another answer. Only when the user asks for new runs after you named the earlier answers: `start … --run-again "<their words>"`. The report then names what was set aside, with limited confidence.
+- To give up, `quick.sh stop "<reason>"` ends the run it started and removes its folders. The answers it has stay, and they count: a new `start` with the same skill, prompt and fixture prints `already answered` and grades them instead of running again. A run that nobody classified yet (setup failure or result) is kept too, and `next` asks that before anything else runs. Never stop to get another answer. Only when the user asks for new runs after you named the earlier answers: `start … --run-again "<their words>"`. The report then names what was set aside, with limited confidence.
 
 ## What it needs
 

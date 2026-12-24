@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate, benchmark or regrade a skill against its test cases. Compare isolated runs with and without the skill, grade criteria from outputs and traces, and report a verdict and confidence. Use to test whether a skill works or helps before sharing it. Not for static library checks or fixing a failed skill.
 metadata:
-  version: "0.22.0"
+  version: "0.22.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 
@@ -29,7 +29,7 @@ Run `bash <this skill's folder>/scripts/isolate.sh cases <skill-path>` first. `c
 
 If the user's message already answers the approval (for example "show me the cases, I'll check them tomorrow"), that answer counts: say that the cases wait for their approval, and do not ask again.
 
-**Quick mode.** For a quick or partial re-run, read [references/quick-mode.md](references/quick-mode.md) now and follow it instead of Steps 3 to 6. `bash <this skill's folder>/scripts/quick.sh` holds the order: `start` once, then do what each step says and call `next` until it prints `DONE`. Steps 1 and 2 and "When to stop and ask" still apply. If `start` prints `ASK THE USER`, ask that and end your turn. First evaluations, release checks, comparisons for sharing and confirmed changes of agent, model, reasoning or runner need Full. A Quick request never authorizes a switch to Full. A changed description needs a separate routing check before the body tests. For a plan only, use `start … --plan-only`, show the rows and counts, and stop without a verdict.
+**Quick mode.** For a quick or partial re-run, read [references/quick-mode.md](references/quick-mode.md) now and follow it instead of Steps 3 to 6. `bash <this skill's folder>/scripts/quick.sh` holds the order: `start` once, then do what each step says and call `next` until it prints `DONE`. Steps 1 and 2 and "When to stop and ask" still apply. If a step prints `ASK THE USER`, ask that and end your turn. First evaluations, release checks, comparisons for sharing and confirmed changes of agent, model, reasoning or runner need Full. A Quick request never authorizes a switch to Full. A changed description needs a separate routing check before the body tests. For a plan only, use `start … --plan-only`, show the rows and counts, and stop without a verdict.
 
 ## Step 2: Read the skill before running it
 

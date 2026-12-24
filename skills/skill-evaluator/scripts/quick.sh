@@ -24,11 +24,13 @@ quick.sh ready                        the copy holds the case's initial state: s
 quick.sh mode fixture|project|plain   build this row's copy again, another way (isolate.sh run)
 quick.sh runner codex|claude|subagent|self [--model <model>]    how runs are started; or: runner -- <non-interactive command>
 quick.sh answered subagent|self [--same-answer]    you saved the run's answer as output.md
-quick.sh setup-failure <reason>       the session failed before it could do the task: a new copy, a new start
+quick.sh setup-failure <reason>       the session failed before it could do the task: a new copy, a new start. When it answered,
+                                      the reason quotes the words of the run that show the failure
 quick.sh accept <reason>              it was no setup failure: grade what the run produced
 quick.sh blocked <reason>             this run cannot be made
 quick.sh evidence-missing <reason>    a regrade row's folder cannot decide a criterion: run the arm fresh
-quick.sh stop <reason>                close the evaluation without a report; its answers stay and count: a new start grades them
+quick.sh stop <reason>                close the evaluation without a report; its answers stay and count: a new start grades them, or first
+                                      asks whether a session that ended badly was a setup failure
 Put --dir <folder> first when the evaluation was opened with --folder.
 EOF
 }
@@ -131,8 +133,9 @@ step() { echo; echo "STEP: $1"; }
 
 # ---- answers of evaluations that were closed without a report. `stop` and a new `start` must not be a way to run again
 # until the answer is a better one, so an answer that no report counts yet is graded, never replaced. Each kept folder holds
-# origin.txt (what the run was given, when, its limits); taken-over.txt when a later evaluation took it; its evaluation
-# has a plan.txt once a report counts it.
+# origin.txt (what the run was given, when, its limits; "unclassified:" while nobody said whether it was a setup failure,
+# "outside:" when the working tree had changed); taken-over.txt when a later evaluation took it; its evaluation has a
+# plan.txt once a report counts it. set-aside/ holds the runs that were a setup failure.
 files_of() { (cd "$1" && find . \( -path "./${2:-.git}" -o -path "./${3:-.git}" \) -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum); }
 project_case() { field "$id" "Initial state" | grep -qiE 'this (repository|repo|project)|the project( itself)?|project itself'; }   # the rule of isolate.sh
 run_input() { # one hash of what a run of the current row is given; the criteria are not part of it
@@ -147,7 +150,8 @@ run_input() { # one hash of what a run of the current row is given; the criteria
 write_origin() {
   { echo "input: $(run_input)"; echo "answered: $(date -u +%FT%T.%NZ)"
     grep -F "case $id, $arm the skill: " "$D/limited" 2>/dev/null | sed 's/^/limited: /'
-    grep -F "case $id, $arm the skill: " "$D/setup" 2>/dev/null | sed 's/^/setup: /'; :; } > "$(rget evidence)/origin.txt"
+    grep -F "case $id, $arm the skill: " "$D/setup" 2>/dev/null | sed 's/^/setup: /'
+    [ ! -s "$R/doubt" ] || sed 's/^/unclassified: /' "$R/doubt"; } > "$(rget evidence)/origin.txt"
 }
 earlier_answers() { # for the current row: the kept folders with an answer that no report counts, the oldest first
   local d want; want="input: $(run_input)"
@@ -157,34 +161,47 @@ earlier_answers() { # for the current row: the kept folders with an answer that 
   done | LC_ALL=C sort | cut -d' ' -f2-
 }
 show_earlier() { # what `next` will do about them
-  local n d all="" again; again="$(get again)"
+  local n d l all="" again; again="$(get again)"
   for n in $(seq 1 "$(row_count)"); do
     set_row "$n"; [ -z "$reused$from" ] || continue
-    while IFS= read -r d; do [ -z "$d" ] || all="$all"$'\n'"already answered: case $id, $arm the skill, in $d"; done <<<"$(earlier_answers)"
+    while IFS= read -r d; do
+      [ -n "$d" ] || continue
+      l=""; ! grep -q '^unclassified: ' "$d/origin.txt" || l=" (not classified yet: a setup failure, or its result?)"
+      ! grep -q '^outside: ' "$d/origin.txt" || l=" (it may have written outside its copy: the user decides)"
+      all="$all"$'\n'"already answered: case $id, $arm the skill, in $d$l"
+    done <<<"$(earlier_answers)"
   done
   [ -n "$all" ] || return 0
   sed 1d <<<"$all" | sort -u
   if [ -n "$again" ]; then echo "They are set aside for new runs, as the user asked: $again"
-  else echo "These answers come from an evaluation that was closed without a report. They are final: \"next\" grades them, and runs only what has no answer."; fi
+  else echo "These answers come from an evaluation that was closed without a report. They are final: \"next\" grades them, asks first about one that is not classified, and runs only what has no answer."; fi
 }
 take_over() { # give the current row an earlier answer; fails when there is none
-  local d dest why l
+  local d
   while IFS= read -r d; do
     [ -n "$d" ] || return 1
-    why="$(cat "${d%/*}/closed.txt" 2>/dev/null)"
     if [ -n "$(get again)" ]; then
       echo "set aside by $(get name): $(get again)" > "$d/taken-over.txt" || refuse "cannot write in $d"
       limited "case $id, $arm the skill: the earlier answer in $d was set aside for a new run, as the user asked: $(get again)"; continue
     fi
-    dest="$(get runs_dir)/$(get name)/case-$id-$arm${rep:+-r$rep}"
-    [ ! -e "$dest" ] && mkdir -p "${dest%/*}" && cp -R "$d" "$dest" && echo "taken over by $(get name)" > "$d/taken-over.txt" || refuse "cannot take the earlier answer over from $d"
-    while IFS= read -r l; do
-      case "$l" in "limited: "*) limited "${l#limited: }" ;; "setup: "*) printf '%s\n' "${l#setup: }" >> "$D/setup" ;; esac
-    done < "$dest/origin.txt"
-    rput evidence "$dest"; rput taken "$d${why:+ (closed: $why)}"
-    printf 'case %s, %s the skill: `%s`%s\n' "$id" "$arm" "$d" "${why:+, closed: $why}" >> "$D/taken"; return 0
+    rput evidence "$d"
+    if grep -q '^outside: ' "$d/origin.txt"; then rput state outside
+    elif grep -q '^unclassified: ' "$d/origin.txt"; then sed -n 's/^unclassified: //p' "$d/origin.txt" > "$R/doubt"; rput state unclassified
+    else adopt "$d"; make_grade; rput state grade; fi
+    return 0
   done <<<"$(earlier_answers)"
   return 1
+}
+ours() { case "$(rget evidence)" in "$(get runs_dir)/$(get name)"/*) ;; *) return 1 ;; esac; }   # not of an earlier evaluation
+adopt() { # <folder of an earlier evaluation>: its answer is the one of the current row
+  local d="$1" dest why l; why="$(cat "${d%/*}/closed.txt" 2>/dev/null)"
+  dest="$(get runs_dir)/$(get name)/case-$id-$arm${rep:+-r$rep}"
+  [ ! -e "$dest" ] && mkdir -p "${dest%/*}" && cp -R "$d" "$dest" && echo "taken over by $(get name)" > "$d/taken-over.txt" || refuse "cannot take the earlier answer over from $d"
+  while IFS= read -r l; do
+    case "$l" in "limited: "*) limited "${l#limited: }" ;; "setup: "*) printf '%s\n' "${l#setup: }" >> "$D/setup" ;; esac
+  done < "$dest/origin.txt"
+  rput evidence "$dest"; rput taken "$d${why:+ (closed: $why)}"
+  printf 'case %s, %s the skill: `%s`%s\n' "$id" "$arm" "$d" "${why:+, closed: $why}" >> "$D/taken"
 }
 
 # ---- start
@@ -375,23 +392,38 @@ setup_doubt() { # why this answer may be a setup failure, or nothing
   fi
 }
 print_setup() {
+  local ev; ev="$(rget evidence)"
   step "SETUP FAILURE OR RESULT? ($(row_name))"
-  echo "$1" | sed 's/^/  - /'
-  echo "End of stderr.txt:"; tail -n 15 "$(rget run_dir)/stderr.txt" 2>/dev/null | cut -c1-300 | sed 's/^/  | /'
-  echo "The setup failed (access denied, login, command not found, the SKILL.md was refused, another model): $ME setup-failure \"<reason>\""
+  sed 's/^/  - /' "$R/doubt"
+  echo "Files of this run: $ev$(ours || echo " (from an evaluation that was closed before this was answered)")"
+  echo "output.md:"; head -n 15 "$ev/output.md" 2>/dev/null | cut -c1-300 | sed 's/^/  | /'
+  echo "End of stderr.txt:"; tail -n 15 "$ev/stderr.txt" 2>/dev/null | cut -c1-300 | sed 's/^/  | /'
+  echo "The setup failed before the task began (access denied, login, command not found, the SKILL.md was refused, another model): $ME setup-failure \"<reason>\""
+  [ ! -s "$ev/output.md" ] || echo "  It answered, so the reason must quote the words of output.md or stderr.txt that show the failure. An exit code alone shows none."
   echo "It is the run's own result (it could work, and crashed or answered nothing): $ME accept \"<reason>\""
 }
-collect() { # working-tree check and evidence, as soon as there is an answer
-  local out label; label="case-$id-$arm${rep:+-r$rep}"
+print_outside() {
+  local ev; ev="$(rget evidence)"
+  step "ASK THE USER, and end your turn ($(row_name))"
+  echo "An earlier run answered ($ev), but the working tree had changed when it ended, so it may have written outside its copy:"
+  sed -n 's/^outside: /  | /p' "$ev/origin.txt"
+  echo "Show the user these lines. Only when they ask for a new run: $ME stop \"<reason>\", then the same start with --run-again \"<their words>\"."
+}
+collect() { # working-tree check and evidence, as soon as the session ended; what the run was is decided after that
+  local out; rm -f "$R/doubt"; [ ! -f "$R/done" ] || setup_doubt > "$R/doubt"
   out="$(iso check "$(get snapshot)" "$(rget run_dir)")"
   case "$out" in
     unchanged*) ;;
     "not verified"*) limited "case $id, $arm the skill: the working tree could not be verified" ;;
-    *) step "STOP: THE WORKING TREE CHANGED ($(row_name))"; echo "$out"
+    *) printf '%s\n' "$out" > "$R/outside"; step "STOP: THE WORKING TREE CHANGED ($(row_name))"; echo "$out"
        echo "If you made this change yourself, undo it, then: $ME next"
        echo "If the run wrote outside its copy: show the user these lines and end your turn."; return 1 ;;
   esac
-  out="$(iso keep "$(rget run_dir)" "$(get skill)" "$label" "$(get name)" $([ ! -f "$R/same" ] || printf -- '--made-by %s' "$(rget made_by)"))" || {
+  keep_run
+}
+keep_run() {
+  local out
+  out="$(iso keep "$(rget run_dir)" "$(get skill)" "case-$id-$arm${rep:+-r$rep}" "$(get name)" $([ ! -f "$R/same" ] || printf -- '--made-by %s' "$(rget made_by)"))" || {
     step "THE ANSWER WAS NOT KEPT ($(row_name))"; echo "${out%%: make the run now*}"
     if [ -f "$R/made_by" ]; then
       echo "Make this run now, for real, and save its own answer as $(rget run_dir)/output.md. Then: $ME answered $(rget made_by)"
@@ -475,7 +507,7 @@ row_step() { # work on the current row; 0 it is finished, 1 a step was printed
     case "$(rget state)" in
       ''|new)
         if [ -n "$from" ]; then rput evidence "$from"; make_grade; rput state grade; continue; fi
-        if take_over; then make_grade; rput state grade; continue; fi
+        ! take_over || continue
         p=fixture; ! project_case || p=project
         build_copy "$p" || { step "THE COPY COULD NOT BE BUILT ($(row_name))"; echo "Correct the reason above and use: $ME next. Or: $ME blocked \"<reason>\""; return 1; }
         rput state prepared ;;
@@ -496,9 +528,10 @@ row_step() { # work on the current row; 0 it is finished, 1 a step was printed
         fi
         sed -n 's/^exec: /run: /p' "$R/exec.txt"; rput state answered ;;
       answered)
-        if [ -f "$R/done" ] && [ ! -f "$R/accepted" ]; then p="$(setup_doubt)"; [ -z "$p" ] || { print_setup "$p"; return 1; }; fi
         collect || return 1
-        make_grade; rput state grade ;;
+        if [ -s "$R/doubt" ]; then rput state unclassified; else make_grade; rput state grade; fi ;;
+      unclassified) print_setup; return 1 ;;
+      outside) print_outside; return 1 ;;
       grade)
         check_grade || return 1
         p="$(rget run_dir)"; [ -z "$p" ] || [ ! -d "$p" ] || iso cleanup "$p" >/dev/null
@@ -731,28 +764,37 @@ cmd_answered() {
   rm -f "$R/same"; [ -z "${2:-}" ] || : > "$R/same"
   rput made_by "$by"; rput state answered; cmd_next
 }
-cmd_setup_failure() {
-  [ -n "${1:-}" ] || die_usage
-  want_state setup-failure answered
-  [ -f "$R/done" ] || refuse "you gave this answer yourself; if the run cannot be made: $ME blocked \"<reason>\""
-  [ -n "$(setup_doubt)" ] || refuse "this run answered, and nothing shows a setup failure: its answer is final"
-  again_after "$1"
+shown() { # <reason>: a run that answered was a setup failure only when its own files say so
+  local ev; ev="$(rget evidence)"
+  [ -s "$ev/output.md" ] && ! grep -q '^the session ran the model ' "$R/doubt" || return 0
+  [[ "$1" =~ \"[^\"]{8,}\" ]] || return 1
+  printf -- '- [x] setup\n  Evidence: %s\n' "$(one_line "$1")" > "$R/reason.md"
+  bash "$HERE/report-evidence.sh" --quotes "$R/reason.md" "$id" "$arm" "$ev" >/dev/null
 }
-again_after() { # <reason>: a new copy; the second failure leaves the run to the evaluator
-  local tries; tries=$(( $(rget tries || echo 0) + 1 )); rput tries "$tries"
-  printf 'case %s, %s the skill: %s (setup failure, started again)\n' "$id" "$arm" "$(one_line "$1")" >> "$D/setup"
-  if [ "$tries" -ge 2 ]; then rput runner self; echo "The setup failed twice for this run, so play it yourself (limited confidence), or: $ME blocked \"<reason>\""; fi
-  rput state new; cmd_next
+cmd_setup_failure() { # a new copy; the second failure leaves the run to the evaluator
+  [ -n "${1:-}" ] || die_usage
+  want_state setup-failure unclassified
+  local why ev to tries; why="$(one_line "$1")"; ev="$(rget evidence)"
+  shown "$1" || refuse "this run answered. Only a failure that its own files show lets it run again: quote the exact words of $ev/output.md or stderr.txt in the reason, in quotation marks. There are none: $ME accept \"<reason>\""
+  if ours; then
+    tries=$(( $(rget tries || echo 0) + 1 )); rput tries "$tries"; to="set-aside/$(basename "$ev")-$tries"
+    mkdir -p "$(dirname "$ev")/set-aside" && mv "$ev" "$(dirname "$ev")/$to" || refuse "cannot move $ev"
+    if [ "$tries" -ge 2 ]; then rput runner self; echo "The setup failed twice for this run, so play it yourself (limited confidence), or: $ME blocked \"<reason>\""; fi
+  else to="$ev"; echo "set aside by $(get name): setup failure: $why" > "$ev/taken-over.txt" || refuse "cannot write in $ev"; fi
+  printf 'case %s, %s the skill: %s (setup failure, started again, its files: %s)\n' "$id" "$arm" "$why" "$to" >> "$D/setup"
+  rm -f "$R/evidence" "$R/doubt"; rput state new; cmd_next
 }
 cmd_accept() {
   [ -n "${1:-}" ] || die_usage
-  want_state accept answered; [ -f "$R/done" ] || refuse "nothing to accept"
-  printf '%s\n' "$1" > "$R/accepted"; limited "case $id, $arm the skill: graded although $(setup_doubt | paste -sd ',' -) ($(one_line "$1"))"; cmd_next
+  want_state accept unclassified
+  local l; l="case $id, $arm the skill: graded although $(paste -sd ',' "$R/doubt") ($(one_line "$1"))"
+  ours || adopt "$(rget evidence)"
+  limited "$l"; { grep -v '^unclassified: ' "$(rget evidence)/origin.txt"; echo "limited: $l"; } > "$R/origin" && cp "$R/origin" "$(rget evidence)/origin.txt" || refuse "cannot write in $(rget evidence)"
+  make_grade; rput state grade; cmd_next
 }
 cmd_blocked() {
   [ -n "${1:-}" ] || die_usage
-  want_state blocked '' new prepared ready answered
-  [ "$(rget state)" != answered ] || [ -n "$(setup_doubt)" ] || refuse "this run answered: its answer is final"
+  want_state blocked '' new prepared ready unclassified
   rput blocked "$(one_line "$1")"; rput state finished
   local rd; rd="$(rget run_dir)"; [ -z "$rd" ] || [ ! -d "$rd" ] || iso cleanup "$rd" >/dev/null
   cmd_next
@@ -775,10 +817,14 @@ settle() { # before closing: an answer that is there counts, also when nobody as
     ready) case "$(row_runner)" in subagent|self) ;; *) return 0 ;; esac
       [ -s "$(rget run_dir)/output.md" ] || return 0; rput made_by "$(row_runner)" ;;
     answered) ;;
+    unclassified) echo "$(row_name): not classified"; return 0 ;;
     *) return 0 ;;
   esac
-  if [ -f "$R/done" ] && [ ! -f "$R/accepted" ] && [ -n "$(setup_doubt)" ]; then echo "$(row_name): its session may have failed before the task (see the last step), so nothing is kept"; return 0; fi
-  collect > "$R/collect.txt" || { echo "$(row_name): its answer was not kept:"; cat "$R/collect.txt"; }
+  rm -f "$R/outside"
+  if collect > "$R/collect.txt" || { [ -s "$R/outside" ] && keep_run > "$R/collect.txt"; }; then
+    [ ! -s "$R/outside" ] || { sed 's/^/outside: /' "$R/outside" >> "$(rget evidence)/origin.txt"; echo "$(row_name): the working tree changed during this run:"; cat "$R/outside"; }
+    [ ! -s "$R/doubt" ] || echo "$(row_name): not classified"
+  else echo "$(row_name): its answer was not kept:"; cat "$R/collect.txt"; fi
 }
 cmd_stop() {
   local n pid; [ -n "${1:-}" ] || die_usage
@@ -791,7 +837,7 @@ cmd_stop() {
   done
   n="$(get runs_dir)/$(get name)"; [ ! -d "$n" ] || one_line "$1" > "$n/closed.txt"
   close_state && echo "closed without a report or verdict: $1"
-  [ ! -d "$n" ] || echo "the evidence kept so far stays in $n. Its answers are final: a new start with the same skill and case grades them and does not run them again."
+  [ ! -d "$n" ] || echo "the evidence kept so far stays in $n. Its answers are final: a new start with the same skill and case grades them and does not run them again. It first asks what a run that is not classified was."
 }
 
 DIR=""; WAIT=100

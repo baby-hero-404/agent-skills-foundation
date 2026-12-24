@@ -138,7 +138,7 @@ s_environment() {
 }
 s_setup() {
   stage setup; opened failures-only; echo 1 > "$STUB/rc"; : > "$STUB/silent"; echo "login expired" > "$STUB/stderr"; q ready
-  t "setup: a failed session is a question, not a grade" 'has "STEP: SETUP FAILURE OR RESULT?" && has "login expired" && has "output.md is empty" && [ ! -e "$kept" ]'
+  t "setup: a failed session is a question, not a grade" 'has "STEP: SETUP FAILURE OR RESULT?" && has "login expired" && has "output.md is empty" && grep -q "^unclassified: the command exited with 1" "$kept/case-3-with/origin.txt"'
   q setup-failure "login expired"; t "setup: a new copy of the same run" 'has "STEP: PREPARE THE COPY (row 4"'
   rm "$STUB/rc" "$STUB/silent" "$STUB/stderr"; echo model-y > "$STUB/model"; q ready
   t "setup: another model than the Agent line is stopped" 'has "the session ran the model \"model-y\""'
@@ -146,7 +146,7 @@ s_setup() {
   t "setup: after two failures the evaluator plays the run" 'has "Do this task yourself" && has "answered self" && [ "$(calls)" = 2 ]'
   q answered self; t "answered: refused without output.md" '[ $rc = 1 ] && has "no answer in"'
   printf 'feat(cli)!: x\n' > "$(sed -n 's/^Save the answer you would give as \(.*output.md\)\..*/\1/p' <<<"$(bash "$Q" next)")"; q answered self; drive
-  t "setup: the report names both failures and limits confidence" 'has "DONE" && grep -q "login expired (setup failure, started again); case 3, with the skill: wrong model" "$new" && grep -q "Confidence:\*\* limited.*played this run itself" "$new"'
+  t "setup: the report names both failures and limits confidence" 'has "DONE" && grep -q "login expired (setup failure, started again, its files: set-aside/case-3-with-1); case 3, with the skill: wrong model" "$new" && [ -s "$kept/set-aside/case-3-with-2/output.md" ] && grep -q "Confidence:\*\* limited.*played this run itself" "$new"'
 }
 s_accept() {
   stage accept; opened failures-only; echo 2 > "$STUB/rc"; q ready; q accept "it crashed by itself"
@@ -254,12 +254,42 @@ s_history_uncollected() {
   for i in $(seq 1 100); do [ ! -f "$d/row-4/done" ] || break; sleep 0.1; done
   q stop "it takes too long"; t "history: stop keeps an answer nobody asked for yet" '[ -s "$kept/case-3-with/output.md" ] && clean'
   opened failures-only; t "history: and it counts" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'; q stop "x"
-  stage hsetup; opened failures-only; echo 1 > "$STUB/rc"; q ready; q stop "login"; rm "$STUB/rc"
-  t "history: a failed session leaves no answer" '[ ! -e "$kept" ]'; opened failures-only; t "history: and is run again" 'has "STEP: PREPARE"'; q stop "x"
   stage hgone; opened failures-only; q ready; rm -rf .git/work.*; opened failures-only
   t "history: removing the state instead of stop changes nothing" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'
   stage haccept; opened failures-only; echo 2 > "$STUB/rc"; q ready; q accept "it crashed by itself"; q stop "x"; opened failures-only; drive
   t "history: the limits of a run stay with it" 'has "DONE" && [ "$(calls)" = 1 ] && grep -q "Confidence:\*\* limited.*it crashed by itself" "${new%-quick.md}-2-quick.md"'
+}
+s_unclassified() { # an exit code is no proof of a setup failure: the answer is kept until somebody says what it was
+  stage usetup; opened failures-only; echo 1 > "$STUB/rc"; q ready; q stop "login"; rm "$STUB/rc"
+  t "unclassified: stop keeps the answer of a session that exited with 1" '[ -s "$kept/case-3-with/output.md" ] && has "not classified" && clean'
+  q start skills/commit-message failures-only --plan-only; t "unclassified: start says so" 'has "already answered: case 3, with the skill" && has "not classified yet"'
+  opened failures-only; t "unclassified: a new start asks what it was, and starts nothing" 'has "STEP: SETUP FAILURE OR RESULT?" && has "the command exited with 1" && has "$kept/case-3-with" && [ "$(calls)" = 1 ]'
+  q setup-failure "it exited with 1"; t "setup-failure: refused for an answer without the words that show the failure" '[ $rc = 1 ] && has "quote" && [ "$(calls)" = 1 ]'
+  q setup-failure 'the log says "not logged in, please run login"'; t "setup-failure: refused when the run never said it" '[ $rc = 1 ] && has "quote" && [ "$(calls)" = 1 ]'
+  q stop "again"; opened failures-only; t "unclassified: a second stop does not lose the question" 'has "STEP: SETUP FAILURE OR RESULT?" && [ "$(calls)" = 1 ]'
+  q accept "it answered, then crashed"; t "accept: the kept answer is graded" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'
+  q stop "x"; opened failures-only; t "accept: it stays classified after another stop" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'; drive
+  t "accept: the report gives the limit and the source" 'has "DONE" && has "report: ok" && [ "$(calls)" = 1 ] && grep -q "Confidence:\*\* limited.*the command exited with 1 (it answered, then crashed)" evals/reports/meta/commit-message/"$(date +%F)"*-quick.md'
+}
+s_unclassified_rerun() {
+  local two="${new%-quick.md}-2-quick.md"
+  stage urerun; opened failures-only; echo 1 > "$STUB/rc"; echo "Invalid API key, please run login" | tee "$STUB/answer" > "$STUB/stderr"; q ready; q stop "login"; rm "$STUB"/{rc,answer,stderr}
+  opened failures-only; q setup-failure 'not logged in: "Invalid API key, please run login"'; t "setup-failure: with the run's own words a new run starts" 'has "STEP: PREPARE" && [ "$(calls)" = 1 ]'
+  drive; t "setup-failure: the report names it, and its files stay" 'has "DONE: PASS (quick)" && [ "$(calls)" = 2 ] && grep -q "Invalid API key.*its files: $kept/case-3-with" "$two" && [ -s "$kept/case-3-with/output.md" ]'
+  opened failures-only; t "setup-failure: the old session is not asked about again" 'has "STEP: PREPARE"'; q stop "x"
+  stage umodel; opened failures-only; echo model-y > "$STUB/model"; q ready; q setup-failure "another model"; t "setup-failure: another model needs no quote" 'has "STEP: PREPARE" && [ -s "$kept/set-aside/case-3-with-1/output.md" ]'
+}
+s_unclassified_blocked() {
+  stage ublocked; opened failures-only; echo 1 > "$STUB/rc"; q ready; q blocked "it exited with 1"; t "blocked: the row can be given up" 'has "STEP: NOTES"'
+  q stop "x"; rm "$STUB/rc"; opened failures-only; t "blocked, then stop: the answer is still there" 'has "STEP: SETUP FAILURE OR RESULT?" && [ "$(calls)" = 1 ]'
+  q blocked "cannot tell what it was"; drive; t "blocked: the report is INCOMPLETE and says why" 'has "DONE: INCOMPLETE (quick)" && has "report: ok" && [ "$(calls)" = 1 ] && grep -q "Blocked runs:.*cannot tell what it was" evals/reports/meta/commit-message/"$(date +%F)"*-quick.md'
+}
+s_unclassified_outside() {
+  stage uoutside; opened failures-only; echo "$PWD/stray.txt" > "$STUB/touch"; q ready; q stop "x"; rm stray.txt "$STUB/touch"
+  t "outside: stop keeps the answer of a run that wrote outside its copy" '[ -s "$kept/case-3-with/output.md" ] && grep -q "stray.txt" "$kept/case-3-with/origin.txt"'
+  opened failures-only; t "outside: a new start shows it to the user" 'has "STEP: ASK THE USER" && has "stray.txt" && has "--run-again" && [ "$(calls)" = 1 ]'
+  q accept "fine"; t "outside: it cannot be accepted" '[ $rc = 1 ]'; q setup-failure "x"; t "outside: nor called a setup failure" '[ $rc = 1 ] && [ "$(calls)" = 1 ]'
+  q stop "x"; opened failures-only --run-again "yes, run it again"; t "outside: the user can ask for a new run" 'has "STEP: PREPARE"'
 }
 s_usage() {
   stage usage
