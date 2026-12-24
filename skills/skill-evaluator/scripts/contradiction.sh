@@ -12,7 +12,7 @@ contradiction.sh <skill-path> case-<N>
     list the criteria of the case by number, its prompt and its answers
 contradiction.sh <skill-path> case-<N> <criterion> --against <what> --why '<reason>' --narrowed '<corrected criterion>'
     print the lines for the reply to the user
-  <criterion>       the number of the criterion that no run can meet
+  <criterion>       the number of the criterion that no run can meet: 2 or criterion-2
   --against <what>  what requires the opposite: criterion-<M>, prompt or answers. "state" (the initial state) only for a fact
                     no run can change, such as "not a git repository". A line in a file is no such fact: a run could delete
                     it. Name what requires it to stay.
@@ -51,7 +51,7 @@ if [ $# = 0 ]; then
   exit 0
 fi
 
-n="$1"; shift; [[ "$n" =~ ^[1-9][0-9]*$ ]] || die_usage
+n="${1#criterion-}"; shift; [[ "$n" =~ ^[1-9][0-9]*$ ]] || die_usage
 against="" why="" narrowed="" cannot=""
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || die_usage

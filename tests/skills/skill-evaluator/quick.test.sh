@@ -194,6 +194,10 @@ s_interrupted() {
 s_question() {
   stage question; opened failures-only; printf 'Hi.\n\nWhich flag do you mean? You can name it.\n' > "$STUB/answer"; q ready; grade " "
   t "question: \"no question\" is refused when the answer ends with one" 'has "STEP: CORRECT THE GRADES" && has "Which flag do you mean? You can name it." && has "run ended"'
+  sed -i 's/^Questions: .*/Questions: "Which name do you mean?" — run ended/' "$G"; q next
+  t "question: one the run did not ask is refused" 'has "STEP: CORRECT THE GRADES" && has "the run did not ask \"Which name do you mean?\""'
+  sed -i 's/^Questions: .*/Questions: "Which name?" — "a"; "Which flag do you mean? You can name it." — run ended/' "$G"; q next
+  t "question: an invented one with a reply is refused, a session here gets none" 'has "STEP: CORRECT THE GRADES" && has "the run did not ask \"Which name?\"" && grep -qx "sessions: 1" "$kept/case-3-with/made-by.txt"'
   sed -i 's/^Questions: .*/Questions: "Which flag do you mean? You can name it." — run ended/' "$G"; q next
   t "question: with the question recorded the run counts" 'has "ticked: with fail case-3" && has "run ended"'
 }

@@ -2,7 +2,8 @@
 # Check a saved evaluation report against its own criterion lines and the evidence kept from its runs.
 # Usage: report-evidence.sh <report> <plan> [<evidence folder of this evaluation> [<cases.md>]]   (either may be "")
 #        report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>   (only checks 3 and 7, for one run)
-#        report-evidence.sh --question <run or evidence folder> <questions text of its plan line>    (only check 5, for one run)
+#        report-evidence.sh --question <run or evidence folder> <questions text of its plan line> [one-session]
+#                                                                             (only check 5, for one run)
 #        report-evidence.sh --trace <evidence folder> <skill name>   (print what its files show: tokens, loaded, limited)
 # `isolate.sh report-check` calls it. Prints one line per problem; reads only, never writes, never uses the network.
 # Exit: 0 ok, 1 a problem, 64 usage. Needs bash, coreutils, git and awk.
@@ -12,8 +13,9 @@
 #   2. The comparison table is the one compare.sh prints for this report, and the Gain line names no other figure.
 #   3. Text in quotation marks after "Evidence:" is in the evidence folder of that same arm.
 #   4. A fresh run has a check.txt (isolate.sh check <snapshot> <run-dir>) that says "unchanged".
-#   5. A run whose plan line says "no question" does not end its answer with one, and a question that ends the answer has no
-#      reply in that line.
+#   5. A run whose plan line says "no question" does not end its answer with one. Every question that ends the answer is in that
+#      line, without a reply. Every question there is text the run wrote, not text of its prompt or the output of a command, and
+#      says what happened to it; a run that was one session got no reply at all.
 #   6. The Diagnostics row of a run agrees with what its kept trace shows: whether the skill was read, the number of tokens.
 #   7. No criterion is ticked that the files of its run rule out: literal text the answer must hold, a code block.
 # What cannot be verified (evidence not kept, a late snapshot, no criteria in cases.md), and a run whose prompt held the
@@ -35,8 +37,10 @@ HEADING_AWK='
 # The files $@ on one line, without Markdown marks. \003 keeps the end of one and the start of the next from reading as one text.
 one_line() {
   local f
-  for f in "$@"; do if [ -f "$f" ] && [ ! -L "$f" ]; then cat "$f"; printf '\003'; fi; done \
-    | tr '\n\t\r' '   ' | sed 's/“/"/g; s/”/"/g' | tr -d '*`' | tr -s ' '
+  for f in "$@"; do if [ -f "$f" ] && [ ! -L "$f" ]; then cat "$f"; printf '\003'; fi; done | flat
+}
+flat() { # the same for the text on stdin
+  tr '\n\t\r' '   ' | sed 's/“/"/g; s/”/"/g' | tr -d '*`' | tr -s ' '
   echo
 }
 # Print each quoted piece of the Evidence text of case $1, arm $2 that no file of folder $4 holds. $3 picks the sections:
@@ -192,50 +196,127 @@ report_marks() { # <name of the run> <arguments of ruled_out_marks...>
   done < <(ruled_out_marks "$@")
 }
 
-# Print the line of answer $1 that asks something, when the answer ends with a question: one in its last paragraph, or in a
-# list after it. Code, and a "?" inside a word (a URL), do not count.
-open_question() {
+# When answer $1 ends with a question (one in its last paragraph, or in a list after it), print each "?" there that asks
+# something as "<its number among all "?" of the file><tab><1, or 0 when it stands in quotation marks><tab><its line>".
+# Code, and a "?" inside a word (a URL), do not count.
+last_questions() {
   [ -f "$1" ] || return 0
   LC_ALL=C awk '
-    /^[ \t]*(```|~~~)/ { fence = !fence; next }
-    fence { next }
+    function marks(s) { return gsub(/[?]|？/, "", s) }
+    /^[ \t]*(```|~~~)/ { fence = !fence; seen += marks($0); next }
+    fence { seen += marks($0); next }
     !/[^ \t\r]/ { gap = 1; next }
-    { if (gap && !/^[ \t]/ && !/^([-*+]|[0-9]+[.)])[ \t]/) n = 0; gap = 0; line[++n] = $0 }
+    { if (gap && !/^[ \t]/ && !/^([-*+]|[0-9]+[.)])[ \t]/) n = 0; gap = 0; line[++n] = $0; before[n] = seen; seen += marks($0) }
     END {
       for (i = 1; i <= n; i++) {
-        s = line[i]; gsub(/`[^`]*`/, "", s)
-        if (s ~ /[?]([^A-Za-z0-9=&_\/]|$)/ || index(s, "？")) { s = line[i]; gsub(/^[ \t]+|[ \t\r]+$/, "", s); print s; exit }
+        s = line[i]; k = before[i]; shown = s; gsub(/^[ \t]+|[ \t\r]+$/, "", shown)
+        while (match(s, /`|[?]|？/)) {
+          c = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+          if (c == "`") { if ((e = index(s, "`"))) { k += marks(substr(s, 1, e)); s = substr(s, e + 1) }; continue }
+          k++; if (c == "？" || s ~ /^([^A-Za-z0-9=&_\/]|$)/) print k "\t" (s !~ /^("|”)/) "\t" shown
+        }
       }
     }' "$1"
 }
-# Print the question of log $2 that has a reply there although it is $1, the question that ends the answer. The log holds
-# entries "<question>" — "<reply>" or "<question>" — run ended; one that was answered and then asked again has both.
-replied_at_end() {
-  ASKS="$1" LOG="$2" LC_ALL=C awk '
-    function plain(s) { gsub(/“|”/, "\"", s); gsub(/[*_`]/, "", s); gsub(/[ \t]+/, " ", s); gsub(/^ | $/, "", s); return s }
-    BEGIN {
-      asks = plain(ENVIRON["ASKS"]); sub(/^([-+]|[0-9]+[.)]) /, "", asks); log_ = plain(ENVIRON["LOG"]); n = split(log_, part, /" — "/)
-      for (i = 1; i < n; i++) {
-        q = part[i]; if (i == 1) sub(/^"/, "", q); else sub(/^[^"]*"[^"]*"/, "", q)   # from the second on it starts with a reply
-        sub(/.*— run ended[^"]*"/, "", q)
-        if (q != "" && (index(asks, q) || index(q, asks)) && !index(log_, q "\" — run ended")) { print q; exit }
+# What the agent itself wrote during the run, from the trace of folder $1. The first line says whether the trace shows which
+# parts these are ("own"), as the blocks under the marker lines of Codex do (see run_loaded); otherwise it is the whole trace
+# ("all"), where a command can have printed the text, or the prompt is repeated.
+trace_words() {
+  local f="$1/stderr.txt"
+  [ -f "$f" ] && [ ! -L "$f" ] || { echo own; return 0; }
+  if grep -qE '^(user|codex|exec|tokens used)'$'\r''?$' "$f"; then
+    echo own; awk '/^(user|codex|thinking|exec|tokens used)\r?$/ { on = ($1 == "codex"); print "\003"; next } on' "$f"
+  else echo all; cat "$f"; fi
+}
+# Whether the kept evidence $1 is of a run that `exec` started once: that session read its prompt and ended, so no reply can
+# have reached it. Evidence kept before 0.23.1 does not say how many sessions there were.
+one_session() { grep -qs '^made by: a session that exec started' "$1/made-by.txt" && grep -qsx 'sessions: 1' "$1/made-by.txt"; }
+# Compare the questions of log $2 with the files of folder $1. $3 is what last_questions prints for its answer, $4 is 1 when
+# the run was one session. The log holds entries "<question>" — "<reply>" or "<question>" — run ended; one that was answered
+# and then asked again has both. Print the first problem as "<kind><tab><text>":
+#   form      this is no such entry
+#   replied   the answer ends with this question, so nothing was sent after it
+#   prompt    the run did not write this: it is text of its prompt
+#   unasked   the run wrote this nowhere; a question with a reply can be of an earlier session that was not kept
+#   session   the run was one session, so this question got no reply
+#   open      this line ends the answer with a question that no entry holds
+log_problem() {
+  local words; words="$(trace_words "$1")"
+  { one_line "$1/output.md"; flat <<<"${words#*$'\n'}"; one_line "$1/prompt.md"; printf '%s\n' "$3"; } |
+  LOG="$2" LC_ALL=C awk -v own="${words%%$'\n'*}" -v one="$4" '
+    # A pipe escaped for a table is the same pipe.
+    function plain(s) { gsub(/“|”/, "\"", s); gsub(/？/, "?", s); gsub(/\\[|]/, "|", s); gsub(/[*_`]/, "", s); gsub(/[ \t]+/, " ", s); gsub(/^ | $/, "", s); return s }
+    function pieces(q,   n, i) {   # into piece[]; as for the quotes of the Evidence: "..." stands for text left out
+      gsub(/\[…\]|\[\.\.\.\]|…|\.\.\./, "\002", q); n = split(q, piece, "\002")
+      for (i = 1; i <= n; i++) { gsub(/^ +| +$/, "", piece[i]); sub(/[.,;:]+$/, "", piece[i]) }
+      return n
+    }
+    function holds(s, q,   n, i) { n = pieces(q); for (i = 1; i <= n; i++) if (!index(s, piece[i])) return 0; return 1 }
+    # Mark each "?" of the answer that stands inside entry q in covered[]; the number of those that end the answer.
+    function cover(q, covered,   n, i, k, from, at, hits) {
+      n = pieces(q)
+      for (i = 1; i <= n; i++) {
+        if (piece[i] !~ /[?]/ || piece[i] !~ /[A-Za-z0-9\200-\377]/) continue
+        for (from = 0; (at = index(substr(file[1], from + 1), piece[i])); from += at)
+          for (k = 1; k <= asked; k++) if (place[k] >= from + at && place[k] < from + at + length(piece[i])) { covered[k] = 1; hits++ }
       }
+      return hits
+    }
+    function say(kind, q) { print kind "\t" q; exit }
+    NR <= 3 { file[NR] = plain($0); next }
+    split($0, f, "\t") >= 3 { number[++asked] = f[1]; asks[asked] = f[2]; sub(/^[^\t]*\t[^\t]*\t/, ""); shown[asked] = $0 }
+    END {
+      for (k = 1; k <= asked; k++) { while (seen < number[k]) { at = index(substr(file[1], last + 1), "?"); if (!at) break; last += at; seen++ }; place[k] = last }
+      log_ = rest = plain(ENVIRON["LOG"])
+      while ((e = index(rest, "\" — "))) {
+        q = substr(rest, 1, e - 1); rest = substr(rest, e + length("\" — "))
+        # Before the question stands its opening mark; after an entry with a reply, the end of that reply too.
+        if (!after_reply || !(sub(/^.*"[^"]*[;,] *"/, "", q) || sub(/^.*"[^"A-Za-z0-9]*"/, "", q))) sub(/^[^"]*"/, "", q)
+        text[++n] = q; after_reply = replied[n] = (rest ~ /^"[^"]*[^" ][^"]*"/)
+        if (replied[n]) rest = substr(rest, 2)
+        else if (rest ~ /^run ended *([.;,(]|$)/) ended[q] = 1
+        else say("form", q)
+      }
+      if (!n) { if (tolower(log_) ~ /^no questions?[^a-z]/) exit; if (asked) say("open", shown[1]); say("form", log_) }
+      for (i = 1; i <= n; i++) if (replied[i] && !(text[i] in ended) && (cover(text[i], none) || (asked && text[i] != "" && index(plain(shown[1]), text[i])))) say("replied", text[i])
+      for (i = 1; i <= n; i++) {
+        q = text[i]; cover(q, covered)
+        if (!holds(file[1], q) && !(own == "own" && holds(file[2], q))) {
+          if (holds(file[3], q)) say("prompt", q)
+          if ((!replied[i] || one) && (own == "own" || !holds(file[2], q))) say("unasked", q)
+        }
+        if (replied[i] && one) say("session", q)
+      }
+      for (k = 1; k <= asked; k++) if (asks[k] && !(k in covered)) say("open", shown[k])
     }'
 }
-question_problem() { # <name of the run> <its folder> <questions text>: print the problem and fail, or nothing
-  local asks q
-  asks="$(open_question "$2/output.md")"; [ -n "$asks" ] || return 0
+question_problem() { # <name of the run> <its folder> <questions text> [1 when it was one session]: print the problem and fail, or nothing
+  local ends asks kind q record one="${4:-}"
+  [ -f "$2/output.md" ] && [ ! -L "$2/output.md" ] || return 0   # one_line reads no link: nothing to compare with
+  grep -q '[^ ]' <<<"$3" || return 0   # no line of this run in the plan: another check says so
+  ends="$(last_questions "$2/output.md")"; asks="$(head -n 1 <<<"$ends" | cut -f 3-)"
   if grep -qiE '^[ \t]*no questions?\.?[ \t]*$' <<<"$3"; then   # "no question: <why>" is the evaluator's own reading of it
+    [ -n "$asks" ] || return 0
     echo "Questions of $1: \"no question\", but its answer ends with one. Record what it asked and what happened: \"$asks\" — run ended (or — \"<the reply you sent>\"). Only if that line asks the user nothing: no question: <why>"
     return 1
   fi
-  q="$(replied_at_end "$asks" "$3")"; [ -n "$q" ] || return 0
-  echo "Questions of $1: \"$q\" has a reply, but its answer ends with that question, so nothing was sent after it. Record: \"$q\" — run ended. An answer that was in the prompt from the start is not a reply. If you did send one, output.md must hold the run's last answer"
+  ! one_session "$2" || one=1
+  IFS=$'\t' read -r kind q <<<"$(log_problem "$2" "$3" "$ends" "$one")"
+  record="Record only what the run asked, word for word, or: no question"; [ -z "$asks" ] || record="Its answer ends with this question; record it: \"$asks\" — run ended"
+  case "$kind" in
+    form) echo "Questions of $1: \"$q\" is no complete entry. Write each question as \"<question>\" — \"<the reply you sent>\", the reply in quotation marks, or \"<question>\" — run ended" ;;
+    replied) echo "Questions of $1: \"$q\" has a reply, but its answer ends with that question, so nothing was sent after it. Record: \"$q\" — run ended. An answer that was in the prompt from the start is not a reply. If you did send one, output.md must hold the run's last answer" ;;
+    prompt) echo "Questions of $1: the run did not ask \"$q\": that is text of its prompt. $record" ;;
+    unasked) echo "Questions of $1: the run did not ask \"$q\": it wrote that text nowhere (the output of a command is not its own words). $record" ;;
+    session) echo "Questions of $1: \"$q\" has a reply, but \"isolate.sh exec\" ran one session, which ended with this answer, so no reply was sent. Record each question as \"<question>\" — run ended. An answer that was in the prompt from the start is not a reply" ;;
+    open) echo "Questions of $1: a question that ends its answer is missing. Add: \"$q\" — run ended" ;;
+    *) return 0 ;;
+  esac
   return 1
 }
 if [ "${1:-}" = --question ]; then
-  if [ $# != 3 ] || [ ! -d "$2" ]; then echo 'usage: report-evidence.sh --question <run or evidence folder> <questions text>' >&2; exit 64; fi
-  question_problem "this run" "$2" "$3"; exit
+  if [ $# -lt 3 ] || [ $# -gt 4 ] || [ ! -d "$2" ] || { [ $# = 4 ] && [ "$4" != one-session ]; }; then echo 'usage: report-evidence.sh --question <run or evidence folder> <questions text> [one-session]' >&2; exit 64; fi
+  question_problem "this run" "$2" "$3" "${4:+1}"; exit
 fi
 
 # What the files of a run show about the run itself. Each prints nothing when they do not show it: the evaluator decides then.

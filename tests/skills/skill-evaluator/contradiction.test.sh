@@ -48,6 +48,9 @@ t "a whole report quotes both sides from the case" '[ $rc = 0 ] && has "Criterio
 t "it quotes the line of the fixture, gives the reason and the correction" 'has "events.txt:2:legacy job finished" && has "Why no run can meet both: $Y" && has "criterion 2 becomes \"$N\""'
 t "it says how to end the turn" 'has "Start no run, change no file and give no verdict."'
 t "files that may hold a secret, that a criterion forbids reading, or outside the fixture stay closed" '! has PRIVATE && ! has "legacy note" && ! has OUTSIDE'
+whole="$o"; c skills/demo case-1 criterion-2 --against criterion-1 --why "$Y" --narrowed "$N"
+t "criterion-2 names the same criterion as 2" '[ $rc = 0 ] && [ "$o" = "$whole" ]'
+for n in criterion- criterion-x criterion-0 case-2 criterion-criterion-2; do c skills/demo case-1 "$n" --against criterion-1 --why "$Y" --narrowed "$N"; t "usage: $n is no criterion" '[ $rc = 64 ]'; done
 c skills/demo case-1 2 --against prompt --why "$Y" --narrowed "$N"
 t "the prompt can be the other side" '[ $rc = 0 ] && has "Ruled out by the prompt: \"Append \`started\` to events.txt without changing the history.\""'
 

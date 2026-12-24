@@ -44,7 +44,8 @@ isolate.sh <command> [arguments]
   tick <plan> <label> pass|fail <run-dir> <questions>
                                                 record a graded run in its plan line (label: as for "keep"; run-dir: its run folder or kept evidence).
                                                 <questions>: no question, or each one as "<question>" — "<reply sent>" or "<question>" — run ended;
-                                                refuses "no question" when the run's answer ends with one, and a reply that cannot have been sent.
+                                                refuses a question the run did not ask, "no question" when its answer ends with one, and a reply
+                                                that cannot have been sent.
                                                 Again for the same run: corrects the line
   tick <plan> <label> blocked <reason>          record a run that could not be made
   report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan, and the
@@ -713,7 +714,9 @@ cmd_keep() {
     cp "$abs/$f" "$tmp/$f" || { rm -rf "$tmp"; echo "keep failed: cannot copy $f; the run folder is kept"; return 1; }
   done
   if [ -n "$made_by" ]; then
-    echo "made by: $made_by${same:+; same text as $same}" > "$tmp/made-by.txt" || { rm -rf "$tmp"; echo "keep failed: cannot write made-by.txt; the run folder is kept"; return 1; }
+    # The number of sessions stays with an answer of `exec`: only a run of more than one can have been sent a reply.
+    { echo "made by: $made_by${same:+; same text as $same}"
+      [ "$made_by" != "a session that exec started" ] || echo "sessions: $(grep -c '^session ' "$abs/$RUN_ID")"; } > "$tmp/made-by.txt" || { rm -rf "$tmp"; echo "keep failed: cannot write made-by.txt; the run folder is kept"; return 1; }
   fi
   if [ -e "$abs/repo/.git" ]; then
     git -C "$abs/repo" status --porcelain --untracked-files=all > "$tmp/git-status.txt" 2>/dev/null \
@@ -1313,7 +1316,7 @@ cmd_plan_check() {
 # Tick the line of one run, so that no plan is edited by hand. The questions are compared with the run's own answer: a
 # blanket edit of several lines once recorded "no question" for a run that had asked for its task.
 cmd_tick() {
-  local plan="$1" label="$2" outcome="$3" dir="" q id arm rep tmp was
+  local plan="$1" label="$2" outcome="$3" dir="" q id arm rep tmp was one=""
   [ -f "$plan" ] && [ -w "$plan" ] || { echo "cannot write the plan: $plan"; return 1; }
   [[ "$label" =~ ^case-([0-9]+)-(with|without)(-r([0-9]+))?$ ]] || { echo "label must look like case-1-with, case-1-without or case-1-with-r2: $label"; return 1; }
   id="${BASH_REMATCH[1]}"; arm="${BASH_REMATCH[2]}"; rep="${BASH_REMATCH[4]}"
@@ -1329,11 +1332,9 @@ cmd_tick() {
     elif [ "$(basename "$dir")" != "$label" ]; then echo "not ticked: $dir is neither a run folder of isolate.sh run nor the kept evidence of $label"; return 1; fi
     grep -qE '^([Nn]o questions?(\.?$|: *[^ ])|["“].* — )' <<<"$q" \
       || { echo "not ticked: write: no question, or each question as \"<question>\" — \"<reply sent>\" or \"<question>\" — run ended"; return 1; }
-    bash "$(dirname "$0")/report-evidence.sh" --question "$dir" "$q" || { echo "not ticked: $label"; return 1; }
     # output.md is what the only session of `exec` wrote: it read its prompt and ended, so no reply reached it.
-    if grep -qE '("|”) — ("|“)' <<<"$q" && [ "$(grep '^session ' "$dir/$RUN_ID" 2>/dev/null)" = "session $(sha256sum < "$dir/output.md" | cut -d' ' -f1)" ]; then
-      echo "not ticked: $label: \"isolate.sh exec\" ran one session, which ended with this answer, so no reply was sent. Record each question as \"<question>\" — run ended. An answer that was in the prompt from the start is not a reply"; return 1
-    fi
+    [ "$(grep '^session ' "$dir/$RUN_ID" 2>/dev/null)" != "session $(sha256sum < "$dir/output.md" | cut -d' ' -f1)" ] || one="one-session"
+    bash "$(dirname "$0")/report-evidence.sh" --question "$dir" "$q" $one || { echo "not ticked: $label"; return 1; }
   fi
   tmp="$(mktemp "$plan.XXXXXX")" || return 1
   if ! Q="$q" awk -v id="$id" -v arm="$arm" -v rep="$rep" -v outcome="$outcome" '

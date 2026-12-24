@@ -372,7 +372,13 @@ cp "$E/case-1-with/output.md" "$tmp/output.keep"; printf '\nWhat should I work o
 t "a plan that says no question is refused when the answer ends with one" 'out="$(bash "$scripts/report-evidence.sh" "$R" "$tmp/plan")"; [ $? = 1 ] && grep -q "Questions of Case 1, with skill: \"no question\".*What should I work on?" <<<"$out"'
 sed -i 's/questions: no question/questions: no question: it quotes the user/' "$tmp/plan"
 t "a stated reason is accepted" 'bash "$scripts/report-evidence.sh" "$R" "$tmp/plan"'
-sed -i 's/questions: no question.*/questions: no question/' "$tmp/plan"; cp "$tmp/output.keep" "$E/case-1-with/output.md"
+sed -i 's/questions: no question.*/questions: "Your choice." — run ended/' "$tmp/plan"
+t "a plan that quotes something the run did not ask is refused" 'out="$(bash "$scripts/report-evidence.sh" "$R" "$tmp/plan")"; [ $? = 1 ] && grep -q "Questions of Case 1, with skill: the run did not ask \"Your choice.\".*What should I work on?" <<<"$out"'
+sed -i 's/questions: "Your choice."/questions: "What should I work on?"/' "$tmp/plan"
+t "the question of the run is accepted" 'bash "$scripts/report-evidence.sh" "$R" "$tmp/plan"'
+printf '\nUse A | B?\n' >> "$E/case-1-with/output.md"; sed -i 's/questions: "What should I work on?"/questions: "Use A \\| B?"/' "$tmp/plan"
+t "a pipe escaped in the plan is the pipe of the kept answer" 'grep -qF "\"Use A \\| B?\" — run ended" "$tmp/plan" && bash "$scripts/report-evidence.sh" "$R" "$tmp/plan"'
+sed -i 's/questions: .*/questions: no question/' "$tmp/plan"; cp "$tmp/output.keep" "$E/case-1-with/output.md"
 # One section on its own: the arguments name the run, so its headings do not matter.
 section() { printf -- "$1"'- [x] a\n  Evidence: "%s"\n- [x] b\n  Evidence: "handle an empty"\n' "$2" > "$tmp/section"; bash "$scripts/report-evidence.sh" --quotes "$tmp/section" 1 with "$E/case-1-with"; }
 for h in '' '## Case 1: A\n\n### With skill: pass\n\n' '## Case 2: B\n\n### Without skill: fail\n\n' '### With skill: blocked\n\n'; do
