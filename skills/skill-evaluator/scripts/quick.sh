@@ -610,9 +610,20 @@ failed_criteria() { # "- Case N, with skill · rR, criterion: "..."" for each fa
   [ -z "$reused" ] && [ ! -f "$R/blocked" ] && [ "$arm" = with ] || return 0
   sed -n "s/^- \[ \] \(.*\)/- Case $id, with skill${rep:+ · r$rep}: \1/p" "$R/grade.md"
 }
-make_notes() {
+figure() { tail -n 1 <<<"$1" | awk -F'|' -v n="$2" '{ gsub(/^ +| +$/, "", $n); print $n }'; }   # <comparison table> <column>
+comparison() { # from the graded rows; compare.sh also prints the report's title, so its input may only hold tables
+  local t; build_report "" > "$D/draft.md"
+  t="$(bash "$HERE/compare.sh" "$D/draft.md" 2>/dev/null)" || t="not available"; printf '%s\n' "$t"
+}
+show_figures() { # <comparison table>: before the question about them, or it is answered without them
+  local diff over; diff="$(figure "$1" 6)"; over="$(figure "$1" 13)"
+  case "$diff" in *pp) echo "Gain: $diff over the paired cases" ;; *) echo "Gain: not measured" ;; esac
+  case "$over" in *%) echo "Token overhead: $over" ;; *) echo "Token overhead: not available. Do not judge whether the gain is worth its cost" ;; esac
+}
+make_notes() { # <comparison table>
+  local ask="is the gain worth the cost"; case "$(figure "$1" 13)" in *%) ;; *) ask="what the skill gained; the token cost was not measured, say so" ;; esac
   {
-    echo "Reading: <fill: one line: is the gain worth the cost; name a case where the skill gained nothing>"
+    echo "Reading: <fill: one line: $ask; name a case where the skill gained nothing>"
     echo "Not checked by any criterion: <fill: important outcomes, or none>"
     echo "Global instructions loaded by the agent: <fill: files, none, or not known>"
     echo; echo "Next steps:"
@@ -662,7 +673,7 @@ both_pass() { # criteria of case $c that a graded run passed in each arm
 build_report() { # <comparison table>
   local c v table="$1" b diff over kept
   b() { sed -n "s/^$1: //p" "$D/baseline.txt"; }
-  c="$(sed -n '1p' "$D/baseline.txt")"; diff="$(tail -n 1 <<<"$table" | awk -F'|' '{ gsub(/^ +| +$/, "", $6); print $6 }')"; over="$(tail -n 1 <<<"$table" | awk -F'|' '{ gsub(/^ +| +$/, "", $13); print $13 }')"
+  c="$(sed -n '1p' "$D/baseline.txt")"; diff="$(figure "$table" 6)"; over="$(figure "$table" 13)"
   echo "# Evaluation: $(basename "$(get skill)")"; echo
   echo "- **Date:** $(date -u +%FT%TZ)"
   echo "- **Skill:** \`$(b 'skill id')\`, version $(skill_field version), commit $c, uncommitted changes: $(b 'uncommitted changes')"
@@ -701,18 +712,18 @@ build_report() { # <comparison table>
 }
 finish_report() {
   local rep table out rc again=0
-  [ -f "$D/notes.md" ] || { make_notes; cp "$D/notes.md" "$D/notes.orig"; }
+  table="$(comparison)"
+  [ -f "$D/notes.md" ] || { make_notes "$table"; cp "$D/notes.md" "$D/notes.orig"; }
   if grep -q '<fill' "$D/notes.md"; then
     step "NOTES FOR THE REPORT"
+    show_figures "$table"
     echo "Every run is graded. The report is built for you; only these lines need you. Do: fill in $D/notes.md"
     sed 's/^/  | /' "$D/notes.md"; echo "Then: $ME next"; return 0
   fi
   rep="$(get reports_dir)/$(get name).md"; [ ! -e "$rep" ] || refuse "the report exists and is never overwritten: $rep"
   mkdir -p "$(dirname "$rep")" || return 1
   while :; do
-    build_report "" > "$D/draft.md"
-    # compare.sh prints the report's title, so its input only has to hold the tables.
-    table="$(bash "$HERE/compare.sh" "$D/draft.md" 2>/dev/null)" || table="not available"
+    table="$(comparison)"
     build_report "$table" > "$D/draft.md"; cp "$D/draft.md" "$rep" || return 1
     out="$(show report-check "$rep" "$D/plan.txt" quick)"; rc=$?
     [ "$rc" != 0 ] || break

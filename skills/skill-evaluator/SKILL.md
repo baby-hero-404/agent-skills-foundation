@@ -2,7 +2,7 @@
 name: skill-evaluator
 description: Evaluate, benchmark or regrade a skill against its test cases. Compare isolated runs with and without the skill, grade criteria from outputs and traces, and report a verdict and confidence. Use to test whether a skill works or helps before sharing it. Not for static library checks or fixing a failed skill.
 metadata:
-  version: "0.22.1"
+  version: "0.22.2"
   origin: "Ideas from https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator (grading) and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e (golden evals); rewritten, no code copied"
 ---
 

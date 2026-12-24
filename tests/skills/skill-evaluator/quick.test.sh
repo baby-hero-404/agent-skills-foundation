@@ -291,6 +291,15 @@ s_unclassified_outside() {
   q accept "fine"; t "outside: it cannot be accepted" '[ $rc = 1 ]'; q setup-failure "x"; t "outside: nor called a setup failure" '[ $rc = 1 ] && [ "$(calls)" = 1 ]'
   q stop "x"; opened failures-only --run-again "yes, run it again"; t "outside: the user can ask for a new run" 'has "STEP: PREPARE"'
 }
+to_notes() { local i; for i in $(seq 1 30); do case "$(grep -m1 '^STEP' <<<"$o")" in "STEP: PREPARE"*) q ready ;; "STEP: GRADE"*) grade ;; *) return ;; esac; done; }
+s_notes() { # the figures come before the question about them
+  stage notes1; add_criterion; opened regrade "case-1:with=$runs/2026-01-10/case-1-with" "case-1:without=$runs/2026-01-10/case-1-without"; to_notes
+  t "notes: a gain with no measured cost is shown as that" 'has "STEP: NOTES" && has "Gain: +0 pp" && has "Token overhead: not available"'
+  t "notes: and the question does not ask whether it is worth the cost" 'has "the token cost was not measured" && ! has "worth the cost"'
+  notes; t "notes: the report has the same figures" 'has "DONE" && has "report: ok" && grep -q "^- \*\*Cost:\*\* token overhead not available" "$new"'
+  stage notes2; sed -i '/^## Case 1/,/^## Case 2/ s/when the config file is empty/when the config file has no lines/' "$cases"; git commit -qam prompt; opened failures-only; to_notes
+  t "notes: a measured cost is shown, and asked about" 'has "STEP: NOTES" && has "Token overhead: +0%" && has "worth the cost"'
+}
 s_usage() {
   stage usage
   t "usage: no command, unknown command, bad scope and bad options exit 64" 'for a in "" "nope" "start skills/commit-message all" "start skills/commit-message failures-only --nope" "start x"; do q $a; [ $rc = 64 ] || break; done; [ $rc = 64 ]'

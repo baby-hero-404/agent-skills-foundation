@@ -33,7 +33,7 @@ What it leaves to you, because it needs judgment:
 - **The copy:** whether it holds exactly the case's initial state.
 - **Setup failure or result:** a session that could not do its task (access denied, no login, the skill was refused, another model) is a setup failure. A run that could work and answered badly, or not at all, is a result, and it is final. An exit code alone shows no setup failure: when the run answered, `setup-failure` takes only a reason that quotes the words of its `output.md` or `stderr.txt` that show the failure.
 - **Grades:** each criterion from the files of that one run. When a command in the copy can decide it (a file exists, a count, `git status`), run the command and write its real output. Uncertain means fail.
-- **Notes:** what the numbers mean, and the cause of each failure.
+- **Notes:** what the numbers mean, and the cause of each failure. The step prints the gain and the token overhead first: when the overhead is `not available`, say that the cost was not measured, not that the gain is worth it.
 
 Rules:
 
