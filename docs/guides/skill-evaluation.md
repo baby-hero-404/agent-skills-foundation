@@ -408,7 +408,7 @@ bash scripts/skill-evaluation/batch.sh status <thư mục batch>
 3. **Câu hỏi của lượt:** ca có `Answers` thì lượt dừng chờ trả lời (ví dụ ca không có test case chờ duyệt). Trả lời bằng `batch.sh reply <thư mục batch> <lượt> <tệp trả lời>`, cùng các lượt cùng câu hỏi thì cùng một tệp. Không tự nghĩ ra câu trả lời ngoài `Answers`.
 4. **`digest`** viết `digest/<lượt>.txt` cho từng lượt: lời agent nói, lệnh đã chạy, tệp để lại và báo cáo mới. Chấm từ digest và nhớ đọc những chỗ ghi `AGENT>` cuối cùng của mỗi lượt: lượt ngừng giữa chừng không có báo cáo vẫn là kết quả cần chấm.
 5. **Chấm** theo [`skill-evaluator`](../../skills/skill-evaluator/SKILL.md) Step 5–6: mỗi lượt đạt khi mọi tiêu chí của ca đạt; ghi `Questions` nguyên văn; kiểm `git worktree list` của mỗi thư mục chạy còn đúng một dòng; đối chiếu verdict của báo cáo con với bảng của nó. Lập bảng trước/sau theo ca khi chạy lại sau khi sửa skill.
-6. **Dọn:** `finish-run.sh session` sau khi báo cáo lưu; giữ thư mục batch đến khi người duy trì duyệt.
+6. **Dọn:** `finish-run.sh session` sau khi báo cáo lưu; giữ thư mục batch đến khi người duy trì duyệt. Lệnh này không xóa thư mục phiên Codex của các lượt (chúng giữ cuộc trò chuyện), nên chúng dồn lại qua từng đợt. `batch.sh run` và `reply` từ chối chạy khi ổ chứa chúng không đủ chỗ và nêu thư mục cần dọn; một lượt gặp ổ đầy giữa đợt thì không khởi động và ghi `SETUP FAILED` trong log. Chỉ chuyển hoặc xóa thư mục phiên của đợt đã chấm xong.
 
 **Nên làm, theo kinh nghiệm của ba lần chạy:**
 

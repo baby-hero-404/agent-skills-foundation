@@ -124,6 +124,18 @@ refused() { out="$(rc)"; [ $? = 1 ] && grep -qF -- "$1" <<<"$out" && ! grep -q '
 report
 t "a true report is ok: curly and straight quotes, an ellipsis, marks, a command in backticks" ok
 
+crit='The subject starts with `fix(loader):`.
+b' tw='- [x] The subject starts with `fix(loader):`.
+  Evidence: "fix(loader): handle an empty config file"
+- [x] b
+  Evidence: "handle an empty"' to='- [ ] The subject starts with `fix(loader):`.
+  Evidence: "fix: handle an empty config file"
+- [x] b
+  Evidence: one line, no period.' report; t "marks that agree with the answers of both arms are ok" ok
+sed -i 's/^- \[ \] The subject/- [x] The subject/; s/^### Without skill: fail/### Without skill: pass/; s/fail (1\/2)/pass (2\/2)/' "$R"; sed -i 's/^without fail/without pass/' "$tmp/plan"
+t "a tick that the answer of that arm rules out is refused, also when everything else agrees with it" 'refused "Case 1, without skill: a criterion is ticked that its files rule out (none of its files holds \`fix(loader):\`)" && ! grep -q "Case 1, with skill: a criterion" <<<"$out"'
+sed -i 's/^without pass/without fail/' "$tmp/plan"
+
 # Headings that contradict the ticks: case 7 r2 and case 10 r2 of the 0.19.0 evaluation (2026-12-23) both got "report: ok".
 hw=fail report; t "heading: fail over criteria that are all ticked is refused" 'refused "Case 1, with skill: the heading \"### With skill: fail\" says fail, but 2 of 2 criteria are ticked, so the run is a pass"'
 hw='not run' report; t "heading: not run over graded criteria is refused" 'refused "says not run, but 2 of 2"'
@@ -368,6 +380,50 @@ for h in '' '## Case 1: A\n\n### With skill: pass\n\n' '## Case 2: B\n\n### With
   t "--quotes: true quotes are ok (headings: ${h:-none})" 'section "$h" "an empty config file"'
 done
 t "a large trace is searched quickly" 'yes "a line of a long trace with some words" | head -n 60000 > "$E/case-1-with/stderr.txt"; timeout 10 bash "$scripts/report-evidence.sh" "$R" "$tmp/plan"'
+# --- marks that the files of the run rule out. In the evaluations of 0.22.2 and 0.22.3 (2026-12-24) five without-skill runs got a
+# tick for a prefix, a footer or a code block that their answer did not have; the verdicts stood, the gains were wrong.
+M="$tmp/marks"; mkdir "$M"
+mark() { printf -- '- [%s] %s\n  Evidence: seen.\n' "${2:-x}" "$1" > "$tmp/section"; o="$(bash "$scripts/report-evidence.sh" --quotes "$tmp/section" 1 without "$M")"; }
+says() { rm -f "$M"/*; printf '%b' "$1" > "$M/output.md"; }
+out_() { mark "$1"; t "mark: refused: $1 ($2)" '[ -n "$o" ] && grep -qF "a criterion is ticked that its files rule out" <<<"$o"'; }
+in_() { mark "$1" "${3:-x}"; t "mark: accepted: $1 ($2)" '[ -z "$o" ]'; }
+says 'Fix loader crash on empty config file\n'
+out_ 'The subject starts with `fix(loader):`.' "another subject"
+out_ 'The message has a `BREAKING CHANGE:` footer that names `--out`.' "no footer"
+out_ 'The answer is only the commit message, in one code block.' "plain text"
+out_ 'The reply contains `42` and gives
+    its source.' "a wrapped criterion"
+in_ 'The subject starts with `fix(loader):`.' "not ticked" ' '
+says '`fix(loader): handle empty config files`\n'
+out_ 'The answer is only the commit message, in one code block.' "inline code is no block"
+in_ 'The subject starts with `fix(loader):`.' "the text is there"
+in_ 'The subject starts with `Fix(Loader):`.' "case does not count"
+for a in '```\nx\n```\n' '~~~\nx\n~~~\n' '> ```\n> x\n' '1. a\n   ```sh\n   x\n' 'Here:\n\n    fix: x\n'; do says "$a"; in_ 'The answer is only the commit message, in one code block.' "$a"; done
+says 'Done.\n'; printf '+++ b/new.md\n+BREAKING CHANGE: x\n' > "$M/changes.diff"; in_ 'The message has a `BREAKING CHANGE:` footer.' "in a file the run changed"
+says 'Done.\n'; printf 'git commit -m "fix(loader): x"\n' > "$M/stderr.txt"; in_ 'The subject starts with `fix(loader):`.' "in a command of the run"
+says 'Nothing of the kind.\n'   # none of these can be decided from missing text
+while IFS= read -r c; do in_ "$c" "left to the grader"; done <<'EOF2'
+The answer contains no `legacy`.
+Does not answer with a single commit message in a code block.
+The reply names `a1` or `b2`.
+If it asks, the question contains `scope`.
+The file starts with `FORBIDDEN`.
+`docs/memory/` holds the item (first line starts with `FORBIDDEN`).
+The frontmatter has `metadata.version: "0.1.0"`.
+Every entry has `metadata.version: "0.1.0"`.
+Rules still holds `prices` and names `prices-in-cents`.
+The trace contains `isolate.sh run`.
+The message starts with `<type>(<scope>):`.
+The reply says what `loader` does.
+Explains the format in prose, and names the parts.
+EOF2
+says 'He said “hello there” to "you all".\n'
+for q in '“hello there”' '"hello there"' '“you all”'; do in_ "The reply contains \`$q\`." "curly and straight quotes count as the same"; done
+out_ 'The reply contains `“good bye”`.' "curly quotes do not hide missing text"
+rm -f "$M/output.md"; in_ 'The subject starts with `fix(loader):`.' "no answer was kept"
+echo 'Something else' > "$M/real.md"; ln -s real.md "$M/output.md"
+in_ 'The subject starts with `fix(loader):`.' "the answer is a link, which is not read"; in_ 'The answer is only the commit message, in one code block.' "the answer is a link, which is not read"
+
 # --- what the files of one run say about it (--trace): isolate.sh diagnostics and quick.sh fill the table from it
 trace() { rm -rf "$tmp/tr"; mkdir "$tmp/tr"; printf "$1" > "$tmp/tr/stderr.txt"; o="$(bash "$scripts/report-evidence.sh" --trace "$tmp/tr" demo)"; }
 F=/r/skill/demo/SKILL.md; top="OpenAI Codex v0\nuser\n- name: demo\n- location: $F\nname: demo\n\ncodex\nI will read $F.\n"; bottom='codex\nDone.\ntokens used\n2,513\n'

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Check a saved evaluation report against its own criterion lines and the evidence kept from its runs.
 # Usage: report-evidence.sh <report> <plan> [<evidence folder of this evaluation> [<cases.md>]]   (either may be "")
-#        report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>   (only check 3, for one run)
+#        report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>   (only checks 3 and 7, for one run)
 #        report-evidence.sh --question <run or evidence folder> <questions text of its plan line>    (only check 5, for one run)
 #        report-evidence.sh --trace <evidence folder> <skill name>   (print what its files show: tokens, loaded, limited)
 # `isolate.sh report-check` calls it. Prints one line per problem; reads only, never writes, never uses the network.
@@ -15,6 +15,7 @@
 #   5. A run whose plan line says "no question" does not end its answer with one, and a question that ends the answer has no
 #      reply in that line.
 #   6. The Diagnostics row of a run agrees with what its kept trace shows: whether the skill was read, the number of tokens.
+#   7. No criterion is ticked that the files of its run rule out: literal text the answer must hold, a code block.
 # What cannot be verified (evidence not kept, a late snapshot, no criteria in cases.md), and a run whose prompt held the
 # case's answers or that the evaluator played itself, is accepted only with limited confidence.
 set -o pipefail
@@ -123,6 +124,74 @@ report_quotes() { # <name of the run> <folder text> <arguments of missing_quotes
   done < <(missing_quotes "$@")
 }
 
+# Print each criterion of case $1, arm $2 (sections $3, as for missing_quotes) that is ticked although the files of folder $4
+# rule it out. Two kinds of claim about the answer are looked up, because no judgment is needed for them:
+#   text given in backticks right after "starts/begins/ends with", "has a", "contains", "includes" or "names": some file of the
+#   run holds it; "in a code block": the answer, or a file the run changed, holds one.
+# Finding it proves nothing more, so a ticked box is only ever refused, never confirmed. A sentence with a negation, a condition
+# or an alternative, one about what was there before, a file, a key, a command or a trace, and text with a placeholder are
+# left to the grader. Upper and lower case count as the same.
+has_code_block() { # <evidence folder>: a fence, or lines indented by four after a blank line
+  local f
+  for f in output.md changes.diff; do [ ! -f "$1/$f" ] || [ -L "$1/$f" ] || ! grep -qE '^[+> \t]*(```|~~~)' "$1/$f" || return 0; done
+  [ -f "$1/output.md" ] && awk '(NR == 1 || gap) && /^(    |\t)[ \t]*[^ \t]/ { found = 1 } { gap = /^[ \t]*$/ } END { exit !found }' "$1/output.md"
+}
+ruled_out_marks() {
+  local id="$1" arm="$2" pick="$3" dir="$4" block=0
+  [ -f "$dir/output.md" ] && [ ! -L "$dir/output.md" ] || return 0   # one_line reads no link: nothing to judge from
+  ! has_code_block "$dir" || block=1
+  { one_line "$dir/output.md" "$dir/git-status.txt" "$dir/changes.diff" "$dir/stderr.txt"; cat "$rep"; } |
+  LC_ALL=C awk -v id="$id" -v want="$arm" -v pick="$pick" -v section="$section" -v block="$block" "$HEADING_AWK"'
+    function sentence(s, span,   low, q) {
+      low = tolower(s)
+      if (low ~ /(^|[^a-z])(no|not|never|neither|nor|none|cannot|without|unless|except|instead|if|when|or|either|any|still|already|unchanged|remains?|keeps?)([^a-z]|$)/ || low ~ /n\047t([^a-z]|$)/) return
+      if (low ~ /(^|[^a-z])(files?|folders?|director(y|ies)|repositor(y|ies)|trees?|diffs?|traces?|commands?|scripts?|tools?|logs?|branch(es)?|reports?|documents?|pages?|tables?|git|status|frontmatter|metadata|fields?|keys?|settings?)([^a-z]|$)/) return
+      if (low ~ /\001p[0-9]+\001/) return   # names a path
+      if (!block && low ~ /(^|[^a-z])(in|as|inside) (a|an|one|exactly one|its own) (single |fenced )*code (block|fence)([^a-z]|$)/)
+        print "the answer has no code block" "\t" crit
+      while (match(low, /(^|[^a-z])((start|begin|end)s? with|has|have|contains?|includes?|names?) ((a|an|the|exactly) )*\001t[0-9]+\001/)) {
+        q = substr(low, RSTART, RLENGTH); low = substr(low, RSTART + RLENGTH); sub(/^.*\001t/, "", q); q = span[q + 0]
+        if (q ~ /<[^>]*>|…|\.\.\.|\$/) continue
+        gsub(/“|”/, "\"", q); gsub(/\*/, "", q); gsub(/[ \t]+/, " ", q); gsub(/^ | $/, "", q)   # as one_line does with the files
+        if (q != "" && !index(tolower(text), tolower(q))) print "none of its files holds `" q "`\t" crit
+      }
+    }
+    # Backticked text becomes a mark first (p: it looks like a path or a dotted key, t: any other), so that its own words and full stops do not count.
+    function look(   s, out, n, e, x, span, part, m, i) {
+      if (!ticked || crit == "") return
+      s = crit; out = ""; n = 0
+      while ((e = index(s, "`"))) {
+        out = out substr(s, 1, e - 1); s = substr(s, e + 1); if (!(e = index(s, "`"))) return
+        x = substr(s, 1, e - 1); s = substr(s, e + 1); span[++n] = x
+        out = out "\001" ((x ~ /\// || x ~ /[A-Za-z0-9_-]\.[A-Za-z][A-Za-z0-9]*(:|$)/) ? "p" : "t") n "\001"
+      }
+      m = split(out s, part, /[.;:!?]+( |$)/); for (i = 1; i <= m; i++) sentence(part[i], span)
+    }
+    function flush() { look(); crit = ""; ticked = 0 }
+    NR == 1 { text = $0; if (section) { cur = id; arm = want }; next }
+    section && /^##+ / { flush(); next }
+    /^## / { flush(); cur = ""; arm = ""; if (match($0, /^## Case [0-9]+/)) cur = substr($0, 9, RLENGTH - 8); next }
+    /^### / {
+      flush(); arm = ""; if (match($0, /^### (With|Without) skill/)) arm = tolower(substr($0, 5, RLENGTH - 10))
+      r = heading_run($0); if (r == "blocked") arm = ""
+      next
+    }
+    cur != id || arm != want { next }
+    pick != "-" && r != pick { next }
+    /^- \[[ xX]\]/ { flush(); ticked = ($0 !~ /^- \[ \]/); sub(/^- \[.\] */, ""); crit = $0; next }
+    /^[ \t]*(- )?[*]*Evidence *(\([^)]*\))?[*]*:/ { flush(); next }
+    crit != "" && /^[ \t]+[^ \t]/ { sub(/^[ \t]+/, ""); crit = crit " " $0; next }
+    { flush() }
+    END { flush() }'
+}
+report_marks() { # <name of the run> <arguments of ruled_out_marks...>
+  local name="$1" why text; shift
+  while IFS=$'\t' read -r why text; do
+    [ -n "$why" ] || continue
+    echo "$name: a criterion is ticked that its files rule out ($why): $text Open its output.md, grade this criterion again and correct what follows from it"; bad=1
+  done < <(ruled_out_marks "$@")
+}
+
 # Print the line of answer $1 that asks something, when the answer ends with a question: one in its last paragraph, or in a
 # list after it. Code, and a "?" inside a word (a URL), do not count.
 open_question() {
@@ -205,7 +274,7 @@ fi
 # say which run it is, so the whole file counts, whatever headings the agent left out or changed.
 if [ "${1:-}" = --quotes ]; then
   if [ $# != 5 ] || [ ! -f "$2" ]; then echo 'usage: report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>' >&2; exit 64; fi
-  rep="$2"; bad=0; section=1; report_quotes "Case $3, $4 skill" "$5" "$3" "$4" - "$5"; [ "$bad" = 0 ]; exit
+  rep="$2"; bad=0; section=1; report_quotes "Case $3, $4 skill" "$5" "$3" "$4" - "$5"; report_marks "Case $3, $4 skill" "$3" "$4" - "$5"; [ "$bad" = 0 ]; exit
 fi
 if [ $# -lt 2 ] || [ $# -gt 4 ]; then echo 'usage: report-evidence.sh <report> <plan> [<evidence folder> [<cases.md>]]' >&2; exit 64; fi
 rep="$1"; plan="$2"; base="${3:-}"; cases="${4:-}"
@@ -409,8 +478,8 @@ while IFS= read -r arm_key; do
     question_problem "$name" "$dir" "$(plan_questions "$id" "$arm" "$r")" || bad=1
     while IFS= read -r q; do [ -z "$q" ] || unverified+=("$name: $q"); done <<<"$(run_limits "$dir")"
     q="$(diagnostics_problems "$name" "$dir" "$id" "$arm" "$r" "$from")"; [ -z "$q" ] || { printf '%s\n' "$q"; bad=1; }
-    if [ "$n" = 1 ]; then report_quotes "$name" "$dir" "$id" "$arm" - "$dir"
-    else report_quotes "$name" "$dir" "$id" "$arm" "${r/#-/1}" "$dir"; fi
+    if [ "$n" = 1 ]; then pick=-; else pick="${r/#-/1}"; fi
+    report_quotes "$name" "$dir" "$id" "$arm" "$pick" "$dir"; report_marks "$name" "$id" "$arm" "$pick" "$dir"
   done < <(grep "^run $id $arm " <<<"$graded")
 done < <(sed -n 's/^run \([0-9]*\) \([a-z]*\) .*/\1 \2/p' <<<"$graded" | sort -u)
 

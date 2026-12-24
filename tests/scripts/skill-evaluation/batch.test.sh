@@ -71,6 +71,7 @@ EOF2
 chmod -x "$T/run-case.sh" "$T/stage-case.sh"
 export FAKE_LOG="$T/fake.log" FAKE_RUNS="$T/runs"; mkdir -p "$FAKE_RUNS"
 export BATCH_RUN_CASE="$T/run-case.sh" BATCH_STAGE_CASE="$T/stage-case.sh"
+export ASF_EVAL_TMP_ROOT="$T/private/not-made-yet"; unset BATCH_SESSION_MB BATCH_SESSION_MB_MAX
 b() { bash "$BATCH" "$@"; }
 INIT=(init --skill-path skills/demo --model m1 --effort medium)
 
@@ -105,6 +106,32 @@ t "run: exits 0 and says the wave is done" '[ $code -eq 0 ] && grep -q "^wave do
 t "run: every job has a run folder and a log with the status" '[ "$(wc -l < "$B1/rundirs.tsv")" = 5 ] && [ "$(grep -l "status=completed" "$B1"/logs/*.log | wc -l)" = 5 ]'
 t "run: a job prepares first, then runs the prepared folder" 'grep -q -- "--case case-1 --branch with --prepare-only" "$FAKE_LOG" && grep -q -- "--run-dir .*--model m1 --effort medium --timeout 90m --idle-timeout 20m" "$FAKE_LOG"'
 t "run: a case that is not staged never calls stage-case" '! grep -q "^stage" "$FAKE_LOG"'
+# The disk of the session folders filled up in the middle of a batch (2026-12-24): the jobs went on and answered from failed commands.
+: > "$FAKE_LOG"
+out="$(BATCH_SESSION_MB=99999999 b run "$B1" 2>&1)"; code=$?
+t "refused: a batch the disk has no room for, before any job" '[ $code = 2 ] && [ ! -s "$FAKE_LOG" ] && grep -q "a batch of 5 jobs needs about 499999995 MB" <<<"$out"'
+t "refused: the message names the folder to clean" 'grep -qF "$ASF_EVAL_TMP_ROOT/sessions keeps one folder per run" <<<"$out"'
+# df of this test: the free MB of each call from $T/free, one per line, the last one for every call after that.
+mkdir -p "$T/dfbin"; cat > "$T/dfbin/df" <<'EOF2'
+#!/bin/sh
+n="$(cat "$FREE.n" 2>/dev/null || echo 0)"; n=$((n + 1)); echo "$n" > "$FREE.n"
+mb="$(sed -n "${n}p" "$FREE")"; printf 'head\nfs 1 1 %s 1%% /\n' "${mb:-$(tail -n 1 "$FREE")}"
+EOF2
+chmod +x "$T/dfbin/df"; export FREE="$T/free"
+with_free() { printf '%s\n' $1 > "$FREE"; echo 0 > "$FREE.n"; shift; PATH="$T/dfbin:$PATH" b "$@" 2>&1; }
+printf 'case-1 with 1\ncase-1 without 1\n' > "$B1/two.txt"; printf '\n  \n' > "$B1/blank.txt"; : > "$B1/empty.txt"
+out="$(with_free 99 run "$B1" two.txt)"; code=$?
+t "refused: room for the average of two jobs, but not for two large ones; no job starts" '[ $code = 2 ] && [ ! -s "$FAKE_LOG" ] && [ "$(cat "$FREE.n")" = 1 ] && grep -q "a batch of 2 jobs needs about 100 MB" <<<"$out"'
+out="$(with_free 100 run "$B1" two.txt)"; code=$?
+t "run: two jobs need room for two, not for PARALLEL" '[ $code = 0 ] && [ "$(cat "$FREE.n")" = 3 ]'
+for f in empty blank; do : > "$FAKE_LOG"; before="$(ls "$B1/logs")"; out="$(b run "$B1" $f.txt 2>&1)"; code=$?
+  t "refused: a jobs file with no jobs ($f); no job without a name is made up" '[ $code = 2 ] && [ ! -s "$FAKE_LOG" ] && [ "$(ls "$B1/logs")" = "$before" ] && grep -q "^no jobs in .*/$f.txt" <<<"$out"'; done
+out="$(with_free "9999 0" run "$B1")"; code=$?
+t "run: a job that finds the disk full is not started, and the batch fails" '[ $code = 1 ] && [ ! -s "$FAKE_LOG" ] && [ "$(grep -l "^SETUP FAILED" "$B1"/logs/*.log | wc -l)" = 5 ]'
+t "status: such a job is listed as not completed" 'b status "$B1" | grep -q "^5 status=none"'
+mkdir -p "$T/fakebin"; printf '#!/bin/sh\necho nonsense\n' > "$T/fakebin/df"; chmod +x "$T/fakebin/df"
+out="$(PATH="$T/fakebin:$PATH" b run "$B1" 2>&1)"; code=$?
+t "run: an unreadable free space is a note, not a refusal" '[ $code = 0 ] && grep -q "^note: could not read the free space" <<<"$out"'
 : > "$FAKE_LOG"
 b run "$B" >/dev/null 2>&1
 t "run: a staged case is staged with its run folder, the others are not" '[ "$(grep -c "^stage" "$FAKE_LOG")" = 4 ] && grep "^stage" "$FAKE_LOG" | grep -q -- "--case case-3" && ! grep "^stage" "$FAKE_LOG" | grep -q -- "--case case-1"'
@@ -132,6 +159,7 @@ echo "Not yet." > "$T/reply.txt"
 t "reply: sends the file to the run of the job" 'b reply "$B1" case-1-with-r1 "$T/reply.txt" >/dev/null 2>&1 && grep -q -- "--resume --reply-file $T/reply.txt" "$FAKE_LOG"'
 t "reply: a reply file given as a name in the batch folder is found" 'echo x > "$B1/r.txt"; b reply "$B1" case-1-with-r1 r.txt >/dev/null 2>&1 && grep -q -- "--reply-file $R/$B1/r.txt\|--reply-file .*/r.txt" "$FAKE_LOG"'
 t "refused: reply for a job with no run folder" '[ "$(rc b reply "$B1" case-9-with-r1 "$T/reply.txt")" = 2 ]'
+t "refused: a reply when the disk is full; the runner is not called" ': > "$FAKE_LOG"; out="$(with_free 49 reply "$B1" case-1-with-r1 "$T/reply.txt")"; [ $? = 2 ] && [ ! -s "$FAKE_LOG" ] && grep -q "a reply needs about 50 MB" <<<"$out"'
 t "refused: reply with a missing file" '[ "$(rc b reply "$B1" case-1-with-r1 "$T/none.txt")" = 2 ]'
 
 # --- digest

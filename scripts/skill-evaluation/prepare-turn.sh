@@ -82,7 +82,7 @@ if [ "$runner" = codex ]; then
   echo "home=$run_dir/home"
   echo "codex_home=$run_dir/codex-home"
 else
-  sess_root=${ASF_EVAL_TMP_ROOT:-${XDG_RUNTIME_DIR:-/tmp}/asf-eval-$(id -u)}/sessions
+  sess_root="$(eval_private_root)/$EVAL_SESSIONS_SUBDIR"
   (umask 077; mkdir -p "$sess_root") || die "could not create $sess_root"
   echo "session_dir=$sess_root/$(basename "$run_dir")"
   # aicli-run mounts only the workspace (at $AICLI_WORKSPACE_MOUNT), so a sibling skill/ folder would be invisible to the agent:

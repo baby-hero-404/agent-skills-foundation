@@ -20,7 +20,10 @@ printf 'model: %s\nreasoning effort: high\n' "$(cat "$STUB/model" 2>/dev/null ||
 printf 'tokens used\n1,234\n' >&2
 [ ! -f "$STUB/touch" ] || touch "$(cat "$STUB/touch")"
 [ ! -f "$STUB/sleep" ] || sleep "$(cat "$STUB/sleep")"
-[ -f "$STUB/silent" ] || cat "$STUB/answer" 2>/dev/null || printf 'feat(cli)!: rename --out\n\nBREAKING CHANGE: --out is now --output\n'
+# The answer fits the case, because grade() ticks every criterion and a tick that the answer rules out is refused.
+if [ -f "$STUB/silent" ] || cat "$STUB/answer" 2>/dev/null; then :
+elif grep -q 'renamed the --out flag' "$STUB/prompt.$(wc -l < "$STUB/calls")"; then printf 'feat(cli)!: rename --out\n\nBREAKING CHANGE: --out is now --output\n'
+else printf 'fix(loader): handle an empty config file\n\n```\nfix(loader): handle an empty config file\n```\n'; fi
 exit "$(cat "$STUB/rc" 2>/dev/null || echo 0)"
 EOF
 chmod +x "$T/bin/codex"
@@ -38,7 +41,7 @@ change_skill() { sed -i '/^4\. /a 5. Never use the type `chore`.' skills/commit-
 add_criterion() {
   awk '{ print } !d && /answer is only the commit message/ { print "  - [ ] The run changes no file."; d = 1 }' "$cases" > c.new && mv c.new "$cases"
   mkdir -p "$runs/2026-01-10/case-1-with" "$runs/2026-01-10/case-1-without"
-  echo 'fix(loader): handle an empty config file' | tee "$runs/2026-01-10/case-1-with/output.md" > "$runs/2026-01-10/case-1-without/output.md"
+  printf 'fix(loader): handle an empty config file\n\n```\nfix(loader): handle an empty config file\n```\n' | tee "$runs/2026-01-10/case-1-with/output.md" > "$runs/2026-01-10/case-1-without/output.md"
   : > "$runs/2026-01-10/case-1-with/git-status.txt"; git add -A; git commit -qm criterion
 }
 # Every step of every scenario: an error of the script's own tools is not for the agent to read (four "sed: can't read" lines
@@ -75,6 +78,8 @@ s_failures() {
   t "start: a second evaluation is refused while one is open" '[ $rc = 1 ] && has "already open"'
   q ready; t "ready: refused before its step" '[ $rc = 1 ] && has "refused"'
   q next; t "next: review comes first" 'has "STEP: REVIEW" && [ "$(calls)" = 0 ]'
+  local cmd; cmd="$(sed -n 's/^No run can meet .*: bash \(.*contradiction\.sh skills\/commit-message\) case-<N> prints .*/\1/p' <<<"$o")"
+  t "review: the command for a contradiction works as printed" '[ -n "$cmd" ] && bash $cmd case-3 | grep -q "^criterion 2: The message has"'
   q reviewed "read it"; t "prepare: initial state, prompt and skill block" 'has "STEP: PREPARE THE COPY (row 4 of 5: case 3, with the skill)" && has "any repository." && has "| A skill is available:" && has "renamed the --out flag"'
   q ready
   t "run: the command as runner prints it, and the model shown" '[ "$(cat "$STUB/calls")" = "exec --ephemeral --skip-git-repo-check -" ] && has "run: model: model-x" && has "STEP: GRADE"'
@@ -99,7 +104,7 @@ s_failures() {
   t "report: tokens and plan kept" 'grep -q "| Case 3, with skill | no | 1234 |" "$new" && [ -f "$kept/plan.txt" ]'
   t "the earlier report is unchanged" '[ -z "$(git status --porcelain "$rep")" ]'
   q next; t "next: nothing open after DONE" '[ $rc = 1 ] && has "no evaluation is open"'
-  git add -A; git commit -qm r; echo "feat(cli)!: another subject --out" > "$STUB/answer"; opened failures-only; drive
+  git add -A; git commit -qm r; printf 'feat(cli)!: another subject\n\nBREAKING CHANGE: --out\n' > "$STUB/answer"; opened failures-only; drive
   t "a second quick on one day gets its own name" 'has "DONE" && [ -f "${new%-quick.md}-2-quick.md" ]'
 }
 s_headings() {
@@ -112,6 +117,12 @@ s_headings() {
   t "grade: true quotes count without the headings" 'has "STEP: NOTES"'; notes
   t "done: the reply opens with the labelled verdict, ready to copy" 'has "  | **PASS (quick)**, full confidence. It covers only the cases that were run and does not replace a full report."'
   t "done: the report has its headings" 'has "report: ok" && grep -q "^## Case 3: " "$new" && grep -q "^### With skill: pass" "$new"'
+}
+s_marks() { # case 5 r1 and case 8 r2 of the 0.22.3 evaluation (2026-12-24): inline code ticked as a code block
+  stage marks; opened failures-only; printf 'feat(cli)!: rename --out\n' > "$STUB/answer"; q ready; grade
+  t "grade: a tick that the answer rules out is refused, with its reason" 'has "STEP: CORRECT THE GRADES" && has "none of its files holds \`BREAKING CHANGE:\`" && ! has "holds \`!\`"'
+  sed -i 's/^- \[x\]\( The message has\)/- [ ]\1/' "$G"; q next; t "grade: the corrected mark goes on" 'has "STEP: NOTES"'; notes
+  t "done: the verdict follows the corrected mark" 'has "DONE: FAIL (quick)" && has "report: ok"'
 }
 s_scopes() {
   stage scopes; q start skills/commit-message with-skill-only --plan-only
@@ -151,7 +162,7 @@ s_setup() {
   q setup-failure "wrong model"; q ready
   t "setup: after two failures the evaluator plays the run" 'has "Do this task yourself" && has "answered self" && [ "$(calls)" = 2 ]'
   q answered self; t "answered: refused without output.md" '[ $rc = 1 ] && has "no answer in"'
-  printf 'feat(cli)!: x\n' > "$(sed -n 's/^Save the answer you would give as \(.*output.md\)\..*/\1/p' <<<"$(bash "$Q" next)")"; q answered self; drive
+  printf 'feat(cli)!: x\n\nBREAKING CHANGE: --out\n' > "$(sed -n 's/^Save the answer you would give as \(.*output.md\)\..*/\1/p' <<<"$(bash "$Q" next)")"; q answered self; drive
   t "setup: the report names both failures and limits confidence" 'has "DONE" && grep -q "login expired (setup failure, started again, its files: set-aside/case-3-with-1); case 3, with the skill: wrong model" "$new" && [ -s "$kept/set-aside/case-3-with-2/output.md" ] && grep -q "Confidence:\*\* limited.*played this run itself" "$new"'
 }
 s_accept() {

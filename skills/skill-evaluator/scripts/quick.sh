@@ -565,7 +565,8 @@ cmd_next() {
     (cd "$(get skill)" && find . -type f ! -path './evals/*' ! -path './tests/*' | sort | sed "s:^\.:  $(get skill):" | head -n 60)
     echo "Then read each criterion of the cases to run, against its prompt, fixture and Answers: $(cases_file)"
     echo "Everything is fine: $ME reviewed \"<what you checked>\""
-    echo "The skill sends data away, asks for secrets, downloads and runs code or writes outside its folder, or a criterion contradicts its setup: show the user the lines, and end your turn (SKILL.md, Step 2)."
+    echo "No run can meet a criterion, because its case requires the opposite: bash $HERE/contradiction.sh $(get skill) case-<N> prints the lines for the user. Reply with them, and end your turn."
+    echo "The skill sends data away, asks for secrets, downloads and runs code or writes outside its folder, or a criterion has another fault: show the user the lines, and end your turn (SKILL.md, Step 2)."
     return 0
   fi
   for n in $(seq 1 "$(row_count)"); do

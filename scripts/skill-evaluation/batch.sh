@@ -26,7 +26,8 @@ batch.sh init --skill-path PATH --model M --effort L [options]   plan a batch: f
                        A check-image.sh next to cases.md must accept each image first. LABEL=none: no image for it yet;
                        its cases stop as blocked (setup) before the model call and the other cases run
   A skill with evals/cases/<group>/<skill>/stage.sh needs no --stage: batch.sh runs that hook for every case (see stage-lib.sh)
-batch.sh run BATCH_DIR [JOBS_FILE]     run every job of jobs.txt (or JOBS_FILE inside the batch), PARALLEL at a time
+batch.sh run BATCH_DIR [JOBS_FILE]     run every job of jobs.txt (or JOBS_FILE inside the batch), PARALLEL at a time;
+                                       refuses when the disk of the session folders is too full for them
 batch.sh reply BATCH_DIR JOB FILE      send the text in FILE to a run that asked a question (next turn of the same session)
 batch.sh status BATCH_DIR              count turns by status; list jobs with no turn done or not completed
 batch.sh digest BATCH_DIR              write BATCH_DIR/digest/<job>.txt: what each run said, ran and left behind
@@ -35,6 +36,9 @@ EOF2
 }
 die_usage() { usage >&2; exit 64; }
 
+# MB on the disk of the session folders. 259 session folders measured on 2026-12-24 held 14 MB on average, 42 MB at most: a
+# whole batch is measured by the average with a margin, the jobs that run at one time by the largest.
+SESSION_MB="${BATCH_SESSION_MB:-25}" SESSION_MB_MAX="${BATCH_SESSION_MB_MAX:-50}"
 ident() { [[ "${1:-}" =~ ^[A-Za-z0-9._:-]+$ ]]; }   # a value that is safe to write into batch.env
 image_id() { "$DOCKER" image inspect --format '{{.Id}}' "$1" 2>/dev/null; }
 # The image of a run: the label its stage.sh wrote (out/environment) looked up in images.tsv, checked against the ID
@@ -158,6 +162,8 @@ cmd_job() { # internal: one first turn; batch.sh job BATCH CASE BRANCH REPEAT
   exec >"$log" 2>&1
   echo "job=$job start=$(date -Is) model=$MODEL effort=$EFFORT"
   local limits=(--timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT")
+  local at_once="${BATCH_AT_ONCE:-$PARALLEL}"
+  need_session_space "$((at_once * SESSION_MB_MAX))" "$at_once jobs at a time" || { echo "SETUP FAILED: the job was not started"; exit 2; }
   prep="$(bash "$RUN_CASE" --skill-path "$SKILL" --case "$case_id" --branch "$branch" --prepare-only --session-file "$SESSION_FILE")" || { echo "PREPARE FAILED"; exit 2; }
   rd="$(printf '%s\n' "$prep" | sed -n 's/^run_dir=//p' | head -n1)"
   [ -n "$rd" ] || { echo "PREPARE FAILED: no run_dir"; exit 2; }
@@ -182,7 +188,14 @@ cmd_run() {
   load "${1:-}"; need_session
   local jf="${2:-jobs.txt}"; jf="$B/$(basename "$jf")"
   [ -f "$jf" ] || die "no such jobs file in the batch: $jf"
-  export BATCH_RUN_CASE="$RUN_CASE" BATCH_STAGE_CASE="$STAGE_CASE"
+  # Ask here for all that a job will ask for, so that a batch never starts only to have each of its jobs refuse.
+  local jobs at_once mb
+  jobs="$(grep -c '[^[:space:]]' "$jf")"
+  [ "$jobs" -gt 0 ] || die "no jobs in $jf"
+  at_once=$((jobs < PARALLEL ? jobs : PARALLEL)); mb=$((jobs * SESSION_MB))
+  [ "$mb" -ge $((at_once * SESSION_MB_MAX)) ] || mb=$((at_once * SESSION_MB_MAX))
+  need_session_space "$mb" "a batch of $jobs jobs" || exit 2
+  export BATCH_RUN_CASE="$RUN_CASE" BATCH_STAGE_CASE="$STAGE_CASE" BATCH_AT_ONCE="$at_once"
   local me="$HERE/batch.sh"
   xargs -P "$PARALLEL" -L1 bash -c 'bash "$0" job "$1" "$2" "$3" "$4"' "$me" "$B" < "$jf"
   local rc=$?   # xargs exits 123 when a job failed
@@ -200,6 +213,7 @@ cmd_reply() {
   rd="$(awk -F'\t' -v j="$job" '$1==j{print $2}' "$B/rundirs.tsv" | tail -n1)"
   [ -n "$rd" ] || die "no run folder recorded for $job"
   local img image_args=()
+  need_session_space "$SESSION_MB_MAX" "a reply" || exit 2
   img="$(run_image "$rd")" || exit 2   # a later turn runs in the image of the first one
   [ -z "$img" ] || image_args=(--image "$img")
   bash "$RUN_CASE" --run-dir "$rd" --resume --reply-file "$rf" --model "$MODEL" --effort "$EFFORT" --timeout "$TIMEOUT" --idle-timeout "$IDLE_TIMEOUT" ${image_args[@]+"${image_args[@]}"} --session-file "$SESSION_FILE" 2>&1 | tee -a "$B/logs/$job.log"

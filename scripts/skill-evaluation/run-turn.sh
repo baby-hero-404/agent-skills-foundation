@@ -112,7 +112,7 @@ done
 
 # D3: aicli stages the login in $TMPDIR for the run. Give each run a private directory (0700) and
 # remove it afterwards; sweep the ones left by a run that was killed (its pid is gone).
-tmp_root=${ASF_EVAL_TMP_ROOT:-${XDG_RUNTIME_DIR:-/tmp}/asf-eval-$(id -u)}
+tmp_root="$(eval_private_root)"
 (umask 077; mkdir -p "$tmp_root") || refuse "cannot create $tmp_root"
 for d in "$tmp_root"/run.*; do
   [ -d "$d" ] || continue

@@ -48,7 +48,7 @@ isolate.sh <command> [arguments]
                                                 Again for the same run: corrects the line
   tick <plan> <label> blocked <reason>          record a run that could not be made
   report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan, and the
-                                                criterion lines against cases.md, and the comparison table, quotes and check.txt against the kept evidence (report-evidence.sh)
+                                                criterion lines against cases.md, and the comparison table, quotes, ticked criteria and check.txt against the kept evidence (report-evidence.sh)
   plan-check <plan>                             list unfinished rows and missing question logs; "plan: complete" when none
   diagnostics <plan> [<evidence folder>]        print the Diagnostics table of a complete plan: Run and Questions filled from the plan; with the folder
                                                 that "keep" filled for this evaluation, also Skill loaded and Tokens where a run's trace shows them,

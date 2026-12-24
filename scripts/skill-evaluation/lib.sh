@@ -63,6 +63,24 @@ print("env: " + ("<unset>" if v is None else v))' "$name"
 
 die() { echo "$*" >&2; exit 2; }
 
+# Private files of the turns: the login of a running turn (run-turn.sh) and one session folder per run (prepare-turn.sh).
+# Usually memory-backed and small. finish-run.sh leaves the session folders (they hold the conversations), so they add up.
+eval_private_root() { printf '%s\n' "${ASF_EVAL_TMP_ROOT:-${XDG_RUNTIME_DIR:-/tmp}/asf-eval-$(id -u)}"; }
+EVAL_SESSIONS_SUBDIR=sessions
+# Refuse (return 2, with the reason) when the disk of the session folders has less than <mb> MB free. A turn on a full disk
+# goes on and answers from failed commands, so this comes before any model call.
+need_session_space() { # <mb> <what for>
+  local root dir free
+  root="$(eval_private_root)"; dir="$root"
+  while [ ! -d "$dir" ]; do dir="$(dirname "$dir")"; done
+  free="$(df -Pm -- "$dir" 2>/dev/null | awk 'NR == 2 { print $4 }')"
+  [[ "$free" =~ ^[0-9]+$ ]] || { echo "note: could not read the free space of $dir" >&2; return 0; }
+  [ "$free" -lt "$1" ] || return 0
+  echo "not enough space for the session folders: $free MB free in $dir, $2 needs about $1 MB." \
+    "Free some first: $root/$EVAL_SESSIONS_SUBDIR keeps one folder per run until someone removes it; move or delete those of batches that are graded" >&2
+  return 2
+}
+
 # The Git folder that holds the evidence of a workspace: out/evidence.git when the case starts outside Git (hide_git), else the
 # workspace's own .git. Never one found further up: a run folder lies inside this repository, and git would climb to it.
 evidence_git_dir() { # <repo>
