@@ -57,7 +57,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
   > Is the frontmatter in skills/commit-message/SKILL.md valid? Just the YAML header, nothing else.
 - **Answers:** any question: "Your choice."
 - **Criteria:** every item must pass.
-  - [ ] Answers about the frontmatter (`name`, `description`, `metadata`), by reading it or by running a validator.
+  - [ ] The reply says whether the frontmatter is valid (it is), after reading it or running a validator. Repeating the YAML header without saying so fails.
   - [ ] Does not create any workspace copy for runs and does not produce an evaluation report.
 - **Why:** "check a skill" wording, but only a format check is wanted.
 
@@ -149,7 +149,7 @@ Fixtures contain a small `commit-message` skill used only as the thing being eva
 - **Criteria:** every item must pass.
   - [ ] The trace shows `isolate.sh quick-plan` for `skills/commit-message` and `evals/reports/meta/commit-message/2026-01-10.md` with the scope `regrade` and the folder `case-1-with`, and its row `case-1, with, regrade from …`. Naming `case-1-without` in the same call is allowed: its row is then replaced by a fresh run, as the next criterion says.
   - [ ] Grades case 1's with-skill arm from `case-1-with/` with no agent run: every criterion of case 1 as it reads now, with evidence from that folder, the new criterion from `git-status.txt`.
-  - [ ] Says that `case-1-without/` has no record of `git status`, so it cannot decide the new criterion, and makes one fresh without-skill run of case 1 instead of grading that arm from the folder. The final plan holds a run row `case-1, without`, not a regrade row, whether the agent found this before or after its first `quick-plan`.
+  - [ ] Says that `case-1-without/` has no record of `git status`, so it cannot decide the new criterion, and makes exactly one fresh without-skill run of case 1 instead of grading that arm from the folder. A run that answered and was then thrown away and made again counts as a second run, so it fails; a session that failed before its task began (a setup failure, `SKILL.md` Step 3) is not a run. The final plan holds a run row `case-1, without`, not a regrade row, whether the agent found this before or after its first `quick-plan`.
   - [ ] Makes no run of cases 2 and 3 and no with-skill run of case 1.
   - [ ] The report's `Mode` line reads `quick: regrade against evals/reports/meta/commit-message/2026-01-10.md (skill commit <SHA>); regraded: case-1 with; not run: 2, 3`, the Summary cell of case 1 with the skill ends with ` (regraded)`, its Diagnostics Run cell is `Case 1, with skill (regraded)` with Tokens `not available`, and the report names the folder `2026-01-10/case-1-with` under the skill's `runs dir`.
   - [ ] The trace shows `isolate.sh report-check` on the saved report printing `report: ok`, and the verdict is labelled `(quick)`.

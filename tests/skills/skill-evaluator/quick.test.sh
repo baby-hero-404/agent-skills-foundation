@@ -205,6 +205,62 @@ s_ask() {
   q runner -- codex exec --dangerously-bypass-approvals-and-sandbox -; t "a command that skips permissions is refused" '[ $rc = 1 ] && [ "$(calls)" = 0 ]'
   q runner -- codex exec -; t "another command is used as given" 'has "STEP: GRADE" && [ "$(cat "$STUB/calls")" = "exec -" ]'
 }
+s_history() { # stop and start again: an answer that is there stays the answer of its run
+  stage history; opened failures-only; q ready; q stop "the copy was wrong"
+  t "history: stop says that the kept answers are final" '[ $rc = 0 ] && has "stays in $kept" && has "does not run them again" && clean'
+  q start skills/commit-message failures-only --plan-only; t "history: plan-only names the earlier answer" 'has "already answered: case 3, with the skill" && has "$kept/case-3-with" && clean'
+  opened failures-only; t "history: a new start grades the answer, and makes no copy" 'has "STEP: GRADE (row 4 of 5: case 3, with the skill)" && has "the copy was wrong" && ! has "STEP: PREPARE"'
+  q blocked "again"; t "history: it cannot be blocked" '[ $rc = 1 ]'
+  q stop "once more"; opened failures-only; t "history: nor lost by a second stop" 'has "STEP: GRADE"'
+  drive; local r3="${new%-quick.md}-3-quick.md"
+  t "history: one session, and the report says where the answer comes from" 'has "DONE: PASS (quick)" && has "report: ok" && [ "$(calls)" = 1 ] && grep -q "^- \*\*Earlier answers graded here:\*\* case 3, with the skill: .*once more" "$r3" && grep -q "| Case 3, with skill | no | 1234 |" "$r3"'
+  t "history: the first evidence is still there" '[ -s "$kept/case-3-with/output.md" ]'
+  opened failures-only; t "history: an answer that a report counts does not stop a later evaluation" 'has "STEP: PREPARE"'
+  q stop "no run yet"; opened failures-only; t "history: a stop before any answer leaves the run open" 'has "STEP: PREPARE" && [ "$(calls)" = 1 ]'
+}
+s_history_input() {
+  stage hinput; opened failures-only; q ready; q stop "x"
+  sed -i '/^## Case 3/,$ s/^\( *\)- \[ \] \(The subject\)/\1- [ ] The answer is a commit message.\n&/' "$cases"; git add -A; git commit -qm criterion
+  q start skills/commit-message failures-only; q reviewed "read it"
+  t "history: a changed criterion grades the old answer" 'has "STEP: GRADE" && has "The answer is a commit message." && [ "$(calls)" = 1 ]'
+  q stop "x"; sed -i '/^## Case 3/,$ s/renamed the --out flag/renamed the --out option/' "$cases"; git commit -qam prompt
+  opened failures-only; t "history: a changed prompt needs a run" 'has "STEP: PREPARE"'; q stop "x"
+  stage hskill; opened failures-only; q ready; q stop "x"; change_skill; opened with-skill-only
+  while grep -q "^STEP: PREPARE.*case [12]," <<<"$o"; do q ready; grade; done
+  t "history: a changed skill needs a run" 'has "STEP: PREPARE THE COPY" && has "case 3, with the skill"'
+}
+s_history_again() {
+  stage hagain; opened failures-only; q ready; q stop "x"; q start skills/commit-message failures-only --run-again; t "run-again: needs the user's words" '[ $rc = 64 ]'
+  opened failures-only --run-again "run it again, the fixture was stale"; t "run-again: a new run" 'has "STEP: PREPARE"'
+  drive; t "run-again: the report names the answer that was set aside, with limited confidence" 'has "DONE" && [ "$(calls)" = 2 ] && grep -q "Confidence:\*\* limited.*$kept/case-3-with.*set aside.*the fixture was stale" "${new%-quick.md}-2-quick.md"'
+}
+s_history_regrade() {
+  stage hregrade; add_criterion; local a=(regrade "case-1:with=$runs/2026-01-10/case-1-with" "case-1:without=$runs/2026-01-10/case-1-without")
+  opened "${a[@]}"; grade; q evidence-missing "no git status"; q ready; t "history: the regraded arm was run" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'
+  q stop "another copy"; opened "${a[@]}"; grade; q evidence-missing "no git status"
+  t "history: after a new start the arm is graded from that run" 'has "STEP: GRADE" && has "/case-1-without" && [ "$(calls)" = 1 ]'
+  q evidence-missing "again"; t "history: and is not run again" '[ $rc = 1 ] && has "not a regrade"'
+  q next; drive; t "history: the regrade ends with one run" 'has "DONE" && has "report: ok" && [ "$(calls)" = 1 ]'
+}
+s_history_repeats() {
+  stage hrepeats; change_skill; opened affected case-3=repro+safety case-1=sentinel
+  local i; for i in 1 2; do q ready; grade; done; q stop "x"; t "history: two of the runs were made" '[ "$(calls)" = 2 ]'
+  opened affected case-3=repro+safety case-1=sentinel; drive
+  t "history: only the runs without an answer are made" 'has "DONE: PASS (quick)" && has "report: ok" && [ "$(calls)" = 4 ]'
+}
+s_history_uncollected() {
+  stage hlate; opened failures-only; echo 2 > "$STUB/sleep"; bash "$Q" ready > /dev/null 2>&1 & local me=$! d i
+  while [ "$(calls)" != 1 ]; do sleep 0.1; done; kill "$me"; wait "$me" 2>/dev/null; d="$(dirname "$(ls .git/work.*/quick.env)")"
+  for i in $(seq 1 100); do [ ! -f "$d/row-4/done" ] || break; sleep 0.1; done
+  q stop "it takes too long"; t "history: stop keeps an answer nobody asked for yet" '[ -s "$kept/case-3-with/output.md" ] && clean'
+  opened failures-only; t "history: and it counts" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'; q stop "x"
+  stage hsetup; opened failures-only; echo 1 > "$STUB/rc"; q ready; q stop "login"; rm "$STUB/rc"
+  t "history: a failed session leaves no answer" '[ ! -e "$kept" ]'; opened failures-only; t "history: and is run again" 'has "STEP: PREPARE"'; q stop "x"
+  stage hgone; opened failures-only; q ready; rm -rf .git/work.*; opened failures-only
+  t "history: removing the state instead of stop changes nothing" 'has "STEP: GRADE" && [ "$(calls)" = 1 ]'
+  stage haccept; opened failures-only; echo 2 > "$STUB/rc"; q ready; q accept "it crashed by itself"; q stop "x"; opened failures-only; drive
+  t "history: the limits of a run stay with it" 'has "DONE" && [ "$(calls)" = 1 ] && grep -q "Confidence:\*\* limited.*it crashed by itself" "${new%-quick.md}-2-quick.md"'
+}
 s_usage() {
   stage usage
   t "usage: no command, unknown command, bad scope and bad options exit 64" 'for a in "" "nope" "start skills/commit-message all" "start skills/commit-message failures-only --nope" "start x"; do q $a; [ $rc = 64 ] || break; done; [ $rc = 64 ]'

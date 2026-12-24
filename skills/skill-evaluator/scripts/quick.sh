@@ -13,6 +13,7 @@ quick.sh start <skill-path> <scope> [<scope arguments>] [options]   check, plan 
     scope: failures-only | with-skill-only | affected | regrade   (arguments as in: isolate.sh quick-plan)
     --report <path>        the previous report (default: the newest usable Full)
     --environment <text>   the user's own answer about the environment, after `start` told you to ask
+    --run-again <text>     the user's own words asking for new runs although earlier answers exist (never yours)
     --folder <folder>      where you may write, when it is not this repository
     --plan-only            print the plan and its counts, and open nothing
 quick.sh next [--wait <seconds>]      do all the mechanical work up to the next step that needs you, and print it (default wait: 100)
@@ -27,7 +28,7 @@ quick.sh setup-failure <reason>       the session failed before it could do the 
 quick.sh accept <reason>              it was no setup failure: grade what the run produced
 quick.sh blocked <reason>             this run cannot be made
 quick.sh evidence-missing <reason>    a regrade row's folder cannot decide a criterion: run the arm fresh
-quick.sh stop <reason>                close the evaluation without a report; kept evidence stays
+quick.sh stop <reason>                close the evaluation without a report; its answers stay and count: a new start grades them
 Put --dir <folder> first when the evaluation was opened with --folder.
 EOF
 }
@@ -128,19 +129,77 @@ lock() { exec 9> "$D/lock" && flock -w "$1" 9; }
 limited() { grep -qxF -- "$1" "$D/limited" 2>/dev/null || printf '%s\n' "$1" >> "$D/limited"; }
 step() { echo; echo "STEP: $1"; }
 
+# ---- answers of evaluations that were closed without a report. `stop` and a new `start` must not be a way to run again
+# until the answer is a better one, so an answer that no report counts yet is graded, never replaced. Each kept folder holds
+# origin.txt (what the run was given, when, its limits); taken-over.txt when a later evaluation took it; its evaluation
+# has a plan.txt once a report counts it.
+files_of() { (cd "$1" && find . \( -path "./${2:-.git}" -o -path "./${3:-.git}" \) -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum); }
+project_case() { field "$id" "Initial state" | grep -qiE 'this (repository|repo|project)|the project( itself)?|project itself'; }   # the rule of isolate.sh
+run_input() { # one hash of what a run of the current row is given; the criteria are not part of it
+  local fx; fx="$(get cases_dir)/$(iso paths --roots | sed -n 's/^fixtures sub: //p')/case-$id"
+  {
+    printf '%s\n' "$(field "$id" Prompt)" "$(field "$id" "Initial state")" "$(field "$id" Answers)"
+    [ ! -d "$fx" ] || files_of "$fx"
+    ! project_case || git rev-parse 'HEAD^{tree}'
+    [ "$arm" = without ] || files_of "$(get skill)" evals tests
+  } | sha256sum | cut -d' ' -f1
+}
+write_origin() {
+  { echo "input: $(run_input)"; echo "answered: $(date -u +%FT%T.%NZ)"
+    grep -F "case $id, $arm the skill: " "$D/limited" 2>/dev/null | sed 's/^/limited: /'
+    grep -F "case $id, $arm the skill: " "$D/setup" 2>/dev/null | sed 's/^/setup: /'; :; } > "$(rget evidence)/origin.txt"
+}
+earlier_answers() { # for the current row: the kept folders with an answer that no report counts, the oldest first
+  local d want; want="input: $(run_input)"
+  for d in "$(get runs_dir)"/*-quick/"case-$id-$arm"{,-r[0-9]*}; do
+    [ -f "$d/origin.txt" ] && [ ! -e "$d/taken-over.txt" ] && [ ! -e "${d%/*}/plan.txt" ] && [ "${d%/*}" != "$(get runs_dir)/$(get name)" ] || continue
+    [ "$(head -n 1 "$d/origin.txt")" != "$want" ] || printf '%s %s\n' "$(sed -n 's/^answered: //p' "$d/origin.txt")" "$d"
+  done | LC_ALL=C sort | cut -d' ' -f2-
+}
+show_earlier() { # what `next` will do about them
+  local n d all="" again; again="$(get again)"
+  for n in $(seq 1 "$(row_count)"); do
+    set_row "$n"; [ -z "$reused$from" ] || continue
+    while IFS= read -r d; do [ -z "$d" ] || all="$all"$'\n'"already answered: case $id, $arm the skill, in $d"; done <<<"$(earlier_answers)"
+  done
+  [ -n "$all" ] || return 0
+  sed 1d <<<"$all" | sort -u
+  if [ -n "$again" ]; then echo "They are set aside for new runs, as the user asked: $again"
+  else echo "These answers come from an evaluation that was closed without a report. They are final: \"next\" grades them, and runs only what has no answer."; fi
+}
+take_over() { # give the current row an earlier answer; fails when there is none
+  local d dest why l
+  while IFS= read -r d; do
+    [ -n "$d" ] || return 1
+    why="$(cat "${d%/*}/closed.txt" 2>/dev/null)"
+    if [ -n "$(get again)" ]; then
+      echo "set aside by $(get name): $(get again)" > "$d/taken-over.txt" || refuse "cannot write in $d"
+      limited "case $id, $arm the skill: the earlier answer in $d was set aside for a new run, as the user asked: $(get again)"; continue
+    fi
+    dest="$(get runs_dir)/$(get name)/case-$id-$arm${rep:+-r$rep}"
+    [ ! -e "$dest" ] && mkdir -p "${dest%/*}" && cp -R "$d" "$dest" && echo "taken over by $(get name)" > "$d/taken-over.txt" || refuse "cannot take the earlier answer over from $d"
+    while IFS= read -r l; do
+      case "$l" in "limited: "*) limited "${l#limited: }" ;; "setup: "*) printf '%s\n' "${l#setup: }" >> "$D/setup" ;; esac
+    done < "$dest/origin.txt"
+    rput evidence "$dest"; rput taken "$d${why:+ (closed: $why)}"
+    printf 'case %s, %s the skill: `%s`%s\n' "$id" "$arm" "$d" "${why:+, closed: $why}" >> "$D/taken"; return 0
+  done <<<"$(earlier_answers)"
+  return 1
+}
+
 # ---- start
 cmd_start() {
   [ $# -ge 2 ] || die_usage
-  local skill="${1%/}" scope="$2" report="" environment="" folder="" plan_only=0 args=() out base scommit agent tmp n w o; shift 2
+  local skill="${1%/}" scope="$2" report="" environment="" folder="" again="" plan_only=0 args=() out base scommit agent tmp n w o; shift 2
   case "$scope" in failures-only|with-skill-only|affected|regrade) ;; *) die_usage ;; esac
   while [ $# -gt 0 ]; do
     case "$1" in
       --plan-only) plan_only=1; shift; continue ;;
-      --report|--environment|--folder) [ $# -ge 2 ] && [ -n "$2" ] || die_usage ;;
+      --report|--environment|--folder|--run-again) [ $# -ge 2 ] && [ -n "$2" ] || die_usage ;;
       --*) die_usage ;;
       *) args+=("$1"); shift; continue ;;
     esac
-    case "$1" in --report) report="$2" ;; --environment) environment="$2" ;; --folder) folder="$2" ;; esac
+    case "$1" in --report) report="$2" ;; --environment) environment="$2" ;; --folder) folder="$2" ;; --run-again) again="$2" ;; esac
     shift 2
   done
   [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || refuse "run it from the top folder of the repository that holds the skill"
@@ -175,15 +234,16 @@ cmd_start() {
   if [ "$rc" != 0 ]; then iso cleanup "$D" >/dev/null; refuse "there is no plan (the reason is above). It is no permission to widen the scope: use the scope it names only if it fits the request"; fi
   n="$(grep -cvE '^(with|without) reused |, regrade from ' "$D/plan.orig")"; w="$(grep -c ', regrade from ' "$D/plan.orig")"; o="$(grep -cE '^(with|without) reused ' "$D/plan.orig")"
   echo "plan: $n fresh runs, $w regraded, $o reused"
+  put skill "$skill"; put again "$again"; out="$(iso paths "$skill")"
+  put cases_dir "$(sed -n 's/^cases dir: //p' <<<"$out")"; put runs_dir "$(sed -n 's/^runs dir: //p' <<<"$out")"; show_earlier
   if [ "$plan_only" = 1 ]; then iso cleanup "$D" >/dev/null; echo "Nothing was opened. Show the user these rows and counts, without a verdict."; return 0; fi
   # Runs live in a folder of their own, so a run that looks around finds other copies at most, never the plan.
   tmp="$(iso scratch ${folder:+"$folder"})" || { iso cleanup "$D" >/dev/null; refuse "no folder for the runs"; }
-  put root "$(pwd -P)"; put runs "$tmp"; put skill "$skill"; put scope "$scope"; put report "$report"; put scommit "$scommit"; put agent "$agent"
+  put root "$(pwd -P)"; put runs "$tmp"; put scope "$scope"; put report "$report"; put scommit "$scommit"; put agent "$agent"
   [ -z "$environment" ] || limited "the previous report did not name its environment; the user confirmed it: $environment"
   out="$(TMPDIR="$D" iso baseline "$skill")" || { echo "$out"; refuse "no baseline"; }
   printf '%s\n' "$out" > "$D/baseline.txt"; printf '%s\n' "$out"
-  put snapshot "$(sed -n 's/^snapshot: //p' <<<"$out")"; put cases_dir "$(sed -n 's/^cases dir: //p' <<<"$out")"; put reports_dir "$(sed -n 's/^reports dir: //p' <<<"$out")"
-  put runs_dir "$(iso paths "$skill" | sed -n 's/^runs dir: //p')"
+  put snapshot "$(sed -n 's/^snapshot: //p' <<<"$out")"; put reports_dir "$(sed -n 's/^reports dir: //p' <<<"$out")"
   # The name of the report and of its evidence folder: never one that exists.
   local name i=1; name="$(date +%F)-quick"
   while [ -e "$(get reports_dir)/$name.md" ] || [ -e "$(get runs_dir)/$name" ]; do i=$((i + 1)); name="$(date +%F)-$i-quick"; done
@@ -341,6 +401,7 @@ collect() { # working-tree check and evidence, as soon as there is an answer
   rput evidence "$(sed -n 's/^kept: //p' <<<"$out")"
   [ "$(rget made_by)" != self ] || limited "case $id, $arm the skill: the evaluator played this run itself"
   [ ! -f "$R/answers_added" ] || limited "case $id, $arm the skill: the case's answers were added to its prompt"
+  write_origin
 }
 earlier_cell() { # <column name prefix>: the cell of this arm in the Diagnostics of the previous report
   awk -F'|' -v col="$1" -v run="Case $id, $arm skill" 'function t(s) { gsub(/^ +| +$/, "", s); return s }
@@ -366,7 +427,8 @@ print_grade() {
   step "GRADE ($(row_name))"
   echo "Evidence of this run, and of no other: $ev"
   for f in output.md stderr.txt git-status.txt changes.diff exit.txt; do if [ -f "$ev/$f" ]; then echo "  has   $f ($(wc -c < "$ev/$f" | tr -d ' ') bytes)"; else echo "  LACKS $f"; fi; done
-  [ -n "$from" ] || echo "The copy is still there for commands: $(rget run_dir)/repo"
+  if [ -f "$R/taken" ]; then echo "This answer was made in an evaluation that was closed: $(rget taken). It is final: grade it. What its files cannot show is uncertain."
+  elif [ -z "$from" ]; then echo "The copy is still there for commands: $(rget run_dir)/repo"; fi
   echo "output.md:"; head -n 120 "$ev/output.md" 2>/dev/null | cut -c1-1000 | sed 's/^/  | /'
   [ "$(wc -l < "$ev/output.md" 2>/dev/null || echo 0)" -le 120 ] || echo "  (cut after 120 lines: read the rest in the file)"
   if [ -s "$ev/git-status.txt" ]; then echo "git-status.txt:"; head -n 20 "$ev/git-status.txt" | sed 's/^/  | /'; fi
@@ -413,8 +475,8 @@ row_step() { # work on the current row; 0 it is finished, 1 a step was printed
     case "$(rget state)" in
       ''|new)
         if [ -n "$from" ]; then rput evidence "$from"; make_grade; rput state grade; continue; fi
-        # The rule isolate.sh uses for a case whose initial state is the project.
-        p=fixture; ! field "$id" "Initial state" | grep -qiE 'this (repository|repo|project)|the project( itself)?|project itself' || p=project
+        if take_over; then make_grade; rput state grade; continue; fi
+        p=fixture; ! project_case || p=project
         build_copy "$p" || { step "THE COPY COULD NOT BE BUILT ($(row_name))"; echo "Correct the reason above and use: $ME next. Or: $ME blocked \"<reason>\""; return 1; }
         rput state prepared ;;
       prepared) print_prepare; return 1 ;;
@@ -595,6 +657,7 @@ build_report() { # <comparison table>
   kept="$(get runs_dir)/$(get name)"; [ -d "$kept" ] && kept="\`$kept\`" || kept="no fresh run"
   v="$(plan_rows regrade_row | paste -sd ';' - | sed 's/;/; /g')"; echo "- **Evidence kept:** $kept${v:+; $v}"
   [ ! -s "$D/not_used" ] || echo "- **Earlier evidence that could not decide:** $(paste -sd ';' "$D/not_used" | sed 's/;/; /g')"
+  [ ! -s "$D/taken" ] || echo "- **Earlier answers graded here:** $(paste -sd ';' "$D/taken" | sed 's/;/; /g'). They came from an evaluation closed without a report, and were not run again"
   echo "- **Reused results:** every cell marked (reused) comes from \`$(get report)\`"
   echo "- **Reviewed before the runs:** $(get reviewed)"
   echo; echo "## Notes on the criteria"; echo
@@ -706,6 +769,17 @@ cmd_status() {
   for n in $(seq 1 "$(row_count)"); do set_row "$n"; if [ -n "$reused" ]; then echo "$n reused: $line"; else echo "$n $(rget state || echo new): $line"; fi; done
   echo "Go on with: $ME next"
 }
+settle() { # before closing: an answer that is there counts, also when nobody asked for it yet
+  case "$(rget state)" in
+    running) [ -f "$R/done" ] || return 0 ;;
+    ready) case "$(row_runner)" in subagent|self) ;; *) return 0 ;; esac
+      [ -s "$(rget run_dir)/output.md" ] || return 0; rput made_by "$(row_runner)" ;;
+    answered) ;;
+    *) return 0 ;;
+  esac
+  if [ -f "$R/done" ] && [ ! -f "$R/accepted" ] && [ -n "$(setup_doubt)" ]; then echo "$(row_name): its session may have failed before the task (see the last step), so nothing is kept"; return 0; fi
+  collect > "$R/collect.txt" || { echo "$(row_name): its answer was not kept:"; cat "$R/collect.txt"; }
+}
 cmd_stop() {
   local n pid; [ -n "${1:-}" ] || die_usage
   : > "$D/stopping"; lock 5 || refuse "another quick.sh command is still at work; try again when it has ended"
@@ -713,9 +787,11 @@ cmd_stop() {
     set_row "$n"; pid="$(rget pid)"
     # Only the session this script started, and only while it runs.
     if [ "$(rget state)" = running ] && [ ! -f "$R/done" ] && [ -n "$pid" ]; then kill -- "-$pid" 2>/dev/null; sleep 1; fi
+    [ -n "$reused" ] || settle
   done
-  n="$(get runs_dir)/$(get name)"; close_state && echo "closed without a report or verdict: $1"
-  [ ! -d "$n" ] || echo "the evidence kept so far stays in $n"
+  n="$(get runs_dir)/$(get name)"; [ ! -d "$n" ] || one_line "$1" > "$n/closed.txt"
+  close_state && echo "closed without a report or verdict: $1"
+  [ ! -d "$n" ] || echo "the evidence kept so far stays in $n. Its answers are final: a new start with the same skill and case grades them and does not run them again."
 }
 
 DIR=""; WAIT=100
