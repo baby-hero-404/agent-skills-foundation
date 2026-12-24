@@ -41,6 +41,11 @@ isolate.sh <command> [arguments]
   quick-plan <skill-path> <report> regrade case-N:with|without=<evidence dir> ...
                                                 unchanged skill, criteria-only cases: grade the earlier runs again from their evidence folders; an arm without a folder is run
   plan <skill-path> [repeats]                   print the full run plan: a with row per case and repeat, a without row per should-trigger case
+  tick <plan> <label> pass|fail <run-dir> <questions>
+                                                record a graded run in its plan line (label: as for "keep"; run-dir: its run folder or kept evidence).
+                                                <questions>: no question, or each one as "<question>" — "<reply sent>" or "<question>" — run ended;
+                                                refuses "no question" when the run's answer ends with one. Again for the same run: corrects the line
+  tick <plan> <label> blocked <reason>          record a run that could not be made
   report-check <report> <plan> full|quick       check header, sections, verdict, Mode and each run's Diagnostics Questions against the plan, and the
                                                 criterion lines against cases.md, and the comparison table, quotes and check.txt against the kept evidence (report-evidence.sh)
   plan-check <plan>                             list unfinished rows and missing question logs; "plan: complete" when none
@@ -506,6 +511,14 @@ cmd_run() {
     skill_rel="$(repo_rel "$skill")" || { echo "the skill must be inside this repository for a $mode run: $skill"; return 1; }
     legacy_pack_evals="$(dirname "$skill_rel")/evals/$name"
     evals_rel="$(repo_rel "$evals_dir" 2>/dev/null || true)"
+  fi
+  # Without git in the copy, a criterion about git cannot be graded, and the run would have to be thrown away.
+  if [ "$mode" = plain ] && [ -f "$evals_dir/cases.md" ]; then
+    local text state; text="$(case_block "${case_n#case-}" < "$evals_dir/cases.md")"; state="$(case_initial_state <<<"$text")"
+    if ! grep -qiE "(no|not an?|not in an?|without|without an?|outside( of)?|outside an?)( \`)?[ \`]+\.?git|non-git" <<<"$state" \
+       && { grep -qiE 'git repo' <<<"$state" || awk '/^- \*\*Criteria:/ { on = 1; next } on && /^- \*\*/ { on = 0 } on' <<<"$text" | grep -qE '(^|[^a-z])git (status|diff|log|show|branch|worktree|ls-files|rev-parse|stash)([^a-z]|$)'; }; then
+      echo "a plain copy has no git, and $case_n needs it (its initial state or a criterion names git). Use fixture, or project when the initial state is this repository"; return 1
+    fi
   fi
   local telling
   if telling="$(telling_tmpdir)"; then
@@ -1218,7 +1231,7 @@ PLAN_ROW_AWK='
     gsub(/\\[|]/, "|", q)
     lq = tolower(q)
     if (lq == "pending" || lq == "none") q = ""
-    else if (lq ~ /^no questions?\.?$/) q = "none"
+    else if (lq ~ /^no questions?(\.?$|:[ \t]*[^ \t])/) q = "none"   # "no question: <why>" when the answer looks like one
   }
 '
 
@@ -1286,6 +1299,40 @@ cmd_plan_check() {
       if (bad) exit 1
       if (ARGC == 2) print "plan: complete"
     }' "$@"
+}
+
+# Tick the line of one run, so that no plan is edited by hand. The questions are compared with the run's own answer: a
+# blanket edit of several lines once recorded "no question" for a run that had asked for its task.
+cmd_tick() {
+  local plan="$1" label="$2" outcome="$3" dir="" q id arm rep tmp was
+  [ -f "$plan" ] && [ -w "$plan" ] || { echo "cannot write the plan: $plan"; return 1; }
+  [[ "$label" =~ ^case-([0-9]+)-(with|without)(-r([0-9]+))?$ ]] || { echo "label must look like case-1-with, case-1-without or case-1-with-r2: $label"; return 1; }
+  id="${BASH_REMATCH[1]}"; arm="${BASH_REMATCH[2]}"; rep="${BASH_REMATCH[4]}"
+  if [ "$outcome" = blocked ]; then q="$4"; else dir="${4%/}"; q="$5"; fi
+  q="$(tr '\n\t' '  ' <<<"$q" | sed 's/  */ /g; s/^ //; s/ $//')"
+  [ -n "$q" ] || { echo "not ticked: $([ "$outcome" = blocked ] && echo "give the reason" || echo "say what the run asked, or: no question")"; return 1; }
+  if [ "$outcome" = blocked ]; then q="blocked: ${q#blocked: }"
+  else
+    [ -f "$dir/output.md" ] || { echo "not ticked: no output.md in $dir; name the run's folder, or its kept evidence"; return 1; }
+    if [ -f "$dir/$RUN_ID" ]; then
+      was="$(sed -n 's/^\(case\|arm\) //p' "$dir/$RUN_ID" | tr '\n' ' ')"
+      [ "$was" = "case-$id $arm " ] || { echo "not ticked: this folder was made for: $was; the label says: case-$id $arm"; return 1; }
+    elif [ "$(basename "$dir")" != "$label" ]; then echo "not ticked: $dir is neither a run folder of isolate.sh run nor the kept evidence of $label"; return 1; fi
+    grep -qE '^([Nn]o questions?(\.?$|: *[^ ])|["“].* — )' <<<"$q" \
+      || { echo "not ticked: write: no question, or each question as \"<question>\" — \"<reply sent>\" or \"<question>\" — run ended"; return 1; }
+    bash "$(dirname "$0")/report-evidence.sh" --question "$dir" "$q" || { echo "not ticked: $label"; return 1; }
+  fi
+  tmp="$(mktemp "$plan.XXXXXX")" || return 1
+  if ! Q="$q" awk -v id="$id" -v arm="$arm" -v rep="$rep" -v outcome="$outcome" '
+    { row = $0; sub(/^(with|without) (pass|fail|blocked) /, "", row); meta = row; sub(/[ \t]*[|].*/, "", meta) }
+    meta == "case-" id ", " arm (rep == "" ? "" : ", repeat " rep) && match(row, /[|][ \t]*questions:/) {
+      print arm " " outcome " " substr(row, 1, RSTART + RLENGTH - 1) " " ENVIRON["Q"]; n++; next }
+    { print }
+    END { exit n != 1 }' "$plan" > "$tmp"; then
+    rm -f "$tmp"; echo "not ticked: the plan has no single line for $label. Its lines are those \"isolate.sh plan\" prints; quick.sh ticks its own"; return 1
+  fi
+  mv "$tmp" "$plan" || { rm -f "$tmp"; return 1; }
+  echo "ticked: $label $outcome; lines left: $(grep -cvE '^((with|without) (pass|fail|blocked|reused) |[[:space:]]*$)' "$plan")"
 }
 
 # Print the Diagnostics table from a complete plan: the Run and Questions cells come from the plan, so they are
@@ -1368,6 +1415,10 @@ case "$cmd" in
   quick-plan) [ $# -ge 3 ] || die_usage; cmd_quick_plan "$@" ;;
   plan) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_plan "$@" ;;
   report-check) [ $# -eq 3 ] || die_usage; cmd_report_check "$@" ;;
+  tick)
+    [ $# -ge 4 ] || die_usage
+    case "$3" in pass|fail) [ $# -eq 5 ] || die_usage ;; blocked) [ $# -eq 4 ] || die_usage ;; *) die_usage ;; esac
+    cmd_tick "$@" ;;
   plan-check) [ $# -eq 1 ] || die_usage; cmd_plan_check "$1" ;;
   diagnostics) [ $# -eq 1 ] || die_usage; cmd_diagnostics "$1" ;;
   exec) [ $# -ge 3 ] && [ "$2" = "--" ] || die_usage; rd="$1"; shift 2; cmd_exec "$rd" "$@" ;;

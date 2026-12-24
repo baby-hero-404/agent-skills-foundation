@@ -174,6 +174,18 @@ s_interrupted() {
   local pid; pid="$(cat "$d/row-4/pid")"; q stop "the user changed their mind"
   t "stop: ends the session, removes the folders, writes no report" 'has "closed without a report" && ! kill -0 "$pid" 2>/dev/null && clean && [ ! -e "$new" ]'
 }
+s_question() {
+  stage question; opened failures-only; printf 'Hi.\n\nWhich flag do you mean? You can name it.\n' > "$STUB/answer"; q ready; grade " "
+  t "question: \"no question\" is refused when the answer ends with one" 'has "STEP: CORRECT THE GRADES" && has "Which flag do you mean? You can name it." && has "run ended"'
+  sed -i 's/^Questions: .*/Questions: "Which flag do you mean? You can name it." — run ended/' "$G"; q next
+  t "question: with the question recorded the run counts" 'has "ticked: with fail case-3" && has "run ended"'
+}
+s_plain() {
+  stage plain; add_criterion; sed -i 's/The run changes no file\./`git status --porcelain` prints nothing./' "$cases"; git commit -qam git
+  opened regrade "case-1:with=$runs/2026-01-10/case-1-with"; grade; q mode plain
+  t "mode plain: refused when a criterion needs git, and no run starts" '[ $rc = 1 ] && has "a plain copy has no git" && [ "$(calls)" = 0 ]'
+  q next; t "mode plain: the usual copy is built again" 'has "STEP: PREPARE THE COPY" && has "built as \"fixture\""'
+}
 s_tree() {
   stage tree; opened failures-only; echo "$PWD/stray.txt" > "$STUB/touch"; q ready
   t "a run that wrote outside its copy stops the evaluation" 'has "STEP: STOP: THE WORKING TREE CHANGED" && has "stray.txt" && [ ! -e "$kept" ]'

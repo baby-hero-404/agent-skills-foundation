@@ -268,7 +268,7 @@ print_prepare() {
   fi
   echo "Do: make the copy hold exactly that initial state. Add nothing the case does not name, and commit what it calls committed."
   echo "Then: $ME ready"
-  echo "The initial state is this project itself, not files: $ME mode project (or plain). The case needs replies while it runs: $ME blocked \"needs replies mid-run\""
+  echo "The initial state is this project itself, not files: $ME mode project (or plain, a copy without git). The case needs replies while it runs: $ME blocked \"needs replies mid-run\""
 }
 print_run() {
   local rd; rd="$(rget run_dir)"
@@ -396,6 +396,7 @@ grade_problems() { # of the current row; nothing when it can count
     on { ev = ev " " $0 }
     END { done_(); if (n != k) print "the case has " k " criteria, the file " n + 0; split("Skill loaded,Questions,Step-ins", q, ","); for (i = 1; i <= 3; i++) if (!(q[i] in have)) print "the line \"" q[i] ":\" is missing" }' "$R/grade.md"
   bash "$HERE/report-evidence.sh" --quotes "$R/grade.md" "$id" "$arm" "$(rget evidence)"
+  bash "$HERE/report-evidence.sh" --question "$(rget evidence)" "$(grade_field Questions)"
 }
 check_grade() { # 0 it counts; otherwise print the step
   local p
@@ -653,7 +654,8 @@ cmd_ready() {
 }
 cmd_mode() {
   case "$1" in fixture|project|plain) ;; *) die_usage ;; esac
-  want_state mode prepared; build_copy "$1" || return 1
+  want_state mode prepared
+  build_copy "$1" || { rput state new; echo "the copy is built again the usual way by: $ME next"; return 1; }
   cmd_next
 }
 cmd_answered() {

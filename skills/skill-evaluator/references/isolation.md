@@ -116,4 +116,4 @@ If the initial state is the project itself and the project is not a git reposito
 bash <this skill's folder>/scripts/isolate.sh run <skill-path> case-<N> plain [with]
 ```
 
-Copy only what the case's initial state needs if the project is large. Then add the fixture files and, for with-skill runs, the skill copy, as above. Instead of comparing `git status`, list the files in the project root modified during the run (for example with `find <project-root> -newer <a file created just before the run>`). Remove `$run_dir` after grading.
+A plain copy has no git, so `run` refuses it for a case whose initial state is a git repository or whose criteria need git. Copy only what the case's initial state needs if the project is large. Then add the fixture files and, for with-skill runs, the skill copy, as above. Instead of comparing `git status`, list the files in the project root modified during the run (for example with `find <project-root> -newer <a file created just before the run>`). Remove `$run_dir` after grading.

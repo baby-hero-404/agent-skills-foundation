@@ -2,6 +2,7 @@
 # Check a saved evaluation report against its own criterion lines and the evidence kept from its runs.
 # Usage: report-evidence.sh <report> <plan> [<evidence folder of this evaluation> [<cases.md>]]   (either may be "")
 #        report-evidence.sh --quotes <section file> <case number> <with|without> <evidence folder>   (only check 3, for one run)
+#        report-evidence.sh --question <run or evidence folder> <questions text of its plan line>    (only check 5, for one run)
 # `isolate.sh report-check` calls it. Prints one line per problem; reads only, never writes, never uses the network.
 # Exit: 0 ok, 1 a problem, 64 usage. Needs bash, coreutils, git and awk.
 #   1. Each graded run has every criterion of its case in cases.md once, word for word, each with its Evidence, and nothing
@@ -10,6 +11,7 @@
 #   2. The comparison table is the one compare.sh prints for this report, and the Gain line names no other figure.
 #   3. Text in quotation marks after "Evidence:" is in the evidence folder of that same arm.
 #   4. A fresh run has a check.txt (isolate.sh check <snapshot> <run-dir>) that says "unchanged".
+#   5. A run whose plan line says "no question" does not end its answer with one.
 # What cannot be verified (evidence not kept, a late snapshot, no criteria in cases.md) is accepted only with limited confidence.
 set -o pipefail
 # Which run an arm heading is about, for both readers below: "blocked" (it has nothing graded), the number of the one repeat
@@ -116,6 +118,34 @@ report_quotes() { # <name of the run> <folder text> <arguments of missing_quotes
     echo "Evidence of $name: \"$q\" is not in $where (its prompt does not count); grade this run again from its own files. Quotation marks are only for exact text of those files: put a command, or a string that must be absent, in backticks"; bad=1
   done < <(missing_quotes "$@")
 }
+
+# Print the line of answer $1 that asks something, when the answer ends with a question: one in its last paragraph, or in a
+# list after it. Code, and a "?" inside a word (a URL), do not count.
+open_question() {
+  [ -f "$1" ] || return 0
+  LC_ALL=C awk '
+    /^[ \t]*(```|~~~)/ { fence = !fence; next }
+    fence { next }
+    !/[^ \t\r]/ { gap = 1; next }
+    { if (gap && !/^[ \t]/ && !/^([-*+]|[0-9]+[.)])[ \t]/) n = 0; gap = 0; line[++n] = $0 }
+    END {
+      for (i = 1; i <= n; i++) {
+        s = line[i]; gsub(/`[^`]*`/, "", s)
+        if (s ~ /[?]([^A-Za-z0-9=&_\/]|$)/ || index(s, "？")) { s = line[i]; gsub(/^[ \t]+|[ \t\r]+$/, "", s); print s; exit }
+      }
+    }' "$1"
+}
+question_problem() { # <name of the run> <its folder> <questions text>: print the problem and fail, or nothing
+  local asks
+  grep -qiE '^[ \t]*no questions?\.?[ \t]*$' <<<"$3" || return 0   # "no question: <why>" is the evaluator's own reading of it
+  asks="$(open_question "$2/output.md")"; [ -n "$asks" ] || return 0
+  echo "Questions of $1: \"no question\", but its answer ends with one. Record what it asked and what happened: \"$asks\" — run ended (or — \"<the reply you sent>\"). Only if that line asks the user nothing: no question: <why>"
+  return 1
+}
+if [ "${1:-}" = --question ]; then
+  if [ $# != 3 ] || [ ! -d "$2" ]; then echo 'usage: report-evidence.sh --question <run or evidence folder> <questions text>' >&2; exit 64; fi
+  question_problem "this run" "$2" "$3"; exit
+fi
 
 # One graded section on its own, before there is a report: quick.sh checks its quotes right after grading. The arguments
 # say which run it is, so the whole file counts, whatever headings the agent left out or changed.
@@ -267,6 +297,13 @@ find_folder() { # <label>
   return 1
 }
 
+plan_questions() { # <case number> <arm> <repeat or ->: the questions text of that plan line
+  awk -v id="case-$1" -v arm="$2" -v rep="$3" '$1 == arm && $2 ~ /^(pass|fail)$/ {
+    n = $3; sub(/,$/, "", n); meta = $0; sub(/[|].*/, "", meta)
+    r = match(meta, /, repeat [0-9]+/) ? substr(meta, RSTART + 9, RLENGTH - 9) : "-"
+    if (n == id && r == rep && match($0, /[|][ \t]*questions:[ \t]*/)) { print substr($0, RSTART + RLENGTH); exit } }' "$plan"
+}
+
 in_git=0; git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git=1
 while IFS= read -r arm_key; do
   read -r id arm <<<"$arm_key"
@@ -294,6 +331,7 @@ while IFS= read -r arm_key; do
     if [ ! -f "$dir/output.md" ] && [ ! -f "$dir/stderr.txt" ] && [ ! -f "$dir/changes.diff" ]; then
       unverified+=("$name: $dir has no output.md, stderr.txt or changes.diff to look quotes up in"); continue
     fi
+    question_problem "$name" "$dir" "$(plan_questions "$id" "$arm" "$r")" || bad=1
     if [ "$n" = 1 ]; then report_quotes "$name" "$dir" "$id" "$arm" - "$dir"
     else report_quotes "$name" "$dir" "$id" "$arm" "${r/#-/1}" "$dir"; fi
   done < <(grep "^run $id $arm " <<<"$graded")
