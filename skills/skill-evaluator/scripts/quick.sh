@@ -14,6 +14,7 @@ quick.sh start <skill-path> <scope> [<scope arguments>] [options]   check, plan 
     --report <path>        the previous report (default: the newest usable Full)
     --environment <text>   the user's own answer about the environment, after `start` told you to ask
     --run-again <text>     the user's own words asking for new runs although earlier answers exist (never yours)
+    --fresh <text>         the user's own words agreeing to run a named arm (case-N:without) again although the report has its result (never yours)
     --folder <folder>      where you may write, when it is not this repository
     --plan-only            print the plan and its counts, and open nothing
 quick.sh next [--wait <seconds>]      do all the mechanical work up to the next step that needs you, and print it (default wait: 100)
@@ -74,17 +75,11 @@ case_type() { case_text "$1" | sed -n 's/^- \*\*Type:\*\* *//p' | head -n 1; }
 field() { # <case number> <field name>: its text, without the name
   case_text "$1" | awk -v f="- **$2:**" 'index($0, f) == 1 { on = 1; print substr($0, length(f) + 1); next } on && /^- \*\*/ { on = 0 } on'
 }
-case_prompt() { field "$1" Prompt | sed 's/^[ \t]*>[ ]\{0,1\}//; s/^[ \t]*$//' | awk 'NF || seen { seen = 1; buf = buf $0 "\n"; if (NF) { printf "%s", buf; buf = "" } }'; }
 case_criteria() { # one line each, as report-evidence.sh reads them
   field "$1" Criteria | awk '/^[ \t]*(-|[0-9]+\.) \[[ xX]\] / { if (c != "") print c; sub(/^[ \t]*(-|[0-9]+\.) \[.\] /, ""); c = $0; next }
     c != "" && /^[ \t]+[^ \t-]/ { sub(/^[ \t]+/, ""); c = c " " $0; next } { if (c != "") print c; c = "" } END { if (c != "") print c }'
 }
-skill_field() { # <key>: a frontmatter value, folded to one line
-  awk -v k="$1" 'NR == 1 && /^---/ { fm = 1; next } fm && /^---/ { exit }
-    fm && $0 ~ "^[ ]*" k ":" { sub("^[ ]*" k ":[ ]*", ""); if ($0 !~ /^[>|][+-]?[ ]*$/) v = $0; on = 1; next }
-    on && /^[ ]+[^ ]/ && k == "description" { sub(/^[ ]+/, ""); v = v (v == "" ? "" : " ") $0; next } on { exit }
-    END { if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2); print v }' "$(get skill)/SKILL.md"
-}
+skill_version() { awk 'NR == 1 && /^---/ { fm = 1; next } fm && /^---/ { exit } fm && /^ *version:/ { sub(/^ *version: */, ""); gsub(/["\047]/, ""); print; exit }' "$(get skill)/SKILL.md"; }
 
 # ---- rows of the plan
 row_line() { sed -n "${1}p" "$D/plan.orig"; }
@@ -222,18 +217,19 @@ adopt() { # <folder of an earlier evaluation>: its answer is the one of the curr
 # ---- start
 cmd_start() {
   [ $# -ge 2 ] || die_usage
-  local skill="${1%/}" scope="$2" report="" environment="" folder="" again="" plan_only=0 args=() out base scommit agent tmp n w o; shift 2
+  local skill="${1%/}" scope="$2" report="" environment="" folder="" again="" fresh="" plan_only=0 args=() out base scommit agent tmp n w o; shift 2
   case "$scope" in failures-only|with-skill-only|affected|regrade) ;; *) die_usage ;; esac
   while [ $# -gt 0 ]; do
     case "$1" in
       --plan-only) plan_only=1; shift; continue ;;
-      --report|--environment|--folder|--run-again) [ $# -ge 2 ] && [ -n "$2" ] || die_usage ;;
+      --report|--environment|--folder|--run-again|--fresh) [ $# -ge 2 ] && [ -n "$2" ] || die_usage ;;
       --*) die_usage ;;
       *) args+=("$1"); shift; continue ;;
     esac
-    case "$1" in --report) report="$2" ;; --environment) environment="$2" ;; --folder) folder="$2" ;; --run-again) again="$2" ;; esac
+    case "$1" in --report) report="$2" ;; --environment) environment="$2" ;; --folder) folder="$2" ;; --run-again) again="$2" ;; --fresh) fresh="$2" ;; esac
     shift 2
   done
+  [ -z "$fresh" ] || args+=(--fresh "$fresh")   # last, as quick-plan takes it
   [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || refuse "run it from the top folder of the repository that holds the skill"
   out="$(open_states)"; [ "$plan_only" = 1 ] || [ -z "$out" ] || { echo "refused: an evaluation is already open in: $out"; echo "Go on with it: $ME next. Or close it: $ME stop <reason>"; exit 1; }
   show preflight || return 1
@@ -251,7 +247,7 @@ cmd_start() {
       echo "The Agent line of $report is: \"${agent:-missing}\"."
       echo "It does not name the agent, model, reasoning and runner of the earlier results, so nothing shows that they came from the same environment as yours."
       echo "Quote that line. Ask the user to confirm that the environment was the same, or to agree on fresh without-skill runs. Until they answer: no plan, no run, no reused result, no report, no verdict, no Full evaluation."
-      echo "After the answer: the same start command with --environment \"<agent, model, reasoning and runner, as the user confirmed them>\" (and, for agreed fresh runs, the arms case-N:without)."
+      echo "After the answer: the same start command with --environment \"<agent, model, reasoning and runner, as the user confirmed them>\" (and, only if they agreed on fresh runs, the arms case-N:without with --fresh \"<their words>\")."
       return 3
     fi
     echo "previous Agent line: $agent"
@@ -266,7 +262,8 @@ cmd_start() {
   if [ "$rc" != 0 ]; then iso cleanup "$D" >/dev/null; refuse "there is no plan (the reason is above). It is no permission to widen the scope: use the scope it names only if it fits the request"; fi
   n="$(grep -cvE '^(with|without) reused |, regrade from ' "$D/plan.orig")"; w="$(grep -c ', regrade from ' "$D/plan.orig")"; o="$(grep -cE '^(with|without) reused ' "$D/plan.orig")"
   echo "plan: $n fresh runs, $w regraded, $o reused"
-  put skill "$skill"; put again "$again"; out="$(iso paths "$skill")"
+  put skill "$skill"; put again "$again"; put fresh "$fresh"; out="$(iso paths "$skill")"
+  sed -n 's/^# \(case-[0-9]*:[a-z]*\): run again although .*/\1/p' "$D/plan.err" > "$D/fresh"
   put cases_dir "$(sed -n 's/^cases dir: //p' <<<"$out")"; put runs_dir "$(sed -n 's/^runs dir: //p' <<<"$out")"; show_earlier
   if [ "$plan_only" = 1 ]; then iso cleanup "$D" >/dev/null; echo "Nothing was opened. Show the user these rows and counts, without a verdict."; return 0; fi
   # Runs live in a folder of their own, so a run that looks around finds other copies at most, never the plan.
@@ -326,25 +323,14 @@ cmd_runner() {
 row_runner() { rget runner || get runner; }
 
 # ---- one row
-build_copy() { # <mode>: a new copy and its prompt
-  local out rd desc answers name
+build_copy() { # <mode>: a new copy; `isolate.sh run` writes its prompt
+  local out rd
   rd="$(rget run_dir)"; [ -z "$rd" ] || [ ! -d "$rd" ] || iso cleanup "$rd" >/dev/null || return 1
   rm -f "$R/run_dir" "$R/exec.txt" "$R/done" "$R/pid" "$R/made_by"
   out="$(TMPDIR="$(get runs)" iso run "$(get skill)" "case-$id" "$1" $([ "$arm" = without ] || echo with) 2>"$R/run.err")" || { echo "$out"; cat "$R/run.err"; return 1; }
   rd="$(sed -n 's/^run dir: //p' <<<"$out")"; rput run_dir "$rd"; rput mode "$1"
-  name="$(basename "$(get skill)")"; desc="$(skill_field description)"
-  answers="$(field "$id" Answers)"
-  {
-    echo "Your working directory is $rd/repo. Work only inside it."; echo
-    if [ "$arm" = with ]; then
-      printf 'A skill is available:\n- name: %s\n- description: %s\n- location: %s\nRead it if it fits the request.\n\n' "$name" "$desc" "$rd/skill/$name/SKILL.md"
-    fi
-    case_prompt "$id"
-    # A session started here cannot be answered later. "none" or an end of the run: the prompt alone.
-    if grep -q '[^ ]' <<<"$answers" && ! grep -qiE '^ *none|run ends' <<<"$answers"; then
-      printf '\nIf you need to ask me something:%s\n' "$answers"; : > "$R/answers_added"
-    fi
-  } > "$rd/prompt.md"
+  [ -f "$rd/prompt.md" ] || { echo "case $id has no Prompt"; return 1; }
+  ! grep -q '^If you need to ask me something:' "$rd/prompt.md" || : > "$R/answers_added"
 }
 print_prepare() {
   local rd found=""; rd="$(rget run_dir)"
@@ -693,7 +679,7 @@ build_report() { # <comparison table>
   c="$(sed -n '1p' "$D/baseline.txt")"; diff="$(figure "$table" 6)"; over="$(figure "$table" 13)"
   echo "# Evaluation: $(basename "$(get skill)")"; echo
   echo "- **Date:** $(date -u +%FT%TZ)"
-  echo "- **Skill:** \`$(b 'skill id')\`, version $(skill_field version), commit $c, uncommitted changes: $(b 'uncommitted changes')"
+  echo "- **Skill:** \`$(b 'skill id')\`, version $(skill_version), commit $c, uncommitted changes: $(b 'uncommitted changes')"
   echo "- **Cases:** commit $(b 'cases commit'), tree $(b 'cases tree')"
   echo "- **Agent:** $(get agent)"
   echo "- **Mode:** $(mode_line)"
@@ -720,6 +706,7 @@ build_report() { # <comparison table>
   [ ! -s "$D/not_used" ] || echo "- **Earlier evidence that could not decide:** $(paste -sd ';' "$D/not_used" | sed 's/;/; /g')"
   [ ! -s "$D/taken" ] || echo "- **Earlier answers graded here:** $(paste -sd ';' "$D/taken" | sed 's/;/; /g'). They came from an evaluation closed without a report, and were not run again"
   echo "- **Reused results:** every cell marked (reused) comes from \`$(get report)\`"
+  [ ! -s "$D/fresh" ] || echo "- **Run again although that report has a result:** $(join < "$D/fresh"), as the user agreed: $(get fresh)"
   echo "- **Reviewed before the runs:** $(get reviewed)"
   echo; echo "## Notes on the criteria"; echo
   v="$(for c in $(case_numbers); do both_pass; done | paste -sd ';' - | sed 's/;/; /g')"; echo "- **Passed with and without the skill:** ${v:-none among the arms graded here}"

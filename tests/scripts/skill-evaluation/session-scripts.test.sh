@@ -30,7 +30,7 @@ export FAKE_LOG="$T/fake.log"
 R="$T/repo"; mkdir -p "$R/skills/demo" "$R/evals/cases/meta/demo/files/case-1"
 cd "$R" && git init -q
 printf -- '---\nname: demo\ndescription: demo\nmetadata:\n  version: "1.2.3"\n---\nbody\n' > skills/demo/SKILL.md
-printf '# Test Cases: demo\n\n## Case 1: first\n\n- **Initial state:** fixture `files/case-1/`.\n' > evals/cases/meta/demo/cases.md
+printf '# Test Cases: demo\n\n## Case 1: first\n\n- **Initial state:** fixture `files/case-1/`.\n- **Prompt:** Hi\n- **Answers:** any question: "held-back-answer"\n' > evals/cases/meta/demo/cases.md
 echo fixture > evals/cases/meta/demo/files/case-1/data.txt
 echo '.evals/' > .gitignore
 git add -A && git -c user.name=t -c user.email=t@t commit -qm init
@@ -73,6 +73,7 @@ out2="$(bash "$D/prepare-turn.sh" --case case-1 --branch without --runner aicli 
 t "prepare-turn aicli without: no skill copy, out only, session dir outside HOME" '[ -f "$rd2/repo/data.txt" ] && [ ! -e "$rd2/skill" ] && [ -d "$rd2/out" ] && [ ! -e "$rd2/home" ] && [[ "$sdir2" == /*/sessions/"$(basename "$rd2")" ]] && case "$sdir2" in "$HOME"/*) false ;; *) true ;; esac'
 out3="$(bash "$D/prepare-turn.sh" --case case-1 --branch with --mode project --runner codex --no-auth --session-file "$S" 2>&1)"; rd3="$(sed -n 's/^run_dir=//p' <<<"$out3")"
 t "prepare-turn project with: committed skill removed from repo, skill copy from the snapshot" '[ -d "$rd3/repo" ] && [ ! -e "$rd3/repo/skills/demo" ] && [ -f "$rd3/skill/demo/SKILL.md" ] && [ ! -e "$rd3/repo/evals" ]'
+t "prepare-turn: no run folder holds the case's answers, which this runner sends itself" 'grep -q held-back-answer evals/cases/meta/demo/cases.md && [ -d "$rd" ] && [ -d "$rd2" ] && [ -d "$rd3" ] && ! grep -rq held-back-answer "$rd" "$rd2" "$rd3"'
 t "prepare-turn codex: missing login file is refused unless --no-auth" 'rm -f "$auth_home/auth.json"; [ "$(rc bash "$D/prepare-turn.sh" --case case-1 --branch with --runner codex --session-file "$S")" = 2 ] && bash "$D/prepare-turn.sh" --case case-1 --branch with --runner codex --no-auth --session-file "$S" >/dev/null 2>&1'
 printf '{"marker":"never-read"}\n' > "$auth_home/auth.json"
 

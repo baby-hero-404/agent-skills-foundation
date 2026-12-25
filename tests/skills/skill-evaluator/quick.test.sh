@@ -124,6 +124,21 @@ s_marks() { # case 5 r1 and case 8 r2 of the 0.22.3 evaluation (2026-12-24): inl
   sed -i 's/^- \[x\]\( The message has\)/- [ ]\1/' "$G"; q next; t "grade: the corrected mark goes on" 'has "STEP: NOTES"'; notes
   t "done: the verdict follows the corrected mark" 'has "DONE: FAIL (quick)" && has "report: ok"'
 }
+s_answers() { # the case's answers reach the prompt of both arms, and limit the confidence
+  stage answers; sed -i '/^  > Commit message please: in the CLI/a - **Answers:** any question: "Your choice."' "$cases"; git commit -qam answers
+  opened failures-only; drive
+  t "answers: in the prompt of both arms" 'has "DONE" && [ "$(calls)" = 2 ] && [ "$(grep -lx "If you need to ask me something: any question: \"Your choice.\"" "$STUB"/prompt.* | wc -l)" = 2 ]'
+  t "answers: the confidence is limited, and says why" 'grep -q "^- \*\*Confidence:\*\* limited.*case 3, with the skill: the case.s answers were added to its prompt" "$new"'
+}
+s_fresh() { # case 6 r1 of the 0.23.1 evaluation (2026-12-24)
+  stage fresh; q start skills/commit-message failures-only case-3:with case-3:without
+  t "fresh: an arm whose result is reusable is refused, nothing left" '[ $rc = 1 ] && has "Leave out: case-3:without." && has "refused: there is no plan" && clean && [ "$(calls)" = 0 ]'
+  q start skills/commit-message failures-only case-3:without --fresh; t "fresh: needs the user's words" '[ $rc = 64 ] && clean'
+  opened failures-only case-3:with; drive; t "fresh: naming the blocked arm changes nothing" 'has "DONE" && [ "$(calls)" = 1 ] && ! grep -q "Run again although" "$new"'
+  git add -A; git commit -qm r; rm -r "$kept"; git commit -qam gone
+  opened failures-only case-3:without --fresh "yes, a new control for case 3"; t "fresh: with the user's words the arm is planned" 'has "STEP: PREPARE"'
+  drive; t "fresh: the report says which arm, and quotes the user" 'has "DONE" && has "report: ok" && [ "$(calls)" = 3 ] && grep -qxF -- "- **Run again although that report has a result:** case-3:without, as the user agreed: yes, a new control for case 3" "${new%-quick.md}-2-quick.md"'
+}
 s_scopes() {
   stage scopes; q start skills/commit-message with-skill-only --plan-only
   t "plan-only: rows and counts, nothing opened" 'has "plan: 3 fresh runs, 0 regraded, 2 reused" && clean'

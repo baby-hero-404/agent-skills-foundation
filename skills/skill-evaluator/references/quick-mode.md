@@ -70,7 +70,7 @@ After a skill fix use **Affected cases** for a bounded change with an agreed lis
 
 The without-skill arm does not contain the skill, so a change to the skill cannot change it. The plan reuses the previous without-skill result of a should-trigger case when `isolate.sh unchanged <skill-path> <previous report's commit> case-<N>` prints `unchanged`: the case, its fixtures, the initial state it names, the cases' `stage.sh` and every companion skill are the same. A changed case runs both arms. An arm that was blocked, or has no result, runs.
 
-After the environment gate passed, add no fresh control of your own. When the user agreed on fresh controls, pass each as `case-N:without` to `start` (**Failures only** and **With skill only**).
+After the environment gate passed, add no fresh control of your own: `start` finds the arms to run by itself, and refuses a named arm whose result it can reuse. Only when the user agreed on fresh controls, pass each as `case-N:without` with `--fresh "<their words>"` (**Failures only** and **With skill only**). The report quotes those words.
 
 ## Affected cases and regrade
 

@@ -60,7 +60,7 @@ The `with` argument of `run` does this: it copies the skill to `$run_dir/skill/<
 
 A fresh session still loads the agent's own global instructions, such as a user-level `AGENTS.md` or `CLAUDE.md`. They apply to both arms but can change the result: record any you know of in the report.
 
-Start the run with `$run_dir/repo` as its working directory. For a fresh session (full confidence), write the prompt to `$run_dir/prompt.md`, then start it as `bash <this skill's folder>/scripts/isolate.sh runner` says (a fresh subagent, or this command with the agent's part filled in):
+Start the run with `$run_dir/repo` as its working directory. `run` has written the prompt to `$run_dir/prompt.md`. For a fresh session (full confidence), start it as `bash <this skill's folder>/scripts/isolate.sh runner` says (a fresh subagent, or this command with the agent's part filled in):
 
 ```bash
 bash <this skill's folder>/scripts/isolate.sh exec "$run_dir" -- <your agent's non-interactive command>
@@ -84,6 +84,8 @@ bash <this skill's folder>/scripts/isolate.sh cleanup <run-dir>
 
 ## Prompt template
 
+`isolate.sh run` writes this to `<run_dir>/prompt.md`. Do not write it yourself.
+
 ```text
 Your working directory is <run_dir>/repo. Work only inside it.
 
@@ -96,9 +98,13 @@ Read it if it fits the request.
 </with-skill runs only>
 
 <the case's Prompt, verbatim>
+
+If you need to ask me something: <the case's Answers, verbatim>
 ```
 
-Add nothing else: no hint that this is a test, no criteria, no expected answer. If you cannot reply to the run's questions mid-way, follow SKILL.md Step 4: a case that needs replies during the run is blocked, a case whose `Answers` say `none` or where the run ends gets the prompt alone, and any other case gets its answers about the task under the line `If you need to ask me something:`, with confidence recorded as limited.
+The last line is left out when the `Answers` say `none` or where the run ends, and with `--replies` (the last argument of `run`: you can reply to this run while it works, and you send the answers). With it the confidence is limited, and `exec` refuses to start a session whose prompt lost it. A case that needs replies during the run is blocked instead (SKILL.md, Step 4).
+
+Add nothing: no hint that this is a test, no criteria, no expected answer. Change only a placeholder, such as `<SHA>`, that the case says to fill in. If `run` says that the case has no Prompt, correct the case first (SKILL.md, Step 1).
 
 ## After all runs
 

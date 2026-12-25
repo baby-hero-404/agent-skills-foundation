@@ -56,11 +56,12 @@ use_runs_tmpdir || die "could not create $EVAL_RUNS_DIR"
 
 # isolate.sh run takes the snapshot for fixture runs, and the repository path for project and plain runs, so that it can
 # remove the committed copy of the skill from the copy. For those, the arm's skill comes from the snapshot afterwards.
+# --replies: this runner sends the case's answers itself, so they must not lie in the run folder, where a run could read them.
 if [ "$mode" = fixture ]; then
   arm=(); [ "$branch" = with ] && arm=(with)
-  setup="$("$ISOLATE" run "$skill_snapshot" "$case_id" fixture ${arm[@]+"${arm[@]}"})" || die "isolate.sh run failed: $setup"
+  setup="$("$ISOLATE" run "$skill_snapshot" "$case_id" fixture ${arm[@]+"${arm[@]}"} --replies)" || die "isolate.sh run failed: $setup"
 else
-  setup="$("$ISOLATE" run "$skill_path" "$case_id" "$mode")" || die "isolate.sh run failed: $setup"
+  setup="$("$ISOLATE" run "$skill_path" "$case_id" "$mode" --replies)" || die "isolate.sh run failed: $setup"
 fi
 run_dir="$(printf '%s\n' "$setup" | sed -n 's/^run dir: //p')"
 [ -d "$run_dir/repo" ] || die "the run folder has no repo/: $setup"

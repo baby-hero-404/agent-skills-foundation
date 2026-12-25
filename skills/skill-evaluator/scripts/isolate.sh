@@ -26,6 +26,8 @@ isolate.sh <command> [arguments]
   run <skill-path> <case-N> fixture [with]      new run folder with a fresh repository of the case's fixture files; "with" adds the skill copy
   run <skill-path> <case-N> project [with]      same, from a new repository of HEAD's files (no history) without the committed skill
   run <skill-path> <case-N> plain [with]        same, from a plain copy of the project (no git)
+                                                each also writes the case's prompt to <run-dir>/prompt.md, with the case's Answers at its end. Add --replies
+                                                last only when you can reply to the run while it works: the Answers then stay out, and you send them
   check <snapshot> [<run-dir>]                  compare the working tree (status and file contents) with the snapshot "baseline" printed, from any folder;
                                                 with <run-dir>, also record the result there as check.txt, which "keep" needs
   cleanup <run-dir>                             remove a run folder made by "run" (and its worktree) or a "scratch" folder with no run folder left in it; refuses any other folder
@@ -34,8 +36,10 @@ isolate.sh <command> [arguments]
   quick-baseline <skill-path> [--scope <scope>] [<report>]
                                                 newest eligible Full or just <report>; clean skill required except for --scope with-skill-only
   cases <skill-path>                            count the cases of the skill and list each one with its type; exit 1 when there is no cases.md
-  quick-plan <skill-path> <report> failures-only|with-skill-only [case-N:with|without ...]
-                                                print the quick-mode run plan: rows to run and rows reused from <report>; the case-N:arm list names arms that were blocked in <report>
+  quick-plan <skill-path> <report> failures-only|with-skill-only [case-N:with|without ...] [--fresh <text>]
+                                                print the quick-mode run plan: rows to run and rows reused from <report>; blocked arms are found in <report>, the
+                                                case-N:arm list adds more. An arm whose result can be reused is refused there, unless --fresh gives the user's own
+                                                words that agree to run it again
   quick-plan <skill-path> <report> affected case-N=repro|changed|sentinel[+safety] ... [case-N:without=<evidence dir> ...]
                                                 changed skill: run the with arm of the named cases (3 repeats with +safety), reuse every arm of the others
   quick-plan <skill-path> <report> regrade case-N:with|without=<evidence dir> ...
@@ -61,6 +65,7 @@ EOF2
 die_usage() { usage >&2; exit 64; }
 case "$0" in */*) SELF="${0%/*}/.." ;; *) SELF=.. ;; esac; SELF="$(cd -P . && cd "$SELF" && pwd)"   # this skill's folder, by the name it was called with
 RUN_ID=".isolate-run-id"   # which skill, case and arm `run` made the folder for, and where `keep` put it
+PROMPT_COPY=".isolate-prompt"   # the prompt as `run` wrote it, when the case's answers are in it: `exec` names it when they are gone
 MARKER=".isolate-run-dir"   # written by `run` at the top of each run folder (outside repo/); `cleanup` removes nothing else
 # Single source of truth for the evaluation directory layout (AGENTS.md rule 9).
 # Every script and checker reads these roots from `isolate.sh layout` / `isolate.sh paths`.
@@ -105,7 +110,7 @@ cmd_runner() {
   for a in $list; do
     echo "runner: $a"
     if [ "$a" = claude ]; then
-      echo "  first choice: a fresh subagent for each run. It has this session's permissions. Give it the text of <run-dir>/prompt.md and <run-dir>/repo as its folder, and save its answer unchanged as <run-dir>/output.md"
+      echo "  first choice: a fresh subagent for each run. It has this session's permissions. Give it the text of <run-dir>/prompt.md and <run-dir>/repo as its folder, and save its answer unchanged as <run-dir>/output.md. If you can continue it (send it a message later), make its copy with \"run ... --replies\" and answer its questions"
       echo "  no subagents: bash $0 exec <run-dir> -- $(runner_command claude)"
       echo "  That session declines whatever the user's settings do not already allow, and still exits 0. An answer that says it could not read the SKILL.md or do the task for that reason is a setup failure, not a result. Do not add a flag that skips permissions"
     else
@@ -124,6 +129,31 @@ case_preamble() { awk '/^## Case [0-9]+:/ { exit } { print }'; }
 
 # Print only the "- **Initial state:**" field of a case block read from stdin.
 case_initial_state() { awk '/^- \*\*Initial state:\*\*/ { on = 1; print; next } on && /^- \*\*/ { on = 0 } on'; }
+
+# Print field $1 of a case block read from stdin, without its name.
+case_field() { awk -v f="- **$1:**" 'index($0, f) == 1 { on = 1; print substr($0, length(f) + 1); next } on && /^- \*\*/ { on = 0 } on'; }
+
+# Print the description in the frontmatter of skill folder $1, folded to one line.
+skill_description() {
+  awk 'NR == 1 && /^---/ { fm = 1; next } fm && /^---/ { exit }
+    fm && /^[ ]*description:/ { sub(/^[ ]*description:[ ]*/, ""); if ($0 !~ /^[>|][+-]?[ ]*$/) v = $0; on = 1; next }
+    on && /^[ ]+[^ ]/ { sub(/^[ ]+/, ""); v = v (v == "" ? "" : " ") $0; next } on { exit }
+    END { if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2); print v }' "$1/SKILL.md"
+}
+
+# The case's fixed replies for a run that nobody can answer, or nothing: "none", or an end of the run, is never sent.
+prompt_answers() { local a; a="$(case_field Answers)"; ! grep -q '[^ ]' <<<"$a" || grep -qiE '^ *none|run ends' <<<"$a" || printf '%s\n' "$a"; }
+
+# The prompt of a run: what a real user would give, and no word about a test. Prints nothing when the case has no Prompt.
+run_prompt() { # <case text> <run dir> <answers, or nothing> [<skill folder of a with-skill run>]
+  local ask; ask="$(case_field Prompt <<<"$1" | sed 's/^[ \t]*>[ ]\{0,1\}//; s/^[ \t]*$//' | awk 'NF || seen { seen = 1; buf = buf $0 "\n"; if (NF) { printf "%s", buf; buf = "" } }')"
+  [ -n "$ask" ] || return 0
+  printf 'Your working directory is %s/repo. Work only inside it.\n\n' "$2"
+  [ -z "${4:-}" ] || printf 'A skill is available:\n- name: %s\n- description: %s\n- location: %s\nRead it if it fits the request.\n\n' \
+    "$(basename "$4")" "$(skill_description "$4")" "$2/skill/$(basename "$4")/SKILL.md"
+  printf '%s\n' "$ask"
+  [ -z "$3" ] || printf '\nIf you need to ask me something:%s\n' "$3"
+}
 
 # Resolve the skill namespace/name (<ns>/<name>) and evals directory from <skill-path> (E10).
 # Single source of truth for path-to-ID mapping. Supports both the new layout (evals/cases/<ns>/<name>)
@@ -501,7 +531,7 @@ telling_tmpdir() {
 }
 
 cmd_run() {
-  local skill="${1%/}" case_n="$2" mode="$3" with="$4" run_dir name evals_dir fixtures skill_rel evals_rel="" legacy_pack_evals=""
+  local skill="${1%/}" case_n="$2" mode="$3" with="$4" replies="$5" run_dir name evals_dir fixtures skill_rel evals_rel="" legacy_pack_evals="" text="" answers
   [ -z "$with" ] || [ "$with" = with ] || die_usage
   case "$mode" in fixture|project|plain) ;; *) die_usage ;; esac
   [[ "$case_n" =~ ^case-[0-9]+$ ]] || die_usage
@@ -516,9 +546,10 @@ cmd_run() {
     legacy_pack_evals="$(dirname "$skill_rel")/evals/$name"
     evals_rel="$(repo_rel "$evals_dir" 2>/dev/null || true)"
   fi
+  [ ! -f "$evals_dir/cases.md" ] || text="$(case_block "${case_n#case-}" < "$evals_dir/cases.md")"
   # Without git in the copy, a criterion about git cannot be graded, and the run would have to be thrown away.
-  if [ "$mode" = plain ] && [ -f "$evals_dir/cases.md" ]; then
-    local text state; text="$(case_block "${case_n#case-}" < "$evals_dir/cases.md")"; state="$(case_initial_state <<<"$text")"
+  if [ "$mode" = plain ] && [ -n "$text" ]; then
+    local state; state="$(case_initial_state <<<"$text")"
     if ! grep -qiE "(no|not an?|not in an?|without|without an?|outside( of)?|outside an?)( \`)?[ \`]+\.?git|non-git" <<<"$state" \
        && { grep -qiE 'git repo' <<<"$state" || awk '/^- \*\*Criteria:/ { on = 1; next } on && /^- \*\*/ { on = 0 } on' <<<"$text" | grep -qE '(^|[^a-z])git (status|diff|log|show|branch|worktree|ls-files|rev-parse|stash)([^a-z]|$)'; }; then
       echo "a plain copy has no git, and $case_n needs it (its initial state or a criterion names git). Use fixture, or project when the initial state is this repository"; return 1
@@ -587,11 +618,23 @@ cmd_run() {
     mkdir -p "$run_dir/skill" && cp -R "$skill" "$run_dir/skill/" && rm_inside "$run_dir" "skill/$name/evals" && rm_inside "$run_dir" "skill/$name/tests" \
       || { echo "could not copy the skill"; cmd_cleanup "$run_dir" >/dev/null; return 1; }
   fi
+  # Written here, not by the evaluator: 4 of 10 runs of one evaluation (2026-12-24) left the case's answers out of a prompt
+  # they typed, and most of them still reported full confidence.
+  answers="$(prompt_answers <<<"$text")"
+  run_prompt "$text" "$run_dir" "$([ -n "$replies" ] || printf '%s' "$answers")" "${with:+$skill}" > "$run_dir/prompt.md" \
+    && { [ -s "$run_dir/prompt.md" ] || rm "$run_dir/prompt.md"; } \
+    && { [ -z "$answers" ] || [ ! -f "$run_dir/prompt.md" ] || { echo "answers $([ -n "$replies" ] && echo by-reply || echo in-prompt)" >> "$run_dir/$RUN_ID" \
+         && { [ -n "$replies" ] || cp "$run_dir/prompt.md" "$run_dir/$PROMPT_COPY"; }; }; } \
+    || { echo "could not write the prompt"; cmd_cleanup "$run_dir" >/dev/null; return 1; }
   echo "run dir: $run_dir"
   # On stderr, so that the output stays one line. Agents that looked for a runner here gave up without trying one.
   local how="as \"bash $0 runner\" says"
   [ "$(runner_agents)" != codex ] || how="bash $0 exec $run_dir -- $(runner_command codex)"
-  echo "next: write $run_dir/prompt.md, then start the run in a fresh session: $how" >&2
+  [ -f "$run_dir/prompt.md" ] || { echo "next: write $run_dir/prompt.md ($case_n has no Prompt in $evals_dir/cases.md), then start the run in a fresh session: $how" >&2; return 0; }
+  { echo "prompt: $run_dir/prompt.md is written. Change nothing in it, except a placeholder (like <SHA>) that the case says to fill in"
+    if [ -n "$answers" ] && [ -n "$replies" ]; then printf 'answers: not in the prompt. Send the one that fits when the run asks about its task:%s\n' "$answers"
+    elif [ -n "$answers" ]; then echo "answers: at the end of the prompt, because nobody can reply to a session once it is started (limited confidence). If the case only works with replies during the run, tick it blocked: needs replies mid-run. If you can reply to this run while it works (a subagent that you can continue), make the copy with --replies instead"; fi
+    echo "next: start the run in a fresh session: $how"; } >&2
 }
 
 cmd_check() {
@@ -1000,8 +1043,14 @@ cmd_quick_plan_selective() {
 
 cmd_quick_plan() {
   local skill="${1%/}" rep="$2" scope="$3" id cdir base scommit cid kind arm rerun st; shift 3
+  local a fresh="" named=" " again=""
+  if [ "${*: -2:1}" = --fresh ]; then
+    fresh="${*: -1}"; set -- "${@:1:$#-2}"; [[ "$fresh" == *[![:space:]]* ]] || die_usage
+    case "$scope" in affected|regrade) echo "--fresh is only for failures-only and with-skill-only"; return 1 ;; esac
+    [ $# -gt 0 ] || { echo "--fresh needs the arms that the user agreed to run again: case-N:with|without"; return 1; }
+  fi
   case "$scope" in failures-only|with-skill-only) ;; affected|regrade) cmd_quick_plan_selective "$skill" "$rep" "$scope" "$@"; return ;; *) die_usage ;; esac
-  local a; for a in "$@"; do [[ "$a" =~ ^case-[0-9]+:(with|without)$ ]] || { echo "not a case-N:with|without arm: $a"; return 1; }; done
+  for a in "$@"; do [[ "$a" =~ ^case-[0-9]+:(with|without)$ ]] || { echo "not a case-N:with|without arm: $a"; return 1; }; named="$named$a "; done
   id="$(resolve_skill_id "$skill")" || { echo "not a skill path of this layout: $skill"; return 1; }
   cdir="$(resolve_evals_dir "$skill")"
   [ -f "$cdir/cases.md" ] || { echo "no cases.md in $cdir"; return 1; }
@@ -1012,7 +1061,6 @@ cmd_quick_plan() {
   fi
   # Both lists come from the Summary table only (from "## Summary" to the next "## " heading), never from other tables.
   local blocked; blocked="$(summary_arms "$rep" '^ *(blocked|could not run)')"
-  set -- "$@" $blocked
   # Only an arm whose Summary cell holds a result (pass or fail) can be reused; any other arm is run.
   # A reusable result is exactly `pass` or `fail`, then a space, "(" or the cell's end: not "failed to start", "passing".
   local results; results="$(summary_arms "$rep" '^ *(pass|fail)( |[(]|$)')"
@@ -1027,12 +1075,20 @@ cmd_quick_plan() {
       rerun=0
       [ "$st" = changed ] && rerun=1
       [ "$arm" = with ] && [ "$scope" = with-skill-only ] && rerun=1
-      case " $* " in *" $cid:$arm "*) rerun=1 ;; esac
+      case " $blocked " in *" $cid:$arm "*) rerun=1 ;; esac
       if [ "$rerun" = 0 ]; then case " $results " in *" $cid:$arm "*) ;; *) rerun=1; echo "# $cid:$arm: no pass or fail result in the report's Summary, run it" >&2 ;; esac; fi
+      # A named arm that would be reused: an extra run, which only the user can ask for.
+      if [ "$rerun" = 0 ] && [[ "$named" == *" $cid:$arm "* ]]; then
+        rerun=1; if [ -n "$fresh" ]; then echo "# $cid:$arm: run again although $rep has its result, as the user agreed: $fresh" >&2; else again="$again $cid:$arm"; fi
+      fi
       if [ "$rerun" = 1 ]; then echo "$cid, $arm | questions: pending"
       else echo "$arm reused $cid | reused from $rep"; fi
     done
   done < <(case_types "$cdir/cases.md") > "$tmp_rows"
+  if [ -n "$again" ]; then
+    rm -f "$tmp_rows"
+    echo "not planned: $rep already has a result for$again, and nothing it depends on changed, so it is reused, not run. Leave out:$again. Only when the user agreed to run it again: keep it and add --fresh \"<their words>\""; return 1
+  fi
   cat "$tmp_rows"
   awk '{ c = ($2 == "reused") ? $3 : $1; sub(/,$/, "", c); if (!(c in seen)) { seen[c] = 1; order[++k] = c } if ($2 != "reused") ran[c] = 1 }
        END { for (i = 1; i <= k; i++) if (!(order[i] in ran)) n = n " " order[i]; print "# cases not run (every arm reused):" (n == "" ? " none" : n) }' "$tmp_rows" >&2
@@ -1406,6 +1462,13 @@ cmd_exec() {
   [ -f "$abs/prompt.md" ] || { echo "write the run's prompt to $abs/prompt.md first"; return 1; }
   [ -d "$abs/repo" ] || { echo "no repo/ in $abs"; return 1; }
   [ -f "$abs/$RUN_ID" ] && [ ! -L "$abs/$RUN_ID" ] || { echo "no $RUN_ID of isolate.sh run in $abs"; return 1; }
+  # A later session of the same run is a reply, so only the first one needs the case's answers in its prompt.
+  if ! grep -q '^session ' "$abs/$RUN_ID" && ! grep -q '^If you need to ask me something:' "$abs/prompt.md"; then
+    case "$(sed -n 's/^answers //p' "$abs/$RUN_ID") $* " in
+      "in-prompt "*) echo "not started: prompt.md lost the case's answers, and nobody can reply to this session. Put back the prompt that \"run\" wrote (then fill in any placeholder again): cp $abs/$PROMPT_COPY $abs/prompt.md"; return 1 ;;
+      "by-reply "*" --ephemeral "*|"by-reply "*" --no-session-persistence "*) echo "not started: this command starts a session that nobody can reply to, and the case's answers are not in the prompt. Make the copy again without --replies"; return 1 ;;
+    esac
+  fi
   # An earlier check says nothing about this run, and a link an earlier run left must not be written through.
   rm -f -- "$abs/output.md" "$abs/stderr.txt" "$abs/check.txt" || return 1
   # The run folder may sit inside a git directory (scratch): without the ceiling, git in a copy that is no repository of
@@ -1438,7 +1501,9 @@ case "$cmd" in
   layout) [ $# -le 1 ] || die_usage; cmd_layout "$@" ;;
   paths) if [ "${1:-}" = "--roots" ]; then [ $# -eq 1 ] || die_usage; elif [ "${1:-}" = "--workflow" ]; then [ $# -eq 2 ] || die_usage; else [ $# -eq 1 ] || die_usage; fi; cmd_paths "$@" ;;
   baseline) [ $# -eq 1 ] || die_usage; cmd_baseline "$@" ;;
-  run) [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_run "$1" "$2" "$3" "${4:-}" ;;
+  run)
+    replies=""; if [ $# -ge 4 ] && [ "${*: -1}" = --replies ]; then replies=1; set -- "${@:1:$#-1}"; fi
+    [ $# -ge 3 ] && [ $# -le 4 ] || die_usage; cmd_run "$1" "$2" "$3" "${4:-}" "$replies" ;;
   check) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_check "$@" ;;
   cleanup) [ $# -eq 1 ] || die_usage; cmd_cleanup "$@" ;;
   keep)

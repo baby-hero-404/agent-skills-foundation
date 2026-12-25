@@ -234,6 +234,7 @@ Không thử lại cả bộ chỉ vì một lỗi cục bộ: một lần thử
 | Thư mục | Chứa gì | Ai tạo |
 | --- | --- | --- |
 | `<run_dir>/repo/` | Workspace của lượt, đúng như `Initial state` | `isolate.sh run` |
+| `<run_dir>/prompt.md` | Prompt của ca, không có `Answers` (runner tự gửi câu trả lời); runner dùng prompt trong `out/` | `isolate.sh run … --replies` |
 | `<run_dir>/skill/<tên>/` | Bản sao skill, không có `evals/` hay `tests/` (chỉ ở nhánh có skill) | `isolate.sh run … with` |
 | `<run_dir>/home/` | `HOME` trống của lượt: không có `~/.agents/skills`, `~/.codex`, file chỉ dẫn của người dùng | runner |
 | `<run_dir>/codex-home/` | Cấu hình do runner tạo, trạng thái phiên và `auth.json` nếu dùng xác thực bằng file | runner |

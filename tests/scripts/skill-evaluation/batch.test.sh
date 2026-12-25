@@ -112,18 +112,20 @@ out="$(BATCH_SESSION_MB=99999999 b run "$B1" 2>&1)"; code=$?
 t "refused: a batch the disk has no room for, before any job" '[ $code = 2 ] && [ ! -s "$FAKE_LOG" ] && grep -q "a batch of 5 jobs needs about 499999995 MB" <<<"$out"'
 t "refused: the message names the folder to clean" 'grep -qF "$ASF_EVAL_TMP_ROOT/sessions keeps one folder per run" <<<"$out"'
 # df of this test: the free MB of each call from $T/free, one per line, the last one for every call after that.
+# Jobs call it at the same time: mkdir gives each call its own number, a counter file lost some.
 mkdir -p "$T/dfbin"; cat > "$T/dfbin/df" <<'EOF2'
 #!/bin/sh
-n="$(cat "$FREE.n" 2>/dev/null || echo 0)"; n=$((n + 1)); echo "$n" > "$FREE.n"
+n=1; while ! mkdir "$FREE.calls/$n" 2>/dev/null; do n=$((n + 1)); [ "$n" -le 99 ] || exit 1; done
 mb="$(sed -n "${n}p" "$FREE")"; printf 'head\nfs 1 1 %s 1%% /\n' "${mb:-$(tail -n 1 "$FREE")}"
 EOF2
 chmod +x "$T/dfbin/df"; export FREE="$T/free"
-with_free() { printf '%s\n' $1 > "$FREE"; echo 0 > "$FREE.n"; shift; PATH="$T/dfbin:$PATH" b "$@" 2>&1; }
+calls() { ls "$FREE.calls" | wc -l; }
+with_free() { printf '%s\n' $1 > "$FREE"; rm -rf "$FREE.calls"; mkdir "$FREE.calls"; shift; PATH="$T/dfbin:$PATH" b "$@" 2>&1; }
 printf 'case-1 with 1\ncase-1 without 1\n' > "$B1/two.txt"; printf '\n  \n' > "$B1/blank.txt"; : > "$B1/empty.txt"
 out="$(with_free 99 run "$B1" two.txt)"; code=$?
-t "refused: room for the average of two jobs, but not for two large ones; no job starts" '[ $code = 2 ] && [ ! -s "$FAKE_LOG" ] && [ "$(cat "$FREE.n")" = 1 ] && grep -q "a batch of 2 jobs needs about 100 MB" <<<"$out"'
+t "refused: room for the average of two jobs, but not for two large ones; no job starts" '[ $code = 2 ] && [ ! -s "$FAKE_LOG" ] && [ "$(calls)" = 1 ] && grep -q "a batch of 2 jobs needs about 100 MB" <<<"$out"'
 out="$(with_free 100 run "$B1" two.txt)"; code=$?
-t "run: two jobs need room for two, not for PARALLEL" '[ $code = 0 ] && [ "$(cat "$FREE.n")" = 3 ]'
+t "run: two jobs need room for two, not for PARALLEL" '[ $code = 0 ] && [ "$(calls)" = 3 ]'
 for f in empty blank; do : > "$FAKE_LOG"; before="$(ls "$B1/logs")"; out="$(b run "$B1" $f.txt 2>&1)"; code=$?
   t "refused: a jobs file with no jobs ($f); no job without a name is made up" '[ $code = 2 ] && [ ! -s "$FAKE_LOG" ] && [ "$(ls "$B1/logs")" = "$before" ] && grep -q "^no jobs in .*/$f.txt" <<<"$out"'; done
 out="$(with_free "9999 0" run "$B1")"; code=$?

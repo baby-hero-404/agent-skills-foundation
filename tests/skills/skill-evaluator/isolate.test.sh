@@ -512,15 +512,27 @@ t "quick-plan: a header-only report reuses nothing" 'o="$(bash "$S" quick-plan s
 printf '%s\n\n## Summary\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. A | should trigger | pass (2/2) | fail (0/2) |\n| 2. B | should not trigger | pass (1/1) | not run |\n' "$qp_head" > "$qb_dir/2026-01-10.md"
 echo note > skills/demo/evals/files/case-1/note.txt && git add -A skills && git -c user.name=t -c user.email=t@l commit -qm fixture
 out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null)"
+t "quick-plan: a named arm of a changed case needs no agreement" 'bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only case-1:without 2>/dev/null | grep -q "^case-1, without | questions: pending$"'
 t "quick-plan failures-only: changed case runs both arms, unchanged case reused" '[ "$out" = "$(printf "case-1, with | questions: pending\ncase-1, without | questions: pending\nwith reused case-2 | reused from %s" "$qb_dir/2026-01-10.md")" ]'
 out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" with-skill-only 2>/dev/null)"
 t "quick-plan with-skill-only: every with arm runs" '[ "$(grep -c ", with | questions: pending" <<<"$out")" = 2 ]'
 git checkout -q "$qp_c" -- skills/demo/evals/files 2>/dev/null; git rm -q --cached skills/demo/evals/files/case-1/note.txt 2>/dev/null; rm -f skills/demo/evals/files/case-1/note.txt; git -c user.name=t -c user.email=t@l commit -qm "drop note"
-out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only case-1:without 2>/dev/null)"
-t "quick-plan: a named blocked arm is re-run, the rest reused" 'grep -q "^case-1, without | questions: pending$" <<<"$out" && grep -q "^with reused case-1 " <<<"$out"'
+# Case 6, run 1, of the 0.23.1 evaluation (2026-12-24): the without-skill arm was named, and run again, although the report had its result.
+qpl() { out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" "$@" 2>"$outside/qpe")"; qrc=$?; }
+qpl failures-only case-1:without
+t "quick-plan: a named arm with a reusable result is refused, with the way out" '[ $qrc = 1 ] && grep -q "Leave out: case-1:without\." <<<"$out" && grep -q -- "--fresh" <<<"$out" && ! grep -q "questions: pending\|^with reused" <<<"$out"'
+qpl failures-only case-1:without case-2:with case-1:with; t "quick-plan: every such arm is named at once" '[ $qrc = 1 ] && grep -q "Leave out: case-1:with case-1:without case-2:with\." <<<"$out"'
+qpl with-skill-only case-1:without; t "quick-plan with-skill-only: a reusable control is refused too" '[ $qrc = 1 ] && grep -q "Leave out: case-1:without\." <<<"$out"'
+qpl with-skill-only case-1:with; t "quick-plan with-skill-only: naming a with arm, which runs anyway, is fine" '[ $qrc = 0 ] && grep -q "^without reused case-1 " <<<"$out"'
+qpl failures-only case-1:without --fresh "yes, run it again"
+t "quick-plan --fresh: the arm runs, the rest is reused, and the words are shown" '[ $qrc = 0 ] && grep -q "^case-1, without | questions: pending$" <<<"$out" && grep -q "^with reused case-1 " <<<"$out" && grep -q "^# case-1:without: run again although .* agreed: yes, run it again$" "$outside/qpe"'
+qpl failures-only --fresh "yes"; t "quick-plan --fresh: needs its arms" '[ $qrc = 1 ] && grep -q "needs the arms" <<<"$out"'
+for w in "" "  "; do qpl failures-only case-1:without --fresh "$w"; t "quick-plan --fresh: empty words are a usage error" '[ $qrc = 64 ]'; done
+qpl affected case-1=sentinel --fresh "yes"; t "quick-plan --fresh: not for affected or regrade" '[ $qrc = 1 ] && grep -q "only for failures-only and with-skill-only" <<<"$out"'
 printf '%s\n\n## Summary\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. A | should trigger | blocked (could not run) | fail (0/2) |\n| 2. B | should not trigger | pass (1/1) | not run |\n' "$qp_head" > "$qb_dir/2026-01-10.md"
 out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null)"
 t "quick-plan: a blocked cell in the report's Summary is re-run, its other arm reused" 'grep -q "^case-1, with | questions: pending$" <<<"$out" && grep -q "^without reused case-1 " <<<"$out"'
+qpl failures-only case-1:with; t "quick-plan: a named blocked arm needs no agreement" '[ $qrc = 0 ] && grep -q "^case-1, with | questions: pending$" <<<"$out"'
 printf '%s\n\n## Summary\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 1. A | should trigger | pass (2/2) | fail (0/2) |\n| 2. B | should not trigger | failed to start | not run |\n\n## Diagnostics\n\n| Case | Type | With skill | Without skill |\n| --- | --- | --- | --- |\n| 2. B | should not trigger | pass (1/1) | not run |\n' "$qp_head" > "$qb_dir/2026-01-10.md"
 out="$(bash "$S" quick-plan skills/demo "$qb_dir/2026-01-10.md" failures-only 2>/dev/null)"
 t "quick-plan: \"failed to start\" is no result, and a row outside the Summary table is ignored" 'grep -q "^case-2, with | questions: pending$" <<<"$out" && grep -q "^with reused case-1 " <<<"$out"'
