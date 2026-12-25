@@ -9,9 +9,45 @@ pass=0; fail=0
 t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; echo "$out" | sed 's/^/  | /'; fi; }
 run() { out="$(cd "$T" && printf '%s\n' "$1" | bash "$S" "${@:2}" 2>&1)"; rc=$?; }
 has() { grep -q -F -- "$1" <<<"$out"; }
+final() { grep -q "^final:" <<<"$out"; }
 
 mkdir -p "$T/vendor/x/references" "$T/vendor/y" "$T/empty" "$T/vendor/x/.git"
 echo a > "$T/vendor/x/SKILL.md"; echo b > "$T/vendor/x/references/rules.md"; echo c > "$T/vendor/y/rules.md"; echo d > "$T/vendor/x/.git/config"
+mkdir -p "$T/new/x/references" "$T/new/x/scripts"; echo 'echo' > "$T/new/x/scripts/check.sh"; printf '# Rules\n\n## Dates\n' > "$T/new/x/references/a-b.md"
+cat > "$T/new/x/SKILL.md" <<'MD'
+---
+name: x
+# not a heading: this is YAML
+---
+
+# Incident Summary
+
+## Steps
+
+1. Set the severity.
+   ```text
+   ## Indented
+   ```
+
+## Step 1: Read `notes`
+
+## Output ##
+
+````markdown
+```
+## Timeline
+```
+## Severity
+````
+
+~~~
+## Tilde
+```
+## Still tilde
+~~~
+
+## Edge cases
+MD
 H='| Unit | Source file | Decision | Where or why | Case |
 | --- | --- | --- | --- | --- |'
 
@@ -19,20 +55,20 @@ H='| Unit | Source file | Decision | Where or why | Case |
 run "$H
 | read | vendor/x/SKILL.md | kept | SKILL.md, Step 1 | 1 |
 | rule | references/rules.md | dropped | needs an API | no case yet |" vendor/x
-t "complete table is accepted, .git is not a source" '[ $rc = 0 ] && has "source table: ok, 2 units, 2 source files" && has "final:" && ! has "pending"'
+t "complete table is accepted, .git is not a source" '[ $rc = 0 ] && has "source table: ok, 2 units, 2 source files" && has "not final:" && ! has "pending"'
 run "Intro.
 
 $H
 | a | \`./vendor/x/SKILL.md\` | Kept | SKILL.md, Step 1 \\| Step 2 | pending |
 | b | rules.md:3-5 | changed | SKILL.md, Step 2: shorter | 1, 2 |" vendor/x/
-t "backticks, ./, a line number, an escaped pipe and a trailing slash are fine" '[ $rc = 0 ] && has "pending: 1 Case cells" && ! has "final:"'
+t "backticks, ./, a line number, an escaped pipe and a trailing slash are fine" '[ $rc = 0 ] && has "pending: 1 Case cells" && ! final'
 run "$H
 | a | SKILL.md | kept | SKILL.md, Step 1 | 1 |" vendor/x/SKILL.md
 t "a single file as the source" '[ $rc = 0 ] && has "1 source files"'
 for l in 3 3-5 3–5; do
   run "$H
-| a | SKILL.md:$l | kept | SKILL.md, Step 1 | 1 |" vendor/x/SKILL.md
-  t "line reference :$l" '[ $rc = 0 ] && has "final:"'
+| a | SKILL.md:$l | kept | SKILL.md, Step 1 | 1 |" --skill new/x vendor/x/SKILL.md
+  t "line reference :$l" '[ $rc = 0 ] && final'
 done
 before="$(find "$T" -type f | sort | xargs sha256sum)"; run "$H" vendor/x; t "writes nothing" '[ "$before" = "$(find "$T" -type f | sort | xargs sha256sum)" ]'
 
@@ -103,21 +139,150 @@ for c in pending "no case yet"; do
 done
 where kept "Step 1"; t "a refused table does not mention an approval" '[ $rc = 1 ] && ! has "approval"'
 
+# ---- the final check: the places are compared with the new skill ----
+place() { run "$H
+| a | SKILL.md | kept | $1 | 1 |" --skill "${2:-new/x}" vendor/x/SKILL.md; }
+for w in "SKILL.md, Steps" "SKILL.md, steps, step 3" "SKILL.md, Steps 2 and 3" "SKILL.md, Step 1" "SKILL.md, Step 1: Read notes" 'SKILL.md, `Output`' "SKILL.md, ## Edge cases." \
+         "SKILL.md, Incident Summary" "SKILL.md, frontmatter" "SKILL.md, Output: the template" "new/x/SKILL.md, Steps" "x/SKILL.md, Steps" "./SKILL.md, Steps" "$T/new/x/SKILL.md, Steps" "SKILL.md, Steps (2-3)" "SKILL.md, Step 1, items 2, 3 and 4" \
+         "references/a-b.md, Dates" "scripts/check.sh"; do
+  place "$w"; t "place found in the new skill: $w" '[ $rc = 0 ] && final && ! has "not final"'
+done
+# The first three are places of the tables of 0.9.2 case 6 (2026-12-25); Severity and Timeline stand only in a code block here.
+for w in Writing "Writing principles" "Follow-up actions" "not a heading" Stepsize Ste "x" '""'; do
+  place "SKILL.md, $w"; t "no such section: $w" '[ $rc = 1 ] && has "which is not a heading of SKILL.md; its headings are: frontmatter, Incident Summary, Steps, Step 1: Read \`notes\`, Output, Edge cases" && ! final'
+done
+for w in Severity Timeline Indented Tilde "Still tilde"; do
+  place "SKILL.md, $w"; t "a heading of a code block is not a section: $w" '[ $rc = 1 ] && has "a heading only inside a code block" && ! final'
+done
+for w in "references/none.md, Dates" "other/SKILL.md, Steps" "scripts/none.sh" "a-b.md, Dates" "vendor/x/SKILL.md, Steps" "/other/new/x/SKILL.md, Steps" "vendor/x/scripts/check.sh"; do
+  place "$w"; t "no such file in the new skill: $w" '[ $rc = 1 ] && has "which is not a regular file of the new skill" && ! final'
+done
+run "$H
+| a | SKILL.md | changed | SKILL.md, Severity: shorter | 1 |
+| b | SKILL.md | dropped | SKILL.md, nowhere | 1 |" --skill new/x vendor/x/SKILL.md
+t "a changed row is compared too, a dropped row is not" '[ $rc = 1 ] && has "refused, 1 problem" && has "row 1 (a)"'
+run "$H
+| a | SKILL.md | changed | SKILL.md, Steps: shorter | 1 |
+| b | SKILL.md | changed | scripts/check.sh: now offline | 1 |
+| c | SKILL.md | changed | references/a-b.md, Dates: UTC only | 2 |" --skill new/x vendor/x/SKILL.md
+t "changed rows with real places are final" '[ $rc = 0 ] && final'
+run "$H
+| a | SKILL.md | kept | SKILL.md, Severity | 1 |" vendor/x/SKILL.md
+t "without --skill a planned section is accepted, but never final" '[ $rc = 0 ] && has "not final:" && has "--skill <folder of the new skill>" && ! final'
+place "SKILL.md, Steps" "$T/new/x/"; t "absolute folder with a trailing slash" '[ $rc = 0 ] && final'
+out="$(cd "$T/new/x" && printf '%s\n' "$H
+| a | SKILL.md | kept | x/SKILL.md, Steps | 1 |" | bash "$S" ../../vendor/x/SKILL.md --skill . 2>&1)"; rc=$?
+t "--skill after the source, given as ." '[ $rc = 0 ] && final'
+before="$(find "$T" -type f | sort | xargs sha256sum)"; place "SKILL.md, Steps"; t "the final check writes nothing" '[ "$before" = "$(find "$T" -type f | sort | xargs sha256sum)" ]'
+place "SKILL.md, Steps" new/none; t "a skill folder that does not exist" '[ $rc = 1 ] && has "no SKILL.md (a regular file) in the new skill"'
+place "SKILL.md, Steps" new; t "a folder without SKILL.md" '[ $rc = 1 ] && has "no SKILL.md (a regular file) in the new skill"'
+run "$H" --skill; t "--skill without a folder is a usage error" '[ $rc = 64 ]'
+run "$H" --skill new/x; t "--skill without a source is a usage error" '[ $rc = 64 ]'
+run "$H" --skill new/x --skill new/x vendor/x; t "--skill twice is a usage error" '[ $rc = 64 ]'
+
+# heads <name> <text of SKILL.md>: a new skill with that body, in $T/<name>.
+heads() { mkdir -p "$T/$1"; printf '%s\n' "$2" > "$T/$1/SKILL.md"; }
+section() { place "SKILL.md, $2" "$1"; t "$1: $2 is a section" '[ $rc = 0 ] && final'; }
+no_section() { place "SKILL.md, $2" "$1"; want="which is ${3:-not a heading}"; t "$1: $2, $want" '[ $rc = 1 ] && has "$want" && ! final'; }
+C="a heading only inside a code block"
+
+# The name of one heading may start with the name of another one.
+heads names '# N
+## Output
+## Steps
+```
+## Output format
+## Steps
+```'
+section names Output; section names "Steps"; section names "Steps, step 2"; no_section names "Output format" "$C"
+for w in "Output Format of the report" "Output, Severity" "Output and Timeline" "Steps for review" "Steps, step two"; do no_section names "$w"; done
+heads exact '# N
+## Phase
+## Step 1: Read
+```
+## Phase 2
+```'
+section exact "Step 1"; no_section exact "Step"; no_section exact "Step 2"; no_section exact "Phase 2" "$C"
+
+# Fences. A fence closes a block only within three columns of the block, in the same character, at least as long, alone on its line.
+for close in '    ```' '``' '~~~' '``` text' "$(printf '\t')"'```'; do
+  heads fence "# F
+\`\`\`markdown
+$close
+## Inside
+\`\`\`
+## After"
+  place "SKILL.md, Inside" fence; t "does not close the block: [$close]" '[ $rc = 1 ] && has "$C"'; section fence After
+done
+for close in '```' '   ```' '`````  '; do
+  heads fence "# F
+\`\`\`markdown
+$close
+## After"
+  place "SKILL.md, After" fence; t "closes the block: [$close]" '[ $rc = 0 ] && final'
+done
+heads lists '# L
+1. one
+   ```
+   ## In item
+   ```
+   - two
+     ```
+     ## In sub-item
+         ```
+     ## Still in sub-item
+     ```
+10. ten
+    ~~~
+    ## In item ten
+    ~~~
+## Between
+- open
+  ```
+  ## Lost
+## After the item
+- ```
+  ## On the line of its item
+  ```
+- - ~~~
+    ## Two items deep
+    ~~~
+## Last'
+for w in "In item" "In sub-item" "Still in sub-item" "In item ten" "Lost" "On the line of its item" "Two items deep"; do no_section lists "$w" "$C"; done
+section lists Between; section lists "After the item"; section lists Last
+heads inline '# I
+```not a fence``` in a line
+## Real
+    ```
+## Also real
+    ## Indented code
+#No space'
+section inline Real; section inline "Also real"; no_section inline "Indented code"; no_section inline "No space"
+
+# Nothing outside the folder of the new skill is read: not through a link, and its text never reaches the output.
+mkdir -p "$T/outside" "$T/linked/references"; printf '# Private\n\n## Secret heading\n' > "$T/outside/o.md"; printf '# K\n' > "$T/linked/SKILL.md"
+ln -s ../../outside/o.md "$T/linked/references/link.md"; ln -s ../outside "$T/linked/dir"; ln -s SKILL.md "$T/linked/inner.md"
+for w in "references/link.md, Secret heading" "references/link.md, Nope" "dir/o.md, Secret heading" "inner.md, K"; do
+  place "$w" linked; t "a link in the new skill is refused and not read: $w" '[ $rc = 1 ] && has "which is not a regular file of the new skill" && ! has "Private" && ! final'
+done
+mkdir -p "$T/linkmd"; ln -s ../outside/o.md "$T/linkmd/SKILL.md"
+place "SKILL.md, Secret heading" linkmd; t "a SKILL.md that is a link is refused" '[ $rc = 1 ] && has "no SKILL.md (a regular file) in the new skill" && ! has "Private"'
+
 # ---- the Case cell ----
 for c in 1 "1, 2" "Case 3" "Cases 1, 2 and 4" "case-2" "1-3" "1–3" "No case yet" '`2`'; do
   run "$H
-| a | SKILL.md | kept | SKILL.md, Step 1 | $c |" vendor/x/SKILL.md
-  t "final with Case: $c" '[ $rc = 0 ] && has "final:"'
+| a | SKILL.md | kept | SKILL.md, Step 1 | $c |" --skill new/x vendor/x/SKILL.md
+  t "final with Case: $c" '[ $rc = 0 ] && final'
 done
 for c in TBD - "?" n/a yes "1 or so" "no case" "case" "pending 1"; do
   run "$H
-| a | SKILL.md | kept | SKILL.md, Step 1 | $c |" vendor/x/SKILL.md
-  t "refused Case: $c" '[ $rc = 1 ] && has "Case is \"$c\"" && ! has "final:"'
+| a | SKILL.md | kept | SKILL.md, Step 1 | $c |" --skill new/x vendor/x/SKILL.md
+  t "refused Case: $c" '[ $rc = 1 ] && has "Case is \"$c\"" && ! final'
 done
 for c in '`pending`' '**Pending**'; do
   run "$H
-| a | SKILL.md | kept | SKILL.md, Step 1 | $c |" vendor/x/SKILL.md
-  t "still pending, not final: $c" '[ $rc = 0 ] && has "pending: 1 Case cells" && ! has "final:"'
+| a | SKILL.md | kept | SKILL.md, Step 1 | $c |" --skill new/x vendor/x/SKILL.md
+  t "still pending, not final: $c" '[ $rc = 0 ] && has "pending: 1 Case cells" && ! final'
 done
 
 # ---- every file of the source is seen, or the source is refused ----
@@ -153,11 +318,12 @@ fi
 # ---- usage ----
 run "$H" missing; t "source not found" '[ $rc = 1 ] && has "source not found: missing"'
 run "$H" empty; t "source without files" '[ $rc = 1 ] && has "no files in source: empty"'
-run "$H"; t "no arguments is a usage error" '[ $rc = 64 ] && has "source-table.sh <source file or folder>"'
+run "$H"; t "no arguments is a usage error" '[ $rc = 64 ] && has "source-table.sh [--skill"'
 run "" --help; t "--help" '[ $rc = 0 ] && has "Not checked:"'
 
 # ---- the table printed in SKILL.md is the one the script asks for ----
 out="$(cat "$SKILL")"; t "SKILL.md shows the same header" 'has "| Unit | Source file | Decision | Where or why | Case |"'
+t "SKILL.md asks for the final check with --skill" 'has "\`--skill <folder of the new skill>\`"'
 t "SKILL.md shows the same form for a place" 'has "kept: SKILL.md, <section>; changed: SKILL.md, <section>: <how it differs"'
 
 echo "source-table: $pass passed, $fail failed"; [ "$fail" = 0 ]

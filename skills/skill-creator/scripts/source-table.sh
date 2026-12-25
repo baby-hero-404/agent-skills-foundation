@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Check the source table of skill-creator Step 3 before the new skill is written.
-# Reads the table from standard input and lists the files of the given sources. Writes nothing, never uses the network.
+# Check the source table of skill-creator Step 3 before the new skill is written, and again (--skill) once it exists.
+# Reads the table from standard input, lists the files of the given sources and reads the headings of the new skill. Writes nothing, never uses the network.
 # Needs bash, coreutils (cat, sort), find, sed and awk.
 
 set -u -o pipefail
@@ -10,7 +10,7 @@ HEADER='| Unit | Source file | Decision | Where or why | Case |'
 
 usage() {
   cat <<EOF
-source-table.sh <source file or folder>... < table.md
+source-table.sh [--skill <folder of the new skill>] <source file or folder>... < table.md
   The table on standard input must have exactly these columns, one unit per row:
     $HEADER
   Refuses: another header or no line of dashes for each column under it, an empty cell, a decision other than kept, changed or dropped, a source file that is not
@@ -18,19 +18,39 @@ source-table.sh <source file or folder>... < table.md
   as a file. A source that cannot be read completely is refused too.
   Where or why says, for a kept row, "<file of the new skill>, <section>"; for a changed row the same and how it differs:
   "<file>, <section>: <difference>". A file that is not Markdown needs no section. For a dropped row it says why.
+  With --skill, the file of each kept or changed row must be in that folder and its section must be a heading there, outside
+  code blocks: the whole heading, its part before a colon ("Step 1" for "Step 1: Read"), or either with numbers after it
+  ("Steps, step 3", "Steps 2 and 3"). "frontmatter" is a section too; for the opening text use the title. A path is taken
+  from the folder of the skill or from a folder above it. Links in the new skill are not followed: such a file is refused. Only this check, with no Case cell pending, prints "final:".
   A Case cell holds case numbers ("1", "1, 2", "Case 3", "Cases 1-3"), "no case yet", or "pending" until the test cases
   exist; the output says how many are still pending.
-  Not checked: whether every rule inside a file has a row, whether a decision is right, and whether the new skill has the
-  unit at the place its row names. An accepted table is not the user's approval to write.
+  Not checked: whether every rule inside a file has a row, whether a decision is right, and whether the unit is
+  really in the section its row names. An accepted table is not the user's approval to write.
 Exit: 0 accepted, 1 refused (every problem is listed), 64 usage.
 EOF
 }
 
-[ $# -gt 0 ] || { usage >&2; exit 64; }
-case "$1" in -h|--help) usage; exit 0 ;; esac
+case "${1-}" in -h|--help) usage; exit 0 ;; esac
+skill=""; sources=()
+while [ $# -gt 0 ]; do
+  if [ "$1" = --skill ]; then
+    [ $# -gt 1 ] && [ -n "$2" ] && [ -z "$skill" ] || { usage >&2; exit 64; }
+    skill="$2"; shift 2
+  else sources+=("$1"); shift; fi
+done
+[ ${#sources[@]} -gt 0 ] || { usage >&2; exit 64; }
+
+skill_files=""; if [ -n "$skill" ]; then
+  case "$skill" in /*|./*|../*) ;; *) skill="./$skill" ;; esac
+  [ -f "$skill/SKILL.md" ] && [ ! -L "$skill/SKILL.md" ] || { echo "no SKILL.md (a regular file) in the new skill: $skill" >&2; exit 1; }
+  skill="$(cd "$skill" && pwd)" || exit 1
+  # Regular files only: a link could lead to headings outside the folder that was given.
+  skill_files="$(cd "$skill" && find . -type f ! -path './.git/*' | sed 's#^\./##' | sort)" \
+    || { echo "new skill not read completely: $skill" >&2; exit 1; }
+fi
 
 files=""
-for s in "$@"; do
+for s in "${sources[@]}"; do
   [ -e "$s" ] || { echo "source not found: $s" >&2; exit 1; }
   # A name such as "-delete" must reach find as a path, never as one of its actions.
   case "$s" in /*|./*|../*) path="$s" ;; *) path="./$s" ;; esac
@@ -43,7 +63,7 @@ done
 files="$(printf '%s' "$files" | sort -u)"
 
 # The file list goes in through the environment: awk -v would interpret backslashes in a name.
-FILES="$files" HEADER="$HEADER" awk '
+FILES="$files" HEADER="$HEADER" SKILL="$skill" SKILL_FILES="$skill_files" awk '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
   function bad(msg) { print "refused: " msg; errors++ }
   # Splits a row into cell[1..n]; an escaped \| stays inside its cell.
@@ -74,9 +94,80 @@ FILES="$files" HEADER="$HEADER" awk '
     if (file_part ~ /\.md$/ && rest !~ /^, *[^ ,:]/) return "names no section of " file_part
     colon = index(rest, ":")
     if (decision == "changed" && (!colon || trim(substr(rest, colon + 1)) == "")) return "does not say how the unit differs"
-    return ""
+    if (ENVIRON["SKILL"] == "") return ""
+    if (colon) rest = substr(rest, 1, colon - 1)
+    sub(/^,/, "", rest)
+    return skill_problem(file_part, trim(rest))
   }
-  BEGIN { nf = split(ENVIRON["FILES"], file, "\n") }
+  # With --skill: what is wrong with the file and section in the new skill, or "".
+  function skill_problem(name, section,   i, full, rel, s, found) {
+    sub(/^\.\//, "", name)
+    for (i = 1; i <= nsf && rel == ""; i++) if (sf[i] == name) rel = sf[i]
+    # A longer path must be the end of the real path of that file: "vendor/x/SKILL.md" is not "skills/x/SKILL.md".
+    for (i = 1; i <= nsf && rel == ""; i++) {
+      full = ENVIRON["SKILL"] "/" sf[i]
+      if (name == full || (length(name) > length(sf[i]) && ends_with(full, "/" name))) rel = sf[i]
+    }
+    if (rel == "") return "names " name ", which is not a regular file of the new skill"
+    if (rel !~ /\.md$/) return ""
+    if (!(rel in headings)) read_headings(rel)
+    s = tolower(section); gsub(/["#]/, "", s); s = trim(s); sub(/\.$/, "", s)
+    found = s == "" ? "" : find_heading(rel, s)
+    if (found == "" && sub(/(,|[ \t]) *[(]?((steps?|items?|rules?|points?) +)?[0-9]+((, *(and )?| and | ?- ?|–)[0-9]+)*[)]?$/, "", s)) found = find_heading(rel, trim(s))
+    if (found == "section") return ""
+    return "names \"" section "\", which is " (found == "code" ? "a heading only inside a code block" : "not a heading") " of " rel "; its headings are: " list[rel]
+  }
+  function ends_with(a, b) { return length(a) >= length(b) && substr(a, length(a) - length(b) + 1) == b }
+  # "section", "code" (only in a code block) or "". A heading is named whole or by its part before a colon.
+  function find_heading(rel, name,   i, h, short, found) {
+    for (i = 1; i <= headings[rel]; i++) {
+      h = heading[rel, i]; short = h; sub(/[ \t]*:.*/, "", short)
+      if (name != h && name != short) continue
+      if (!code[rel, i]) return "section"
+      found = "code"
+    }
+    return found
+  }
+  function add_heading(rel, text, in_code,   t) {
+    t = tolower(text); gsub(/[`*"]/, "", t); t = trim(t); if (t == "") return
+    heading[rel, ++headings[rel]] = t; code[rel, headings[rel]] = in_code
+    if (!in_code) list[rel] = list[rel] (list[rel] == "" ? "" : ", ") trim(text)
+  }
+  # Width of the white space at the start of a line; a tab goes to the next multiple of four.
+  function indent(line,   i, c, w) {
+    for (i = 1; i <= length(line); i++) {
+      c = substr(line, i, 1)
+      if (c == " ") w++; else if (c == "\t") w += 4 - w % 4; else break
+    }
+    return w + 0
+  }
+  # Headings as Markdown shows them. depth and inner[] follow the list items a line stands in: a fence belongs to its item,
+  # may be indented at most three columns from it, and ends with it.
+  function read_headings(rel,   path, line, text, nr, w, base, fence, fence_base, front, depth, inner, mark, info, r) {
+    path = ENVIRON["SKILL"] "/" rel; headings[rel] = 0
+    while ((r = (getline line < path)) > 0) {
+      sub(/\r$/, "", line); nr++
+      if (nr == 1 && line == "---") { add_heading(rel, "frontmatter", 0); front = 1; continue }
+      if (front) { if (line == "---") front = 0; continue }
+      text = trim(line); w = indent(line)
+      if (text == "") continue
+      if (fence != "" && w < fence_base) fence = ""      # the list item that held the block has ended
+      if (fence == "") while (depth && w < inner[depth]) depth--
+      base = fence != "" ? fence_base : depth ? inner[depth] : 0
+      while (fence == "" && w - base <= 3 && match(text, /^([-*+]|[0-9]+[.)])[ \t]+/)) {   # "- text" opens an item; its text follows
+        w += RLENGTH; base = inner[++depth] = w; text = substr(text, RLENGTH + 1)
+      }
+      if (w - base <= 3 && match(text, /^(````*|~~~~*)/)) {
+        mark = substr(text, 1, RLENGTH); info = trim(substr(text, RLENGTH + 1))
+        if (fence == "") { if (mark ~ /~/ || info !~ /`/) { fence = mark; fence_base = base; continue } }
+        else if (substr(mark, 1, 1) == substr(fence, 1, 1) && length(mark) >= length(fence) && info == "") { fence = ""; continue }
+      }
+      if (w - base <= 3 && text ~ /^##*[ \t]/) { sub(/^##*[ \t]+/, "", text); sub(/[ \t]+##*$/, "", text); add_heading(rel, text, fence != "") }
+    }
+    close(path)
+    if (r < 0) bad("cannot read " rel " of the new skill")
+  }
+  BEGIN { nf = split(ENVIRON["FILES"], file, "\n"); nsf = split(ENVIRON["SKILL_FILES"], sf, "\n") }
   { sub(/\r$/, "") }
   !/^[ \t]*[|]/ { next }
   !header {
@@ -116,8 +207,9 @@ FILES="$files" HEADER="$HEADER" awk '
     if (errors) { print "source table: refused, " errors " problem(s). Correct the table and check it again before writing."; exit 1 }
     print "source table: ok, " units " units, " nf " source files"
     if (pending) print "pending: " pending " Case cells. Fill them in Step 4 and check the table again before the review message."
-    else print "final: show this table, unchanged, in the review message."
-    print "not checked: whether every rule inside a file has its own row, and whether the new skill has each unit at its place."
+    if (ENVIRON["SKILL"] == "") print "not final: the sections are not checked yet. After writing the skill, correct each place and check again with --skill <folder of the new skill>."
+    else if (!pending) print "final: show this table, unchanged, in the review message."
+    print "not checked: whether every rule inside a file has its own row, and whether each unit is really in the section its row names."
     print "This is not the approval to write: without a message from the user that approves these files, ask and end the turn."
   }
 '

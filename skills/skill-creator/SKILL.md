@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create or scaffold a skill, turn a repeated task into one, or bring SKILL.md up to standard with metadata, test cases and validation. Check existing options before building. For combining existing skills use skill-composition; for a failed evaluation use skill-improvement; for wording alone use writing-for-agents.
 metadata:
-  version: "0.9.2"
+  version: "0.9.3"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -27,14 +27,15 @@ Before writing anything or choosing Create, inspect both the agent's available s
 
 If a discovery skill is available and no local candidate fits, check its approved public sources before choosing Create. A working-directory restriction limits filesystem access; it does not make the user's search local-only. Skip published search only when the user limits the scope, the approved search cannot run, or the discovery workflow tells you to stop. Do not send project/private identifiers to an outside service without permission.
 
-Only after those searches, pick one mode. Name no mode before the search ends, not even a first guess such as `Mode: Create`: a mode stated before the evidence is a choice the user may act on. Start the reply that reports the result with these two lines:
+Only after those searches, pick one mode. Name no mode before the search ends, not even a first guess such as `Mode: Create`: a mode stated before the evidence is a choice the user may act on. A skill that the request names as the source of the new one is a candidate too: read its `SKILL.md` before you pick, and look for what keeps it from being used as it is or configured. Start the reply that reports the result with these lines:
 
 ```text
 Mode: <Adopt | Configure | Extend | Create>, because <reason>.
 Searched: <what you searched>. Not searched: <what you did not search, or "nothing">.
+Source skill: <its path or URL> cannot be used as it is or configured, because <the step, dependency or rule in it that does not fit the request, and that no setting changes it>. (Only when a new skill is built from an existing one; otherwise leave this line out.)
 ```
 
-For example: `Mode: Create, because no skill in this repository writes release notes.` and `Searched: skills/ in this repository and the loaded skills. Not searched: published skills, because no discovery skill is available.` Write both lines even when the request already implies the mode (such as "add a rule to skill X"): they show the user what you checked, and let them correct the choice before anything is written.
+For example: `Mode: Create, because no skill in this repository writes release notes.` and `Searched: skills/ in this repository and the loaded skills. Not searched: published skills, because no discovery skill is available.` Write the first two lines even when the request already implies the mode (such as "add a rule to skill X"): they show the user what you checked, and let them correct the choice before anything is written. The `Source skill` line needs its own reason, found in that skill: "this repository has no such skill" does not say why the source itself will not do. If nothing in it stands in the way, the mode is Adopt or Configure.
 
 | Mode | Choose when | What to do |
 | --- | --- | --- |
@@ -75,7 +76,7 @@ The conversation may already contain the workflow the user wants to capture (the
 Skill: <path of SKILL.md>, from <the user's words that name the location or leave it to you>
 Cases: <path of cases.md>, from <the user's words as above, or "isolate.sh paths">
 Other files: <each script, test or fixture with its path, or "none">
-Driver: progress is kept in <path of the state file>; its test refuses <step> while <what is missing>. (Only when a script drives ordered steps; otherwise leave this line out.)
+Driver: progress is kept in <path of the state file>; its test refuses <the costly or irreversible step> while any one of these is missing: <every record, copy and check that step needs>. (Only when a script drives ordered steps; otherwise leave this line out.)
 Used when: <the requests that trigger it>. Produces: <the output>.
 Stops for the user's yes before: <each step of the new skill that deletes, overwrites or sends something, or "nothing">
 ```
@@ -134,7 +135,7 @@ A near miss is a realistic request that shares words or topics with the skill bu
 
 Write one observable check per criterion. Identify the output, file diff or trace event that decides it. Test against the starting fixture: do not fail a run for preserving forbidden text already there. Give fixed `Answers` for every required checkpoint, separately from the prompt; verify they reach the step being tested without revealing the expected result. When the plan stops for the user's yes before a step, one case refuses that step in its `Answers` and checks that it did not happen; a missing file or an existing destination does not test this. Put deterministic helper edge cases in script tests, not a separate model run per input.
 
-If Step 3 built a source table, replace each `pending` with the case that checks that unit, or `no case yet`, and run the checker again until it prints `final:`.
+If Step 3 built a source table, finish it now, because its places were plans made before the skill existed. Replace each `pending` with the case that checks that unit, or `no case yet`. Open the new skill and correct each place to the heading under which the unit now stands (a rule inside a numbered step is in `Steps`, not in a heading of the output template). Then run the checker with `--skill <folder of the new skill>` before the source paths, until it prints `final:`.
 
 ## Step 5: Validate
 
@@ -160,7 +161,7 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 - [ ] If the skill writes, runs, installs or sends anything: a step reads the current state before the first write, the last step checks the result and names its evidence, and a section says when to stop and ask. Check that section line by line against the template's five lines: a new dependency, a command the user did not give, an effect outside the workspace, a secret, an action that cannot be undone. Each needs its own line filled in for this skill; a line about pushing or tags does not cover dependencies or commands, a line that exempts a kind of command (read-only, inspection) does not cover commands the user did not give, and a line that lets the request which started the skill count as the yes is not a stop. If it creates something, it first looks for an existing one. A read-only skill still ends with a check that names its evidence. The template has a placeholder for each.
 - [ ] No personal preferences or domain knowledge in a base skill.
 - [ ] `cases.md` has at least three cases in the Step 4 format, including a near miss. When available, run `bash <evaluator folder>/scripts/isolate.sh cases <skill-path>` and require `complete:`; exit 0 alone is not enough. Otherwise check by hand and disclose that. Do not run a model to validate formatting.
-- [ ] If Step 3 built a source table: the checker printed `final:`, every unit in each file has a row, each kept or changed unit is in the new skill at the place its row names, and the source is unchanged. Add a missing unit with its decision and reason before Step 6.
+- [ ] If Step 3 built a source table: the checker printed `final:`, every unit in each file has a row, each kept or changed unit is really in the section its row names (the checker only knows that the section exists), and the source is unchanged. Add a missing unit with its decision and reason before Step 6.
 - [ ] Everything is in English.
 
 ## Step 6: Review with the user
