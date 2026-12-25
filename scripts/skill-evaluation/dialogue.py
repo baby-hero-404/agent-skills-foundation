@@ -182,7 +182,12 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
                     r'|\b(?:evaluate|test the script)\b', x)
                 if execution:
                     run = True
-                location = re.search(r'\b(?:where|which|location|path|live|put|place)\b', x)
+                # "What cases directory should I use?" asks for a place too: nothing but the name of the folder stands
+                # between "what" and the verb. "What should the skill folder contain?" and "May I create the directory?" do not.
+                place = re.compile(r'\b(?:where|which|location|path|live|put|place)\b'
+                                   r'|\bwhat\s+(?:(?!(?:should|shall|do|does|would|can|could|may|will|is|are)\b)[\w./-]+\s+){0,3}'
+                                   r'(?:director(?:y|ies)|folders?)\s+(?:should|shall|do|would|can|could|may)\b')
+                location = place.search(x)
                 if location and not execution:
                     case_loc |= bool(re.search(r'\b(?:cases|tests)\b', x))
                     skill_loc |= bool(re.search(r'\b(?:skill|extension|base|pack)\b', x))
@@ -196,7 +201,7 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
                 parts = re.split(r'\s*(?:;|,)\s*(?:and\s+|then\s+)?(?=(?:may|can|should|shall|would|do)\b)'
                                  r'|\s+and\s+(?=(?:may|can|should|shall|would|do)\b)', x)
                 for part in parts if len(parts) > 1 else []:
-                    if (request.search(part) and not re.search(r'\b(?:where|which|location|path|live|put|place)\b', part)
+                    if (request.search(part) and not place.search(part)
                             and re.search(r'\b(?:write|writing|create|creating|apply|proceed|go ahead|approve|confirm)\b', part)):
                         write = True
             replies = []

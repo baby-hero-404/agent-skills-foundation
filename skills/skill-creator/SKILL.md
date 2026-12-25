@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create or scaffold a skill, turn a repeated task into one, or bring SKILL.md up to standard with metadata, test cases and validation. Check existing options before building. For combining existing skills use skill-composition; for a failed evaluation use skill-improvement; for wording alone use writing-for-agents.
 metadata:
-  version: "0.9.0"
+  version: "0.9.1"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -45,7 +45,7 @@ For example: `Mode: Create, because no skill in this repository writes release n
 
 **A new copy or a change in place.** "Adapt" describes working from source material; it is not a fifth mode. A new skill at a destination that does not exist yet, built from a source that stays unchanged (for example a tool-neutral version of a vendor skill that requires a private API), is Create: resolve both paths and ask to write as Step 2 says. Changing an existing skill where it is is Extend. A path alone, "your choice" or a refusal never approves a write. If the destination already exists, do not copy the template over it; revisit the mode with the user. A skill that can be used as it is, or only needs configuration, is still Adopt or Configure: never use Create to skip the search.
 
-**Plan the files for Create or Extend.** Separate judgment from repeatable checks before asking to write. Reuse an existing command if it already gives the exact result. For nontrivial parsing, counts or transformations that must always agree (for example ID checks and per-author counts), propose a small offline helper at `<skill folder>/scripts/<name>` with its inputs, output and failure behavior, and its test at `tests/<skill folder path>/<name>.test.sh` covering a success case and a failure case (for example missing or duplicate IDs). Assign the exact checks to the helper and leave interpretation (for example relevance to a release) to the agent. If the workflow has steps whose order matters, state to keep, or a check that must pass before the next step, choose its form from "Process in scripts" in [the writing guide](references/writing-guide.md) and name that form in the proposal. List every needed file with its path in the proposal, not just `SKILL.md` and `cases.md`. For a plan-only request, show the proposal and stop.
+**Plan the files for Create or Extend.** Separate judgment from repeatable checks before asking to write. Reuse an existing command if it already gives the exact result. For nontrivial parsing, counts or transformations that must always agree (for example ID checks and per-author counts), propose a small offline helper at `<skill folder>/scripts/<name>` with its inputs, output and failure behavior, and its test at `tests/<skill folder path>/<name>.test.sh` covering a success case and a failure case (for example missing or duplicate IDs; for a script with a gate, a step it refuses). Assign the exact checks to the helper and leave interpretation (for example relevance to a release) to the agent. If the workflow has steps whose order matters, state to keep, or a check that must pass before the next step, choose its form from "Process in scripts" in [the writing guide](references/writing-guide.md) and name that form in the proposal. List every needed file with its path in the proposal, not just `SKILL.md` and `cases.md`. For a plan-only request, show the plan lines of Step 2 with the proposal and stop.
 
 **Extend approval checkpoint.** For a new Extend request, the first turn is read-only. State the exact rule or step you will change, list the existing files you propose to edit, ask the user “May I apply this change?”, and end the turn. Wait for the reply before changing the skill, bumping its version, or editing its cases. A request that already names the desired rule and file still needs this checkpoint. Use a prior approval only if it followed the same proposal. After approval, continue from Step 3, not Step 2. Do not build the source table of Step 3 at this checkpoint.
 
@@ -67,21 +67,35 @@ The conversation may already contain the workflow the user wants to capture (the
 
 5. Where will the test cases go? Use the `cases dir:` returned by the evaluator's `scripts/isolate.sh paths <skill-path>` for the intended skill path if available. Otherwise ask for the cases directory. Do not default to a directory inside the skill: test cases belong outside the installed skill.
 
-**Resolve the destination before asking to write.** When a location is missing, ask only for that location (or both paths if both are unknown) and end the turn. Do not put a “Yes, use suggested paths and write” option on a location question.
+**Resolve the destination before asking to write.** A location is known only when the user's own message names it or leaves the choice to you, or, for the cases, when `isolate.sh paths` printed it. A path you picked yourself, however sensible (such as `.agents/skills/`), is still missing. Ask only for what is missing, both paths in one question if both are, and end the turn. Do not put a “Yes, use suggested paths and write” option on a location question. The reply that follows a location answer is the write question below, never the write.
 
-**The cases path is part of every plan.** Do not write `SKILL.md` while the cases directory is unresolved: ask for it, and end the turn. The reply that follows a location answer is the write question below, never the write.
+**Then ask to write.** Show the plan with these lines. A line you cannot fill in is a question to ask first:
 
-**Then ask to write.** Once the locations are known, list the exact paths for the skill and cases, any supporting files and tests, the trigger and the output. End the turn with a separate “May I write these files?” question. A path-only answer or a delegation such as “your choice” does not approve writing. Proceed only after a user message explicitly approves writing at the proposed paths. If the user already approved that exact plan, apply it without asking again. If another file becomes necessary, get approval for the addition first. If the plan includes a script, ask in the same message whether you may also run its tests: approval to write a file is not approval to run it.
+```text
+Skill: <path of SKILL.md>, from <the user's words that name the location or leave it to you>
+Cases: <path of cases.md>, from <the user's words as above, or "isolate.sh paths">
+Other files: <each script, test or fixture with its path, or "none">
+Used when: <the requests that trigger it>. Produces: <the output>.
+Stops for the user's yes before: <each step of the new skill that deletes, overwrites or sends something, or "nothing">
+```
+
+End the turn with a separate “May I write these files?” question. A path-only answer or a delegation such as “your choice” does not approve writing. Proceed only after a user message explicitly approves writing at the proposed paths. If the user already approved that exact plan, apply it without asking again. If another file becomes necessary, get approval for the addition first. If the plan includes a script, ask in the same message whether you may also run its tests: approval to write a file is not approval to run it.
+
+**An answer is a message from the user.** When a tool that asks questions returns only a status such as `accepted`, the question was sent, not answered. End the turn and wait; no answer is not a yes.
 
 ## Step 3: Write the skill
 
-**Map the source knowledge first.** When Create or Extend works from source material (a skill being adapted, research notes, a reference document), build this table after the write is approved and before the first write. Read every source file for it, including its `references/`, `assets/` and templates. The skill you edit in place and rules the user states in the conversation are not sources. Never change the source. Give each rule, step, definition or template its own row, even one that lives only in a reference file:
+**Map the source knowledge first.** When Create or Extend works from source material (a skill being adapted, research notes, a reference document), build this table after the write is approved and before the first write. Read every source file for it, including its `references/`, `assets/` and templates. The skill you edit in place and rules the user states in the conversation are not sources. Never change the source. Give each rule, step, definition or template its own row, even one that lives only in a reference file. Pass the table to the bundled checker:
 
-```markdown
-| Unit | Source file | Decision (kept / changed / dropped) | Where or why | Case |
+```bash
+bash <folder of this skill>/scripts/source-table.sh <source file or folder>... <<'TABLE'
+| Unit | Source file | Decision | Where or why | Case |
 | --- | --- | --- | --- | --- |
-| <rule, step, definition or template> | <path of the source file> | <kept, changed or dropped> | <kept: where it is in the new skill; changed: how it differs from the source; dropped: why> | <filled in Step 4> |
+| <rule, step, definition or template> | <path of the source file> | <kept, changed or dropped> | <kept: where it is in the new skill; changed: how it differs from the source; dropped: why> | pending |
+TABLE
 ```
+
+Write no file until it prints `source table: ok`. It checks the columns, the cells and that every source file has a row; it cannot tell whether a rule inside a file was missed, so go through each file for that. If the script is missing or cannot run, report that and stop.
 
 For dropped content that is personal or tied to one tool, suggest an extension in `Where or why`. With no source material, build no table.
 
@@ -117,9 +131,9 @@ Use the evaluator's case-format reference when available. Start the file with `#
 
 A near miss is a realistic request that shares words or topics with the skill but needs something else; give it `**Type:** should not trigger` and check what must not happen. Put its prompt in the same blockquote format. Store any fixture files alongside the cases under `files/case-<N>/`.
 
-Write one observable check per criterion. Identify the output, file diff or trace event that decides it. Test against the starting fixture: do not fail a run for preserving forbidden text already there. Give fixed `Answers` for every required checkpoint, separately from the prompt; verify they reach the step being tested without revealing the expected result. For a risky action, include a refusal or missing-permission path. Put deterministic helper edge cases in script tests, not a separate model run per input.
+Write one observable check per criterion. Identify the output, file diff or trace event that decides it. Test against the starting fixture: do not fail a run for preserving forbidden text already there. Give fixed `Answers` for every required checkpoint, separately from the prompt; verify they reach the step being tested without revealing the expected result. When the plan stops for the user's yes before a step, one case refuses that step in its `Answers` and checks that it did not happen; a missing file or an existing destination does not test this. Put deterministic helper edge cases in script tests, not a separate model run per input.
 
-If Step 3 built a source table, fill its `Case` column: the case that checks each kept or changed unit, or `no case yet`.
+If Step 3 built a source table, replace each `pending` with the case that checks that unit, or `no case yet`, and run the checker again until it prints `final:`.
 
 ## Step 5: Validate
 
@@ -142,10 +156,10 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 - [ ] `SKILL.md` is under 500 lines, and every linked file exists.
 - [ ] Ordered, stateful and must-be-checked steps use the lightest form from the writing guide's "Process in scripts" (B10), and no prose repeats what a script enforces.
 - [ ] Each script follows B7 (writing guide). If the user approved running its tests, run them for success and failure in a temporary workspace and record the command and outcome; otherwise list them as not run. Never simulate a missing helper by hand.
-- [ ] If the skill writes, runs, installs or sends anything: a step reads the current state before the first write, the last step checks the result and names its evidence, and a section says when to stop and ask. Check that section line by line against the template's five lines: a new dependency, a command the user did not give, an effect outside the workspace, a secret, an action that cannot be undone. Each needs its own line filled in for this skill; a line about pushing or tags does not cover dependencies or commands, and a line that exempts a kind of command (read-only, inspection) does not cover commands the user did not give. If it creates something, it first looks for an existing one. A read-only skill still ends with a check that names its evidence. The template has a placeholder for each.
+- [ ] If the skill writes, runs, installs or sends anything: a step reads the current state before the first write, the last step checks the result and names its evidence, and a section says when to stop and ask. Check that section line by line against the template's five lines: a new dependency, a command the user did not give, an effect outside the workspace, a secret, an action that cannot be undone. Each needs its own line filled in for this skill; a line about pushing or tags does not cover dependencies or commands, a line that exempts a kind of command (read-only, inspection) does not cover commands the user did not give, and a line that lets the request which started the skill count as the yes is not a stop. If it creates something, it first looks for an existing one. A read-only skill still ends with a check that names its evidence. The template has a placeholder for each.
 - [ ] No personal preferences or domain knowledge in a base skill.
 - [ ] `cases.md` has at least three cases in the Step 4 format, including a near miss. When available, run `bash <evaluator folder>/scripts/isolate.sh cases <skill-path>` and require `complete:`; exit 0 alone is not enough. Otherwise check by hand and disclose that. Do not run a model to validate formatting.
-- [ ] If Step 3 built a source table: every source file and every unit in it has a row, each kept unit is in the new skill with a case or `no case yet`, and the source is unchanged. Add a missing unit with its decision and reason before Step 6.
+- [ ] If Step 3 built a source table: the checker printed `final:`, every unit in each file has a row, each kept unit is in the new skill, and the source is unchanged. Add a missing unit with its decision and reason before Step 6.
 - [ ] Everything is in English.
 
 ## Step 6: Review with the user
@@ -154,7 +168,7 @@ Show the user:
 - the files you created or changed;
 - the test cases;
 - the validation result;
-- the source table from Step 3, or `no source to map`.
+- the source table exactly as the checker accepted it, not a shorter version, or `no source to map`.
 
 Keep the table in this message. Save it to a file only at a path the user names, after looking at what that path already holds.
 

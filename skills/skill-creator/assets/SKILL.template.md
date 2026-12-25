@@ -25,9 +25,9 @@ metadata:
 
 - Before adding a new dependency: <which ones this skill might add, or "any">.
 - Before running a command that neither the user nor this skill names, read-only ones included: <the commands this skill names and runs without asking; every other command needs a yes first>.
-- Before acting outside the workspace: <pushing, publishing, sending, or writing outside the repository>.
+- Before acting outside the workspace: <pushing, publishing, sending, or writing outside the repository>. The request that started this skill is not the yes: show what will leave the workspace and wait.
 - Before reading or sending a secret: <the files or values that may hold one>.
-- Before anything that cannot be undone: <overwriting, deleting, or replacing what this skill could touch>.
+- Before anything that cannot be undone: <overwriting, deleting, or replacing what this skill could touch>. The request that started this skill is not the yes: show what will be lost and wait.
 
 ## Output
 
