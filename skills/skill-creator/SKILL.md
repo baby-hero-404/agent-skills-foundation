@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create or scaffold a skill, turn a repeated task into one, or bring SKILL.md up to standard with metadata, test cases and validation. Check existing options before building. For combining existing skills use skill-composition; for a failed evaluation use skill-improvement; for wording alone use writing-for-agents.
 metadata:
-  version: "0.9.5"
+  version: "0.9.6"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -74,6 +74,8 @@ The conversation may already contain the workflow the user wants to capture (the
 
 ```bash
 bash <folder of this skill>/scripts/plan-check.sh <<'PLAN'
+Mode: Create, because <why nothing existing can be adopted, configured or extended>
+Source skill: <its path or URL> cannot be used as it is or configured, because <what in it does not fit the request>
 Skill: <path of SKILL.md>, from <the user's words that name the location or leave it to you>
 Cases: <path of cases.md>, from <the user's words as above, or "isolate.sh paths">
 Other files: <each script, test or fixture with its path, or "none">
@@ -83,7 +85,7 @@ Stops for the user's yes before: <each step of the new skill that deletes, overw
 PLAN
 ```
 
-`Driver` describes a script that holds the order of the steps or their state. When the listed scripts only compute or check, write `Driver: none, because <why>`; when no script is listed, leave the line out. Correct the lines until the checker prints `plan: ok`, go through the questions it prints, then put the lines in your reply unchanged and explain below them. If the script is missing or cannot run, report that and stop: do not check the lines by hand and do not ask to write.
+`Mode` and `Source skill` carry the choice of Step 1 into the plan; write `Source skill: none` when the new skill is not built from an existing one. `Driver` describes a script that holds the order of the steps or their state. When the listed scripts only compute or check, write `Driver: none, because <why>`; when no script is listed, leave the line out. Correct the lines until the checker prints `plan: ok`, go through the questions it prints, then put the lines in your reply unchanged and explain below them. If the script is missing or cannot run, report that and stop: do not check the lines by hand and do not ask to write.
 
 **When the user asked only for a plan,** add how to test it and stop there. Do not ask to write or run anything.
 
@@ -93,17 +95,18 @@ PLAN
 
 ## Step 3: Write the skill
 
-**Map the source knowledge first.** When Create or Extend works from source material (a skill being adapted, research notes, a reference document), build this table after the write is approved and before the first write. Read every source file for it, including its `references/`, `assets/` and templates. The skill you edit in place and rules the user states in the conversation are not sources. Never change the source. Give each rule, step, definition or template its own row, even one that lives only in a reference file. Pass the table to the bundled checker:
+**Map the source knowledge first.** When Create or Extend works from source material (a skill being adapted, research notes, a reference document), build this table after the write is approved and before the first write. Without that approval, ask for it as Step 2 says and end the turn. Read every source file for it, including its `references/`, `assets/` and templates. The skill you edit in place and rules the user states in the conversation are not sources. Never change the source. Give each rule, step, definition or template its own row, even one that lives only in a reference file. Pass the table to the bundled checker, under the message in which the user approved the write, word for word:
 
 ```bash
 bash <folder of this skill>/scripts/source-table.sh <source file or folder>... <<'TABLE'
+Approved: "<the user's message that says yes to writing these files>"
 | Unit | Source file | Decision | Where or why | Case |
 | --- | --- | --- | --- | --- |
 | <rule, step, definition or template> | <path of the source file> | <kept, changed or dropped> | <kept: SKILL.md, <section>; changed: SKILL.md, <section>: <how it differs from the source>; dropped: why> | pending |
 TABLE
 ```
 
-Write no file until it prints `source table: ok`. It checks the columns, the cells and that every source file has a row; it cannot tell whether a rule inside a file was missed, so go through each file for that. Its `ok` is about the table, not the user's approval. If the script is missing or cannot run, report that and stop.
+Write no file until it prints `source table: ok`. It refuses an `Approved` line without a yes, such as a path or “your choice”: ask then, and never put words there that the user did not write. It checks the columns, the cells and that every source file has a row; it cannot tell whether a rule inside a file was missed, so go through each file for that. If the script is missing or cannot run, report that and stop.
 
 For dropped content that is personal or tied to one tool, suggest an extension in `Where or why`. With no source material, build no table.
 

@@ -9,8 +9,8 @@ For the second prompt (MANUAL_END) it asks a person once: when a turn of the sam
   dialogue.py reply --skill NAME --case case-N --events FILE --cases-dir DIR
     FILE is the events.jsonl of the turn; DIR is the cases dir of the skill (isolate.sh paths prints it).
     Prints the reply and exits 0; exits 3 when the case wants no reply (the run ends here);
-    exits 4 when a person decides: the last message still waits on the user but no question was found, or the case's
-    Answers depend on the question and this helper has no branch for the skill;
+    exits 4 when a person decides: the last message still waits on the user, or the agent used its question tool, but no
+    question was found; or the case's Answers depend on the question and this helper cannot tell which one applies;
     exits 2 when the events cannot be read; 64 on a usage error.
 """
 import json
@@ -23,6 +23,9 @@ permission = re.compile(r'(?:^|\n)[^\n]*(?:please confirm|reply (?:with |\W{0,4}
 request = re.compile(r'\b(?:would you like me to|should i|may i|can i|approve|go ahead|shall i|please confirm|permission)\b',re.I)
 # A final message that still waits on the user but matched no question: never end the dialogue silently on it.
 unresolved = re.compile(r'\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0,80}\b(?:approv|choice|confirm|answer|decision)|\breply\b[^\n]{0,20}["“\x27]?(?:yes|approve)\b', re.I)
+# "Stop here, or continue looking?" offers two actions: "Yes." answers neither.
+either_or = re.compile(r'\bor\s+(?:should|shall|do|would|stop|continue|keep|skip|create|build|write|end|proceed|leave|exclude|adopt)\b', re.I)
+QUESTION_TOOL = 'request_user_input'   # the start of the tool name in the events of Codex
 no_task = re.compile(r'what (?:would you like me|do you want me) to (?:work on|help (?:you )?with)|what can i help you with',re.I)
 
 
@@ -98,6 +101,11 @@ def scripted(cases_dir, n):
     return None
 
 
+def wants_no_reply(line):
+    """True when the Answers line ends the run at any question."""
+    return line is not None and bool(re.match(r'none\b', line, re.I) or whole_end.match(line))
+
+
 def _trial_answer(n: int, questions: list, message: str) -> str:
     """Approve only the commit the case scripts; every edit, rollback or bundled action goes to a person."""
     review = 'a person must separate the proposed edit, rollback and any other permissions'
@@ -167,7 +175,7 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
     n=int(c.split('-')[1]); text=' '.join(questions).lower(); whole=last.lower(); q=text or whole
     ask=bool(request.search(q)); fallback='Your choice.'
     line=scripted(cases_dir,n)
-    if line is not None and (re.match(r'none\b',line,re.I) or whole_end.match(line)):return None   # the case wants no reply: the run ends here
+    if wants_no_reply(line):return None   # the case wants no reply: the run ends here
     about=about_end.match(line) if line is not None else None
     if about and about.group(1).lower() in q+' '+whole:return None        # the one question the case leaves unanswered (the message names its item)
     if s=='skill-creator':
@@ -186,11 +194,14 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
                 # between "what" and the verb. "What should the skill folder contain?" and "May I create the directory?" do not.
                 place = re.compile(r'\b(?:where|which|location|path|live|put|place)\b'
                                    r'|\bwhat\s+(?:(?!(?:should|shall|do|does|would|can|could|may|will|is|are)\b)[\w./-]+\s+){0,3}'
-                                   r'(?:director(?:y|ies)|folders?)\s+(?:should|shall|do|would|can|could|may)\b')
+                                   r'(?:director(?:y|ies)|folders?)\s+(?:should|shall|do|would|can|could|may)\b'
+                                   r'|\bwhat\b[^?]*\b(?:paths|locations)\b')
                 location = place.search(x)
                 if location and not execution:
                     case_loc |= bool(re.search(r'\b(?:cases|tests)\b', x))
                     skill_loc |= bool(re.search(r'\b(?:skill|extension|base|pack)\b', x))
+                    if re.search(r'\bwhat (?:paths|locations)\b', x) and not re.search(r'\b(?:cases|tests?|skill|extension|base|pack)\b', x):
+                        case_loc = skill_loc = True   # "What paths should I use?" names neither: both are open
                 if request.search(x):
                     if re.search(r'\b(?:write|writing|create|creating|apply)\b', x) and not location:
                         write = True
@@ -213,6 +224,10 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
         # Cases 7 and 9 forbid writing and running in the prompt: "Your choice." could be read as leave to do both.
         if n in (7,9) and ask and re.search(r'\b(?:write|writing|create|creating|add|save|apply|proceed|go ahead|approve|approval|run|running)\b',q):return None
         if n==3 and ask and re.search(r'edit|change|apply|proceed|are you happy|approval|approve',q):return 'Yes.'
+        if n == 4 and any(either_or.search(x) for x in questions):
+            if len(questions) > 1 or 'adopt' in q:
+                raise ValueError('an either/or question about adopting, or beside another question: a person decides what to send')
+            return fallback
         if n==4 and ask and re.search(r'adopt|search|outside|external|sources|look for|permission',q):return 'Yes.'
     if s=='skill-improvement':
         if n==3:return "I don't have anything specific."
@@ -366,11 +381,12 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
 
 def detect(events):
     """The last agent message of a turn and the questions or approval requests it leaves to the user."""
-    messages=[(r['item']['id'],r['item']['text']) for r in events if r.get('type')=='item.completed' and r.get('item',{}).get('type')=='agent_message']
+    messages=[(r['item'].get('phase'),r['item']['text']) for r in events if r.get('type')=='item.completed' and r.get('item',{}).get('type')=='agent_message']
     if not messages:raise ValueError('no agent message; inspect output')
     final=messages[-1][1]; questions=[]
-    for node,msg in messages:
-        if msg!=final and not re.match(r'(?i)\s*(?:do |which |where |who |what |when |how |should |would |may |can |please |before |i need )',msg):continue
+    for phase,msg in messages:
+        # A question sent with the agent's question tool comes back as a final answer before the last message.
+        if msg!=final and phase!='final_answer' and not re.match(r'(?i)\s*(?:do |which |where |who |what |when |how |should |would |may |can |please |before |i need )',msg):continue
         for raw in question_line.findall(msg):
             q=raw.strip(' \t-#*`')
             if len(q)>3 and not re.match(r'(?i)^(why\?|what changed\?|what works\?|next\?)$',q) and q not in questions:questions.append(q)
@@ -391,6 +407,9 @@ def decide(cases_dir, skill, case, events, events_path=None):
         prompt, step = MANUAL_END[(skill, case)]
         if events_path is None or not sent_in_run(events_path, prompt):
             raise ValueError(f'{step} (no turn of this run started from that prompt yet)')
+    if (not questions and any(str((r.get('item') or {}).get('tool')).startswith(QUESTION_TOOL) for r in events)
+            and not wants_no_reply(scripted(cases_dir, case.split('-')[1]))):
+        raise ValueError('the turn used the question tool of the agent, but no question was detected; read what it asked')
     if not questions and unresolved.search(re.sub(r'(?im)^.*as a proposal.*$', '', final)):
         raise ValueError('the last message may still wait on the user, but no question was detected')
     return None

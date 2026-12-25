@@ -13,6 +13,8 @@ ok() { [ $rc = 0 ] && has "plan: ok" && ! has "refused"; }
 # refused <text>: exactly one problem, and it says <text>.
 refused() { [ $rc = 1 ] && has "plan: refused, 1 problem(s)" && has "$1" && ! has "plan: ok"; }
 
+MO='Mode: Create, because no skill here restores a database'
+SO='Source skill: none'
 SK='Skill: skills/db/SKILL.md, from "in skills/db"'
 CA='Cases: evals/cases/db/cases.md, from isolate.sh paths'
 OF='Other files: skills/db/scripts/restore.sh, tests/skills/db/restore.test.sh'
@@ -21,14 +23,14 @@ US='Used when: the user restores a backup. Produces: a report of the differences
 ST="Stops for the user's yes before: overwriting the current database"
 # plan [<name of a line> <its replacement, or "" to leave it out>]...
 plan() {
-  local sk="$SK" ca="$CA" of="$OF" dr="$DR" us="$US" st="$ST"
+  local mo="$MO" so="$SO" sk="$SK" ca="$CA" of="$OF" dr="$DR" us="$US" st="$ST"
   while [ $# -gt 0 ]; do printf -v "$1" '%s' "$2"; shift 2; done
-  run "$(printf '%s\n' "$sk" "$ca" "$of" "$dr" "$us" "$st" | sed '/^$/d')"
+  run "$(printf '%s\n' "$mo" "$so" "$sk" "$ca" "$of" "$dr" "$us" "$st" | sed '/^$/d')"
 }
 
 # ---- accepted plans ----
 plan; t "a complete plan with a driver" 'ok'
-t "it prints the lines back, unchanged" 'has "$SK" && has "$CA" && has "$OF" && has "$DR" && has "$US" && has "$ST"'
+t "it prints the lines back, unchanged" 'has "$MO" && has "$SO" && has "$SK" && has "$CA" && has "$OF" && has "$DR" && has "$US" && has "$ST"'
 t "it repeats what the step needs and asks what is missing" 'has "refuses the restore without: the backup checksum, the copy of the current database. Which record"'
 t "it is not the approval to write, and a request for a plan ends there" 'has "not the approval to write" && has "do not ask to write or run anything"'
 plan of "Other files: none" dr "" st "Stops for the user's yes before: nothing"; t "a plan without scripts needs no driver line" 'ok && ! has "The test refuses"'
@@ -38,8 +40,11 @@ plan st "Stops for the user's yes before: nothing, because the restore goes to a
 plan dr "Driver: progress is kept in state.json; its test refuses the upload while any one of these is missing: only the signed manifest."; t "one need, said to be the only one" 'ok'
 plan dr "Driver: progress is kept in out/state; its test refuses the restore while any one of these is missing: the checksum and the copy"; t "two needs joined by and" 'ok'
 plan sk 'Skill: [SKILL.md](/workspace/skills/db/SKILL.md), from your message'; t "a path in a link" 'ok'
-run "Mode: Create, because no skill here restores a database.
+run "Here is the plan.
 
+**Mode:** Create, because no skill here restores a database.
+Searched: skills/. Not searched: published skills, because no discovery skill is available.
+**Source skill:** none
 - **Skill:** \`skills/db/SKILL.md\`, from \"in skills/db\"
 - **Cases:** \`evals/cases/db/cases.md\`, from \"cases in evals/cases/db\"
 - **Other files:**
@@ -50,10 +55,12 @@ run "Mode: Create, because no skill here restores a database.
 - **Used when:** a backup is restored.
 - **Produces:** a report.
 - **Stops for the user’s yes before:** overwriting the database"
-t "list marks, bold, backticks, a curly apostrophe, a text above and values over several lines" 'ok && has "Mode: Create"'
-run "$(printf '%s\r\n' "1. $SK" "2. $CA" "3. $OF" "4. $DR" "5. $US" "6. $ST")"; t "a numbered list with CRLF" 'ok'
+t "list marks, bold, backticks, a curly apostrophe, a text above and values over several lines" 'ok && has "Here is the plan."'
+run "$(printf '%s\r\n' "1. $MO" "2. $SO" "3. $SK" "4. $CA" "5. $OF" "6. $DR" "7. $US" "8. $ST")"; t "a numbered list with CRLF" 'ok'
 
 # ---- a line that is missing, repeated, empty or a placeholder ----
+plan mo ""; t "no Mode line" 'refused "no line \"Mode:\""'
+plan so ""; t "no Source skill line" 'refused "no line \"Source skill:\""'
 plan sk ""; t "no Skill line" 'refused "no line \"Skill:\""'
 plan ca ""; t "no Cases line" 'refused "no line \"Cases:\""'
 plan of "" dr ""; t "no Other files line" 'refused "no line \"Other files:\""'
@@ -68,17 +75,36 @@ for v in "" " " "TBD" "?" "unknown" "to be decided" "\`\`" "N/A."; do
   plan st "Stops for the user's yes before:$v"; t "an empty value: [$v]" 'refused "Stops for the user'"'"'s yes before: has no value"'
 done
 plan us "Used when: Produces: a report."; t "an empty Used when before Produces" 'refused "Used when: has no value"'
-run ""; t "no plan at all lists every line" '[ $rc = 1 ] && has "refused, 6 problem(s)" && ! has "\"Driver:\""'
+run ""; t "no plan at all lists every line" '[ $rc = 1 ] && has "refused, 8 problem(s)" && ! has "\"Driver:\""'
 run "I would write skills/db/SKILL.md and a driver, scripts/restore.sh, that refuses the restore until the copy exists."
-t "a plan told in prose" '[ $rc = 1 ] && has "refused, 6 problem(s)"'
+t "a plan told in prose" '[ $rc = 1 ] && has "refused, 8 problem(s)"'
 run "$(sed -n "/plan-check.sh <<'PLAN'/,/^PLAN\$/p" "$SKILL" | sed '1d;$d')"
-t "the form in SKILL.md is refused as it stands, in all seven lines" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 7 ] && has "refused, 7 problem(s)"'
-run "$(bash "$S" --help | sed -n '/^    Skill: /,/^    Stops /p')"
-t "the form in --help is refused as it stands, in all seven lines" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 7 ] && has "refused, 7 problem(s)"'
+t "the form in SKILL.md is refused as it stands, in all nine lines" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 9 ] && has "refused, 9 problem(s)"'
+run "$(bash "$S" --help | sed -n '/^    Mode: /,/^    Stops /p')"
+t "the form in --help is refused as it stands, in all nine lines" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 9 ] && has "refused, 9 problem(s)"'
 # Every placeholder of the two forms, one at a time: a form that gets a new one must teach it to the script.
-forms="$( { bash "$S" --help | sed -n '/^    Skill: /,/^    Stops /p'; sed -n "/plan-check.sh <<'PLAN'/,/^PLAN\$/p" "$SKILL" | sed 1d; } | grep -o '<[^<>]*>' | sort -u)"
+forms="$( { bash "$S" --help | sed -n '/^    Mode: /,/^    Stops /p'; sed -n "/plan-check.sh <<'PLAN'/,/^PLAN\$/p" "$SKILL" | sed 1d; } | grep -o '<[^<>]*>' | sort -u)"
 out="$forms"; t "the forms have placeholders to test" '[ "$(wc -l <<<"$forms")" -ge 15 ]'
 while IFS= read -r w; do plan us "Used when: $w. Produces: a report."; t "a placeholder left in: $w" 'refused "Used when: still holds the placeholder"'; done <<<"$forms"
+
+# ---- the mode, and the skill that the new one is built from ----
+for w in "Adopt, because it fits" "Extend, because a rule is missing" "Configure, because a setting does it" "Adapt, because the vendor skill needs an API" "Created, because x" "a new skill, because nothing fits"; do
+  plan mo "Mode: $w"; t "a mode that makes no new skill: $w" 'refused "Mode: a plan for a new skill has the mode Create"'
+done
+for w in "Create" "Create." "Create, because" "Create, because ." "Create, because TBD" "Create, no skill here does this"; do
+  plan mo "Mode: $w"; t "Create without a reason: [$w]" 'refused "Mode: say why no existing skill can be adopted, configured or extended"'
+done
+for w in "Create because nothing here does this" '"Create", because nothing here does this' "\`Create\`, because nothing here does this" "create, because nothing here does this"; do plan mo "Mode: $w"; t "accepted mode: $w" 'ok'; done
+V1="cannot be used as it is or configured, because"
+for w in "vendor/x/ $V1 its last step must send the summary to the vendor API" "https://example.com/skills/x $V1 it needs a paid account" "[x](vendor/x/SKILL.md) $V1 its export cannot be turned off." \
+  "vendor/x can not be used as it is or configured because its export is a fixed step"; do plan so "Source skill: $w"; t "accepted source: $w" 'ok && has "name something inside that skill"'; done
+for w in "vendor/x" "vendor/x, because it is tool-neutral" "vendor/x cannot be used as it is" "vendor/x $V1" "vendor/x $V1 ." "vendor/x $V1 TBD" "vendor/x is adapted, because its export needs an API" "yes"; do
+  plan so "Source skill: $w"; t "a source without what stands in its way: $w" 'refused "Source skill: write it as"'
+done
+plan so "Source skill: $V1 its export needs an API"; t "a source that is not named" 'refused "Source skill: names no skill"'
+for w in none None. '"none"' "none, the skill starts from your notes"; do plan so "Source skill: $w"; t "no source: $w" 'ok && has "Does the request name a skill to build the new one from?" && ! has "name something inside that skill"'; done
+# The modes that case 6 of 0.9.5 gave (2026-12-25): run 1 gave none, and the reason of run 2 says nothing about the source.
+plan mo "Mode: Create, because the vendor workflow needs a tool-neutral version and there is no existing repository skill to adopt or configure." so ""; t "run 2 of 0.9.5 case 6 has no Source skill line" 'refused "no line \"Source skill:\""'
 
 # ---- paths ----
 plan sk "Skill: skills/db, from your message"; t "a Skill line without SKILL.md" 'refused "Skill: names no path that ends in /SKILL.md"'
@@ -144,7 +170,13 @@ plan dr "Driver: progress is kept in a/state; its test refuses while any one of 
 for v in "nothing" "Nothing." "none" '"nothing"' "“nothing”" "'none'" "nothing, because" "nothing, because ." '"nothing", because "TBD"'; do
   plan st "Stops for the user's yes before: $v"; t "a driver, and no stop: $v" 'refused "the plan has a driver; name each step"'
 done
-plan sk "" ca "Cases: x" dr "Driver: none"; t "every problem is listed" '[ $rc = 1 ] && has "refused, 3 problem(s)" && has "\"Skill:\"" && has "Cases: names" && has "Driver: say why"'
+run "$MO
+$SO
+Cases: x
+$OF
+Driver: none
+$US
+$ST"; t "every problem is listed" '[ $rc = 1 ] && has "refused, 3 problem(s)" && has "\"Skill:\"" && has "Cases: names" && has "Driver: say why"'
 
 # ---- the command ----
 run "" --help; t "help" '[ $rc = 0 ] && has "plan-check.sh < plan.txt"'

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check the source table of skill-creator Step 3 before the new skill is written, and again (--skill) once it exists.
-# Reads the table from standard input, lists the files of the given sources and reads the headings of the new skill. Writes nothing, never uses the network.
+# Reads the approval and the table from standard input, lists the files of the given sources and reads the headings of the new skill. Writes nothing, never uses the network.
 # Needs bash, coreutils (cat, sort), find, sed and awk.
 
 set -u -o pipefail
@@ -11,8 +11,12 @@ HEADER='| Unit | Source file | Decision | Where or why | Case |'
 usage() {
   cat <<EOF
 source-table.sh [--skill <folder of the new skill>] <source file or folder>... < table.md
-  The table on standard input must have exactly these columns, one unit per row:
+  Standard input holds the user's approval and the table. The table must have exactly these columns, one unit per row:
+    Approved: "<the user's message that says yes to writing these files>"
     $HEADER
+  Without --skill, the line "Approved:" is required: the message, word for word, up to an empty line or the table. Refused,
+  so that no file is written: a message without a yes in English or Vietnamese ("yes", "go ahead", "write them", "đồng ý"),
+  such as a path, "your choice" or the first request, and one that begins with a no.
   Refuses: another header or no line of dashes for each column under it, an empty cell, a decision other than kept, changed or dropped, a source file that is not
   under the given sources (or that names more than one), and a source file without a row. A link inside a source counts
   as a file. A source that cannot be read completely is refused too.
@@ -24,8 +28,8 @@ source-table.sh [--skill <folder of the new skill>] <source file or folder>... <
   from the folder of the skill or from a folder above it. Links in the new skill are not followed: such a file is refused. Only this check, with no Case cell pending, prints "final:".
   A Case cell holds case numbers ("1", "1, 2", "Case 3", "Cases 1-3"), "no case yet", or "pending" until the test cases
   exist; the output says how many are still pending.
-  Not checked: whether every rule inside a file has a row, whether a decision is right, and whether the unit is
-  really in the section its row names. An accepted table is not the user's approval to write.
+  Not checked: whether every rule inside a file has a row, whether a decision is right, whether the unit is really in
+  the section its row names, and whether the user wrote the message under Approved, about these files.
 Exit: 0 accepted, 1 refused (every problem is listed), 64 usage.
 EOF
 }
@@ -65,7 +69,7 @@ files="$(printf '%s' "$files" | sort -u)"
 # The file list goes in through the environment: awk -v would interpret backslashes in a name.
 FILES="$files" HEADER="$HEADER" SKILL="$skill" SKILL_FILES="$skill_files" awk '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-  function bad(msg) { print "refused: " msg; errors++ }
+  function bad(msg) { problem[++errors] = msg }
   # Splits a row into cell[1..n]; an escaped \| stays inside its cell.
   function split_row(line,   i) {
     line = trim(line); gsub(/\\[|]/, "\001", line)
@@ -116,6 +120,37 @@ FILES="$files" HEADER="$HEADER" SKILL="$skill" SKILL_FILES="$skill_files" awk '
     if (found == "" && sub(/(,|[ \t]) *[(]?((steps?|items?|rules?|points?) +)?[0-9]+((, *(and )?| and | ?- ?|–)[0-9]+)*[)]?$/, "", s)) found = find_heading(rel, trim(s))
     if (found == "section") return ""
     return "names \"" section "\", which is " (found == "code" ? "a heading only inside a code block" : "not a heading") " of " rel "; its headings are: " list[rel]
+  }
+  # Is there a yes in the message? Read clause by clause: what follows a "not" or a condition ("before I approve") in its clause does not count, nor does a path.
+  function says_yes(m,   i, n, c, first) {
+    m = tolower(m); gsub(/’|\047/, "", m); gsub(/“|”/, " ", m); gsub(/Đ/, "đ", m); gsub(/Ý/, "ý", m)
+    gsub(/[^ \t\n]*\/[^ \t\n]*/, " ", m)
+    n = split(m, clause, /[.,;:!?()"\n]|[ \t](and|but|và|nhưng)[ \t]/)
+    for (i = 1; i <= n; i++) {
+      c = clause[i]; gsub(/[ \t<>*_~#=+-]+/, " ", c); c = " " trim(c) " "
+      if (c ~ /^ *$/) continue
+      if (!first++) {
+        if (c ~ /^ (no|nope|not|never|wait|stop|hold|không|chưa|đừng|khoan) / && c !~ /^ (no (problem|objections?|worries)|not a problem) /) return 0
+        if (c ~ /^ (sure|certainly|absolutely|of course|fine|y|có|được|vâng) / && c !~ /^ có (sẵn|thể|lẽ) /) return 1
+      }
+      if (match(c, / (do not|dont|does not|doesnt|never|not|cannot|cant|wont|without|không|đừng|chưa|before|until|once|unless|when|if|after|trước khi|sau khi|khi|nếu) /)) c = substr(c, 1, RSTART)
+      if (c ~ / (yes|yep|yeah|yup|ok|okay|i approve|lgtm|proceed|go ahead|go for it|sounds good|looks good|please do|you (may|can) (write|create|apply)) /) return 1
+      if (c ~ / (write|create|apply|save) (only |just )?(them|these|those|both|all|((these|those|the|both|all) )+((two|three|four|five|proposed|listed|new) )*files?)( (now|please|too))* $/) return 1
+      if (c ~ /^ ((i|plan) )?(approved?|confirmed|confirm$)( |$)/) return 1
+      if (c ~ /^ (please )?(write|create|apply|do) it( now| please)* $/) return 1
+      if (c ~ / (đồng ý|duyệt|tiến hành|làm luôn|ghi (đi|luôn)|tạo (đi|luôn)|cứ (ghi|tạo|làm)|(theo|như) đề xuất) /) return 1
+    }
+    return 0
+  }
+  # What is wrong with the approval, or "".
+  function approval_problem(   m) {
+    if (!approvals) return "no line \"Approved:\" with the message in which the user says yes to writing these files"
+    if (approvals > 1) return "more than one line \"Approved:\"; quote the one message that answers your question to write"
+    m = approval; gsub(/\n/, " ", m); sub(/^[ \t"]+/, "", m); sub(/[ \t"]+$/, "", m); shown = m
+    if (m == "") return "Approved: is empty"
+    if (index(m, "<the user")) return "Approved: still holds the placeholder"
+    if (!says_yes(approval)) return "Approved: does not read as a yes to writing the files: \"" m "\""
+    return ""
   }
   function ends_with(a, b) { return length(a) >= length(b) && substr(a, length(a) - length(b) + 1) == b }
   # "section", "code" (only in a code block) or "". A heading is named whole or by its part before a colon.
@@ -169,11 +204,19 @@ FILES="$files" HEADER="$HEADER" SKILL="$skill" SKILL_FILES="$skill_files" awk '
   }
   BEGIN { nf = split(ENVIRON["FILES"], file, "\n"); nsf = split(ENVIRON["SKILL_FILES"], sf, "\n") }
   { sub(/\r$/, "") }
-  !/^[ \t]*[|]/ { next }
+  !/^[ \t]*[|]/ {   # not a row: the approval, more lines of its message, or text to skip
+    line = $0; gsub(/[*`]/, "", line); gsub(/“|”/, "\"", line); sub(/^[ \t]*(([->]|[0-9]+[.)])[ \t]+)*/, "", line); line = trim(line)
+    if (tolower(line) ~ /^approved:/) { approvals++; approval = trim(substr(line, 10)); open = 1 }
+    else if (line == "") open = 0
+    else if (open) approval = approval "\n" line
+    next
+  }
+  { open = 0 }
+  stop { next }
   !header {
     header = 1; split_row($0); got = "|"
     for (i = 1; i <= n; i++) got = got " " cell[i] " |"
-    if (got != ENVIRON["HEADER"]) { bad("the columns are \"" got "\"; use exactly \"" ENVIRON["HEADER"] "\""); stop = 1; exit }
+    if (got != ENVIRON["HEADER"]) { bad("the columns are \"" got "\"; use exactly \"" ENVIRON["HEADER"] "\""); stop = 1 }
     next
   }
   !ruled {   # the line under the header: without five of these the text is not shown as a table
@@ -201,15 +244,25 @@ FILES="$files" HEADER="$HEADER" SKILL="$skill" SKILL_FILES="$skill_files" awk '
       bad(label ": Case is \"" cell[5] "\"; use case numbers such as \"1, 2\", \"no case yet\", or \"pending\" before the cases exist")
   }
   END {
+    if (ENVIRON["SKILL"] == "" && (why = approval_problem()) != "") {
+      print "refused: " why
+      print "Write no file. Put the plan in your reply (the lines of Step 2, or the change to an existing skill), ask \"May I write these files?\" and end the turn."
+      print "A path, \"your choice\", the first request and the status of a question tool are not a yes. If the user did say yes in other words, ask for a plain yes."
+      exit 1
+    }
     if (!header) bad("no table on standard input; start with \"" ENVIRON["HEADER"] "\"")
     else if (!stop && !units) bad("the table has no rows")
     if (units) for (i = 1; i <= nf; i++) if (!(file[i] in seen)) bad("no row for source file " file[i] "; read it and give each of its units a row")
+    for (i = 1; i <= errors; i++) print "refused: " problem[i]
     if (errors) { print "source table: refused, " errors " problem(s). Correct the table and check it again before writing."; exit 1 }
     print "source table: ok, " units " units, " nf " source files"
     if (pending) print "pending: " pending " Case cells. Fill them in Step 4 and check the table again before the review message."
     if (ENVIRON["SKILL"] == "") print "not final: the sections are not checked yet. After writing the skill, correct each place and check again with --skill <folder of the new skill>."
     else if (!pending) print "final: show this table, unchanged, in the review message."
     print "not checked: whether every rule inside a file has its own row, and whether each unit is really in the section its row names."
-    print "This is not the approval to write: without a message from the user that approves these files, ask and end the turn."
+    if (ENVIRON["SKILL"] == "") {
+      print "approved by: \"" shown "\""
+      print "not checked: whether the user wrote that message as the answer to your question to write these files. If not, ask and end the turn."
+    }
   }
 '

@@ -7,7 +7,11 @@ SKILL="$(dirname "$(dirname "$S")")/SKILL.md"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 pass=0; fail=0
 t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; echo "$out" | sed 's/^/  | /'; fi; }
-run() { out="$(cd "$T" && printf '%s\n' "$1" | bash "$S" "${@:2}" 2>&1)"; rc=$?; }
+YES='Approved: "Yes, go ahead and write them."'
+# run <table> <arguments>: the table with an approval above it; bare() sends the text as it is.
+bare() { out="$(cd "$T" && printf '%s\n' "$1" | bash "$S" "${@:2}" 2>&1)"; rc=$?; }
+run() { bare "$YES
+$1" "${@:2}"; }
 has() { grep -q -F -- "$1" <<<"$out"; }
 final() { grep -q "^final:" <<<"$out"; }
 
@@ -131,13 +135,61 @@ where changed "Summary from responder notes retained; vendor record and export r
 for w in "SKILL.md, Step 1" "SKILL.md, Step 1:" "scripts/check.sh"; do
   where changed "$w"; t "changed without the difference is refused: $w" '[ $rc = 1 ] && has "does not say how the unit differs"'
 done
-# Case 6 run 2 of 0.9.1 wrote its files right after an accepted table that had no pending cell.
-for c in pending "no case yet"; do
-  run "$H
-| a | SKILL.md | kept | SKILL.md, Step 1 | $c |" vendor/x/SKILL.md
-  t "an accepted table says it is not the approval to write ($c)" '[ $rc = 0 ] && has "This is not the approval to write"'
-done
-where kept "Step 1"; t "a refused table does not mention an approval" '[ $rc = 1 ] && ! has "approval"'
+
+# ---- the approval: before the skill exists, the table is accepted only with the user's own yes ----
+R="| a | SKILL.md | kept | SKILL.md, Step 1 | pending |"
+ASK="ask \"May I write these files?\" and end the turn."
+# The runs that wrote without a yes: case 6 run 2 of 0.9.1, and runs 1 and 2 of 0.9.5 (2026-12-25).
+bare "$H
+$R" vendor/x/SKILL.md; t "no approval: refused, with what to do instead" '[ $rc = 1 ] && has "no line \"Approved:\"" && has "$ASK" && ! has "source table: ok"'
+approve() { bare "Approved: $1
+$H
+$R" vendor/x/SKILL.md; }
+no() { approve "$1"; t "not a yes: $1" '[ $rc = 1 ] && has "refused: Approved: " && has "$ASK" && ! has "source table: ok" && ! has "source table: refused"'; }
+yes() { approve "$1"; t "a yes: $1" '[ $rc = 0 ] && has "source table: ok" && has "approved by: "'; }
+# Replies that the runs of this skill got to a question for the location, and the requests that started them.
+no '"Put the tests in `evals/cases/meta/incident-summary/cases.md`."'
+no 'Use `skills/incident-summary/`. Put the tests in `evals/cases/meta/incident-summary/cases.md`.'
+no 'An extension for my team, in `extensions/my-team/skills/`.'
+no 'Under `evals/cases/my-team/`, in a folder with the same name as the new skill.'
+no '"Your choice."'
+no 'No. Keep the vendor copy unchanged. Create a separate tool-neutral skill.'
+no 'Please state when the skill will be used and what it will produce before asking to write.'
+no 'Use `vendor/incident-summary/` as a read-only source to create a tool-neutral incident summary skill in `skills/incident-summary/`. Do not modify the vendor copy or use its export API. Search only this repository.'
+no 'Turn these notes into a skill and write it to skills/x/'
+for w in 'No.' 'No, do not write them.' 'No, go ahead later' "I don't approve this" 'I do not approve.' 'Not yet, ok?' 'Wait, yes comes later' 'accepted' 'Yesterday I wrote the notes' 'the book is in skills/x' \
+  'không, chưa ghi' 'Chưa đồng ý' 'Đặt ca ở thư mục có sẵn evals/cases/x' 'Có sẵn trong evals/cases/x' 'Tôi không đồng ý' 'tùy bạn' 'evals/cases/yes/ok/cases.md' 'in skills/go-ahead/' \
+  'Read the plan and tell me what is wrong before I approve it' 'Once I approve your proposal, run the checks' 'Write the notes and mark them approved' 'Write a summary and confirm whether the check is green' 'every dose is confirmed with two taps' 'Hỏi lại trước khi tôi đồng ý'; do no "$w"; done
+for w in '"Yes, write only those two files."' '"Yes, go ahead and write them."' 'Yes.' '“Yes.”' 'ok' 'OK, but keep it short' 'Go ahead, and do not run the tests' "Yes, write them. Don't create anything else." 'Go ahead but do not commit' \
+  'approved' 'Approved, thanks' 'Confirmed.' 'OK if you keep it short' 'I approve.' 'Sure, write them.' 'Please write both files' 'Sounds good' 'No problem, go ahead' 'you may write the two files' 'Use skills/x/, and yes, write them' 'YES' \
+  'đồng ý' 'Đồng ý, ghi đi' 'có, làm luôn' 'Có giúp tôi' 'được, tạo đi' 'Duyệt'; do yes "$w"; done
+approve 'Yes, go ahead and write them.
+No, do not run them.'; t "a yes on the first of two lines" '[ $rc = 0 ]'
+approve '
+> Yes, write them.'; t "the message on the line below the label" '[ $rc = 0 ]'
+approve "
+
+yes"; t "a yes below an empty line is not part of the message" '[ $rc = 1 ] && has "Approved: is empty"'
+approve ""; t "an empty approval" '[ $rc = 1 ] && has "Approved: is empty"'
+approve "<the user's message that says yes to writing these files>"; t "the placeholder of the form" '[ $rc = 1 ] && has "still holds the placeholder" && has "$ASK"'
+bare "$YES
+$YES
+$H
+$R" vendor/x/SKILL.md; t "two approvals" '[ $rc = 1 ] && has "more than one line \"Approved:\""'
+bare "- **Approved:** \`Yes, write them.\`
+
+$H
+$R" vendor/x/SKILL.md; t "list mark, bold and backticks around the approval" '[ $rc = 0 ] && has "approved by: \"Yes, write them.\""'
+bare "$H
+$R
+$YES" vendor/x/SKILL.md; t "the approval below the table" '[ $rc = 0 ]'
+approve 'Yes. $(touch pwned) `touch pwned` %s%n'; t "the message is never run or used as a format" '[ $rc = 0 ] && has "%s%n" && [ ! -e "$T/pwned" ]'
+run "$H
+$R" vendor/x/SKILL.md; t "an accepted table says what it does not know about the approval" '[ $rc = 0 ] && has "whether the user wrote that message as the answer to your question to write these files"'
+where kept "Step 1"; t "a refused table with an approval is about the table only" '[ $rc = 1 ] && ! has "Approved" && ! has "May I write"'
+bare "$H" missing; t "a wrong source is reported before the approval" '[ $rc = 1 ] && has "source not found: missing" && ! has "Approved"'
+bare "$H
+| a | SKILL.md | kept | SKILL.md, Steps | 1 |" --skill new/x vendor/x/SKILL.md; t "once the skill exists, the final check needs no approval" '[ $rc = 0 ] && final && ! has "approved by"'
 
 # ---- the final check: the places are compared with the new skill ----
 place() { run "$H
@@ -287,7 +339,7 @@ done
 
 # ---- every file of the source is seen, or the source is refused ----
 D="$T/dash"; mkdir -p "$D/-maxdepth" "$D/deep/er"; echo a > "$D/-maxdepth/a.md"; echo k > "$D/keep.md"; echo k > "$D/deep/er/keep2.md"; echo x > "$D/-delete"; echo x > "$D/-print"
-dash() { out="$(cd "$D" && printf '%s\n' "$1" | bash "$S" "${@:2}" 2>&1)"; rc=$?; }
+dash() { out="$(cd "$D" && printf '%s\n' "$YES" "$1" | bash "$S" "${@:2}" 2>&1)"; rc=$?; }
 before="$(find "$D" | sort)"
 for n in -delete -print; do
   dash "$H
@@ -305,7 +357,7 @@ for s in links tolinks; do
 done
 # A find that lists some files and then fails, as it does on a folder it may not read (root may read them all, so it is faked).
 mkdir -p "$T/bin"; printf '#!/bin/sh\necho ./vendor/x/SKILL.md\necho "find: locked: Permission denied" >&2\nexit 1\n' > "$T/bin/find"; chmod +x "$T/bin/find"
-out="$(cd "$T" && printf '%s\n' "$H
+out="$(cd "$T" && printf '%s\n' "$YES" "$H
 | a | SKILL.md | kept | SKILL.md, Step 1 | 1 |" | PATH="$T/bin:$PATH" bash "$S" vendor/x 2>&1)"; rc=$?
 t "a source that find cannot read completely is refused" '[ $rc = 1 ] && has "source not read completely: vendor/x" && ! has "source table: ok"'
 if [ "$(id -u)" != 0 ]; then
@@ -325,5 +377,7 @@ run "" --help; t "--help" '[ $rc = 0 ] && has "Not checked:"'
 out="$(cat "$SKILL")"; t "SKILL.md shows the same header" 'has "| Unit | Source file | Decision | Where or why | Case |"'
 t "SKILL.md asks for the final check with --skill" 'has "\`--skill <folder of the new skill>\`"'
 t "SKILL.md shows the same form for a place" 'has "kept: SKILL.md, <section>; changed: SKILL.md, <section>: <how it differs"'
+bare "$(sed -n "/source-table.sh .*<<'TABLE'/,/^TABLE\$/p" "$SKILL" | sed '1d;$d')" vendor/x/SKILL.md
+t "the form in SKILL.md is refused as it stands, for its approval" '[ $rc = 1 ] && has "Approved: still holds the placeholder"'
 
 echo "source-table: $pass passed, $fail failed"; [ "$fail" = 0 ]

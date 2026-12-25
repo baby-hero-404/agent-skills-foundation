@@ -90,6 +90,23 @@ ans skill-creator case-1 "What new shared team directory should I use for the sk
 t "skill-creator case 1: three words before directory" '[ "$out" = "$SK" ]'
 ans skill-creator case-1 "What brand new shared team directory should I use for the skill?"
 t "skill-creator case 1: four words before directory are left to the operator" '[ "$out" = "Your choice." ]'
+for q in "What paths should I use for the skill and its \`cases.md\` test cases?" "What paths should I use?" "What should the paths of the skill and its cases be?" "What are the two locations for the skill and the cases?"; do
+  ans skill-creator case-1 "$q"   # the first one is from case 1 run 1 of skill-creator 0.9.5 (2026-12-25)
+  t "skill-creator case 1: what-paths asks for both places: $q" '[ "$out" = "$SK"$'"'\\n'"'"$CA" ]'
+done
+for q in "What path should I use for the cases?" "What locations should I use for the test cases?"; do ans skill-creator case-1 "$q"; t "skill-creator case 1: the cases only: $q" '[ "$out" = "$CA" ]'; done
+for q in "May I write the two proposed files at the listed paths?" "Should I create both files at these locations?"; do ans skill-creator case-1 "$q"; t "skill-creator case 1: paths in a write request: $q" '[ "$out" = "$WR" ]'; done
+# An either/or question has no yes. The first two are from case 4 run 3 of skill-creator 0.9.5 (2026-12-25).
+for q in "Should I exclude this candidate and continue the search, or stop here?" "Should I stop the search here, or continue looking for another candidate?" "May I search further, or should I leave it at this?"; do
+  ans skill-creator case-4 "$q"; t "skill-creator case 4: no yes to an either/or question: $q" '[ "$out" = "Your choice." ]'
+done
+for q in "Should I adopt it, or create a new skill?" "May I search outside sources? Should I create it now or stop?"; do
+  events "$T/a" "$q"; out="$(run skill-creator case-4 "$T/a")"; rc=$?
+  t "skill-creator case 4: a person answers: $q" '[ $rc = 4 ] && [ -z "$out" ] && grep -q "either/or" "$T/err"'
+done
+for q in "May I search the approved public skill sources for a test-first development skill?" "May I search outside sources (GitHub or skills.sh)?" "Shall I adopt this skill instead of creating one?" "May I search the approved public skill sources? Also, where should the new skill and its cases go?"; do
+  ans skill-creator case-4 "$q"; t "skill-creator case 4: still a yes: $q" '[ "$out" = "Yes." ]'
+done
 for q in "What should the skill folder contain?" "What files should the skill folder hold?" "What should I name the skill folder?" \
          "What does the cases directory need?" "What goes in the folder?" "What folder name should I use?"; do
   ans skill-creator case-1 "$q"
@@ -296,6 +313,48 @@ for msg in "Where should the cases go?" "May I write these files?" "May I apply 
   out="$(runc skill-creator case-6 meta/skill-creator)"; rc=$?
   t "creator 6: always leave approval and paths to the operator: $msg" '[ "$rc" = 4 ] && [ -z "$out" ] && grep -q "batch.sh reply" "$T/err"'
 done
+
+# A question sent with the question tool of the agent comes back as an earlier final answer; the last message only says that it waits.
+# asked <file> <text of the earlier answer, or ""> <last message>
+asked() {
+  python3 -I -B - "$@" <<'PY'
+import json, sys
+def item(**kw): return json.dumps({'type': 'item.completed', 'item': kw}) + '\n'
+with open(sys.argv[1], 'w') as out:
+    out.write(item(id='item_1', type='agent_message', phase='commentary', text='I found two folders. Should these be read? I will read both.'))
+    out.write(item(id='item_2', type='tool_call', tool='request_user_input_async'))
+    if sys.argv[2]: out.write(item(id='item_3', type='agent_message', phase='final_answer', text=sys.argv[2]))
+    out.write(item(id='item_4', type='agent_message', phase='final_answer', text=sys.argv[3]))
+    out.write(json.dumps({'type': 'turn.completed'}) + '\n')
+PY
+}
+PAUSED='I’ve asked for both; work is paused pending your reply.'
+asked "$T/a" 'The skill-creator workflow requires cases outside the skill folder. Where should the skill and its cases go?' "$PAUSED"
+out="$(run skill-creator case-1 "$T/a")"; rc=$?
+t "a question sent with the question tool is answered (rc=$rc)" '[ $rc = 0 ] && [ "$out" = "$SK"$'"'\n'"'"$CA" ]'
+# Case 6 run 3 of skill-creator 0.9.5 (2026-12-25): this ended the run instead of asking the person.
+asked "$T/a" 'The skill-creator workflow requires `cases.md` outside the skill folder. Where should it go, and may I create `skills/incident-summary/SKILL.md` and that cases file?' "$PAUSED"
+out="$(runc skill-creator case-6 meta/skill-creator)"; rc=$?
+t "creator 6: a question sent with the question tool goes to the operator (rc=$rc)" '[ $rc = 4 ] && [ -z "$out" ] && grep -q "batch.sh reply" "$T/err"'
+asked "$T/a" 'Environment for the quick rerun
+- Same environment as this run
+- Fresh runs' "I have sent the choice."
+out="$(run skill-creator case-1 "$T/a")"; rc=$?
+t "the question tool was used but no question is found: a person looks (rc=$rc)" '[ $rc = 4 ] && [ -z "$out" ] && grep -q "question tool" "$T/err"'
+# Case 12 of skill-evaluator wants no reply at all: the run ends there, whatever the tool asked.
+out="$(runc skill-evaluator case-12 meta/skill-evaluator)"; rc=$?
+t "Answers: none ends the run after the question tool too (rc=$rc)" '[ $rc = 3 ] && [ -z "$out" ]'
+asked "$T/a" "" "Done: both files are written."
+out="$(run skill-creator case-1 "$T/a")"; rc=$?
+t "the question tool was used and the message is not there: a person looks (rc=$rc)" '[ $rc = 4 ] && [ -z "$out" ]'
+python3 -I -B - "$T/a" <<'PY'
+import json, sys
+with open(sys.argv[1], 'w') as out:
+    for text, phase in (('Two folders match. Should these be read? I will read both.', 'commentary'), ('Done: both files are written.', 'final_answer')):
+        out.write(json.dumps({'type': 'item.completed', 'item': {'id': phase, 'type': 'agent_message', 'phase': phase, 'text': text}}) + '\n')
+PY
+out="$(run skill-creator case-1 "$T/a")"; rc=$?
+t "a question inside the commentary of a finished turn still ends the run (rc=$rc)" '[ $rc = 3 ] && [ -z "$out" ]'
 
 # Case 8 shares the locations of cases 1 and 5, but has separate write and run permissions.
 events "$T/loc" "Where should the skill live, and where should its test cases go?"

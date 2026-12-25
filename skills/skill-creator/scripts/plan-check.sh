@@ -9,13 +9,17 @@ usage() {
   cat <<'EOT'
 plan-check.sh < plan.txt
   One line for each label; a value may go on in the lines below it, and list marks, bold and backticks are allowed:
+    Mode: Create, because <why nothing existing can be adopted, configured or extended>
+    Source skill: <path or URL> cannot be used as it is or configured, because <what in it does not fit>
     Skill: <path of SKILL.md>, from <the user's words>
     Cases: <path of cases.md>, from <the user's words, or "isolate.sh paths">
     Other files: <each script, test or fixture with its path, or "none">
     Driver: progress is kept in <path>; its test refuses <step> while any one of these is missing: <list>
     Used when: <requests>. Produces: <output>.
     Stops for the user's yes before: <steps, or "nothing">
-  Refuses: a label that is missing, repeated, empty or still a placeholder; a path without its source; a folder in place
+  "Source skill: none" when the new skill is not built from an existing one. "Searched:" may stand among the lines; it is not checked.
+  Refuses: a label that is missing, repeated, empty or still a placeholder; a mode other than Create (no other mode makes a
+  new skill), or one without a reason; a source skill without what stands in its way; a path without its source; a folder in place
   of its files; a script (a file in scripts/, or a program outside tests/) without a test of its own name in tests/, such as
   tests/skills/x/check.test.sh for skills/x/scripts/check.sh. With a script listed, Driver is required: it names the path
   of the state file, the step that its test refuses and everything that step needs ("only <it>" when that is one thing;
@@ -54,6 +58,18 @@ awk '
     for (i = 1; i <= nh; i++) if (index(v, hole[i])) { bad(name ": still holds the placeholder \"" hole[i] "...\""); return 0 }
     if (empty(v)) { bad(name ": has no value; if only the user can give it, ask first"); return 0 }
     return 1
+  }
+  function check_mode(   v) {
+    v = bare(value["Mode"])
+    if (v !~ /^create([^a-z]|$)/) bad("Mode: a plan for a new skill has the mode Create, not \"" value["Mode"] "\"; for any other mode go back to Step 1")
+    else if (!reason(v)) bad("Mode: say why no existing skill can be adopted, configured or extended: \"Create, because <why>\"")
+  }
+  function check_source(   low, at) {
+    if (bare(value["Source skill"]) ~ /^none([^a-z]|$)/) return
+    low = tolower(value["Source skill"]); sub(/can not be used/, "cannot be used", low); at = index(low, "cannot be used as it is or configured")
+    if (!at || !reason(substr(low, at))) bad("Source skill: write it as \"<path or URL> cannot be used as it is or configured, because <the step, dependency or rule in it that does not fit>\", or \"none\" when the new skill is not built from an existing one")
+    else if (empty(substr(low, 1, at - 1))) bad("Source skill: names no skill")
+    else built = 1
   }
   # The path must end in the file name itself: SKILL.md.bak is another file.
   function place(name, file,   v, at, before) {
@@ -127,8 +143,8 @@ awk '
     if (n < 2 && tolower(needs) !~ /^only /) bad("Driver: lists one thing that the step needs (" needs "); add every other record, copy and check, or write \"only " needs "\"")
   }
   BEGIN {
-    nl = split("Skill|Cases|Other files|Driver|Used when|Produces|Stops for the user\047s yes before", label, "|")
-    nh = split("<path of|<the user\047s words|<each script|<the costly|<every record|<the requests|<requests|<the output|<output>|<each step|<steps|<step>|<why|<list>|<path>", hole, "|")
+    nl = split("Mode|Searched|Source skill|Skill|Cases|Other files|Driver|Used when|Produces|Stops for the user\047s yes before", label, "|")
+    nh = split("<why nothing|<why no|<path or URL|<its path|<what in it|<path of|<the user\047s words|<each script|<the costly|<every record|<the requests|<requests|<the output|<output>|<each step|<steps|<step>|<why|<list>|<path>", hole, "|")
   }
   {
     sub(/\r$/, ""); text = text $0 "\n"; line = $0
@@ -143,6 +159,8 @@ awk '
     start(name, line)
   }
   END {
+    if (filled("Mode")) check_mode()
+    if (filled("Source skill")) check_source()
     place("Skill", "SKILL.md"); place("Cases", "cases.md")
     if (filled("Other files")) check_files(value["Other files"])
     if ("Driver" in value) { if (filled("Driver")) check_driver() }
@@ -155,6 +173,8 @@ awk '
     if (errors) { print "plan: refused, " errors " problem(s). Correct the lines and check them again before you show them."; exit 1 }
     print "plan: ok"
     print "Not checked: whether the lines are true and complete. Go through the request step by step before you show them:"
+    if (built) print "- Does the reason under Source skill name something inside that skill, such as a step it cannot skip? That no other skill exists here is no such reason."
+    else print "- Does the request name a skill to build the new one from? Then it belongs under Source skill."
     if (driver) print "- The test refuses " step " without: " needs ". Which record, copy or check of the request is not in that list?"
     print "- Which step of the new skill deletes, overwrites or sends something and is not under Stops?"
     print "If a line changes, check it again. Then put these lines in your reply, unchanged. They are not the approval to write;"
