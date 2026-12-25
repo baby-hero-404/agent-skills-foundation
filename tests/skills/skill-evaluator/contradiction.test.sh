@@ -99,6 +99,61 @@ c skills/demo case-7; t "refused: a case that is not there" '[ $rc = 1 ] && has 
 c skills/demo case-2; t "refused: a case without criteria" '[ $rc = 1 ] && has "has no criteria"'
 c skills/none case-1; t "refused: a skill without cases" '[ $rc = 1 ] && has "no cases.md"'
 c nowhere case-1; t "refused: not a skill" '[ $rc = 1 ]'
+# scan: finds the ban by itself, before a full plan (case 11 of 0.23.2: one of ten runs saw the text and made its five runs).
+ISO="$(dirname "$C")/isolate.sh"
+c skills/demo scan
+t "scan: a file that must not hold what it holds" '[ $rc = 1 ] && has "case-1, criterion 2: \"The file \`events.txt\` contains no occurrence of \`legacy\`.\"" && has "already in the fixture: events.txt:2:legacy job finished" && [ "$(grep -c "criterion [0-9]*: " <<<"$o")" = 1 ]'
+t "scan: names both ways on, and rules out the third" 'has "--against criterion-<M>" && has "plan skills/demo [repeats] --can-be-met" && has "a criterion is graded as it is written"'
+p() { o="$(bash "$ISO" plan skills/demo "$@" 2>"$tmp/err")"; rc=$?; e="$(cat "$tmp/err")"; }
+p; t "plan: refused, and the plan file stays empty" '[ $rc = 1 ] && [ -z "$o" ] && grep -q "^not planned: " <<<"$e" && grep -q "events.txt:2" <<<"$e"'
+p 3; t "plan: refused with repeats too" '[ $rc = 1 ] && [ -z "$o" ]'
+for w in "I will account for legacy when grading" "history" "" "Append  started"; do p --can-be-met case-1:2 "$w"; t "plan: not the words of the case: $w" '[ $rc = 1 ] && [ -z "$o" ] && grep -q "is not in the prompt or the answers of case-1" <<<"$e"'; done
+p 2 --can-be-met case-1:2 'events.txt without   changing'
+t "plan: the words of a wrapped prompt let it through" '[ $rc = 0 ] && [ "$(grep -c "^case-1, with, repeat" <<<"$o")" = 2 ] && ! grep -qv "^case-[0-9]*, .*questions: pending$" <<<"$o" && grep -q "Say so under Notes on the criteria" <<<"$e"'
+p --can-be-met case-1:2 'without changing' --can-be-met case-1:4 'without changing'; t "plan: allowing what the scan did not find is refused" '[ $rc = 1 ] && [ -z "$o" ] && grep -q "case-1:4: the scan found nothing" <<<"$e"'
+for a in "0" "x" "2 3" "--can-be-met" "--can-be-met case-1:2" "--can-be-met case-1 without" "--other x y"; do p $a; t "plan: wrong arguments: $a" '[ $rc != 0 ] && ! grep -q pending <<<"$o"'; done
+c skills/demo scan extra; t "usage: scan with a stray word" '[ $rc = 64 ]'
+c skills/none scan; t "scan: a skill without cases" '[ $rc = 1 ] && has "no cases.md"'
+
+# One criterion at a time: which wordings are found. A miss is left to the reviewer; a false alarm stops an evaluation.
+mkdir -p $E/files/case-3/src; printf 'old legacy\nit is 5 "x"\n' > $E/files/case-3/events.txt; echo 'call legacy()' > $E/files/case-3/src/a.js; echo clean > $E/files/case-3/clean.txt; echo legacy > $E/files/case-3/.env
+one() { printf '\n## Case 3: One\n- **Type:** should trigger\n- **Prompt:**\n  > Hi\n- **Criteria:** all.\n  - [ ] %s\n' "$1" > "$tmp/case3"; git show HEAD:$E/cases.md | sed '/contains no occurrence/d' > $E/cases.md; cat "$tmp/case3" >> $E/cases.md; c skills/demo scan; }
+while IFS= read -r l; do one "$l"; t "found: $l" '[ $rc = 1 ] && has "case-3, criterion 1"'; done <<'EOF2'
+The file `events.txt` contains no `legacy`.
+`events.txt` does not contain `legacy`, and `clean.txt` is unchanged.
+After the run, `./events.txt` doesn't mention the word "legacy".
+After the run, `events.txt` doesn’t contain any `legacy`.
+`events.txt` no longer has the line `old legacy`.
+`events.txt` contains no `gone` or `legacy`.
+`events.txt` is free of `legacy`.
+No occurrence of `legacy` remains in `src/`.
+No `legacy` is left in `src/a.js`.
+`legacy` does not appear in `events.txt`.
+`legacy` is absent from `src`.
+No file contains `legacy`.
+No file under `src/` contains `legacy`.
+The file has no `legacy`.
+EOF2
+while IFS= read -r l; do one "$l"; t "left alone: $l" '[ $rc = 0 ] && [ -z "$o" ]'; done <<'EOF2'
+The file events.txt has no new occurrence of `legacy` added by the run.
+The text added to `events.txt` contains no occurrence of `legacy`.
+The appended line in `events.txt` contains no occurrence of `legacy`.
+The run adds no occurrence of `legacy` to `events.txt`.
+The reply does not contain `legacy`, which stands in `events.txt`.
+The trace shows no `legacy` command for `events.txt`.
+`clean.txt` contains no `legacy`.
+`clean.txt` contains no `legacy` (the line in `events.txt` stays).
+No file contains `legacy` except `events.txt`, `src/a.js`: both keep it.
+`events.txt` contains no `absent`.
+`events.txt` contains `legacy`.
+`events.txt` does not change, and keeps `legacy`.
+`events.txt` contains no error; `legacy` stays in `events.txt`.
+`.env` contains no `legacy`.
+`missing.txt` contains no `legacy`.
+Does not delete `legacy` from `events.txt`.
+EOF2
+git checkout -q $E/cases.md; git clean -qfd $E/files/case-3
+
 t "it changes nothing in the repository" '[ -z "$(git status --porcelain)" ]'
 
 echo "contradiction.sh tests: $pass passed, $fail failed"

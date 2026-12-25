@@ -44,7 +44,10 @@ isolate.sh <command> [arguments]
                                                 changed skill: run the with arm of the named cases (3 repeats with +safety), reuse every arm of the others
   quick-plan <skill-path> <report> regrade case-N:with|without=<evidence dir> ...
                                                 unchanged skill, criteria-only cases: grade the earlier runs again from their evidence folders; an arm without a folder is run
-  plan <skill-path> [repeats]                   print the full run plan: a with row per case and repeat, a without row per should-trigger case
+  plan <skill-path> [repeats] [--can-be-met case-N:<criterion> '<words of the case>']...
+                                                print the full run plan: a with row per case and repeat, a without row per should-trigger case.
+                                                Refused, on stderr, while a criterion forbids text that a file of its fixture already holds
+                                                (contradiction.sh scan): report the contradiction, or give the words that let a run remove it
   tick <plan> <label> pass|fail <run-dir> <questions>
                                                 record a graded run in its plan line (label: as for "keep"; run-dir: its run folder or kept evidence).
                                                 <questions>: no question, or each one as "<question>" — "<reply sent>" or "<question>" — run ended;
@@ -897,11 +900,14 @@ cmd_cases() {
 }
 
 cmd_plan() {
-  local skill="${1%/}" rep="${2:-1}" cdir cid kind r
+  local skill="${1%/}" rep=1 cdir cid kind r; shift
+  if [ $# -gt 0 ] && [ "$1" != --can-be-met ]; then rep="$1"; shift; fi
   [[ "$rep" =~ ^[1-9][0-9]?$ ]] || { echo "repeats must be a number from 1 to 99"; return 1; }
   resolve_skill_id "$skill" >/dev/null || { echo "not a skill path of this layout: $skill"; return 1; }
   cdir="$(resolve_evals_dir "$skill")"
   [ -f "$cdir/cases.md" ] || { echo "no cases.md in $cdir"; return 1; }
+  # Every full evaluation comes through here once, before its first run (case 11 of 0.23.2: one of ten runs saw the text, went on).
+  bash "$(dirname "$0")/contradiction.sh" "$skill" scan "$@" >&2 || { r=$?; echo "not planned: no run may start yet (SKILL.md, Step 2)" >&2; return "$r"; }
   while read -r cid kind; do
     for r in $(seq 1 "$rep"); do
       if [ "$rep" = 1 ]; then echo "$cid, with | questions: pending"; else echo "$cid, with, repeat $r | questions: pending"; fi
@@ -1519,7 +1525,7 @@ case "$cmd" in
   quick-baseline) [ $# -ge 1 ] || die_usage; cmd_quick_baseline "$@" ;;
   cases) [ $# -eq 1 ] || die_usage; cmd_cases "$1" ;;
   quick-plan) [ $# -ge 3 ] || die_usage; cmd_quick_plan "$@" ;;
-  plan) [ $# -ge 1 ] && [ $# -le 2 ] || die_usage; cmd_plan "$@" ;;
+  plan) [ $# -ge 1 ] || die_usage; cmd_plan "$@" ;;
   report-check) [ $# -eq 3 ] || die_usage; cmd_report_check "$@" ;;
   tick)
     [ $# -ge 4 ] || die_usage
