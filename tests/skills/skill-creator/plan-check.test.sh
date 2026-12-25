@@ -129,6 +129,16 @@ for w in "the database copy," "the database copy, ." "the database copy; ;" "the
 done
 for w in "," ". ," "only" "only." "TBD"; do plan dr "$Q $w"; t "no need: [$w]" '[ $rc = 1 ] && has "refused, 1 problem(s)" && has "Driver: lists nothing that the step needs"'; done
 for w in "the checksum; the copy" "the checksum, and the copy," "a checksum or a copy"; do plan dr "$Q $w"; t "two needs: [$w]" 'ok'; done
+# The list ends with its sentence: what is written after it names no further need.
+for w in "the copy. The test checks it, then stops." "the copy. It runs offline and is fast." "the copy.  it is quick; it is safe" "the copy! It checks this, then stops." \
+  "\"the copy.\" The test checks it, then stops." "the copy (taken first.) The test checks it, then stops." "the copy, etc. The test checks it, then stops." "the copy.
+  The test checks it, then stops."; do
+  plan dr "$Q $w"; t "still one need, with a sentence after it: [$w]" 'refused "Driver: lists one thing that the step needs (" && ! has "stops)" && ! has "fast)" && ! has "safe)"'
+done
+plan dr "$Q . The test checks it, then stops."; t "no need, with a sentence after it" 'refused "Driver: lists nothing that the step needs"'
+for w in "the checksum, the copy. The test checks each one." "only the signed manifest. The test checks it, then stops." "the file a.sha256, the copy in b.db" "a record, e.g. SHA-256, and the copy" \
+  "a hash, i.e. the checksum, the copy" "rows v1.2 vs. v1.3, the copy"; do plan dr "$Q $w"; t "accepted needs: [$w]" 'ok'; done
+plan dr "$Q the checksum, the copy. The test checks each one."; t "the question repeats the list, the plan keeps the whole line" 'has "without: the checksum, the copy. Which record" && has "the copy. The test checks each one."'
 plan dr "Driver: progress is kept in a/state; its test refuses the restore while any one of these is missing:"; t "no need at all" 'refused "lists nothing that the step needs"'
 plan dr "Driver: progress is kept in a/state; its test refuses while any one of these is missing: a, b"; t "no step" '[ $rc = 1 ] && has "refused, 1 problem(s)" && has "Driver: "'
 for v in "nothing" "Nothing." "none" '"nothing"' "“nothing”" "'none'" "nothing, because" "nothing, because ." '"nothing", because "TBD"'; do

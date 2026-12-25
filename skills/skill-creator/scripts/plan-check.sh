@@ -19,8 +19,8 @@ plan-check.sh < plan.txt
   of its files; a script (a file in scripts/, or a program outside tests/) without a test of its own name in tests/, such as
   tests/skills/x/check.test.sh for skills/x/scripts/check.sh. With a script listed, Driver is required: it names the path
   of the state file, the step that its test refuses and everything that step needs ("only <it>" when that is one thing;
-  things are counted at commas, semicolons, "and" and "or"), or says "none, because <why>". With a driver, "nothing"
-  under Stops needs its reason too: "nothing, because <why>".
+  things are counted at commas, semicolons, "and" and "or", up to the end of the sentence), or says "none, because <why>".
+  With a driver, "nothing" under Stops needs its reason too: "nothing, because <why>".
   Not checked: whether a line is true or complete. An accepted plan is not the user's approval to write.
 Exit: 0 accepted, 1 refused (every problem is listed), 64 usage.
 EOT
@@ -88,6 +88,14 @@ awk '
     if (!paths && bare(v) !~ /^(none|nothing|no other files?)([^a-z]|$)/) bad("Other files: names no path; write each file with its path, or \"none\"")
     for (i = 1; i <= scripts; i++) if (!(stem(script[i], 0) in tested)) bad("Other files: no test for " script[i] "; add tests/<skill folder>/" stem(script[i], 0) ".test.sh, with a success and a refusal")
   }
+  # The text up to the end of its first sentence: a mark with a space after it, so that a.sha256 and v1.2 end nothing.
+  function first_sentence(s,   before) {
+    while (match(s, /[.!?]["\047)]*[ \t]/)) {
+      before = before substr(s, 1, RSTART); s = substr(s, RSTART + 1)
+      if (tolower(before) !~ /(^|[^a-z])(e\.g|i\.e|vs)\.$/) return before
+    }
+    return before s
+  }
   # How many different things a list names; articles, empty items and repeats do not count.
   function count_items(s,   i, n, item, seen, k) {
     n = split(tolower(s), part, /[,;]|[ \t](and|or)[ \t]/)
@@ -112,7 +120,7 @@ awk '
       return
     }
     if (substr(v, a + 20, b - a - 20) !~ /[^ ]*[\/.][^ .;,]/) bad("Driver: names no path for the state file, so the user cannot tell where an interrupted session resumes from")
-    step = trim(substr(v, b + 13, list - b - 13)); needs = trim(substr(v, list + 35)); sub(/[.,; ]+$/, "", needs)
+    step = trim(substr(v, b + 13, list - b - 13)); needs = trim(first_sentence(substr(v, list + 35))); sub(/[.,; ]+$/, "", needs)
     if (step == "") bad("Driver: names no step that the test refuses")
     n = count_items(needs)
     if (!n || tolower(needs) ~ /^only[^a-z]*$/) { bad("Driver: lists nothing that the step needs"); return }
