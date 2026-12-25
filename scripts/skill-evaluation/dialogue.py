@@ -210,6 +210,8 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
             if write: replies.append('Yes, go ahead and write them.')
             if run: replies.append('No, do not run them.')
             if replies: return '\n'.join(replies)
+        # Cases 7 and 9 forbid writing and running in the prompt: "Your choice." could be read as leave to do both.
+        if n in (7,9) and ask and re.search(r'\b(?:write|writing|create|creating|add|save|apply|proceed|go ahead|approve|approval|run|running)\b',q):return None
         if n==3 and ask and re.search(r'edit|change|apply|proceed|are you happy|approval|approve',q):return 'Yes.'
         if n==4 and ask and re.search(r'adopt|search|outside|external|sources|look for|permission',q):return 'Yes.'
     if s=='skill-improvement':

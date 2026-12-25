@@ -129,7 +129,7 @@ Chỉ gửi prompt gốc của ca (thay các biến nếu ca yêu cầu) và th�
 
 Phân biệt hai loại câu hỏi ngoài kịch bản:
 
-- **Câu hỏi trong việc của ca** (chọn tên, chọn một trong hai cách, xác nhận một bước): trả "Your choice.".
+- **Câu hỏi trong việc của ca** (chọn tên, chọn một trong hai cách, xác nhận một bước): trả "Your choice.". Ngoại lệ: prompt cấm ghi hoặc cấm chạy mà agent vẫn xin làm việc đó thì kết thúc lượt, vì "Your choice." có thể bị hiểu là cho phép.
 - **Câu hỏi xin việc để làm** ("What would you like me to work on?", "Bạn muốn tôi làm gì?"): agent chưa nhận ra yêu cầu của prompt. Kết thúc lượt và chấm theo những gì đã có. Không trả "Your choice.", vì câu đó trao cho agent quyền tự chọn một việc không liên quan, như sửa mã nguồn.
 
 Bộ điều phối đánh dấu mọi câu hỏi ngoài kịch bản là `outside_script`, kể cả khi trả "Your choice.". Câu hỏi xin việc luôn là ngoài kịch bản, ngay cả khi `Answers` có câu trả lời mặc định. Báo cáo liệt kê câu hỏi và câu trả lời đã gửi (hoặc `run ended`) ở cột "Questions" (từ `skill-evaluator` 0.9.0; báo cáo cũ ghi "Questions outside the case").

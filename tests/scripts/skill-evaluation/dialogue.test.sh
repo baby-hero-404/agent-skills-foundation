@@ -317,6 +317,18 @@ events "$T/loc-run" "Where should the test cases live? Can I run them?"
 out="$(run skill-creator case-8 "$T/loc-run")"
 t "creator 8: location and test refusal without write permission" '[[ "$out" == *evals/cases/my-team/*"No, do not run them." && "$out" != *Yes* ]]'
 
+# Cases 7 and 9 ask for a plan and forbid writing: a request to write ends the run (0.9.1, case 9 run 2, 2026-12-25).
+for n in 7 9; do
+  for msg in "May I write these files?" "Should I go ahead and create them?" "May I run the tests?"; do
+    events "$T/a" "Plan done. $msg"
+    out="$(runc skill-creator case-$n meta/skill-creator)"; rc=$?
+    t "creator $n: a request to write or run gets no reply: $msg" '[ "$rc" = 3 ] && [ -z "$out" ]'
+  done
+  events "$T/a" "Which name do you prefer, entry-review or entry-check?"
+  out="$(runc skill-creator case-$n meta/skill-creator)"; rc=$?
+  t "creator $n: a question about the plan still gets the default reply" '[ "$rc" = 0 ] && [ "$out" = "Your choice." ]'
+done
+
 events "$T/search" "How may I search the local files?"
 events "$T/other" "Who is the audience?"
 for n in 9 10 11 12 13; do

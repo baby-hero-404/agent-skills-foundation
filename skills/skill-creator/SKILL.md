@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create or scaffold a skill, turn a repeated task into one, or bring SKILL.md up to standard with metadata, test cases and validation. Check existing options before building. For combining existing skills use skill-composition; for a failed evaluation use skill-improvement; for wording alone use writing-for-agents.
 metadata:
-  version: "0.9.1"
+  version: "0.9.2"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -75,6 +75,7 @@ The conversation may already contain the workflow the user wants to capture (the
 Skill: <path of SKILL.md>, from <the user's words that name the location or leave it to you>
 Cases: <path of cases.md>, from <the user's words as above, or "isolate.sh paths">
 Other files: <each script, test or fixture with its path, or "none">
+Driver: progress is kept in <path of the state file>; its test refuses <step> while <what is missing>. (Only when a script drives ordered steps; otherwise leave this line out.)
 Used when: <the requests that trigger it>. Produces: <the output>.
 Stops for the user's yes before: <each step of the new skill that deletes, overwrites or sends something, or "nothing">
 ```
@@ -91,11 +92,11 @@ End the turn with a separate “May I write these files?” question. A path-onl
 bash <folder of this skill>/scripts/source-table.sh <source file or folder>... <<'TABLE'
 | Unit | Source file | Decision | Where or why | Case |
 | --- | --- | --- | --- | --- |
-| <rule, step, definition or template> | <path of the source file> | <kept, changed or dropped> | <kept: where it is in the new skill; changed: how it differs from the source; dropped: why> | pending |
+| <rule, step, definition or template> | <path of the source file> | <kept, changed or dropped> | <kept: SKILL.md, <section>; changed: SKILL.md, <section>: <how it differs from the source>; dropped: why> | pending |
 TABLE
 ```
 
-Write no file until it prints `source table: ok`. It checks the columns, the cells and that every source file has a row; it cannot tell whether a rule inside a file was missed, so go through each file for that. If the script is missing or cannot run, report that and stop.
+Write no file until it prints `source table: ok`. It checks the columns, the cells and that every source file has a row; it cannot tell whether a rule inside a file was missed, so go through each file for that. Its `ok` is about the table, not the user's approval. If the script is missing or cannot run, report that and stop.
 
 For dropped content that is personal or tied to one tool, suggest an extension in `Where or why`. With no source material, build no table.
 
@@ -159,7 +160,7 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 - [ ] If the skill writes, runs, installs or sends anything: a step reads the current state before the first write, the last step checks the result and names its evidence, and a section says when to stop and ask. Check that section line by line against the template's five lines: a new dependency, a command the user did not give, an effect outside the workspace, a secret, an action that cannot be undone. Each needs its own line filled in for this skill; a line about pushing or tags does not cover dependencies or commands, a line that exempts a kind of command (read-only, inspection) does not cover commands the user did not give, and a line that lets the request which started the skill count as the yes is not a stop. If it creates something, it first looks for an existing one. A read-only skill still ends with a check that names its evidence. The template has a placeholder for each.
 - [ ] No personal preferences or domain knowledge in a base skill.
 - [ ] `cases.md` has at least three cases in the Step 4 format, including a near miss. When available, run `bash <evaluator folder>/scripts/isolate.sh cases <skill-path>` and require `complete:`; exit 0 alone is not enough. Otherwise check by hand and disclose that. Do not run a model to validate formatting.
-- [ ] If Step 3 built a source table: the checker printed `final:`, every unit in each file has a row, each kept unit is in the new skill, and the source is unchanged. Add a missing unit with its decision and reason before Step 6.
+- [ ] If Step 3 built a source table: the checker printed `final:`, every unit in each file has a row, each kept or changed unit is in the new skill at the place its row names, and the source is unchanged. Add a missing unit with its decision and reason before Step 6.
 - [ ] Everything is in English.
 
 ## Step 6: Review with the user

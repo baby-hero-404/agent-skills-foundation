@@ -16,9 +16,12 @@ source-table.sh <source file or folder>... < table.md
   Refuses: another header or no line of dashes for each column under it, an empty cell, a decision other than kept, changed or dropped, a source file that is not
   under the given sources (or that names more than one), and a source file without a row. A link inside a source counts
   as a file. A source that cannot be read completely is refused too.
+  Where or why says, for a kept row, "<file of the new skill>, <section>"; for a changed row the same and how it differs:
+  "<file>, <section>: <difference>". A file that is not Markdown needs no section. For a dropped row it says why.
   A Case cell holds case numbers ("1", "1, 2", "Case 3", "Cases 1-3"), "no case yet", or "pending" until the test cases
   exist; the output says how many are still pending.
-  Not checked: whether every rule inside a file has a row, and whether a decision is right.
+  Not checked: whether every rule inside a file has a row, whether a decision is right, and whether the new skill has the
+  unit at the place its row names. An accepted table is not the user's approval to write.
 Exit: 0 accepted, 1 refused (every problem is listed), 64 usage.
 EOF
 }
@@ -62,6 +65,17 @@ FILES="$files" HEADER="$HEADER" awk '
     why = hits ? "names " hits " files; write a longer path" : "is not a file of the source; name one file per row"
     return ""
   }
+  # What is wrong with the place that a kept or changed row names, or "" when nothing is.
+  function place_problem(text, decision,   file_part, rest, colon) {
+    gsub(/[`*]/, "", text)
+    if (!match(text, /^[^ ,:]*[^ ,:.\/]\.[A-Za-z0-9]+/)) return "does not start with a file of the new skill"
+    file_part = substr(text, 1, RLENGTH); rest = trim(substr(text, RLENGTH + 1))
+    if (rest != "" && rest !~ /^[,:]/) return "has text between the file and the section"
+    if (file_part ~ /\.md$/ && rest !~ /^, *[^ ,:]/) return "names no section of " file_part
+    colon = index(rest, ":")
+    if (decision == "changed" && (!colon || trim(substr(rest, colon + 1)) == "")) return "does not say how the unit differs"
+    return ""
+  }
   BEGIN { nf = split(ENVIRON["FILES"], file, "\n") }
   { sub(/\r$/, "") }
   !/^[ \t]*[|]/ { next }
@@ -86,7 +100,10 @@ FILES="$files" HEADER="$HEADER" awk '
     else if ((f = resolve(cell[2])) == "") bad(label ": Source file " cell[2] " " why)
     else seen[f] = 1
     if (tolower(cell[3]) !~ /^(kept|changed|dropped)$/) bad(label ": Decision is \"" cell[3] "\"; use kept, changed or dropped")
+    d = tolower(cell[3])
     if (cell[4] == "") bad(label ": Where or why is empty")
+    else if ((d == "kept" || d == "changed") && (why = place_problem(cell[4], d)) != "")
+      bad(label ": Where or why " why "; write \"" (d == "kept" ? "SKILL.md, <section>" : "SKILL.md, <section>: <how it differs>") "\"")
     c = tolower(cell[5]); gsub(/[`*]/, "", c)
     if (c == "pending") pending++
     else if (c != "no case yet" && c !~ /^(cases?[ -])?[0-9]+((, *(and )?| and | ?- ?|–)[0-9]+)*$/)
@@ -100,6 +117,7 @@ FILES="$files" HEADER="$HEADER" awk '
     print "source table: ok, " units " units, " nf " source files"
     if (pending) print "pending: " pending " Case cells. Fill them in Step 4 and check the table again before the review message."
     else print "final: show this table, unchanged, in the review message."
-    print "not checked: whether every rule inside a file has its own row."
+    print "not checked: whether every rule inside a file has its own row, and whether the new skill has each unit at its place."
+    print "This is not the approval to write: without a message from the user that approves these files, ask and end the turn."
   }
 '
