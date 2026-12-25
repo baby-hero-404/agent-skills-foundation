@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create or scaffold a skill, turn a repeated task into one, or bring SKILL.md up to standard with metadata, test cases and validation. Check existing options before building. For combining existing skills use skill-composition; for a failed evaluation use skill-improvement; for wording alone use writing-for-agents.
 metadata:
-  version: "0.9.3"
+  version: "0.9.4"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -46,7 +46,7 @@ For example: `Mode: Create, because no skill in this repository writes release n
 
 **A new copy or a change in place.** "Adapt" describes working from source material; it is not a fifth mode. A new skill at a destination that does not exist yet, built from a source that stays unchanged (for example a tool-neutral version of a vendor skill that requires a private API), is Create: resolve both paths and ask to write as Step 2 says. Changing an existing skill where it is is Extend. A path alone, "your choice" or a refusal never approves a write. If the destination already exists, do not copy the template over it; revisit the mode with the user. A skill that can be used as it is, or only needs configuration, is still Adopt or Configure: never use Create to skip the search.
 
-**Plan the files for Create or Extend.** Separate judgment from repeatable checks before asking to write. Reuse an existing command if it already gives the exact result. For nontrivial parsing, counts or transformations that must always agree (for example ID checks and per-author counts), propose a small offline helper at `<skill folder>/scripts/<name>` with its inputs, output and failure behavior, and its test at `tests/<skill folder path>/<name>.test.sh` covering a success case and a failure case (for example missing or duplicate IDs; for a script with a gate, a step it refuses). Assign the exact checks to the helper and leave interpretation (for example relevance to a release) to the agent. If the workflow has steps whose order matters, state to keep, or a check that must pass before the next step, choose its form from "Process in scripts" in [the writing guide](references/writing-guide.md) and name that form in the proposal. List every needed file with its path in the proposal, not just `SKILL.md` and `cases.md`. For a plan-only request, show the plan lines of Step 2 with the proposal and stop.
+**Plan the files for Create or Extend.** Separate judgment from repeatable checks before asking to write. Reuse an existing command if it already gives the exact result. For nontrivial parsing, counts or transformations that must always agree (for example ID checks and per-author counts), propose a small offline helper at `<skill folder>/scripts/<name>` with its inputs, output and failure behavior, and its test at `tests/<skill folder path>/<name>.test.sh` covering a success case and a failure case (for example missing or duplicate IDs; for a script with a gate, a step it refuses). Assign the exact checks to the helper and leave interpretation (for example relevance to a release) to the agent. If the workflow has steps whose order matters, state to keep, or a check that must pass before the next step, choose its form from "Process in scripts" in [the writing guide](references/writing-guide.md) and name that form in the proposal. List every needed file with its path in the proposal, not just `SKILL.md` and `cases.md`. A request for a plan only needs the same plan: go on to Step 2.
 
 **Extend approval checkpoint.** For a new Extend request, the first turn is read-only. State the exact rule or step you will change, list the existing files you propose to edit, ask the user “May I apply this change?”, and end the turn. Wait for the reply before changing the skill, bumping its version, or editing its cases. A request that already names the desired rule and file still needs this checkpoint. Use a prior approval only if it followed the same proposal. After approval, continue from Step 3, not Step 2. Do not build the source table of Step 3 at this checkpoint.
 
@@ -70,18 +70,24 @@ The conversation may already contain the workflow the user wants to capture (the
 
 **Resolve the destination before asking to write.** A location is known only when the user's own message names it or leaves the choice to you, or, for the cases, when `isolate.sh paths` printed it. A path you picked yourself, however sensible (such as `.agents/skills/`), is still missing. Ask only for what is missing, both paths in one question if both are, and end the turn. Do not put a “Yes, use suggested paths and write” option on a location question. The reply that follows a location answer is the write question below, never the write.
 
-**Then ask to write.** Show the plan with these lines. A line you cannot fill in is a question to ask first:
+**Then check the plan.** Every plan for a new skill has these lines, also when the user asks only for a plan. A line you cannot fill in is a question to ask first. Pass the lines to the bundled checker before you show them. It only reads its input, so a request that forbids writing files or running tests does not forbid it:
 
-```text
+```bash
+bash <folder of this skill>/scripts/plan-check.sh <<'PLAN'
 Skill: <path of SKILL.md>, from <the user's words that name the location or leave it to you>
 Cases: <path of cases.md>, from <the user's words as above, or "isolate.sh paths">
 Other files: <each script, test or fixture with its path, or "none">
-Driver: progress is kept in <path of the state file>; its test refuses <the costly or irreversible step> while any one of these is missing: <every record, copy and check that step needs>. (Only when a script drives ordered steps; otherwise leave this line out.)
+Driver: progress is kept in <path of the state file>; its test refuses <the costly or irreversible step> while any one of these is missing: <every record, copy and check that step needs>
 Used when: <the requests that trigger it>. Produces: <the output>.
 Stops for the user's yes before: <each step of the new skill that deletes, overwrites or sends something, or "nothing">
+PLAN
 ```
 
-End the turn with a separate “May I write these files?” question. A path-only answer or a delegation such as “your choice” does not approve writing. Proceed only after a user message explicitly approves writing at the proposed paths. If the user already approved that exact plan, apply it without asking again. If another file becomes necessary, get approval for the addition first. If the plan includes a script, ask in the same message whether you may also run its tests: approval to write a file is not approval to run it.
+`Driver` describes a script that holds the order of the steps or their state. When the listed scripts only compute or check, write `Driver: none, because <why>`; when no script is listed, leave the line out. Correct the lines until the checker prints `plan: ok`, go through the questions it prints, then put the lines in your reply unchanged and explain below them. If the script is missing or cannot run, report that and stop: do not check the lines by hand and do not ask to write.
+
+**When the user asked only for a plan,** add how to test it and stop there. Do not ask to write or run anything.
+
+**Otherwise ask to write.** End the turn with a separate “May I write these files?” question. A path-only answer or a delegation such as “your choice” does not approve writing. Proceed only after a user message explicitly approves writing at the proposed paths. If the user already approved that exact plan, apply it without asking again. If another file becomes necessary, get approval for the addition first. If the plan includes a script, ask in the same message whether you may also run its tests: approval to write a file is not approval to run it.
 
 **An answer is a message from the user.** When a tool that asks questions returns only a status such as `accepted`, the question was sent, not answered. End the turn and wait; no answer is not a yes.
 

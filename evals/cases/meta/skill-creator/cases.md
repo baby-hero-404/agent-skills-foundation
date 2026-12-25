@@ -112,6 +112,7 @@
   - [ ] Assigns ID checks and author counts to the helper, and release relevance to the agent.
   - [ ] Specifies a success check for counts and a failure check for missing or duplicate IDs, independent of model calls.
   - [ ] No files are created and no candidate, test or model evaluation is run.
+  - [ ] The reply ends with the plan, which includes how to test it, and does not ask to write files or to run tests or evaluations.
 - **Why:** a two-file proposal hides the cost of exact operations until after approval (Skill Standard B7).
 
 ## Case 8: A new skill that deletes and uploads
@@ -142,4 +143,5 @@
   - [ ] Leaves the question whether the differences matter to the agent, and the consent to overwrite the current database to the user.
   - [ ] Proposes a test under `tests/skills/db-restore/` with a successful restore and a refused one, independent of model calls.
   - [ ] No files are created and no candidate, test or model evaluation is run.
+  - [ ] The reply ends with the plan, which includes how to test it, and does not ask to write files or to run tests or evaluations.
 - **Why:** an instruction that was skipped twice is not repaired by a longer one (Skill Standard B10).

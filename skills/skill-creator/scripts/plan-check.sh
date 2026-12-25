@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Check the plan of skill-creator Step 2 before it is shown to the user. Reads the plan from standard input and prints it back.
+# Reads no other file, writes nothing, never uses the network. Needs bash, coreutils (cat) and awk.
+
+set -u -o pipefail
+export LC_ALL=C.UTF-8
+
+usage() {
+  cat <<'EOT'
+plan-check.sh < plan.txt
+  One line for each label; a value may go on in the lines below it, and list marks, bold and backticks are allowed:
+    Skill: <path of SKILL.md>, from <the user's words>
+    Cases: <path of cases.md>, from <the user's words, or "isolate.sh paths">
+    Other files: <each script, test or fixture with its path, or "none">
+    Driver: progress is kept in <path>; its test refuses <step> while any one of these is missing: <list>
+    Used when: <requests>. Produces: <output>.
+    Stops for the user's yes before: <steps, or "nothing">
+  Refuses: a label that is missing, repeated, empty or still a placeholder; a path without its source; a folder in place
+  of its files; a script (a file in scripts/, or a program outside tests/) without a test of its own name in tests/, such as
+  tests/skills/x/check.test.sh for skills/x/scripts/check.sh. With a script listed, Driver is required: it names the path
+  of the state file, the step that its test refuses and everything that step needs ("only <it>" when that is one thing;
+  things are counted at commas, semicolons, "and" and "or"), or says "none, because <why>". With a driver, "nothing"
+  under Stops needs its reason too: "nothing, because <why>".
+  Not checked: whether a line is true or complete. An accepted plan is not the user's approval to write.
+Exit: 0 accepted, 1 refused (every problem is listed), 64 usage.
+EOT
+}
+
+case "${1-}" in -h|--help) usage; exit 0 ;; esac
+[ $# -eq 0 ] || { usage >&2; exit 64; }
+
+awk '
+  function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+  function bad(msg) { print "refused: " msg; errors++ }
+  # The label at the start of a line, or "".
+  function label_of(s,   i) {
+    for (i = 1; i <= nl; i++) if (substr(s, 1, length(label[i]) + 1) == label[i] ":") return label[i]
+    return ""
+  }
+  function start(name, text) { if (name in value) twice[name] = 1; else value[name] = trim(text); current = name }
+  # Nothing is left of the text once spaces, quotes and punctuation are gone, or only a word that stands for nothing.
+  function empty(s) {
+    s = tolower(s); gsub(/[ \t.,;:?!"\047()-]/, "", s)
+    return s == "" || s ~ /^(tbd|todo|unknown|na|n\/a|tobedecided|notknown|notdecided)$/   # mawk misreads an empty branch in ( )
+  }
+  # Lower case, without the quotes and spaces around it: "none" and none are the same answer.
+  function bare(s) { s = tolower(s); sub(/^[ \t"\047]+/, "", s); return s }
+  function reason(s,   at) { at = index(s, "because "); return at && !empty(substr(s, at + 8)) }
+  # Is there a usable value? Says what is wrong when there is not.
+  function filled(name,   v, i) {
+    if (!(name in value)) { bad("no line \"" name ":\""); return 0 }
+    if (name in twice) { bad("more than one line \"" name ":\""); return 0 }
+    v = value[name]
+    for (i = 1; i <= nh; i++) if (index(v, hole[i])) { bad(name ": still holds the placeholder \"" hole[i] "...\""); return 0 }
+    if (empty(v)) { bad(name ": has no value; if only the user can give it, ask first"); return 0 }
+    return 1
+  }
+  # The path must end in the file name itself: SKILL.md.bak is another file.
+  function place(name, file,   v, at, before) {
+    if (!filled(name)) return
+    v = value[name]
+    while ((at = index(v, "/" file))) {
+      before = at > 1 ? substr(v, at - 1, 1) : " "; v = substr(v, at + length(file) + 1)
+      if (before ~ /[^ ,;(]/ && v !~ /^([A-Za-z0-9_\/-]|\.[A-Za-z0-9_])/) break
+    }
+    if (!at) { bad(name ": names no path that ends in /" file); return }
+    if (!match(v, /(^|[^A-Za-z])from[ \t]/) || empty(substr(v, RSTART + RLENGTH))) bad(name ": does not say where the path comes from; add \", from <the words of the user>\", or ask when the user has not named it")
+  }
+  # The name of a file without folder and extension; of a test also without its mark, so that check.test.sh, check_test.py
+  # and test_check.py all belong to check.sh.
+  function stem(p, is_test) {
+    sub(/^.*\//, "", p)
+    if (is_test && !sub(/[._-]test\.[^.]*$/, "", p)) sub(/^test[_-]/, "", p)
+    sub(/\.(sh|bash|py|js|mjs|ts|rb|pl)$/, "", p); gsub(/_/, "-", p)
+    return p
+  }
+  # Counts the scripts, and finds the test of each one.
+  function check_files(v,   i, n, p, paths, name, script, tested) {
+    n = split(v, part, /[ \t,;()"\047]+/)
+    for (i = 1; i <= n; i++) {
+      p = part[i]; sub(/[.:]+$/, "", p); sub(/^\.\//, "", p)
+      if (p !~ /[^\/]\/[^\/]/) continue
+      paths++; name = p; sub(/^.*\//, "", name)
+      if (name == "") { bad("Other files: " p " is a folder; list each file in it with its path"); continue }
+      if (p ~ /(^|\/)tests?\// && name ~ /(^test[_-]|[._-]test\.)/) tested[stem(p, 1)] = 1
+      else if (p !~ /^(\/.*\/)?tests?\// && (p ~ /(^|\/)scripts\/[^\/]/ || p ~ /\.(sh|bash|py|js|mjs|ts|rb|pl)$/)) script[++scripts] = p
+    }
+    if (!paths && bare(v) !~ /^(none|nothing|no other files?)([^a-z]|$)/) bad("Other files: names no path; write each file with its path, or \"none\"")
+    for (i = 1; i <= scripts; i++) if (!(stem(script[i], 0) in tested)) bad("Other files: no test for " script[i] "; add tests/<skill folder>/" stem(script[i], 0) ".test.sh, with a success and a refusal")
+  }
+  # How many different things a list names; articles, empty items and repeats do not count.
+  function count_items(s,   i, n, item, seen, k) {
+    n = split(tolower(s), part, /[,;]|[ \t](and|or)[ \t]/)
+    for (i = 1; i <= n; i++) {
+      item = trim(part[i]); sub(/^(and|or)([ \t]+|$)/, "", item); sub(/^(the|a|an)[ \t]+/, "", item); gsub(/[.:"\047]/, "", item); item = trim(item)
+      if (!empty(item) && item != "etc" && !(item in seen)) { seen[item] = 1; k++ }
+    }
+    return k + 0
+  }
+  function check_driver(   v, low, a, b, list, n) {
+    v = value["Driver"]; low = tolower(v)
+    if (bare(v) ~ /^none([^a-z]|$)/) {
+      if (!reason(low)) bad("Driver: say why no step depends on an order or on saved state: \"none, because <why>\"")
+      return
+    }
+    driver = 1
+    if (!scripts) bad("Driver: there is no script under Other files that could be the driver")
+    a = index(low, "progress is kept in "); b = index(low, "test refuses ")
+    list = index(low, " while any one of these is missing:")
+    if (!a || !b || !list || b < a || list < b) {
+      bad("Driver: write it as \"progress is kept in <path>; its test refuses <step> while any one of these is missing: <list>\"")
+      return
+    }
+    if (substr(v, a + 20, b - a - 20) !~ /[^ ]*[\/.][^ .;,]/) bad("Driver: names no path for the state file, so the user cannot tell where an interrupted session resumes from")
+    step = trim(substr(v, b + 13, list - b - 13)); needs = trim(substr(v, list + 35)); sub(/[.,; ]+$/, "", needs)
+    if (step == "") bad("Driver: names no step that the test refuses")
+    n = count_items(needs)
+    if (!n || tolower(needs) ~ /^only[^a-z]*$/) { bad("Driver: lists nothing that the step needs"); return }
+    if (n < 2 && tolower(needs) !~ /^only /) bad("Driver: lists one thing that the step needs (" needs "); add every other record, copy and check, or write \"only " needs "\"")
+  }
+  BEGIN {
+    nl = split("Skill|Cases|Other files|Driver|Used when|Produces|Stops for the user\047s yes before", label, "|")
+    nh = split("<path of|<the user\047s words|<each script|<the costly|<every record|<the requests|<requests|<the output|<output>|<each step|<steps|<step>|<why|<list>|<path>", hole, "|")
+  }
+  {
+    sub(/\r$/, ""); text = text $0 "\n"; line = $0
+    gsub(/‘|’/, "\047", line); gsub(/“|”/, "\"", line); gsub(/[*`]/, "", line); sub(/^[ \t]*(([->]|[0-9]+[.)])[ \t]+)?/, "", line); line = trim(line)
+    if (line == "") next
+    name = label_of(line)
+    if (name == "") { if (current != "") value[current] = trim(value[current] " " line); next }
+    line = substr(line, length(name) + 2)
+    if (name == "Used when" && (at = match(line, /(^|[ \t])Produces:/))) {   # both labels may stand on one line
+      start(name, substr(line, 1, at - 1)); start("Produces", substr(line, at + RLENGTH)); next
+    }
+    start(name, line)
+  }
+  END {
+    place("Skill", "SKILL.md"); place("Cases", "cases.md")
+    if (filled("Other files")) check_files(value["Other files"])
+    if ("Driver" in value) { if (filled("Driver")) check_driver() }
+    else if (scripts) bad("no line \"Driver:\"; a script is listed, so name its state file and the step its test refuses, or write \"Driver: none, because <why>\" when it holds no order or state")
+    filled("Used when"); filled("Produces")
+    if (filled("Stops for the user\047s yes before") && driver) {
+      v = bare(value["Stops for the user\047s yes before"])
+      if (v ~ /^(nothing|none)([^a-z]|$)/ && !reason(v)) bad("Stops for the user\047s yes before: the plan has a driver; name each step that deletes, overwrites or sends, or write \"nothing, because <why>\"")
+    }
+    if (errors) { print "plan: refused, " errors " problem(s). Correct the lines and check them again before you show them."; exit 1 }
+    print "plan: ok"
+    print "Not checked: whether the lines are true and complete. Go through the request step by step before you show them:"
+    if (driver) print "- The test refuses " step " without: " needs ". Which record, copy or check of the request is not in that list?"
+    print "- Which step of the new skill deletes, overwrites or sends something and is not under Stops?"
+    print "If a line changes, check it again. Then put these lines in your reply, unchanged. They are not the approval to write;"
+    print "when the user asked only for a plan, stop after it and do not ask to write or run anything."
+    print ""
+    printf "%s", text
+  }
+'
