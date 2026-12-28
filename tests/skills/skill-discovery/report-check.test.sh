@@ -196,7 +196,7 @@ draft --dir pub=-; t "form: a candidate without a folder" '[ $rc = 0 ] && has "<
 draft --dir log=skills/log --dir log=skills/strict; t "form: two folders of one name" '[ $rc = 1 ] && has "form: refused, 1 problem(s)" && has "two --dir for log" && ! has "## Skill discovery"'
 draft --no-discard-rule log; t "form: --no-discard-rule belongs to the check" '[ $rc = 64 ] && has "belongs to the check"'
 draft --dir log=no/such; t "form: no such folder" '[ $rc = 64 ] && has "no such folder"'
-SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names both commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --clones" "$SK" && grep -q -F "report-check.sh --clones" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
+SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names all commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --clones" "$SK" && grep -q -F "report-check.sh --clones" "$SK" && grep -q -F "scripts/local-skills.sh" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
 
 # The name of a candidate is the one in its SKILL.md
 mkdir -p "$T/clone/sk" "$T/ws/skills/named"
@@ -227,11 +227,14 @@ clone() { # <folder> <origin> [<commit message>]
 }
 A="$(clone "$T/g/one" https://github.com/own/one.git)"; B="$(clone "$T/g/two/repo" https://user:hunter2@github.com/own/two)"; D="$T/g/one/skills/pub"
 [ "$A" != "$B" ] || echo "the two test clones have the same commit"
+# The approved repositories, as references/sources.md lists them, named as not searched.
+APPROVED="$(sed -n '/^## Approved repositories/,/^## Search index/s/^| `\([^`]*\)`.*/\1/p' "$(dirname "$S")/../references/sources.md")"
+REST="$(paste -sd, <<<"$APPROVED" | sed 's/,/, /g'): the job needs own/one only"
 G="local (2 local skills); published sources (own/one @ $A; own/two @ $B; no index query)"
 GR="| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} | MIT | covered (SKILL.md); read 1/1 files | Adopt |"
-g() { check --clones "$T/g" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not none searched "$G" "$@"; }
+g() { check --clones "$T/g" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G" "$@"; }
 draft --clones "$T/g" --dir pub="$D"
-t "form: the commits of the clones are filled in" '[ $rc = 0 ] && has "published sources (own/one @ $A; own/two @ $B; <fill: each index query" && has "| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} |" && ! has hunter2 && ! has "print the form again"'
+t "form: the commits of the clones are filled in" '[ $rc = 0 ] && has "published sources (own/one @ $A; own/two @ $B; <fill: each index query" && has "| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} |" && ! has hunter2 && ! has "print the form again with"'
 filled --clones "$T/g" --dir pub="$D" -- MIT Adopt 'Adopt pub'; t "form: filled in with clones, it is accepted" 'ok'
 draft --clones "$T/g/one" --clones "$T/g/two" --dir log=skills/log; t "form: clones given one by one" '[ $rc = 0 ] && has "(own/one @ $A; own/two @ $B; <fill:" && has "| log | local: \`skills/log\` |"'
 draft --no-clone own/raw; t "form: a source read without a clone" '[ $rc = 0 ] && has "own/raw @ <fill: the commit you read>"'
@@ -243,9 +246,9 @@ t "clones: two commits exchanged" '[ $rc = 1 ] && has "2 problem(s)" && has "Sea
 g searched "local (2 local skills); published sources (own/one @ $A)"; t "clones: one is not named" 'refused "Searched does not name own/two @ $B"'
 g searched "$G" rows "${GR//$A/$B}"; t "clones: the source of a candidate has the commit of another clone" 'refused "pub: the source gives commit $B, but its clone is at $A"'
 g rows "| pub | https://github.com/own/one | MIT | covered (SKILL.md); read 1/1 files | Adopt |"; t "clones: the source of a candidate has no commit" 'refused "pub: the source gives no commit; its clone is at $A"'
-check --dir pub="$D" -- rows "$GR" end 'Adopt pub' not none searched "$G"; t "a commit under Searched without --clones" 'refused "Searched gives a commit of own/one, own/two, but no clone of it was given"'
-check --clones "$T/g/one" --no-clone own/two --dir pub="$D" -- rows "$GR" end 'Adopt pub' not none searched "${G/$B/0123456789ab}"; t "a source read without a clone" 'ok'
-check --clones "$T/g/one" --no-clone own/two --dir pub="$D" -- rows "$GR" end 'Adopt pub' not none searched "own/one @ $A"; t "a source read without a clone is not named" 'refused "Searched does not name own/two @ <commit>"'
+check --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G"; t "a commit under Searched without --clones" 'refused "Searched gives a commit of own/one, own/two, but no clone of it was given"'
+check --clones "$T/g/one" --no-clone own/two --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "${G/$B/0123456789ab}"; t "a source read without a clone" 'ok'
+check --clones "$T/g/one" --no-clone own/two --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "own/one @ $A"; t "a source read without a clone is not named" 'refused "Searched does not name own/two @ <commit>"'
 C="$(clone "$T/other/x" "$T/elsewhere/own/three")"; draft --clones "$T/other" --dir pub="$T/other/x/skills/pub"; t "form: an origin that is not on GitHub: no address is made up" '[ $rc = 0 ] && has "own/three @ $C" && has "| pub | <fill: URL of the skill folder> @ ${C:0:7} |"'
 git -C "$T/other/x" remote remove origin; draft --clones "$T/other"; t "a clone without an origin" '[ $rc = 64 ] && has "cannot read the commit and the origin"'
 draft --clones "$T/clone"; t "a folder that only looks like a clone" '[ $rc = 64 ] && has "cannot read the commit and the origin"'
@@ -266,7 +269,23 @@ for w in 'published sources; the local skill already meets the need' 'published 
   check -- "${NONE[@]}" not "$w"; t "not allowed without one: $w" 'refused "recommends Adopt or Configure for no local skill"'; done
 log not 'published sources; the local skill already meets the need' rows "${LOG/Adopt/Extend}" end 'Extend log'; t "a local skill that must be extended does not meet the need" 'refused "for no local skill"'
 check -- "${NONE[@]}" searched 'local (0 local skills)' not none; t "Searched is silent about published sources" 'refused "the reason is not one that Step 3 allows"'
-check -- "${NONE[@]}" searched 'local (0 local skills); published sources (skills.sh query "tdd": 0 results)' not none; t "only the index was searched" 'ok'
+check -- "${NONE[@]}" searched 'local (0 local skills); published sources (skills.sh query "tdd": 0 results)' not "$REST"; t "only the index was searched" 'ok'
+
+# A published search covers every approved repository, or says which one it left out
+t "the approved repositories are read from their table" '[ "$(wc -l <<<"$APPROVED")" -ge 5 ] && grep -q -x "obra/superpowers" <<<"$APPROVED"'
+g not none; t "approved repositories left out, and nothing said" 'refused "neither under Searched with their commit nor under Not searched: $(paste -sd, <<<"$APPROVED" | sed "s/,/, /g"). Search them now"'
+g not "${REST/obra\/superpowers/}"; t "one approved repository left out" 'refused "nor under Not searched: obra/superpowers. Search them now"'
+g not 'other approved repositories: own/one already meets the need'; t "the other approved repositories in one phrase" 'ok'
+check -- "${NONE[@]}" searched 'local (0 local skills); published sources (skills.sh query "tdd": 0 results)' not none; t "only the index was searched, and nothing said about the repositories" 'refused "approved repositories that stand neither"'
+SU="$(clone "$T/g3/su" https://github.com/Obra/superpowers.git)"
+SUR="| pub | https://github.com/obra/superpowers/tree/$SU/skills/pub @ $SU | MIT | covered (SKILL.md); read 1/1 files | Adopt |"
+check --clones "$T/g3" --dir pub="$T/g3/su/skills/pub" -- rows "$SUR" end 'Adopt pub' searched "local (0 local skills); published sources (obra/superpowers @ $SU)" not "${REST/obra\/superpowers, /}"; t "an approved repository that was searched need not be named again" 'ok'
+draft --clones "$T/g3"; t "form: names the approved repositories without a clone" '[ $rc = 0 ] && grep -q "^\*\*Not searched:\*\* .*anthropics/skills.*: <fill: why you did not search them" <<<"$out" && ! grep -q "^\*\*Not searched:\*\* .*obra/superpowers" <<<"$out"'
+for r in $APPROVED; do [ "$r" = obra/superpowers ] || clone "$T/g3/${r#*/}-c" "https://github.com/$r" > /dev/null; done
+draft --clones "$T/g3"; t "form: every approved repository has a clone" 'has "**Not searched:** <fill: source and reason; or \"none\">"'
+filled --clones "$T/g3" --dir pub="$T/g3/su/skills/pub" -- MIT Adopt 'Adopt pub'; t "form: every approved repository searched, filled in" 'ok'
+mkdir -p "$T/bare/scripts"; cp "$S" "$T/bare/scripts/"; out="$(cd "$T/ws" && report rows "$SUR" end 'Adopt pub' searched "local (0 local skills); published sources (obra/superpowers @ $SU)" not "$REST" | bash "$T/bare/scripts/report-check.sh" --clones "$T/g3/su" --dir pub="$T/g3/su/skills/pub" 2>&1)"; rc=$?
+t "the list of approved repositories is missing" 'refused "cannot be read from references/sources.md"'
 draft; t "form: the allowed reasons, the question and the clones" 'has "\"the user limited the search\", \"no network\"" && has "send that question alone and no form" && has "print the form again with --clones"'
 
 # How to leave out a line

@@ -31,6 +31,7 @@ report-check.sh [--clones <folder>]... [--dir <candidate>=<its folder>]... [--no
       user, not a report
     - an <owner>/<repo> @ <commit> under Searched, or a commit in the source of a candidate, that is not the commit of its clone;
       a clone that Searched does not name, or a source under Searched without --clones or --no-clone
+    - a published search that leaves out an approved repository of references/sources.md without naming it under Not searched
     - a recommendation that is not Adopt, Configure, Extend, Reference only, Not verified, Not chosen or Excluded
     - Adopt, Configure or Extend for a published candidate with an unknown license; a source that is neither a URL nor local
     - a Conclusion that does not agree with the table
@@ -126,9 +127,15 @@ license_files() { # <folder> <inside or outside the workspace>
     up="${up%/*}"
   done
 }
-# One record for each clone (C) and source without one (X), then for each folder (D), its clone (R), name in its SKILL.md (M), statement of a license (L), file (F), file not opened (S), failure to read (E), line that may discard work (H) and cleared candidate (N), then the draft.
+# The approved repositories: the first column of their table in references/sources.md.
+approved() {
+  awk '/^## /{ on = ($0 ~ /^## Approved repositories/) } on && match($0, /^\| *`[^`\/ ]+\/[^`\/ ]+`/) { s = substr($0, 1, RLENGTH); gsub(/[| `]/, "", s); print s }' \
+    "$(dirname -- "$0")/../references/sources.md" 2>/dev/null
+}
+# One record for each approved repository (A), clone (C) and source without one (X), then for each folder (D), its clone (R), name in its SKILL.md (M), statement of a license (L), file (F), file not opened (S), failure to read (E), line that may discard work (H) and cleared candidate (N), then the draft.
 records() {
   local i j name dir place up real f hit files hits rc
+  approved | while IFS= read -r name; do printf 'A\t%s\n' "$name"; done
   for i in ${clones[@]+"${!clones[@]}"}; do printf 'C\t%s\t%s\n' "${repos[$i]}" "${commits[$i]}"; done
   for name in ${unclonable[@]+"${unclonable[@]}"}; do printf 'X\t%s\n' "$name"; done
   for i in ${names[@]+"${!names[@]}"}; do
@@ -269,10 +276,19 @@ records | awk -F '\t' -v mode="$mode" '
     if (lost != "") bad("Searched gives a commit of " lost ", but no clone of it was given: add --clones <folder that holds the clones>, or --no-clone <owner>/<repo> for a source that you read without one")
     for (i = 1; i <= nc; i++) if (!(tolower(clone[i]) in seen_)) { bad("Searched does not name " clone[i] " @ " clone_at[tolower(clone[i]), 1] ", whose clone was given"); seen_[tolower(clone[i])] = 1 }
     for (repo in no_clone) if (!(repo in seen_)) bad("Searched does not name " repo " @ <commit>, which was given with --no-clone")
-    if (some || nc || empty(value["searched"]) || empty(value["not searched"])) return
+    if (empty(value["searched"]) || empty(value["not searched"])) return
+    if (some || nc) { check_approved(seen_); return }
     if (k = index(s, "published")) s = substr(s, k)
-    if (k && (s !~ /not[ -]searched|(^|[^a-z])none([^a-z]|$)|not used|skipped/ || s ~ /quer(y|ies)|[0-9] (result|match|hit)/)) return
+    if (k && (s !~ /not[ -]searched|(^|[^a-z])none([^a-z]|$)|not used|skipped/ || s ~ /quer(y|ies)|[0-9] (result|match|hit)/)) { check_approved(seen_); return }
     check_reason(tolower(bare(value["not searched"])))
+  }
+  # A published search: every approved repository was searched, or is named under Not searched.
+  function check_approved(seen_,   s, i, lost) {
+    if (!na) { bad("the approved repositories cannot be read from references/sources.md of this skill, so the check is incomplete. Tell the user"); return }
+    s = tolower(bare(value["not searched"]))
+    if (s ~ /other approved (repositor|source)/) return
+    for (i = 1; i <= na; i++) if (!(tolower(appr[i]) in seen_) && !index(s, tolower(appr[i]))) lost = lost (lost == "" ? "" : ", ") appr[i]
+    if (lost != "") bad("approved repositories that stand neither under Searched with their commit nor under Not searched: " lost ". Search them now, or name them under Not searched with the true reason")
   }
   function check_reason(s,   i, c, some) {
     if (s ~ /(^|[^a-z])(ask|asking|approval|approve|permission|confirm|confirmation|consent|authoriz(e|ation)|authoris(e|ation)|waiting|pending)([^a-z]|$)/) {
@@ -419,7 +435,7 @@ records | awk -F '\t' -v mode="$mode" '
   }
 
   # The form. Every "<fill: ...>" is for the agent; the check refuses one that is left.
-  function write_form(   i, j, c, d, src, s, some) {
+  function write_form(   i, j, c, d, src, s, t, some, have) {
     print "Fill in every <fill: ...> of the form below. Then give it to this command again, with the same --dir and --clones, and without --draft."
     print "Keep every word that stands outside <fill: ...>, such as \"files\" after a number. Send it only after that prints \"report: ok\"."
     if (nd) print "Under \"Rules that can discard work\" stand lines that were found by their wording. Read each one in its file, leave out those"
@@ -438,7 +454,11 @@ records | awk -F '\t' -v mode="$mode" '
     for (i = 1; i <= nc; i++) s = s clone[i] " @ " sha[i] "; "
     for (i = 1; i <= nx; i++) s = s without[i] " @ <fill: the commit you read>; "
     print "**Searched:** local (<fill: number> local skills); published sources (" s (s == "" ? "<fill: \"not searched\"; or each index query with its result count>" : "<fill: each index query with its result count; or \"no index query\">") ")"
-    print "**Not searched:** <fill: " (s == "" ? "\"published sources\" and the reason, which is one of: \"the local skill already meets the need\", \"the user limited the search\", \"no network\"" : "source and reason; or \"none\"") ">"
+    t = ""
+    for (i = 1; i <= nc; i++) have[tolower(clone[i])] = 1
+    if (s != "") for (i = 1; i <= na; i++) if (!(tolower(appr[i]) in have) && !(tolower(appr[i]) in no_clone)) t = t (t == "" ? "" : ", ") appr[i]
+    if (t != "") t = t ": <fill: why you did not search them; or search them and print the form again>; "
+    print "**Not searched:** " t "<fill: " (s == "" ? "\"published sources\" and the reason, which is one of: \"the local skill already meets the need\", \"the user limited the search\", \"no network\"" : (t == "" ? "source and reason; or \"none\"" : "any other source and the reason; or \"no other source\"")) ">"
     print ""
     print "| Candidate | Source @ commit | License | Match | Recommendation |"
     print "| --- | --- | --- | --- | --- |"
@@ -478,6 +498,7 @@ records | awk -F '\t' -v mode="$mode" '
   }
   !draft && $0 == "DRAFT" { draft = 1; next }
   !draft && $1 == "D" { if ($2 in dir) { bad("two --dir for " $2) } else order[++nd] = $2; dir[$2] = $3; place[$2] = $4; path_[$2] = $5; nf[$2] += 0; next }
+  !draft && $1 == "A" { appr[++na] = $2; next }
   !draft && $1 == "C" { clone[++nc] = $2; sha[nc] = $3; k = tolower($2); clone_at[k, ++clone_n[k]] = $3; next }
   !draft && $1 == "X" { without[++nx] = $2; no_clone[tolower($2)] = 1; next }
   !draft && $1 == "R" { commit_of[$2] = $3; web[$2] = $4; under[$2] = $5; next }
