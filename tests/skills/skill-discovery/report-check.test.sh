@@ -23,6 +23,7 @@ U='[o/r](https://example.org/o/r/tree/abc/pub) @ `abc`'
 LOG='| `log` | local: `skills/log` | MIT | grouping: covered (`SKILL.md`); packages: covered (`references/mono.md`); read 2/2 files | **Adopt** |'
 STRICT='| `strict` | `skills/strict` | MIT | schema first: covered (`SKILL.md`); read 1/1 files | Adopt |'
 PUB="| \`pub\` | $U | MIT | sections: covered (\`SKILL.md\`); read 1/3 files | Adopt |"
+NC='Not chosen: no grouping; to use it, change: SKILL.md'
 PUBUN='`pub`: `docs/a.md`, `docs/b.md`'
 QUOTE='strict: "Handler before its schema? Delete it, and start again from the schema." (`SKILL.md:4`)'
 # report [<variable> <value>]...: the draft with these parts; a part "-" is left out.
@@ -55,7 +56,7 @@ out="$(cd "$T/ws" && echo 'Yes, `log` does that.' | bash "$S" --dir log=skills/l
 log rows "${LOG/ | MIT/}"; t "a row with a cell missing" '[ $rc = 1 ] && has "has 4 cells, not 5"'
 check --dir log=skills/log -- rows "$LOG"$'\n'"$LOG"; t "two rows of one name" 'refused "two table rows named"'
 log rows "${LOG/\*\*Adopt\*\*/Perfect}" end 'Not verified: a check'; t "an unknown recommendation" 'refused "does not begin with Adopt"'
-for r in 'Reference only: outside the sources' 'Not verified' 'Not chosen: adds a rule' 'Excluded'; do
+for r in 'Reference only: outside the sources' 'Not verified' 'Not chosen: adds a rule; to use it, change: the rule in SKILL.md' 'Not chosen — same job. **To use it, change:** nothing' 'Excluded'; do
   log rows "${LOG/\*\*Adopt\*\*/$r}" end 'No suitable skill: create one'; t "recommendation accepted: $r" 'ok'; done
 
 # License and source
@@ -86,8 +87,8 @@ log rows "${LOG/2\/2/1/2}"; t "a file not read and not listed" 'refused "must na
 log rows "${LOG/2\/2/1/2}" unread 'references/mono.md'; t "one candidate: its name may be left out" 'ok'
 log unread '`log`: `references/mono.md`'; t "a file listed as unread, but counted as read" 'refused "must name 0 path(s) of this candidate; it names 1"'
 pub unread '`pub`: `docs/a.md`'; t "one of two unread files listed" 'refused "must name 2 path(s) of this candidate; it names 1"'
-check --dir log=skills/log --dir pub="$T/clone/pub" -- rows "$LOG"$'\n'"${PUB/Adopt/Not chosen}" unread "log: none; $PUBUN"; t "unread files are counted for each candidate" 'ok'
-check --dir log=skills/log --dir pub="$T/clone/pub" -- rows "$LOG"$'\n'"${PUB/Adopt/Not chosen}" unread 'log: docs/a.md, docs/b.md'; t "unread files under the wrong candidate" 'refused "pub: Match says 1/3"'
+check --dir log=skills/log --dir pub="$T/clone/pub" -- rows "$LOG"$'\n'"${PUB/Adopt/$NC}" unread "log: none; $PUBUN"; t "unread files are counted for each candidate" 'ok'
+check --dir log=skills/log --dir pub="$T/clone/pub" -- rows "$LOG"$'\n'"${PUB/Adopt/$NC}" unread 'log: docs/a.md, docs/b.md'; t "unread files under the wrong candidate" 'refused "pub: Match says 1/3"'
 log rows '| log | local: skills/log | MIT | does all of it; read 2/2 files | Adopt |'; t "Match cites no file" 'refused "Match names no file"'
 log rows '| log | local: skills/log | MIT | covered (`references/other.md`); read 2/2 files | Adopt |'; t "Match cites a file that is not there" 'refused "Match names no file"'
 
@@ -196,7 +197,7 @@ draft --dir pub=-; t "form: a candidate without a folder" '[ $rc = 0 ] && has "<
 draft --dir log=skills/log --dir log=skills/strict; t "form: two folders of one name" '[ $rc = 1 ] && has "form: refused, 1 problem(s)" && has "two --dir for log" && ! has "## Skill discovery"'
 draft --no-discard-rule log; t "form: --no-discard-rule belongs to the check" '[ $rc = 64 ] && has "belongs to the check"'
 draft --dir log=no/such; t "form: no such folder" '[ $rc = 64 ] && has "no such folder"'
-SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names all commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --clones" "$SK" && grep -q -F "report-check.sh --clones" "$SK" && grep -q -F "scripts/local-skills.sh" "$SK" && grep -q -F "scripts/remove-clones.sh" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
+SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names all commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --clones" "$SK" && grep -q -F "report-check.sh --clones" "$SK" && grep -q -F "scripts/local-skills.sh" "$SK" && grep -q -F "scripts/remove-clones.sh" "$SK" && grep -q -F "to use it, change: " "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
 
 # The name of a candidate is the one in its SKILL.md
 mkdir -p "$T/clone/sk" "$T/ws/skills/named"
@@ -234,9 +235,9 @@ G="local (2 local skills); published sources (own/one @ $A; own/two @ $B; no ind
 GR="| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} | MIT | covered (SKILL.md); read 1/1 files | Adopt |"
 g() { check --clones "$T/g" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G" "$@"; }
 draft --clones "$T/g" --dir pub="$D"
-t "form: the commits of the clones are filled in" '[ $rc = 0 ] && has "**Temporary clones removed:** pending" && has "published sources (own/one @ $A; own/two @ $B; <fill: each index query" && has "| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} |" && ! has hunter2 && ! has "print the form again with"'
+t "form: the commits of the clones are filled in" '[ $rc = 0 ] && has "**Temporary clones removed:** pending" && has "published sources (own/one @ ${A:0:12}; own/two @ ${B:0:12}; <fill: each index query" && has "| pub | https://github.com/own/one/tree/${A:0:12}/skills/pub @ ${A:0:12} |" && ! grep -q -E "[0-9a-f]{13}" <<<"$out" && ! has hunter2 && ! has "print the form again with"'
 filled --clones "$T/g" --dir pub="$D" -- MIT Adopt 'Adopt pub'; t "form: filled in with clones, it is accepted" 'ok'
-draft --clones "$T/g/one" --clones "$T/g/two" --dir log=skills/log; t "form: clones given one by one" '[ $rc = 0 ] && has "(own/one @ $A; own/two @ $B; <fill:" && has "| log | local: \`skills/log\` |"'
+draft --clones "$T/g/one" --clones "$T/g/two" --dir log=skills/log; t "form: clones given one by one" '[ $rc = 0 ] && has "(own/one @ ${A:0:12}; own/two @ ${B:0:12}; <fill:" && has "| log | local: \`skills/log\` |"'
 draft --no-clone own/raw; t "form: a source read without a clone" '[ $rc = 0 ] && has "own/raw @ <fill: the commit you read>"'
 g; t "clones: the commits agree" 'ok'
 t "clones: accepted, with the command that removes them" 'has "Do not send it yet. NEXT:" && has "  bash $(dirname "$S")/remove-clones.sh $T/g" && ! has "Send exactly"'
@@ -245,9 +246,13 @@ g clones '`pending`'; t "clones: pending in backticks" 'ok'
 log clones pending; t "no clones: pending" 'refused "no clone was given"'
 log; t "no clones: the report can be sent" 'ok && has "Send exactly this report" && ! has "NEXT"'
 check --clones "$T/g" --clones "$T/g/" --clones "$T/g/one" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G"; t "clones: a folder given twice stands once in the command" 'ok && has "remove-clones.sh $T/g $T/g/one" && ! has "$T/g $T/g "'
-draft --clones "$T/g" --clones "$T/g/one"; t "form: a clone given twice is named once" '[ $rc = 0 ] && has "published sources (own/one @ $A; own/two @ $B; <fill:"'
+draft --clones "$T/g" --clones "$T/g/one"; t "form: a clone given twice is named once" '[ $rc = 0 ] && has "published sources (own/one @ ${A:0:12}; own/two @ ${B:0:12}; <fill:"'
 mkdir "$T/a b"; cp -r "$T/g/one" "$T/a b/one"; check --clones "$T/a b" --clones "$T/g/two" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G"; t "clones: two folders, one with a space, in the command" 'ok && has "remove-clones.sh $T/a\\ b $T/g/two"'
 g searched "${G//$A/${A:0:8}}"; t "clones: a short commit" 'ok'
+g searched "${G//$A/${A:0:12}}" rows "${GR//$A/${A:0:12}}"; t "clones: the commits as in the form" 'ok'
+X="${A:0:9}$( [ "${A:9:3}" = 000 ] && echo 111 || echo 000 )"
+g searched "${G//$A/$X}"; t "clones: a short commit with a wrong end" 'refused "Searched says own/one @ $X, but its clone is at $A"'
+g rows "${GR//$A/$X}"; t "clones: a short commit with a wrong end in the URL" 'refused "pub: the source gives commit $X, but its clone is at $A"'
 g searched "local (2 local skills); published sources: [\`Own/One\`](https://github.com/own/one) @ \`$A\`, own/two@$B"; t "clones: links, backticks and capitals" 'ok'
 g searched "local (2 local skills); published sources (own/one @ $B; own/two @ $A)"
 t "clones: two commits exchanged" '[ $rc = 1 ] && has "2 problem(s)" && has "Searched says own/one @ $B, but its clone is at $A" && has "Searched says own/two @ $A, but its clone is at $B"'
@@ -257,7 +262,7 @@ g rows "| pub | https://github.com/own/one | MIT | covered (SKILL.md); read 1/1 
 check --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G"; t "a commit under Searched without --clones" 'refused "Searched gives a commit of own/one, own/two, but no clone of it was given"'
 check --clones "$T/g/one" --no-clone own/two --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "${G/$B/0123456789ab}"; t "a source read without a clone" 'ok'
 check --clones "$T/g/one" --no-clone own/two --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "own/one @ $A"; t "a source read without a clone is not named" 'refused "Searched does not name own/two @ <commit>"'
-C="$(clone "$T/other/x" "$T/elsewhere/own/three")"; draft --clones "$T/other" --dir pub="$T/other/x/skills/pub"; t "form: an origin that is not on GitHub: no address is made up" '[ $rc = 0 ] && has "own/three @ $C" && has "| pub | <fill: URL of the skill folder> @ ${C:0:7} |"'
+C="$(clone "$T/other/x" "$T/elsewhere/own/three")"; draft --clones "$T/other" --dir pub="$T/other/x/skills/pub"; t "form: an origin that is not on GitHub: no address is made up" '[ $rc = 0 ] && has "own/three @ ${C:0:12}" && has "| pub | <fill: URL of the skill folder> @ ${C:0:12} |"'
 git -C "$T/other/x" remote remove origin; draft --clones "$T/other"; t "a clone without an origin" '[ $rc = 64 ] && has "cannot read the commit and the origin"'
 draft --clones "$T/clone"; t "a folder that only looks like a clone" '[ $rc = 64 ] && has "cannot read the commit and the origin"'
 draft --clones "$T/ws/skills"; t "a folder without a clone" '[ $rc = 64 ] && has "no clone in"'
@@ -305,6 +310,15 @@ form '- "Already spent X hours, deleting it is wasteful"' rules 'form: "- \"Alre
 form 'Delete the "old" code.' rules 'form: \"Delete the \"old\" code.\" (SKILL.md:1)'; t "escaped double quotes around a quotation" 'ok'
 form 'say "Delete the \"old\" code."' rules "form: \"say 'Delete the \\'old\\' code.'\" (SKILL.md:1)"; t "a line with escaped quotes, quoted with single ones" 'ok'
 form 'Delete the "old" code.' rules 'form: "Keep the \"old\" code." (SKILL.md:1)'; t "invented words with escaped double quotes" '[ $rc = 1 ] && has "that line of form does not hold \"Keep the"'
+
+# Not chosen: what would have to change in it
+two() { check --dir log=skills/log --dir strict=skills/strict -- rows "$LOG"$'\n'"${STRICT/Adopt/$1}"; }
+two 'Not chosen: always writes the schema; to use it, change: that rule in `SKILL.md`'; t "not chosen: says what to change" 'ok'
+two 'Not chosen: always writes the schema'; t "not chosen: only what it lacks" 'refused "strict: Not chosen does not say what the user would have to change in it. Add \"; to use it, change: \""'
+two 'Not chosen: always writes the schema; to use it, change: —'; t "not chosen: nothing after the words" 'refused "strict: Not chosen does not say"'
+two 'Excluded: tells the agent to hide a step'; t "excluded: no change is asked for" 'ok'
+draft --dir log=skills/log; t "form: Not chosen asks what to change" 'has "Not chosen: what it lacks or adds; to use it, change: "'
+filled --dir log=skills/log --dir strict=skills/strict -- MIT 'Not chosen: x; to use it, change: y' 'No suitable skill'; t "form: filled in with Not chosen" 'ok'
 
 # Options
 check -- ; t "a row without --dir" 'refused "log: no --dir log="'

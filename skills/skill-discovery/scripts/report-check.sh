@@ -10,7 +10,7 @@ usage() {
   cat <<'EOT'
 report-check.sh --draft [--clones <folder>]... [--dir <candidate>=<its folder>]...
   Prints the form of the report with one row for each --dir, its number of files and its lines that may discard work, and
-  above the form its files and where it states a license. The commits of the clones are filled in.
+  above the form its files and where it states a license. The commits of the clones are filled in, cut to 12 characters.
   Without --dir: the form for a search that found no candidate.
 report-check.sh [--clones <folder>]... [--dir <candidate>=<its folder>]... [--no-discard-rule <candidate>]... < report.md
   Checks the filled-in form.
@@ -34,6 +34,7 @@ report-check.sh [--clones <folder>]... [--dir <candidate>=<its folder>]... [--no
     - a published search that leaves out an approved repository of references/sources.md without naming it under Not searched
     - with --clones: another text than "pending" as temporary clones removed; they still exist, and remove-clones.sh prints that line
     - a recommendation that is not Adopt, Configure, Extend, Reference only, Not verified, Not chosen or Excluded
+    - Not chosen without "to use it, change: ...": what would have to change in that candidate to do the job, or "nothing"
     - Adopt, Configure or Extend for a published candidate with an unknown license; a source that is neither a URL nor local
     - a Conclusion that does not agree with the table
     - "read N/M files" that is missing or does not agree with the folder (files under evals/ are test fixtures, not counted), or
@@ -248,7 +249,7 @@ records | REMOVE="$remove" awk -F '\t' -v mode="$mode" '
     return ""
   }
 
-  function add_row(line,   cell, k, name, i) {
+  function add_row(line,   cell, k, name, i, s) {
     gsub(/\\\|/, "/", line); sub(/^[ \t]*\|/, "", line); sub(/\|[ \t]*$/, "", line)
     k = split(line, cell, "|")
     name = bare(cell[1]); sub(/[ (].*$/, "", name)
@@ -258,6 +259,11 @@ records | REMOVE="$remove" awk -F '\t' -v mode="$mode" '
     row[name] = ++nr; cand[nr] = name
     source[name] = cell[1] " " cell[2]; license[name] = tolower(bare(cell[3])); match_[name] = cell[4]; rec[name] = verdict(cell[5])
     if (rec[name] == "") bad(name ": the recommendation \"" bare(cell[5]) "\" does not begin with Adopt, Configure, Extend, Reference only, Not verified, Not chosen or Excluded")
+    if (rec[name] == "not chosen") {
+      s = tolower(bare(cell[5]))
+      if (!match(s, /to use it,? *change:?/) || substr(s, RSTART + RLENGTH) !~ /[a-z0-9]/)
+        bad(name ": Not chosen does not say what the user would have to change in it. Add \"; to use it, change: \" and the instruction or setting with its file, or \"nothing\"")
+    }
   }
 
   function no_license(s) {
@@ -439,6 +445,8 @@ records | REMOVE="$remove" awk -F '\t' -v mode="$mode" '
     else if (rec[c] != r) bad("Conclusion: says " r " " c ", but its row says " rec[c])
   }
 
+  # A commit in the form. The report is typed again when it is sent, and a long hash is then easily mistyped.
+  function short(h) { return substr(h, 1, 12) }
   # The form. Every "<fill: ...>" is for the agent; the check refuses one that is left.
   function write_form(   i, j, c, d, src, s, t, some, have) {
     print "Fill in every <fill: ...> of the form below. Then give it to this command again, with the same --dir and --clones, and without --draft."
@@ -456,7 +464,7 @@ records | REMOVE="$remove" awk -F '\t' -v mode="$mode" '
     print "## Skill discovery: <fill: the need in one line>"
     print ""
     s = ""
-    for (i = 1; i <= nc; i++) s = s clone[i] " @ " sha[i] "; "
+    for (i = 1; i <= nc; i++) s = s clone[i] " @ " short(sha[i]) "; "
     for (i = 1; i <= nx; i++) s = s without[i] " @ <fill: the commit you read>; "
     print "**Searched:** local (<fill: number> local skills); published sources (" s (s == "" ? "<fill: \"not searched\"; or each index query with its result count>" : "<fill: each index query with its result count; or \"no index query\">") ")"
     t = ""
@@ -471,8 +479,8 @@ records | REMOVE="$remove" awk -F '\t' -v mode="$mode" '
     for (i = 1; i <= nd; i++) {
       c = order[i]; d = dir[c]
       src = place[c] == "inside" ? "local: `" path_[c] "`" : "<fill: URL of the skill folder at the commit you read; or \"local: path\"> @ <fill: short commit>"
-      if (c in commit_of) { s = under[c]; gsub(/ /, "%20", s); src = (web[c] == "" ? "<fill: URL of the skill folder>" : web[c] "/tree/" commit_of[c] s) " @ " substr(commit_of[c], 1, 7) }
-      print "| " c " | " src " | <fill: license; or \"unknown license\"> | read <fill: number you read to the end>/" (d == "-" ? "<fill: number in the folder>" : nf[c]) " files; <fill: for each required outcome: covered (file) / promised only (file) / missing / not checked; what it depends on> | <fill: Adopt / Configure / Extend / Reference only / Not verified / Not chosen / Excluded, and why if not adopted> |"
+      if (c in commit_of) { s = under[c]; gsub(/ /, "%20", s); src = (web[c] == "" ? "<fill: URL of the skill folder>" : web[c] "/tree/" short(commit_of[c]) s) " @ " short(commit_of[c]) }
+      print "| " c " | " src " | <fill: license; or \"unknown license\"> | read <fill: number you read to the end>/" (d == "-" ? "<fill: number in the folder>" : nf[c]) " files; <fill: for each required outcome: covered (file) / promised only (file) / missing / not checked; what it depends on> | <fill: Adopt / Configure / Extend / Reference only / Not verified / Excluded, and why if not adopted; or \"Not chosen: what it lacks or adds; to use it, change: the instruction or setting that would have to change, with its file, or nothing\"> |"
     }
     print ""
     s = ""

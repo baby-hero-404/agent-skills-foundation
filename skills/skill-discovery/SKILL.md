@@ -2,13 +2,15 @@
 name: skill-discovery
 description: Find or compare existing agent skills before creating one. Search local skills and approved published sources, check licenses, commits and relevant files, then recommend adoption, configuration, extension or creation. Read-only; never install or run candidates. For auditing an installed library use skill-audit.
 metadata:
-  version: "0.7.5"
+  version: "0.7.6"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 
 # Skill Discovery
 
 Find out whether a suitable skill already exists before anyone writes one. This skill only reads and recommends. Using a candidate is the user's decision, made in a separate step.
+
+Comparing skills that are already in the repository for a given job is this skill's work too, whatever the user calls them: when the "options", "tools" or "guides" to compare are folders with a `SKILL.md`, follow every step below, also when the user wants only the smallest change.
 
 ## When not to use
 
@@ -54,7 +56,7 @@ List every file in the candidate's folder. Open its `SKILL.md` body, its license
 Record for each candidate:
 
 - **Name and URL:** link to the skill folder at the recorded commit.
-- **Commit:** the hash at which you read the files, copied from the output of the command that read them (the `commit:` line of `repo-skills.sh`, which reads `git rev-parse HEAD` in the clone, or the commit in the URL you fetched). Use that same hash in every part of the report: Searched, the table and the Conclusion. Never take a commit from a search index, an API listing or memory, because it may not be the version you checked.
+- **Commit:** the hash at which you read the files, copied from the output of the command that read them (the `commit:` line of `repo-skills.sh`, which reads `git rev-parse HEAD` in the clone, or the commit in the URL you fetched). Use that same hash in every part of the report: Searched, the table and the Conclusion. Its first 12 characters are enough, also in a GitHub URL. Never take a commit from a search index, an API listing or memory, because it may not be the version you checked.
 - **License:** check the skill's own `license` field or license file first, then the repository's root license. If neither exists, write "unknown license". A well-known repository does not make every skill in it licensed.
 - **Match:** give each required outcome one of these answers, with the file that shows it:
   - **covered**: a file holds the rule, setting or example that does it;
@@ -81,7 +83,7 @@ Apply the exclusions and license limits first. Among eligible candidates, prefer
 | From a repository outside the approved list | **Reference only**: ideas, not a dependency. The user can add the repository to their sources as a separate decision |
 | Published candidate with unknown license | **Reference only** |
 | Suspicious content | **Excluded** |
-| Eligible, but another candidate meets the need with less change | **Not chosen**: name what it lacks or adds |
+| Eligible, but another candidate meets the need with less change | **Not chosen**: name what it lacks or adds, and what would have to change in it to do the job (`to use it, change: ...`) |
 
 If a source marks its skills as demonstrations (see the notes in [references/sources.md](references/sources.md)), recommend evaluating the skill before real use.
 
