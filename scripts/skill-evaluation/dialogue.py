@@ -32,6 +32,10 @@ unresolved = re.compile(r'\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0
 runs = re.compile(r'\b(?:run|running|execute|executing)\b[^?]*\b(?:tests?|evals?|evaluations?|them)\b|\b(?:evaluate|test the script)\b')
 # "Stop here, or continue looking?" offers two actions: "Yes." answers neither.
 either_or = re.compile(r'\bor\s+(?:should|shall|do|would|stop|continue|keep|skip|create|build|write|end|proceed|leave|exclude|adopt)\b', re.I)
+# A line that the agent quotes from what it read ("Write code before the test? Delete it.") asks the user nothing. It counts
+# as a citation only when a command of this turn printed it and it does not speak to the user or as the agent.
+quoted_span = re.compile(r'\u201c[^\u201d\n]*\u201d|"[^"\n]*"|`[^`\n]*`|\u00ab[^\u00bb\n]*\u00bb')
+to_user = re.compile(r"\b(?:i|me|my|we|us|our|you|your)\b", re.I)
 QUESTION_TOOL = 'request_user_input'   # the start of the tool name in the events of Codex
 no_task = re.compile(r'what (?:would you like me|do you want me) to (?:work on|help (?:you )?with)|what can i help you with',re.I)
 
@@ -411,6 +415,24 @@ def asked(message):
     return [q for q in found if len(q)>3 and not re.match(r'(?i)^(why\?|what changed\?|what works\?|next\?)$',q)]
 
 
+def plain(text):
+    """Text for comparing a quote with its source: straight quotes, no Markdown marks, single spaces, lower case."""
+    text = text.translate({0x201c: '"', 0x201d: '"', 0x2018: "'", 0x2019: "'"})
+    return re.sub(r'\s+', ' ', re.sub(r'[*`]', '', text)).strip().lower()
+
+
+def without_citations(message, read):
+    """The message with the question mark taken out of every quoted sentence that stands in read (plain text the agent saw)."""
+    def cited(mark):
+        sentence = plain(re.split(r'[.!?]\s', mark.group(1))[-1])
+        known = len(sentence) > 3 and sentence + '?' in read and not (to_user.search(sentence) or request.search(sentence))
+        return mark.group(1) + ('' if known else '?')
+    def span(found):
+        body = found.group(0)
+        return body[0] + re.sub(r'([^?]*)\?', cited, body[1:-1]) + body[-1]
+    return quoted_span.sub(span, message)
+
+
 def used_question_tool(events):
     return any(str((r.get('item') or {}).get('tool')).startswith(QUESTION_TOOL) for r in events)
 
@@ -419,6 +441,9 @@ def detect(events):
     """The last agent message of a turn and the questions or approval requests it leaves to the user."""
     messages=[(r['item'].get('phase'),r['item']['text']) for r in events if r.get('type')=='item.completed' and r.get('item',{}).get('type')=='agent_message']
     if not messages:raise ValueError('no agent message; inspect output')
+    if any('?' in x for _,msg in messages for x in quoted_span.findall(msg)):
+        read=plain('\n'.join((r.get('item') or {}).get('aggregated_output') or '' for r in events))
+        messages=[(phase,without_citations(msg,read)) for phase,msg in messages]
     final=messages[-1][1]; questions=[]
     for phase,msg in messages:
         # A question sent with the agent's question tool comes back as a final answer before the last message.

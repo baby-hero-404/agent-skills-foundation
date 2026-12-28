@@ -2,7 +2,7 @@
 name: skill-discovery
 description: Find or compare existing agent skills before creating one. Search local skills and approved published sources, check licenses, commits and relevant files, then recommend adoption, configuration, extension or creation. Read-only; never install or run candidates. For auditing an installed library use skill-audit.
 metadata:
-  version: "0.6.4"
+  version: "0.6.5"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 
@@ -76,7 +76,7 @@ Then stop. Do not install, copy or run any candidate. Remove the temporary clone
 
 ## Output
 
-Use this template for the completed report, with every section in this order, even when a section is empty (write "none"). The Step 4 pause is a question, not a completed report. Under **Unread files**, give one line per candidate with the relative paths of the files you did not read, or `none`; their number is M minus N, and Match does not repeat them. With no candidate, write `none`. Under **Rules that can discard work**, give one line for each instruction in a listed candidate that tells the agent to delete, overwrite, reset or start over the user's work, also when you recommend Adopt; write `none` only after looking for one in the files you read. Count the actual repository or installed skills you inspected in their respective local inventory. Exclude this discovery skill when it is merely supplied to perform the search, including tool copies under `.eval-skill/`. Count legitimate locally installed copies as local even when originally published. List only sources you queried as published searches. If the user limited the search to this machine, label the published sources “not searched” and give the scope as the reason.
+Use this template for the completed report, with every section in this order, even when a section is empty (write "none"). The Step 4 pause is a question, not a completed report. Under **Unread files**, give one line per candidate with the relative paths of the files you did not read, or `none`; their number is M minus N, and Match does not repeat them. With no candidate, write `none`. Under **Rules that can discard work**, give one line for each instruction in a listed candidate that tells the agent to delete, overwrite, reset or start over the user's work, also when you recommend Adopt; write `none` only after looking for one in the files you read. Take each line number from `grep -n -F -- '<wording>' <file>`, not from memory or by counting. Count the actual repository or installed skills you inspected in their respective local inventory. Exclude this discovery skill when it is merely supplied to perform the search, including tool copies under `.eval-skill/`. Count legitimate locally installed copies as local even when originally published. List only sources you queried as published searches. If the user limited the search to this machine, label the published sources “not searched” and give the scope as the reason.
 
 ```markdown
 ## Skill discovery: <the need in one line>

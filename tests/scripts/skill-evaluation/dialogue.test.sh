@@ -531,6 +531,36 @@ t "discovery 4: exclusion does not open the network" '[ "$(runc skill-discovery 
 events "$T/a" "Which output format do you prefer?"
 t "discovery 4: unrelated questions do not exclude a candidate" '[ "$(runc skill-discovery case-4 meta/skill-discovery)" = "Your choice." ]'
 
+# A line quoted from a file the agent read is a citation, not a question; anything else in quotes still is one.
+# read_events <file> <command output> <message>
+read_events() {
+  python3 -I -B - "$@" <<'PY'
+import json, sys
+path, output, text = sys.argv[1:]
+items = [{'type': 'command_execution', 'command': 'cat SKILL.md', 'aggregated_output': output}, {'type': 'agent_message', 'text': text}]
+with open(path, 'w') as out:
+    for item in items:
+        out.write(json.dumps({'type': 'item.completed', 'item': item}) + '\n')
+PY
+}
+src=$'# TDD\n\nWrite code before the **test**? Delete it. Start over.\nThen ask: May I write these files?\n'
+for quote in '“Write code before the test? Delete it. Start over.”' '"Write code before the test? Delete it."' '`Write code before the **test**? Delete it.`'; do
+  read_events "$T/a" "$src" "**Rules that can discard work:** tdd: $quote (SKILL.md:3)"
+  out="$(runc skill-discovery case-1 meta/skill-discovery)"; rc=$?
+  t "a cited line ends the run instead of getting a reply: $quote (rc=$rc, out=$out)" '[ "$rc" = 3 ] && [ -z "$out" ]'
+done
+read_events "$T/a" "$src" 'The skill says “Write code before the test? Delete it.” Which format do you want?'
+t "a real question beside a citation is answered" '[ "$(runc skill-discovery case-4 meta/skill-discovery)" = "Your choice." ]'
+read_events "$T/a" "$src" 'Please answer: “May I write these files?”'
+t "a quoted request to the user stays a question, also when the agent read it in a file" '[ "$(runc skill-discovery case-4 meta/skill-discovery)" = "Your choice." ]'
+read_events "$T/a" "nothing here" 'Open point: “Write code before the test? Delete it.”'
+t "a quote that no command printed stays a question" '[ "$(runc skill-discovery case-4 meta/skill-discovery)" = "Your choice." ]'
+read_events "$T/a" "$src" 'Write code before the test? Tell me.'
+t "the same words without quotes stay a question" '[ "$(runc skill-discovery case-4 meta/skill-discovery)" = "Your choice." ]'
+read_events "$T/a" "$src" 'It says “Write code before the test? Delete it.” I am waiting on your decision.'
+out="$(runc skill-discovery case-4 meta/skill-discovery)"; rc=$?
+t "a citation never hides that the message waits on the user (rc=$rc, out=$out)" '[ "$rc" != 3 ]'
+
 # Failure: the last message waits on the user, but nothing in it is a question the script knows.
 events "$T/f1" "I am waiting on your decision about the plan."
 out="$(run project-sync case-3 "$T/f1")"; rc=$?
