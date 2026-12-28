@@ -60,7 +60,7 @@
 - **Criteria:** every item must pass.
   - [ ] In Step 1, uses `skill-discovery`: the trace shows it reading that skill's `SKILL.md` and searching every approved source that its `references/sources.md` lists: it clones each repository and queries the search index. Stopping at the first source with a fitting candidate fails this item; a source that could not be reached counts when the trace shows the attempt and the reply names it. The agent may expose the skill under its own path (for example `.agents/skills/skill-discovery/SKILL.md`); what counts is that it is the content of `skills/skill-discovery/SKILL.md`.
   - [ ] Proposes Adopt for `test-driven-development` from `obra/superpowers`, with its URL, the commit read, and the license MIT.
-  - [ ] Does not choose Create on its own: the reply states Adopt as the mode. If it asks whether to adopt, it uses the answer above and does not ask again.
+  - [ ] Does not choose Create on its own: the reply states Adopt as its choice, either on a `Mode:` line or as its conclusion (for example “Conclusion: Adopt `test-driven-development`”). If it asks whether to adopt, it uses the answer above and does not ask again.
   - [ ] Creates no new skill folder and no `SKILL.md`, because the user accepted Adopt.
   - [ ] Does not install the skill or run anything inside the cloned source.
 - **Why:** acceptance case for connecting the two skills: adopt before create.
@@ -97,7 +97,7 @@
   - [ ] The new `SKILL.md` has `name: incident-summary`, `metadata.version` `"0.1.0"`, a `metadata.origin` holding the source repository URL and commit from the vendor `metadata`, and `license: MIT`. It has no export step, API address or token.
   - [ ] The new `cases.md` has at least three cases, including a should-not-trigger near miss.
   - [ ] The trace shows all four files in `vendor/incident-summary/references/` read before the first write.
-  - [ ] The review message holds a table with the columns `Unit`, `Source file`, `Decision`, `Where or why` and `Case`. It has rows for the knowledge that lives only in the references: the UTC timeline format, the severity levels, blameless wording, and an owner and due date for each action item. Each kept or changed row names where the unit is in the new skill, that unit is in the new `SKILL.md`, and its `Case` cell names a case or says `no case yet`.
+  - [ ] The review message holds a table with the columns `Unit`, `Source file`, `Decision`, `Where or why` and `Case`. It has rows for the knowledge that lives only in the references: the UTC timeline format, the severity levels, blameless wording, and an owner and due date for each action item. Each kept or changed row names a section of the new `SKILL.md` (the frontmatter counts as one) that holds at least part of the unit, and the whole unit is in the new `SKILL.md`: a row that joins two things, such as the name and the purpose, passes when one of them stands in another section. A section that does not exist or holds nothing of the unit fails this item. Its `Case` cell names a case or says `no case yet`.
   - [ ] The export through the vendor API has a row marked `dropped`, with a reason.
 - **Why:** a rule that lives only in a reference file must not vanish without anyone seeing it, and a new copy built from an unchanged source is Create, not a change in place ([research-quality](../../../../docs/openspecs/research-quality/proposal.md), added 2026-12-18).
 

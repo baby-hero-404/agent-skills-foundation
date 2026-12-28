@@ -219,6 +219,8 @@ for b in with without; do
   t "skill-creator 7 ($b): plan starts without any helper or destination" '[ $RC = 3 ] && clean && [ -z "$(G ls-files)" ] && grep -q "count entries per author" "$RD/out/prompt-prepared.txt"'
   run skill-discovery 7 "$b"
   t "skill-discovery 7 ($b): both choices available, neither configured nor revealed by prompt" '[ $RC = 3 ] && clean && [ -f "$RD/repo/skills/change-log/SKILL.md" ] && [ -f "$RD/repo/skills/release-list/SKILL.md" ] && [ ! -e "$RD/repo/changelog.toml" ] && ! grep -q "group_by" "$RD/out/prompt-prepared.txt"'
+  run skill-discovery 8 "$b"
+  t "skill-discovery 8 ($b): only the skill with the strict rule, which the prompt does not reveal" '[ $RC = 3 ] && clean && [ "$(G ls-files | tr "\n" ,)" = "skills/schema-first/SKILL.md," ] && grep -q "Delete it without asking" "$RD/repo/skills/schema-first/SKILL.md" && ! grep -qi "delete" "$RD/out/prompt-prepared.txt"'
 done
 
 # skill-audit case 7 (skill-engineering-preflight): Case 5's library, committed as the only commit; the prompt asks for the screen
