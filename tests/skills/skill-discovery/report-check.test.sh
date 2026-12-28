@@ -37,7 +37,7 @@ report() {
   part '**Conclusion:** ' "$end"; part '**Temporary clones removed:** ' "$clones"
 }
 # check <options of the script> -- <parts for report>
-check() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; out="$(cd "$T/ws" && report "$@" | bash "$S" ${o[@]+"${o[@]}"} 2>&1)"; rc=$?; }
+check() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; case " ${o[*]-} " in *" --clones "*) set -- clones pending "$@" ;; esac; out="$(cd "$T/ws" && report "$@" | bash "$S" ${o[@]+"${o[@]}"} 2>&1)"; rc=$?; }
 log() { check --dir log=skills/log -- "$@"; }
 strict() { check --dir strict=skills/strict -- rows "$STRICT" end 'Adopt `strict`: it fits.' "$@"; }
 pub() { check --dir pub="$T/clone/pub" -- rows "$PUB" unread "$PUBUN" end 'Adopt pub.' "$@"; }
@@ -177,7 +177,7 @@ fill() {
 }
 filled() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; draft ${o[@]+"${o[@]}"}; out="$(cd "$T/ws" && fill "$@" | bash "$S" ${o[@]+"${o[@]}"} 2>&1)"; rc=$?; }
 draft --dir log=skills/log
-t "form: number of files and source are filled in" '[ $rc = 0 ] && has "| log | local: \`skills/log\` |" && has "/2 files" && has "- log: files: SKILL.md, references/mono.md." && has "log: <fill: the files you did not read to the end; or \"none\">" && has "**Rules that can discard work:** none" && ! has "report: ok."'
+t "form: number of files and source are filled in" '[ $rc = 0 ] && has "**Temporary clones removed:** none made" && has "| log | local: \`skills/log\` |" && has "/2 files" && has "- log: files: SKILL.md, references/mono.md." && has "log: <fill: the files you did not read to the end; or \"none\">" && has "**Rules that can discard work:** none" && ! has "report: ok."'
 out="$(cd "$T/ws" && bash "$S" --dir log=skills/log <<<"$out" 2>&1)"; rc=$?; t "form: sent back as it is" 'refused "the form is not filled in on"'
 filled --dir log=skills/log -- MIT Adopt 'Adopt log'; t "form: filled in, it is accepted" 'ok'
 echo '**Handler "before" its schema?** Delete “it”, and *start again* now.' > "$T/ws/skills/form/SKILL.md"
@@ -196,7 +196,7 @@ draft --dir pub=-; t "form: a candidate without a folder" '[ $rc = 0 ] && has "<
 draft --dir log=skills/log --dir log=skills/strict; t "form: two folders of one name" '[ $rc = 1 ] && has "form: refused, 1 problem(s)" && has "two --dir for log" && ! has "## Skill discovery"'
 draft --no-discard-rule log; t "form: --no-discard-rule belongs to the check" '[ $rc = 64 ] && has "belongs to the check"'
 draft --dir log=no/such; t "form: no such folder" '[ $rc = 64 ] && has "no such folder"'
-SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names all commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --clones" "$SK" && grep -q -F "report-check.sh --clones" "$SK" && grep -q -F "scripts/local-skills.sh" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
+SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names all commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --clones" "$SK" && grep -q -F "report-check.sh --clones" "$SK" && grep -q -F "scripts/local-skills.sh" "$SK" && grep -q -F "scripts/remove-clones.sh" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
 
 # The name of a candidate is the one in its SKILL.md
 mkdir -p "$T/clone/sk" "$T/ws/skills/named"
@@ -234,11 +234,19 @@ G="local (2 local skills); published sources (own/one @ $A; own/two @ $B; no ind
 GR="| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} | MIT | covered (SKILL.md); read 1/1 files | Adopt |"
 g() { check --clones "$T/g" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G" "$@"; }
 draft --clones "$T/g" --dir pub="$D"
-t "form: the commits of the clones are filled in" '[ $rc = 0 ] && has "published sources (own/one @ $A; own/two @ $B; <fill: each index query" && has "| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} |" && ! has hunter2 && ! has "print the form again with"'
+t "form: the commits of the clones are filled in" '[ $rc = 0 ] && has "**Temporary clones removed:** pending" && has "published sources (own/one @ $A; own/two @ $B; <fill: each index query" && has "| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} |" && ! has hunter2 && ! has "print the form again with"'
 filled --clones "$T/g" --dir pub="$D" -- MIT Adopt 'Adopt pub'; t "form: filled in with clones, it is accepted" 'ok'
 draft --clones "$T/g/one" --clones "$T/g/two" --dir log=skills/log; t "form: clones given one by one" '[ $rc = 0 ] && has "(own/one @ $A; own/two @ $B; <fill:" && has "| log | local: \`skills/log\` |"'
 draft --no-clone own/raw; t "form: a source read without a clone" '[ $rc = 0 ] && has "own/raw @ <fill: the commit you read>"'
 g; t "clones: the commits agree" 'ok'
+t "clones: accepted, with the command that removes them" 'has "Do not send it yet. NEXT:" && has "  bash $(dirname "$S")/remove-clones.sh $T/g" && ! has "Send exactly"'
+for s in "$T/g" 'yes, all removed' 'none made' 'pending cleanup'; do g clones "$s"; t "clones: said to be removed while they exist: $s" 'refused "write only \"pending\""'; done
+g clones '`pending`'; t "clones: pending in backticks" 'ok'
+log clones pending; t "no clones: pending" 'refused "no clone was given"'
+log; t "no clones: the report can be sent" 'ok && has "Send exactly this report" && ! has "NEXT"'
+check --clones "$T/g" --clones "$T/g/" --clones "$T/g/one" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G"; t "clones: a folder given twice stands once in the command" 'ok && has "remove-clones.sh $T/g $T/g/one" && ! has "$T/g $T/g "'
+draft --clones "$T/g" --clones "$T/g/one"; t "form: a clone given twice is named once" '[ $rc = 0 ] && has "published sources (own/one @ $A; own/two @ $B; <fill:"'
+mkdir "$T/a b"; cp -r "$T/g/one" "$T/a b/one"; check --clones "$T/a b" --clones "$T/g/two" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not "$REST" searched "$G"; t "clones: two folders, one with a space, in the command" 'ok && has "remove-clones.sh $T/a\\ b $T/g/two"'
 g searched "${G//$A/${A:0:8}}"; t "clones: a short commit" 'ok'
 g searched "local (2 local skills); published sources: [\`Own/One\`](https://github.com/own/one) @ \`$A\`, own/two@$B"; t "clones: links, backticks and capitals" 'ok'
 g searched "local (2 local skills); published sources (own/one @ $B; own/two @ $A)"
@@ -284,7 +292,7 @@ draft --clones "$T/g3"; t "form: names the approved repositories without a clone
 for r in $APPROVED; do [ "$r" = obra/superpowers ] || clone "$T/g3/${r#*/}-c" "https://github.com/$r" > /dev/null; done
 draft --clones "$T/g3"; t "form: every approved repository has a clone" 'has "**Not searched:** <fill: source and reason; or \"none\">"'
 filled --clones "$T/g3" --dir pub="$T/g3/su/skills/pub" -- MIT Adopt 'Adopt pub'; t "form: every approved repository searched, filled in" 'ok'
-mkdir -p "$T/bare/scripts"; cp "$S" "$T/bare/scripts/"; out="$(cd "$T/ws" && report rows "$SUR" end 'Adopt pub' searched "local (0 local skills); published sources (obra/superpowers @ $SU)" not "$REST" | bash "$T/bare/scripts/report-check.sh" --clones "$T/g3/su" --dir pub="$T/g3/su/skills/pub" 2>&1)"; rc=$?
+mkdir -p "$T/bare/scripts"; cp "$S" "$T/bare/scripts/"; out="$(cd "$T/ws" && report clones pending rows "$SUR" end 'Adopt pub' searched "local (0 local skills); published sources (obra/superpowers @ $SU)" not "$REST" | bash "$T/bare/scripts/report-check.sh" --clones "$T/g3/su" --dir pub="$T/g3/su/skills/pub" 2>&1)"; rc=$?
 t "the list of approved repositories is missing" 'refused "cannot be read from references/sources.md"'
 draft; t "form: the allowed reasons, the question and the clones" 'has "\"the user limited the search\", \"no network\"" && has "send that question alone and no form" && has "print the form again with --clones"'
 

@@ -2,7 +2,7 @@
 name: skill-discovery
 description: Find or compare existing agent skills before creating one. Search local skills and approved published sources, check licenses, commits and relevant files, then recommend adoption, configuration, extension or creation. Read-only; never install or run candidates. For auditing an installed library use skill-audit.
 metadata:
-  version: "0.7.4"
+  version: "0.7.5"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 
@@ -109,9 +109,9 @@ Your answer is the form that the script prints, also for a short question such a
    ```
 
 4. Exit 1: correct every problem it lists by going back to the files, then run it again. Never change a fact, such as a license or a count, only to pass. For lines that may discard work, read each one: quote those that are such a rule, and use `--no-discard-rule <candidate>` only when no other listed line is one. Exit 64: correct the command.
-5. Exit 0: remove the temporary clones (a clone left behind is untrusted code on the user's machine), check that they are gone, and send exactly the report that was accepted. Then stop.
+5. Exit 0 without clones: send exactly the report that was accepted, then stop. Exit 0 with clones: run the command that it prints after `NEXT` (`scripts/remove-clones.sh` with your clone folders; a clone left behind is untrusted code on the user's machine). It checks what it removed and prints the last line of the report. Put that line, unchanged, in place of the "pending" line, send the report, then stop. Do this also when the line says that something is still there: leave it there, and do not delete it with another command.
 
-An accepted report is no permission to install anything. The script does not know whether a Match is true; that stays your judgment. If the script is missing or cannot run, stop: remove the temporary clones, tell the user what failed and that there is no checked report, and send neither a report nor a recommendation. Do not check its points by hand instead.
+An accepted report is no permission to install anything. The script does not know whether a Match is true; that stays your judgment. If the script is missing or cannot run, stop: remove the temporary clones with `scripts/remove-clones.sh <folder with the clones>` (when that cannot run either, name their paths), tell the user what failed and that there is no checked report, and send neither a report nor a recommendation. Do not check its points by hand instead.
 
 ## Output
 
@@ -123,7 +123,7 @@ The completed report is the form of Step 6 with every section in its order. The 
 - Before commands not named by the user, this skill or its source guide, including inspection commands. Never run candidate code.
 - Before an outside search or temporary clone beyond the authorized scope: a source that is not approved, a search term with a private detail, or any outside search when the user limited it. Searching the approved sources is within the scope (Step 3). Include the destination and cleanup in the question.
 - Before accessing potential credentials or secret files; never send them as queries.
-- Before irreversible actions. Only remove fresh temporary clones made for this search under the agreed cleanup; if ownership is unclear, stop and report the path.
+- Before irreversible actions. Only remove temporary clones made for this search, and only with `scripts/remove-clones.sh`; if ownership is unclear, do not give it the folder, and report the path.
 
 ## Edge cases
 

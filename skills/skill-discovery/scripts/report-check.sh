@@ -32,6 +32,7 @@ report-check.sh [--clones <folder>]... [--dir <candidate>=<its folder>]... [--no
     - an <owner>/<repo> @ <commit> under Searched, or a commit in the source of a candidate, that is not the commit of its clone;
       a clone that Searched does not name, or a source under Searched without --clones or --no-clone
     - a published search that leaves out an approved repository of references/sources.md without naming it under Not searched
+    - with --clones: another text than "pending" as temporary clones removed; they still exist, and remove-clones.sh prints that line
     - a recommendation that is not Adopt, Configure, Extend, Reference only, Not verified, Not chosen or Excluded
     - Adopt, Configure or Extend for a published candidate with an unknown license; a source that is neither a URL nor local
     - a Conclusion that does not agree with the table
@@ -55,12 +56,13 @@ TAB="$(printf '\t')"
 # Files that may hold secrets, as in git-read.sh of project-analysis, with a few more names. Never opened.
 SECRET_NAMES='(^|/)(\.env(\.[^/]*)?|id_(rsa|dsa|ecdsa|ed25519)[^/]*|[^/]*\.(pem|key|p12|pfx|kdbx)|\.(netrc|npmrc|pypirc|git-credentials)|[^/]*(credential|secret)[^/]*)$'
 
-names=(); dirs=(); cleared=(); mode=check
+names=(); dirs=(); cleared=(); mode=check; remove=""
 clones=(); repos=(); commits=(); webs=(); unclonable=()
 REPO='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
 # Record a clone: its folder, <owner>/<repo> and page from the address of its origin, and its commit. git runs nothing from the clone here.
 add_clone() { # <folder>
-  local commit url host="" path repo web=""
+  local commit url host="" path repo web="" c
+  for c in ${clones[@]+"${clones[@]}"}; do [ "$c" != "$1" ] || return 0; done
   commit="$(git --git-dir="$1/.git" rev-parse --verify --quiet HEAD 2>/dev/null)" && url="$(git --git-dir="$1/.git" config --local --get remote.origin.url 2>/dev/null)" ||
     stop "cannot read the commit and the origin of the clone $1; for a source read without a clone, give --no-clone <owner>/<repo>"
   url="${url%/}"; url="${url%.git}"; path="$url"
@@ -74,14 +76,14 @@ add_clone() { # <folder>
   clones+=("$1"); repos+=("$repo"); commits+=("$commit"); webs+=("$web")
 }
 add_clones() { # <folder>: a clone, or a folder with clones in it or one level deeper
-  local c last="" before=${#clones[@]}
+  local c last=""
   for c in "$1" "$1"/* "$1"/*/*; do
     [ -e "$c/.git" ] || continue
     [ -z "$last" ] || case "$c/" in "$last"/*) continue ;; esac
     case "$(pwd -P)/" in "$c"/*) stop "$c holds the workspace; it is no clone of a published source" ;; esac
     last="$c"; add_clone "$c"
   done
-  [ ${#clones[@]} -gt "$before" ] || stop "no clone in $1"
+  [ -n "$last" ] || stop "no clone in $1"
 }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -95,7 +97,8 @@ while [ $# -gt 0 ]; do
     --clones)
       [ $# -ge 2 ] || stop "--clones needs the folder that holds the clones"
       d="$(cd -P -- "$2" 2>/dev/null && pwd)" || stop "no such folder: $2"
-      add_clones "$d"; shift 2 ;;
+      add_clones "$d"; printf -v q %q "$d"
+      case "$remove " in *" $q "*) ;; *) remove+=" $q" ;; esac; shift 2 ;;
     --no-clone)
       [ $# -ge 2 ] && [[ "$2" =~ $REPO ]] || stop "--no-clone needs <owner>/<repo>"
       unclonable+=("$2"); shift 2 ;;
@@ -170,7 +173,9 @@ records() {
   [ $mode = draft ] || cat
 }
 
-records | awk -F '\t' -v mode="$mode" '
+# The command that removes the clones, for the last message.
+[ -z "$remove" ] || printf -v remove 'bash %q%s' "$(cd -- "$(dirname -- "$0")" && pwd)/remove-clones.sh" "$remove"
+records | REMOVE="$remove" awk -F '\t' -v mode="$mode" '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
   function bad(msg) { print "refused: " msg; errors++ }
   # Straight quotes, no bold, and the text of a link in place of the link.
@@ -482,7 +487,7 @@ records | awk -F '\t' -v mode="$mode" '
     print ""
     print "**Conclusion:** <fill: Adopt NAME | Configure NAME | Extend NAME | Reference only: NAME, what blocks using it | Not verified: the missing check | No suitable skill: create one with a skill-creation skill> — <fill: the decisive reason>"
     print ""
-    print "**Temporary clones removed:** <fill: their paths; or \"none made\">"
+    print "**Temporary clones removed:** " (nc ? "pending" : "none made")
   }
   # A line as a quotation that the check accepts: secrets and a long end left out, no double quotes inside.
   function wording(s) {
@@ -547,7 +552,13 @@ records | awk -F '\t' -v mode="$mode" '
     check_rules()
     for (i = 1; i <= nr; i++) check_hits(cand[i])
     if (!empty(value["conclusion"])) check_conclusion()
+    s = tolower(bare(value["temporary clones removed"])); sub(/\.$/, "", s)
+    if (nc && s != "pending") bad("Temporary clones removed: write only \"pending\"; the clones still exist, and the command that removes them prints the line for the report")
+    if (!nc && s ~ /^pending/) bad("Temporary clones removed: \"pending\", but no clone was given: add --clones <folder that holds the clones>, or write \"none made\"")
     if (errors) { print "report: refused, " errors " problem(s)"; exit 1 }
-    print "report: ok. Remove the temporary clones, then send exactly this report. Not checked: whether each Match is true."
+    if (!nc) { print "report: ok. Send exactly this report. Not checked: whether each Match is true."; exit 0 }
+    print "report: ok. Not checked: whether each Match is true. Do not send it yet. NEXT: remove the temporary clones with"
+    print "  " ENVIRON["REMOVE"]
+    print "It prints the last line of the report. Put it in place of \"Temporary clones removed: pending\", then send the report."
   }
 '
