@@ -39,7 +39,7 @@ The clone uses the network, so it is not in the script. `<this skill's folder>` 
 
 Read only the frontmatter of each `SKILL.md` first (the lines between the first two `---` lines). Open the body, the license and `scripts/` only for shortlisted candidates.
 
-Never run anything inside the clone: no install commands, no scripts, no package managers. When done, remove the temporary folder that holds the clone.
+Never run anything inside the clone: no install commands, no scripts, no package managers. Keep every clone until the report is accepted (Step 6 reads the commits from them with `--clones`), then remove the temporary folder that holds it.
 
 If `git` is not available, read files through `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/<path>` with the agent's web tool.
 

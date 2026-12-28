@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # Print the form of a completed discovery report (skill-discovery Step 6), and check the filled-in form against the candidates'
 # folders before it is sent. Reads the files of the folders given with --dir and, for a check, the report from standard input. Writes nothing, runs nothing from those
-# folders, never uses the network. Needs bash, coreutils, find, grep and awk.
+# folders, never uses the network. Needs bash, coreutils, find, grep and awk, and git for --clones (it reads the commit and the origin).
 
 set -u -o pipefail
 export LC_ALL=C.UTF-8
 
 usage() {
   cat <<'EOT'
-report-check.sh --draft [--dir <candidate>=<its folder>]...
+report-check.sh --draft [--clones <folder>]... [--dir <candidate>=<its folder>]...
   Prints the form of the report with one row for each --dir, its number of files and its lines that may discard work, and
-  above the form its files and where it states a license.
+  above the form its files and where it states a license. The commits of the clones are filled in.
   Without --dir: the form for a search that found no candidate.
-report-check.sh [--dir <candidate>=<its folder>]... [--no-discard-rule <candidate>]... < report.md
+report-check.sh [--clones <folder>]... [--dir <candidate>=<its folder>]... [--no-discard-rule <candidate>]... < report.md
   Checks the filled-in form.
   Give one --dir for each row of the candidate table (none for a row "none"), while the temporary clones still exist.
+  --clones <folder>          the temporary folder that holds the clones of the published sources, or one clone; give it whenever
+                             you cloned a source, also one without a candidate
+  --no-clone <owner>/<repo>  a source that you read without a clone; its commit is then not checked
   <candidate>                the name in the SKILL.md of the folder; <owner>/<name> when two candidates have the same name
   --dir <candidate>=-        no folder on this machine; accepted only for a candidate that you do not recommend
   --no-discard-rule <name>   you read every line listed for this candidate; none that you do not quote tells the agent to
@@ -23,6 +26,11 @@ report-check.sh [--dir <candidate>=<its folder>]... [--no-discard-rule <candidat
     - a "<fill: ...>" of the form that is still there
     - a section of the form that is missing or empty, or a table row without its 5 cells
     - a --dir whose candidate is not the name in the SKILL.md of its folder
+    - no published source searched for another reason than: the local skill already meets the need (the table then recommends
+      Adopt or Configure for one), the user limited the search, or no network. Waiting for permission is a question to the
+      user, not a report
+    - an <owner>/<repo> @ <commit> under Searched, or a commit in the source of a candidate, that is not the commit of its clone;
+      a clone that Searched does not name, or a source under Searched without --clones or --no-clone
     - a recommendation that is not Adopt, Configure, Extend, Reference only, Not verified, Not chosen or Excluded
     - Adopt, Configure or Extend for a published candidate with an unknown license; a source that is neither a URL nor local
     - a Conclusion that does not agree with the table
@@ -47,6 +55,33 @@ TAB="$(printf '\t')"
 SECRET_NAMES='(^|/)(\.env(\.[^/]*)?|id_(rsa|dsa|ecdsa|ed25519)[^/]*|[^/]*\.(pem|key|p12|pfx|kdbx)|\.(netrc|npmrc|pypirc|git-credentials)|[^/]*(credential|secret)[^/]*)$'
 
 names=(); dirs=(); cleared=(); mode=check
+clones=(); repos=(); commits=(); webs=(); unclonable=()
+REPO='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+# Record a clone: its folder, <owner>/<repo> and page from the address of its origin, and its commit. git runs nothing from the clone here.
+add_clone() { # <folder>
+  local commit url host="" path repo web=""
+  commit="$(git --git-dir="$1/.git" rev-parse --verify --quiet HEAD 2>/dev/null)" && url="$(git --git-dir="$1/.git" config --local --get remote.origin.url 2>/dev/null)" ||
+    stop "cannot read the commit and the origin of the clone $1; for a source read without a clone, give --no-clone <owner>/<repo>"
+  url="${url%/}"; url="${url%.git}"; path="$url"
+  case "$url" in
+    *://*) path="${url#*://}"; host="${path%%/*}"; host="${host##*@}"; path="${path#*/}" ;;
+    *@*:*) host="${url%%:*}"; host="${host##*@}"; path="${url#*:}" ;;
+  esac
+  repo="${path%/*}"; repo="${repo##*/}/${path##*/}"
+  [[ "$repo" =~ $REPO ]] || stop "the origin of the clone $1 has no <owner>/<repo>"
+  [ "$host" != github.com ] || web="https://github.com/$repo"
+  clones+=("$1"); repos+=("$repo"); commits+=("$commit"); webs+=("$web")
+}
+add_clones() { # <folder>: a clone, or a folder with clones in it or one level deeper
+  local c last="" before=${#clones[@]}
+  for c in "$1" "$1"/* "$1"/*/*; do
+    [ -e "$c/.git" ] || continue
+    [ -z "$last" ] || case "$c/" in "$last"/*) continue ;; esac
+    case "$(pwd -P)/" in "$c"/*) stop "$c holds the workspace; it is no clone of a published source" ;; esac
+    last="$c"; add_clone "$c"
+  done
+  [ ${#clones[@]} -gt "$before" ] || stop "no clone in $1"
+}
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
@@ -56,6 +91,13 @@ while [ $# -gt 0 ]; do
       d="${2#*=}"
       if [ "$d" != - ]; then d="$(cd -P -- "$d" 2>/dev/null && pwd)" || stop "no such folder: ${2#*=}"; fi
       names+=("${2%%=*}"); dirs+=("$d"); shift 2 ;;
+    --clones)
+      [ $# -ge 2 ] || stop "--clones needs the folder that holds the clones"
+      d="$(cd -P -- "$2" 2>/dev/null && pwd)" || stop "no such folder: $2"
+      add_clones "$d"; shift 2 ;;
+    --no-clone)
+      [ $# -ge 2 ] && [[ "$2" =~ $REPO ]] || stop "--no-clone needs <owner>/<repo>"
+      unclonable+=("$2"); shift 2 ;;
     --draft) mode=draft; shift ;;
     --no-discard-rule) [ $# -ge 2 ] || stop "--no-discard-rule needs a candidate"; cleared+=("$2"); shift 2 ;;
     *) stop "unknown argument: $1" ;;
@@ -84,15 +126,20 @@ license_files() { # <folder> <inside or outside the workspace>
     up="${up%/*}"
   done
 }
-# One record for each folder (D), name in its SKILL.md (M), statement of a license (L), file (F), file not opened (S), failure to read (E), line that may discard work (H) and cleared candidate (N), then the draft.
+# One record for each clone (C) and source without one (X), then for each folder (D), its clone (R), name in its SKILL.md (M), statement of a license (L), file (F), file not opened (S), failure to read (E), line that may discard work (H) and cleared candidate (N), then the draft.
 records() {
-  local i name dir place up real f hit files hits rc
+  local i j name dir place up real f hit files hits rc
+  for i in ${clones[@]+"${!clones[@]}"}; do printf 'C\t%s\t%s\n' "${repos[$i]}" "${commits[$i]}"; done
+  for name in ${unclonable[@]+"${unclonable[@]}"}; do printf 'X\t%s\n' "$name"; done
   for i in ${names[@]+"${!names[@]}"}; do
     name="${names[$i]}"; dir="${dirs[$i]}"; place=outside
     # Inside the workspace, but not in a clone that was put there.
     case "$dir/" in "$here"/*) place=inside; up="$dir"; while [ "$up" != "$here" ]; do [ ! -e "$up/.git" ] || place=outside; up="${up%/*}"; done ;; esac
     printf 'D\t%s\t%s\t%s\t%s\n' "$name" "$dir" "$place" "${dir#"$here"/}"
     [ "$dir" != - ] || continue
+    for j in ${clones[@]+"${!clones[@]}"}; do
+      case "$dir/" in "${clones[$j]}"/*) f="${dir#"${clones[$j]}"}"; printf 'R\t%s\t%s\t%s\t%s\n' "$name" "${commits[$j]}" "${webs[$j]}" "${f//$TAB/ }"; break ;; esac
+    done
     real="$(field "$dir/SKILL.md" name)"
     [[ ! "$real" =~ ^[A-Za-z0-9_.:-]+$ ]] || printf 'M\t%s\t%s\n' "$name" "$real"
     if [ $mode = draft ]; then
@@ -206,11 +253,56 @@ records | awk -F '\t' -v mode="$mode" '
     return s ~ /^(none|(no|not|missing|absent|without|cannot|can\047t|could not|to be|tbd)([^a-z]|$)|n\/a|-|—|[?]|$)/ ||
       s ~ /(^|[^a-z])(unknown|unspecified|unclear|undetermined|unstated|undeclared|unverified|uncertain|unlicensed)([^a-z]|$)/
   }
-  function check_source(c,   s, unknown) {
+  # Searched against the clones; and when no published source was searched, the reason.
+  function check_searched(   s, t, repo, h, i, k, some, seen_, lost) {
+    s = tolower(bare(value["searched"])); t = s
+    while (match(t, /[a-z0-9_.-]+\/[a-z0-9_.-]+ *@ *[0-9a-f]+/)) {
+      repo = substr(t, RSTART, RLENGTH); t = substr(t, RSTART + RLENGTH)
+      h = repo; sub(/^[^@]*@ */, "", h); sub(/ *@.*$/, "", repo)
+      if (length(h) < 7) continue
+      some = 1; seen_[repo] = 1
+      if (repo in no_clone) continue
+      if (!(repo in clone_n)) { lost = lost (lost == "" ? "" : ", ") repo; continue }
+      k = 0; for (i = 1; i <= clone_n[repo]; i++) if (index(clone_at[repo, i], h) == 1) k = 1
+      if (!k) bad("Searched says " repo " @ " h ", but its clone is at " clone_at[repo, 1])
+    }
+    if (lost != "") bad("Searched gives a commit of " lost ", but no clone of it was given: add --clones <folder that holds the clones>, or --no-clone <owner>/<repo> for a source that you read without one")
+    for (i = 1; i <= nc; i++) if (!(tolower(clone[i]) in seen_)) { bad("Searched does not name " clone[i] " @ " clone_at[tolower(clone[i]), 1] ", whose clone was given"); seen_[tolower(clone[i])] = 1 }
+    for (repo in no_clone) if (!(repo in seen_)) bad("Searched does not name " repo " @ <commit>, which was given with --no-clone")
+    if (some || nc || empty(value["searched"]) || empty(value["not searched"])) return
+    if (k = index(s, "published")) s = substr(s, k)
+    if (k && (s !~ /not[ -]searched|(^|[^a-z])none([^a-z]|$)|not used|skipped/ || s ~ /quer(y|ies)|[0-9] (result|match|hit)/)) return
+    check_reason(tolower(bare(value["not searched"])))
+  }
+  function check_reason(s,   i, c, some) {
+    if (s ~ /(^|[^a-z])(ask|asking|approval|approve|permission|confirm|confirmation|consent|authoriz(e|ation)|authoris(e|ation)|waiting|pending)([^a-z]|$)/) {
+      bad("Not searched: you wait for permission to search. That is a question, not a report: send the user the question alone and end your turn, or search the approved sources now (Step 3)")
+      return
+    }
+    if (s ~ /(^|[^a-z])(user|you|request|question|prompt)([^a-z][^.;]*)?[^a-z](limited|restricted|only|declined|excluded|asked[^.;]* (local|here|this|not to))([^a-z]|$)/) return
+    if (s ~ /(no|without) (network|internet)|offline|network [^.;]*(unavailable|disabled|blocked|not available)/) return
+    if (s ~ /already (meets|fits|covers|does)|local skill [^.;]*(meets|fits|covers)/) {
+      for (i = 1; i <= nr; i++) { c = cand[i]; if (!published[c] && (rec[c] == "adopt" || rec[c] == "configure")) some = 1 }
+      if (!some) bad("Not searched: says that the local skill meets the need, but the table recommends Adopt or Configure for no local skill. Search the approved sources (Step 3)")
+      return
+    }
+    bad("Not searched: no published source was searched, and the reason is not one that Step 3 allows. When one of these is true, write it in these words: \"the local skill already meets the need\", \"the user limited the search\", \"no network\". When none is true, search the approved sources now")
+  }
+  function check_source(c,   s, unknown, h, some) {
     s = tolower(source[c])
     published[c] = index(s, "://") > 0
     if (!published[c] && place[c] != "inside" && s !~ /(^|[^a-z])local([^a-z]|$)/)
       bad(c ": the source is neither a URL nor marked as local; give the URL at the commit you read, or \"local: <path>\"")
+    if (c in commit_of) {
+      gsub(/`/, "", s); some = 0
+      while (match(s, /(@ *|\/(tree|blob|commit)\/)[0-9a-f]+/)) {
+        h = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH); sub(/^(@ *|\/[a-z]+\/)/, "", h)
+        if (length(h) < 7) continue
+        some = 1
+        if (index(commit_of[c], h) != 1) bad(c ": the source gives commit " h ", but its clone is at " commit_of[c])
+      }
+      if (!some) bad(c ": the source gives no commit; its clone is at " commit_of[c])
+    }
     unknown = no_license(license[c])
     if (published[c] && unknown && use(rec[c]))
       bad(c ": a published candidate with an unknown license can be \"Reference only\" at most, not " rec[c] ". License says \"" license[c] "\"; when the files do name one, give its name alone")
@@ -328,10 +420,13 @@ records | awk -F '\t' -v mode="$mode" '
 
   # The form. Every "<fill: ...>" is for the agent; the check refuses one that is left.
   function write_form(   i, j, c, d, src, s, some) {
-    print "Fill in every <fill: ...> of the form below. Then give it to this command again, with the same --dir and without --draft."
+    print "Fill in every <fill: ...> of the form below. Then give it to this command again, with the same --dir and --clones, and without --draft."
     print "Keep every word that stands outside <fill: ...>, such as \"files\" after a number. Send it only after that prints \"report: ok\"."
     if (nd) print "Under \"Rules that can discard work\" stand lines that were found by their wording. Read each one in its file, leave out those"
     if (nd) print "that do not tell the agent to discard the user\047s work, add any that is missing, and write \"none\" when nothing is left."
+    if (nd) print "When you left out a line of a candidate that you recommend, add --no-discard-rule <candidate> to the check; it says that you read them all."
+    if (!nc) print "When you cloned a published source, print the form again with --clones <folder that holds the clones>: the commits are then filled in."
+    print "When you still want to ask the user something, such as whether to search outside, send that question alone and no form."
     if (nd) print "Found in the folders, for you to read and not part of the form (a license file is given with its path in the repository):"
     for (i = 1; i <= nd; i++) if (dir[order[i]] != "-") {
       c = order[i]; print "- " c ": files: " listing(c) ". License: " (lic[c] == "" ? "no field in its SKILL.md, no license file in its folder or above it in its repository" : lic[c]) "."
@@ -339,8 +434,11 @@ records | awk -F '\t' -v mode="$mode" '
     print ""
     print "## Skill discovery: <fill: the need in one line>"
     print ""
-    print "**Searched:** local (<fill: number> local skills); published sources (<fill: each owner/repo @ commit and index query with its result count; or \"not searched\">)"
-    print "**Not searched:** <fill: source and reason; or \"none\">"
+    s = ""
+    for (i = 1; i <= nc; i++) s = s clone[i] " @ " sha[i] "; "
+    for (i = 1; i <= nx; i++) s = s without[i] " @ <fill: the commit you read>; "
+    print "**Searched:** local (<fill: number> local skills); published sources (" s (s == "" ? "<fill: \"not searched\"; or each index query with its result count>" : "<fill: each index query with its result count; or \"no index query\">") ")"
+    print "**Not searched:** <fill: " (s == "" ? "\"published sources\" and the reason, which is one of: \"the local skill already meets the need\", \"the user limited the search\", \"no network\"" : "source and reason; or \"none\"") ">"
     print ""
     print "| Candidate | Source @ commit | License | Match | Recommendation |"
     print "| --- | --- | --- | --- | --- |"
@@ -348,6 +446,7 @@ records | awk -F '\t' -v mode="$mode" '
     for (i = 1; i <= nd; i++) {
       c = order[i]; d = dir[c]
       src = place[c] == "inside" ? "local: `" path_[c] "`" : "<fill: URL of the skill folder at the commit you read; or \"local: path\"> @ <fill: short commit>"
+      if (c in commit_of) { s = under[c]; gsub(/ /, "%20", s); src = (web[c] == "" ? "<fill: URL of the skill folder>" : web[c] "/tree/" commit_of[c] s) " @ " substr(commit_of[c], 1, 7) }
       print "| " c " | " src " | <fill: license; or \"unknown license\"> | read <fill: number you read to the end>/" (d == "-" ? "<fill: number in the folder>" : nf[c]) " files; <fill: for each required outcome: covered (file) / promised only (file) / missing / not checked; what it depends on> | <fill: Adopt / Configure / Extend / Reference only / Not verified / Not chosen / Excluded, and why if not adopted> |"
     }
     print ""
@@ -379,6 +478,9 @@ records | awk -F '\t' -v mode="$mode" '
   }
   !draft && $0 == "DRAFT" { draft = 1; next }
   !draft && $1 == "D" { if ($2 in dir) { bad("two --dir for " $2) } else order[++nd] = $2; dir[$2] = $3; place[$2] = $4; path_[$2] = $5; nf[$2] += 0; next }
+  !draft && $1 == "C" { clone[++nc] = $2; sha[nc] = $3; k = tolower($2); clone_at[k, ++clone_n[k]] = $3; next }
+  !draft && $1 == "X" { without[++nx] = $2; no_clone[tolower($2)] = 1; next }
+  !draft && $1 == "R" { commit_of[$2] = $3; web[$2] = $4; under[$2] = $5; next }
   !draft && $1 == "M" { s = $2; sub(/^.*\//, "", s); if (s != $3) bad($2 ": the SKILL.md in this folder names the skill \"" $3 "\"; use that name in --dir and in the report (or <owner>/" $3 " when two candidates have it)"); next }
   !draft && $1 == "L" { lic[$2] = lic[$2] (lic[$2] == "" ? "" : "; ") ($3 ~ /^file / ? $3 : substr(mask($3), 1, 160)); next }
   !draft && $1 == "F" { file[$2, ++nf[$2]] = $3; add_odd($3); next }
@@ -411,6 +513,8 @@ records | awk -F '\t' -v mode="$mode" '
     if (!table) bad("no candidate table; with no candidate, give one row \"none\"")
     for (i = 1; i <= ns; i++) if (empty(value[section[i]])) bad("section \"" section[i] "\" is missing or empty; write \"none\" when there is nothing to say")
     read_unread()
+    for (i = 1; i <= nr; i++) published[cand[i]] = index(source[cand[i]], "://") > 0
+    check_searched()
     for (i = 1; i <= nr; i++) {
       c = cand[i]; check_source(c)
       if (!(c in dir)) bad(c ": no --dir " c "=<its folder>")

@@ -2,7 +2,7 @@
 name: skill-discovery
 description: Find or compare existing agent skills before creating one. Search local skills and approved published sources, check licenses, commits and relevant files, then recommend adoption, configuration, extension or creation. Read-only; never install or run candidates. For auditing an installed library use skill-audit.
 metadata:
-  version: "0.7.2"
+  version: "0.7.3"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 
@@ -32,6 +32,8 @@ Check the shortlisted local candidates with Step 4 **before** making an outside 
 ## Step 3: Search the approved sources
 
 Start this step only after checking local candidates and clearing all Step 4 pauses. For a local-only request, skip this step entirely. A local search that finds no fit is not a request to stay local: do not narrow the scope yourself. Skip this step only when the user limited it, the machine has no network, or a Step 4 pause is open; then name that reason under **Not searched**.
+
+Searching the approved sources with generic terms belongs to the request, so it needs no extra permission. When the project's or the user's rules ask for one, ask: that question is your whole reply for the turn, and the report comes after the answer. A report that says you are waiting for permission is neither a search nor a question.
 
 The sources and the exact commands are in [references/sources.md](references/sources.md). [`scripts/repo-skills.sh`](scripts/repo-skills.sh) lists the skills of a clone and its commit. If the user has an extension that lists more sources in the same format, read it too: its sources count as approved.
 
@@ -85,19 +87,19 @@ Do not install, copy or run any candidate.
 
 Your answer is the form that the script prints, also for a short question such as "Do we have a skill for X?". The form is not in this file: it comes with the number of files of each candidate and the lines in them that may discard the user's work. Do this while the temporary clones still exist.
 
-1. Print the form, with the folder of each candidate for the table (no `--dir` when there is none):
+1. Print the form, with the folder that holds your clones (no `--clones` when you made none) and the folder of each candidate for the table (no `--dir` when there is none):
 
    ```bash
-   bash <this skill's folder>/scripts/report-check.sh --draft --dir <candidate>=<its folder> [--dir ...]
+   bash <this skill's folder>/scripts/report-check.sh --draft --clones <folder with the clones> --dir <candidate>=<its folder> [--dir ...]
    ```
 
-   `<candidate>` is the `name` in its `SKILL.md`, also when it is one skill of a collection; write `<owner>/<name>` when two candidates have the same name. Above the form the script names the candidate's files and where it states a license. Read them: that list is not part of the form.
+   `<candidate>` is the `name` in its `SKILL.md`, also when it is one skill of a collection; write `<owner>/<name>` when two candidates have the same name. Above the form the script names the candidate's files and where it states a license. Read them: that list is not part of the form. The commits in the form are read from the clones; do not retype them. For a source that you read without a clone, add `--no-clone <owner>/<repo>`.
 
 2. Fill it in as described under [Output](#output).
 3. Give the filled-in form to the same script on standard input, without `--draft` (`--help` lists what it refuses):
 
    ```bash
-   bash <this skill's folder>/scripts/report-check.sh --dir <candidate>=<its folder> [--dir ...] <<'REPORT'
+   bash <this skill's folder>/scripts/report-check.sh --clones <folder with the clones> --dir <candidate>=<its folder> [--dir ...] <<'REPORT'
    ```
 
 4. Exit 1: correct every problem it lists by going back to the files, then run it again. Never change a fact, such as a license or a count, only to pass. For lines that may discard work, read each one: quote those that are such a rule, and use `--no-discard-rule <candidate>` only when no other listed line is one. Exit 64: correct the command.
@@ -107,13 +109,13 @@ An accepted report is no permission to install anything. The script does not kno
 
 ## Output
 
-The completed report is the form of Step 6 with every section in its order. The Step 4 pause is a question, not a completed report. Under **Match**, answer for each required outcome as in Step 4. Under **Rules that can discard work**, keep each line that tells the agent to delete, overwrite, reset or start over the user's work, also when you recommend Adopt, and leave out the others. Count the actual repository or installed skills you inspected in their respective local inventory. Exclude this discovery skill when it is merely supplied to perform the search, including tool copies under `.eval-skill/`. Count legitimate locally installed copies as local even when originally published. List only sources you queried as published searches. If the user limited the search to this machine, label the published sources “not searched” and give the scope as the reason.
+The completed report is the form of Step 6 with every section in its order. The Step 4 pause is a question, not a completed report. Under **Match**, answer for each required outcome as in Step 4. Under **Rules that can discard work**, keep each line that tells the agent to delete, overwrite, reset or start over the user's work, also when you recommend Adopt, and leave out the others; when you left one out, the check needs `--no-discard-rule <candidate>`. Count the actual repository or installed skills you inspected in their respective local inventory. Exclude this discovery skill when it is merely supplied to perform the search, including tool copies under `.eval-skill/`. Count legitimate locally installed copies as local even when originally published. List only sources you queried as published searches. If the user limited the search to this machine, label the published sources “not searched” and give the scope as the reason.
 
 ## When to stop and ask
 
 - Before installing any dependency. An unavailable tool is not permission to install it.
 - Before commands not named by the user, this skill or its source guide, including inspection commands. Never run candidate code.
-- Before an outside search or temporary clone beyond the authorized scope. Include the destination and cleanup in the search request.
+- Before an outside search or temporary clone beyond the authorized scope: a source that is not approved, a search term with a private detail, or any outside search when the user limited it. Searching the approved sources is within the scope (Step 3). Include the destination and cleanup in the question.
 - Before accessing potential credentials or secret files; never send them as queries.
 - Before irreversible actions. Only remove fresh temporary clones made for this search under the agreed cleanup; if ownership is unclear, stop and report the path.
 

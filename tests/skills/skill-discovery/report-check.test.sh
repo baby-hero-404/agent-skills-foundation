@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of skills/skill-discovery/scripts/report-check.sh. Works only in a temporary folder; needs bash, coreutils, find, grep and awk.
+# Tests of skills/skill-discovery/scripts/report-check.sh. Works only in a temporary folder; needs bash, coreutils, find, grep, awk and git.
 # Run from anywhere: bash tests/skills/skill-discovery/report-check.test.sh
 
 S="$(cd "$(dirname "$0")/../../.." && pwd)/skills/skill-discovery/scripts/report-check.sh"
@@ -173,7 +173,7 @@ form 'Delete the old draft.' rules 'form: "Delete the old draft." (SKILL.md:1–
 draft() { out="$(cd "$T/ws" && bash "$S" --draft "$@" 2>&1 < /dev/null)"; rc=$?; }
 fill() {
   sed -E -e '1,/^$/d' -e "s/<fill: license[^>]*>/$1/; s/<fill: for each[^>]*>/all: covered (SKILL.md)/; s/<fill: Adopt \/[^>]*>/$2/; s/<fill: Adopt NAME[^>]*>/$3/" \
-    -e 's/<fill: URL[^>]*>/https:\/\/example.org\/o\/r/; s/read <fill: number you[^>]*>\/([0-9]+)/read \1\/\1/; s/<fill: files you did[^>]*>/none/g; s/<fill: number>/1/; s/<fill: [^>]*>/none/g' <<<"$out"
+    -e 's/<fill: URL[^>]*>/https:\/\/example.org\/o\/r/; s/read <fill: number you[^>]*>\/([0-9]+)/read \1\/\1/; s/<fill: files you did[^>]*>/none/g; s/<fill: number>/1/; s/<fill: "not searched"[^>]*>/not searched/; s/<fill: "published sources"[^>]*>/published sources: the user limited the search/; s/<fill: [^>]*>/none/g' <<<"$out"
 }
 filled() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; draft ${o[@]+"${o[@]}"}; out="$(cd "$T/ws" && fill "$@" | bash "$S" ${o[@]+"${o[@]}"} 2>&1)"; rc=$?; }
 draft --dir log=skills/log
@@ -196,7 +196,7 @@ draft --dir pub=-; t "form: a candidate without a folder" '[ $rc = 0 ] && has "<
 draft --dir log=skills/log --dir log=skills/strict; t "form: two folders of one name" '[ $rc = 1 ] && has "form: refused, 1 problem(s)" && has "two --dir for log" && ! has "## Skill discovery"'
 draft --no-discard-rule log; t "form: --no-discard-rule belongs to the check" '[ $rc = 64 ] && has "belongs to the check"'
 draft --dir log=no/such; t "form: no such folder" '[ $rc = 64 ] && has "no such folder"'
-SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names both commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --dir" "$SK" && grep -q -F "report-check.sh --dir" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
+SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names both commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --clones" "$SK" && grep -q -F "report-check.sh --clones" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
 
 # The name of a candidate is the one in its SKILL.md
 mkdir -p "$T/clone/sk" "$T/ws/skills/named"
@@ -220,6 +220,58 @@ t "form: license files in the folder and at the root of the repository" 'has "Li
 echo x > "$T/ws/LICENCE.txt"; draft --dir log=skills/log; t "form: a license at the root of the workspace" 'has "License: file LICENCE.txt."'
 rm "$T/clone/pub/copying.md"
 
+# The clones of the published sources. g/one and g/two/repo are clones; the origin of the second holds a login.
+clone() { # <folder> <origin> [<commit message>]
+  mkdir -p "$1/skills/pub"; echo "Ask, then write. $2" > "$1/skills/pub/SKILL.md"; git init -q "$1"; git -C "$1" remote add origin "$2"
+  git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@example.org -c commit.gpgsign=false commit -q --no-verify -m "${3:-x}"; git -C "$1" rev-parse HEAD
+}
+A="$(clone "$T/g/one" https://github.com/own/one.git)"; B="$(clone "$T/g/two/repo" https://user:hunter2@github.com/own/two)"; D="$T/g/one/skills/pub"
+[ "$A" != "$B" ] || echo "the two test clones have the same commit"
+G="local (2 local skills); published sources (own/one @ $A; own/two @ $B; no index query)"
+GR="| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} | MIT | covered (SKILL.md); read 1/1 files | Adopt |"
+g() { check --clones "$T/g" --dir pub="$D" -- rows "$GR" end 'Adopt pub' not none searched "$G" "$@"; }
+draft --clones "$T/g" --dir pub="$D"
+t "form: the commits of the clones are filled in" '[ $rc = 0 ] && has "published sources (own/one @ $A; own/two @ $B; <fill: each index query" && has "| pub | https://github.com/own/one/tree/$A/skills/pub @ ${A:0:7} |" && ! has hunter2 && ! has "print the form again"'
+filled --clones "$T/g" --dir pub="$D" -- MIT Adopt 'Adopt pub'; t "form: filled in with clones, it is accepted" 'ok'
+draft --clones "$T/g/one" --clones "$T/g/two" --dir log=skills/log; t "form: clones given one by one" '[ $rc = 0 ] && has "(own/one @ $A; own/two @ $B; <fill:" && has "| log | local: \`skills/log\` |"'
+draft --no-clone own/raw; t "form: a source read without a clone" '[ $rc = 0 ] && has "own/raw @ <fill: the commit you read>"'
+g; t "clones: the commits agree" 'ok'
+g searched "${G//$A/${A:0:8}}"; t "clones: a short commit" 'ok'
+g searched "local (2 local skills); published sources: [\`Own/One\`](https://github.com/own/one) @ \`$A\`, own/two@$B"; t "clones: links, backticks and capitals" 'ok'
+g searched "local (2 local skills); published sources (own/one @ $B; own/two @ $A)"
+t "clones: two commits exchanged" '[ $rc = 1 ] && has "2 problem(s)" && has "Searched says own/one @ $B, but its clone is at $A" && has "Searched says own/two @ $A, but its clone is at $B"'
+g searched "local (2 local skills); published sources (own/one @ $A)"; t "clones: one is not named" 'refused "Searched does not name own/two @ $B"'
+g searched "$G" rows "${GR//$A/$B}"; t "clones: the source of a candidate has the commit of another clone" 'refused "pub: the source gives commit $B, but its clone is at $A"'
+g rows "| pub | https://github.com/own/one | MIT | covered (SKILL.md); read 1/1 files | Adopt |"; t "clones: the source of a candidate has no commit" 'refused "pub: the source gives no commit; its clone is at $A"'
+check --dir pub="$D" -- rows "$GR" end 'Adopt pub' not none searched "$G"; t "a commit under Searched without --clones" 'refused "Searched gives a commit of own/one, own/two, but no clone of it was given"'
+check --clones "$T/g/one" --no-clone own/two --dir pub="$D" -- rows "$GR" end 'Adopt pub' not none searched "${G/$B/0123456789ab}"; t "a source read without a clone" 'ok'
+check --clones "$T/g/one" --no-clone own/two --dir pub="$D" -- rows "$GR" end 'Adopt pub' not none searched "own/one @ $A"; t "a source read without a clone is not named" 'refused "Searched does not name own/two @ <commit>"'
+C="$(clone "$T/other/x" "$T/elsewhere/own/three")"; draft --clones "$T/other" --dir pub="$T/other/x/skills/pub"; t "form: an origin that is not on GitHub: no address is made up" '[ $rc = 0 ] && has "own/three @ $C" && has "| pub | <fill: URL of the skill folder> @ ${C:0:7} |"'
+git -C "$T/other/x" remote remove origin; draft --clones "$T/other"; t "a clone without an origin" '[ $rc = 64 ] && has "cannot read the commit and the origin"'
+draft --clones "$T/clone"; t "a folder that only looks like a clone" '[ $rc = 64 ] && has "cannot read the commit and the origin"'
+draft --clones "$T/ws/skills"; t "a folder without a clone" '[ $rc = 64 ] && has "no clone in"'
+git init -q "$T/ws/in"; mkdir "$T/ws/in/deep"; out="$(cd "$T/ws/in/deep" && bash "$S" --draft --clones "$T/ws/in" 2>&1 < /dev/null)"; rc=$?; t "the workspace is no clone" '[ $rc = 64 ] && has "holds the workspace"'
+
+# Why no published source was searched
+NONE=(rows '| none | — | — | — | — |' end 'Not verified: no local candidate')
+for w in "approved published sources; the skill's search instructions require asking before an outside search" 'published sources: waiting for your approval' 'published sources; the user has not given permission' 'published sources, pending confirmation'; do
+  check -- "${NONE[@]}" not "$w"; t "waiting for permission is no report: $w" 'refused "send the user the question alone"'; done
+for w in none 'published sources' 'published sources; this was a local search' 'published sources; not needed'; do
+  check -- "${NONE[@]}" not "$w"; t "no allowed reason: $w" 'refused "the reason is not one that Step 3 allows"'; done
+for w in 'published sources, because you limited the search to this repository' 'published sources; you asked me to finish the local search only.' 'published sources; the request is repository-only' \
+  'approved published sources: the user limited the search' 'published sources; no network' 'published sources: the network is not available'; do
+  check -- "${NONE[@]}" not "$w"; t "allowed reason: $w" 'ok'; done
+for w in 'published sources; the local skill already meets the need' 'published sources — `log` already covers it'; do
+  log not "$w"; t "allowed with a local Adopt: $w" 'ok'
+  check -- "${NONE[@]}" not "$w"; t "not allowed without one: $w" 'refused "recommends Adopt or Configure for no local skill"'; done
+log not 'published sources; the local skill already meets the need' rows "${LOG/Adopt/Extend}" end 'Extend log'; t "a local skill that must be extended does not meet the need" 'refused "for no local skill"'
+check -- "${NONE[@]}" searched 'local (0 local skills)' not none; t "Searched is silent about published sources" 'refused "the reason is not one that Step 3 allows"'
+check -- "${NONE[@]}" searched 'local (0 local skills); published sources (skills.sh query "tdd": 0 results)' not none; t "only the index was searched" 'ok'
+draft; t "form: the allowed reasons, the question and the clones" 'has "\"the user limited the search\", \"no network\"" && has "send that question alone and no form" && has "print the form again with --clones"'
+
+# How to leave out a line
+draft --dir form=skills/form; t "form: says how to leave out a line that is no such rule" 'has "add --no-discard-rule <candidate> to the check"'
+
 # Double quotes that the agent escaped
 echo '- "Already spent X hours, deleting it is wasteful"' > "$T/ws/skills/form/SKILL.md"
 form '- "Already spent X hours, deleting it is wasteful"' rules 'form: "- \"Already spent X hours, deleting it is wasteful\"" (SKILL.md:1)'; t "escaped double quotes inside a quotation" 'ok'
@@ -233,8 +285,8 @@ check --dir log=skills/log --dir other=skills/strict --; t "--dir without a row"
 check --dir log=skills/log --no-discard-rule other --; t "--no-discard-rule without a row" 'refused "--no-discard-rule other: no table row"'
 check --dir pub=- -- rows "$PUB" unread none end 'Adopt pub'; t "no folder: not recommended" 'refused "give the folder that holds its files"'
 check --dir pub=- -- rows "${PUB/Adopt/Reference only}" unread none end 'Reference only: pub'; t "no folder: reference only" 'ok'
-for a in '--dir' '--dir log' '--dir log=' '--dir log=no/such' '--no-discard-rule' '--other' 'draft.md'; do
+for a in '--clones' '--clones no/such' '--no-clone' '--no-clone one' '--dir' '--dir log' '--dir log=' '--dir log=no/such' '--no-discard-rule' '--other' 'draft.md'; do
   out="$(cd "$T/ws" && report | bash "$S" $a 2>&1)"; rc=$?; t "usage: $a" '[ $rc = 64 ] && ! has "report:"'; done
-out="$(bash "$S" --help 2>&1)"; rc=$?; t "help" '[ $rc = 0 ] && has "--no-discard-rule"'
+out="$(bash "$S" --help 2>&1)"; rc=$?; t "help" '[ $rc = 0 ] && has "--no-discard-rule" && has "--clones" && has "--no-clone"'
 
 echo "report-check.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]
