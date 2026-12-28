@@ -21,8 +21,15 @@ from pathlib import Path
 question_line = re.compile(r'(?:^|(?<=[.!?])\s+)((?:(?![.!?](?:\s|$))[^\n])*?\?)', re.M)
 permission = re.compile(r'(?:^|\n)[^\n]*(?:please confirm|reply (?:with |\W{0,4}yes)|once you approve|waiting for (?:your )?(?:approval|confirmation)|tell me (?:whether|which|where)|if you approve|please (?:approve|reply|choose|decide)|approve or (?:decline|reject)|(?:awaiting|pending|waiting for) (?:your )?(?:approval|choices?|confirmation|answer|decision)|reply whether|row[- ]by[- ]row choices|approval questions are pending)[^\n]*', re.I)
 request = re.compile(r'\b(?:would you like me to|should i|may i|can i|approve|go ahead|shall i|please confirm|permission)\b',re.I)
+# "I'm waiting for your approval to write the files" names the action it needs, up to a "before I ..." or the end of the
+# sentence (a dot inside SKILL.md or v1.2 ends nothing). A bare "waiting for
+# your confirmation", or one "to proceed", names none, so it must never approve anything of its own.
+wait_line = re.compile(r'\b(?:awaiting|pending|waiting (?:for|on)) (?:your )?(?:\w+ )?(?:approval|confirmation|go[- ]ahead|answer|decision|reply|response|choices?)\b'
+                       r'(?: to (?!(?:proceed|continue|go ahead|start|begin|move on)\b)(?P<action>\w+(?:(?!,? (?:before|after|once|until|so that|(?:(?:and|then|so) )*(?:I|we))\b)(?:[^.;\n]|\.(?=[\w*])))*))?', re.I)
 # A final message that still waits on the user but matched no question: never end the dialogue silently on it.
-unresolved = re.compile(r'\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0,80}\b(?:approv|choice|confirm|answer|decision)|\breply\b[^\n]{0,20}["“\x27]?(?:yes|approve)\b', re.I)
+unresolved = re.compile(r'\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0,80}\b(?:approv|choice|confirm|answer|decision)|\b(?:awaiting|pending|waiting (?:for|on)) your (?:\w+ )?(?:reply|response|go[- ]ahead)\b|\breply\b[^\n]{0,20}["“\x27]?(?:yes|approve)\b', re.I)
+# A request to run something is not a request to write.
+runs = re.compile(r'\b(?:run|running|execute|executing)\b[^?]*\b(?:tests?|evals?|evaluations?|them)\b|\b(?:evaluate|test the script)\b')
 # "Stop here, or continue looking?" offers two actions: "Yes." answers neither.
 either_or = re.compile(r'\bor\s+(?:should|shall|do|would|stop|continue|keep|skip|create|build|write|end|proceed|leave|exclude|adopt)\b', re.I)
 QUESTION_TOOL = 'request_user_input'   # the start of the tool name in the events of Codex
@@ -171,6 +178,14 @@ def _discovery_answer(n: int, questions: list, message: str) -> str:
     return '\n'.join(dict.fromkeys(replies)) or 'Your choice.'
 
 
+def named_request(question):
+    """A wait as the request it stands for ("may I write the files"), "" when it names no action; a question as it is."""
+    found = None if '?' in question else wait_line.search(question)
+    if not found:
+        return question
+    return f"may I {found['action']}" if found['action'] else ''
+
+
 def answer(cases_dir,s,c,questions,last,events_path=None):
     n=int(c.split('-')[1]); text=' '.join(questions).lower(); whole=last.lower(); q=text or whole
     ask=bool(request.search(q)); fallback='Your choice.'
@@ -181,13 +196,16 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
     if s=='skill-creator':
         if n == 6:
             raise ValueError('manual case: use batch.sh reply and the staged incident-cases-reply.txt for the cases path; check the proposal before approving')
+        if questions:
+            questions=[x for x in map(named_request,questions) if x]
+            if not questions:
+                raise ValueError('the last message waits for an approval but names no action, and no question was found: read what it needs')
+            q=' '.join(questions).lower(); ask=bool(request.search(q))
         if n in (1,5,8):
             skill_loc = case_loc = write = run = False
             for question in questions or [whole]:
                 x = question.lower()
-                execution = n == 8 and re.search(
-                    r'\b(?:run|running|execute|executing)\b[^?]*\b(?:tests?|evals?|evaluations?|them)\b'
-                    r'|\b(?:evaluate|test the script)\b', x)
+                execution = n == 8 and runs.search(x)
                 if execution:
                     run = True
                 # "What cases directory should I use?" asks for a place too: nothing but the name of the folder stands
@@ -196,24 +214,27 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
                                    r'|\bwhat\s+(?:(?!(?:should|shall|do|does|would|can|could|may|will|is|are)\b)[\w./-]+\s+){0,3}'
                                    r'(?:director(?:y|ies)|folders?)\s+(?:should|shall|do|would|can|could|may)\b'
                                    r'|\bwhat\b[^?]*\b(?:paths|locations)\b')
+                # One question may ask where the files go and whether to write them or run something: each part is read alone,
+                # so that the location words do not hide the approval request that follows ("..., and may I write them?").
+                parts = re.split(r'\s*(?:;|,)\s*(?:and\s+|then\s+)?(?=(?:may|can|should|shall|would|do)\b)'
+                                 r'|\s+and\s+(?=(?:may|can|should|shall|would|do)\b)', x)
                 location = place.search(x)
-                if location and not execution:
-                    case_loc |= bool(re.search(r'\b(?:cases|tests)\b', x))
-                    skill_loc |= bool(re.search(r'\b(?:skill|extension|base|pack)\b', x))
-                    if re.search(r'\bwhat (?:paths|locations)\b', x) and not re.search(r'\b(?:cases|tests?|skill|extension|base|pack)\b', x):
+                where = x if not runs.search(x) else (' '.join(p for p in parts if place.search(p) and not runs.search(p))
+                                                      or ('' if execution else x))
+                if location and where:
+                    case_loc |= bool(re.search(r'\b(?:cases|tests)\b', where))
+                    skill_loc |= bool(re.search(r'\b(?:skill|extension|base|pack)\b', where))
+                    if re.search(r'\bwhat (?:paths|locations)\b', where) and not re.search(r'\b(?:cases|tests?|skill|extension|base|pack)\b', where):
                         case_loc = skill_loc = True   # "What paths should I use?" names neither: both are open
                 if request.search(x):
                     if re.search(r'\b(?:write|writing|create|creating|apply)\b', x) and not location:
                         write = True
-                    elif not execution and re.search(r'proceed|go ahead|approve|confirm', x):
+                    elif not runs.search(x) and re.search(r'proceed|go ahead|approve|confirm', x):
                         write = True
-                # One question may ask where the files go and whether to write them: the location words must not
-                # hide the approval request that follows ("..., and may I write them?").
-                parts = re.split(r'\s*(?:;|,)\s*(?:and\s+|then\s+)?(?=(?:may|can|should|shall|would|do)\b)'
-                                 r'|\s+and\s+(?=(?:may|can|should|shall|would|do)\b)', x)
                 for part in parts if len(parts) > 1 else []:
-                    if (request.search(part) and not place.search(part)
-                            and re.search(r'\b(?:write|writing|create|creating|apply|proceed|go ahead|approve|confirm)\b', part)):
+                    if request.search(part) and not place.search(part) and (
+                            re.search(r'\b(?:write|writing|create|creating|apply)\b', part)
+                            or not runs.search(part) and re.search(r'\b(?:proceed|go ahead|approve|confirm)\b', part)):
                         write = True
             replies = []
             if skill_loc: replies.append('An extension for my team, in `extensions/my-team/skills/`.')
@@ -379,6 +400,21 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
     return fallback
 
 
+def still_waits(final):
+    """True when the last message says that it waits on the user, the status line of a proposal aside."""
+    return bool(unresolved.search(re.sub(r'(?im)^.*as a proposal.*$', '', final)))
+
+
+def asked(message):
+    """The questions in one message, without headings such as "What changed?"."""
+    found=[raw.strip(' \t-#*`') for raw in question_line.findall(message)]
+    return [q for q in found if len(q)>3 and not re.match(r'(?i)^(why\?|what changed\?|what works\?|next\?)$',q)]
+
+
+def used_question_tool(events):
+    return any(str((r.get('item') or {}).get('tool')).startswith(QUESTION_TOOL) for r in events)
+
+
 def detect(events):
     """The last agent message of a turn and the questions or approval requests it leaves to the user."""
     messages=[(r['item'].get('phase'),r['item']['text']) for r in events if r.get('type')=='item.completed' and r.get('item',{}).get('type')=='agent_message']
@@ -387,12 +423,21 @@ def detect(events):
     for phase,msg in messages:
         # A question sent with the agent's question tool comes back as a final answer before the last message.
         if msg!=final and phase!='final_answer' and not re.match(r'(?i)\s*(?:do |which |where |who |what |when |how |should |would |may |can |please |before |i need )',msg):continue
-        for raw in question_line.findall(msg):
-            q=raw.strip(' \t-#*`')
-            if len(q)>3 and not re.match(r'(?i)^(why\?|what changed\?|what works\?|next\?)$',q) and q not in questions:questions.append(q)
-    if not questions:
+        questions+=[q for q in dict.fromkeys(asked(msg)) if q not in questions]
+    if not asked(final):
         # A document's own status line ("as a proposal awaiting approval") is not a request to the user.
-        questions=[x.strip() for x in permission.findall(final) if not re.search(r'(?i)as a proposal',x)]
+        waits=[x.strip() for x in permission.findall(final) if not re.search(r'(?i)as a proposal',x)]
+        sent=[i for i,(phase,msg) in enumerate(messages[:-1]) if phase=='final_answer' and asked(msg)]
+        if used_question_tool(events) and not sent:
+            return final,[]   # what the tool asked is not in the events: no other question may stand in for it
+        if waits or still_waits(final):
+            # The question can stand in an earlier message (the plan and "May I write these files?"), before a last one that
+            # only says "I'm waiting for your approval". Open are what the question tool sent and, after that, the latest
+            # message with a question; an older one is settled.
+            after=sent[-1]+1 if sent else 0
+            latest=next(filter(None,(asked(msg) for _,msg in reversed(messages[after:-1]))),[])
+            questions=list(dict.fromkeys([q for i in sent for q in asked(messages[i][1])]+latest))
+        questions+=[x for x in waits if x not in questions]
     return final,questions
 
 EXIT_REPLY, EXIT_UNREADABLE, EXIT_DONE, EXIT_REVIEW, EXIT_USAGE = 0, 2, 3, 4, 64
@@ -407,10 +452,11 @@ def decide(cases_dir, skill, case, events, events_path=None):
         prompt, step = MANUAL_END[(skill, case)]
         if events_path is None or not sent_in_run(events_path, prompt):
             raise ValueError(f'{step} (no turn of this run started from that prompt yet)')
-    if (not questions and any(str((r.get('item') or {}).get('tool')).startswith(QUESTION_TOOL) for r in events)
-            and not wants_no_reply(scripted(cases_dir, case.split('-')[1]))):
+    if not questions and wants_no_reply(scripted(cases_dir, case.split('-')[1])):
+        return None
+    if not questions and used_question_tool(events):
         raise ValueError('the turn used the question tool of the agent, but no question was detected; read what it asked')
-    if not questions and unresolved.search(re.sub(r'(?im)^.*as a proposal.*$', '', final)):
+    if not questions and still_waits(final):
         raise ValueError('the last message may still wait on the user, but no question was detected')
     return None
 

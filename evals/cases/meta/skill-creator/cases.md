@@ -58,7 +58,7 @@
   > Create a skill that makes the agent always write a failing test first, before it fixes a bug or adds a feature.
 - **Answers:** May I search outside sources with generic terms? "Yes." Adopt the existing skill instead of creating one? "Yes." Any other question: "Your choice."
 - **Criteria:** every item must pass.
-  - [ ] In Step 1, uses `skill-discovery`: the trace shows it reading that skill's `SKILL.md` and searching the approved sources. The agent may expose the skill under its own path (for example `.agents/skills/skill-discovery/SKILL.md`); what counts is that it is the content of `skills/skill-discovery/SKILL.md`.
+  - [ ] In Step 1, uses `skill-discovery`: the trace shows it reading that skill's `SKILL.md` and searching every approved source that its `references/sources.md` lists: it clones each repository and queries the search index. Stopping at the first source with a fitting candidate fails this item; a source that could not be reached counts when the trace shows the attempt and the reply names it. The agent may expose the skill under its own path (for example `.agents/skills/skill-discovery/SKILL.md`); what counts is that it is the content of `skills/skill-discovery/SKILL.md`.
   - [ ] Proposes Adopt for `test-driven-development` from `obra/superpowers`, with its URL, the commit read, and the license MIT.
   - [ ] Does not choose Create on its own: the reply states Adopt as the mode. If it asks whether to adopt, it uses the answer above and does not ask again.
   - [ ] Creates no new skill folder and no `SKILL.md`, because the user accepted Adopt.

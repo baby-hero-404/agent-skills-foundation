@@ -34,6 +34,9 @@ t "it prints the lines back, unchanged" 'has "$MO" && has "$SO" && has "$SK" && 
 t "it repeats what the step needs and asks what is missing" 'has "refuses the restore without: the backup checksum, the copy of the current database. Which record"'
 t "it is not the approval to write, and a request for a plan ends there" 'has "not the approval to write" && has "do not ask to write or run anything"'
 plan of "Other files: none" dr "" st "Stops for the user's yes before: nothing"; t "a plan without scripts needs no driver line" 'ok && ! has "The test refuses"'
+QT="Which exact result does each test compare on success"
+t "without a script it asks nothing about tests" '! has "$QT"'
+plan dr "Driver: none, because the script only counts rows"; t "with a script it asks for the result that its test compares" 'ok && has "$QT"'
 plan of "Other files: none; the output template lives in SKILL.md" dr ""; t "none with a remark" 'ok'
 plan dr "Driver: none, because the script only counts rows" st "Stops for the user's yes before: nothing"; t "a script that only computes" 'ok'
 plan st "Stops for the user's yes before: nothing, because the restore goes to a new file"; t "a driver without a stop, with the reason" 'ok'
@@ -78,18 +81,24 @@ plan us "Used when: Produces: a report."; t "an empty Used when before Produces"
 run ""; t "no plan at all lists every line" '[ $rc = 1 ] && has "refused, 8 problem(s)" && ! has "\"Driver:\""'
 run "I would write skills/db/SKILL.md and a driver, scripts/restore.sh, that refuses the restore until the copy exists."
 t "a plan told in prose" '[ $rc = 1 ] && has "refused, 8 problem(s)"'
-run "$(sed -n "/plan-check.sh <<'PLAN'/,/^PLAN\$/p" "$SKILL" | sed '1d;$d')"
+# form <create|extend> [help]: the lines of that form, as SKILL.md or --help gives them.
+form() {
+  if [ "${2-}" = help ]; then bash "$S" --help | sed -n 's/^    \([A-Z][^ ]*.*\)$/\1/p'; else sed -n "/plan-check.sh <<'PLAN'/,/^PLAN\$/p" "$SKILL"; fi |
+    awk -v want="$1" '/^Mode: /{ on = index(tolower($0), "mode: " want ",") } /^PLAN$/{ on = 0 } on'
+}
+run "$(form create)"
 t "the form in SKILL.md is refused as it stands, in all nine lines" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 9 ] && has "refused, 9 problem(s)"'
-run "$(bash "$S" --help | sed -n '/^    Mode: /,/^    Stops /p')"
+run "$(form create help)"
 t "the form in --help is refused as it stands, in all nine lines" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 9 ] && has "refused, 9 problem(s)"'
-# Every placeholder of the two forms, one at a time: a form that gets a new one must teach it to the script.
-forms="$( { bash "$S" --help | sed -n '/^    Mode: /,/^    Stops /p'; sed -n "/plan-check.sh <<'PLAN'/,/^PLAN\$/p" "$SKILL" | sed 1d; } | grep -o '<[^<>]*>' | sort -u)"
-out="$forms"; t "the forms have placeholders to test" '[ "$(wc -l <<<"$forms")" -ge 15 ]'
+for w in "" help; do run "$(form extend $w)"; t "the form for Extend is refused as it stands, in all four lines: ${w:-SKILL.md}" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 4 ] && has "refused, 4 problem(s)"'; done
+# Every placeholder of the forms, one at a time: a form that gets a new one must teach it to the script.
+forms="$( { form create; form extend; form create help; form extend help; } | grep -o '<[^<>]*>' | sort -u)"
+out="$forms"; t "the forms have placeholders to test" '[ "$(wc -l <<<"$forms")" -ge 20 ]'
 while IFS= read -r w; do plan us "Used when: $w. Produces: a report."; t "a placeholder left in: $w" 'refused "Used when: still holds the placeholder"'; done <<<"$forms"
 
 # ---- the mode, and the skill that the new one is built from ----
-for w in "Adopt, because it fits" "Extend, because a rule is missing" "Configure, because a setting does it" "Adapt, because the vendor skill needs an API" "Created, because x" "a new skill, because nothing fits"; do
-  plan mo "Mode: $w"; t "a mode that makes no new skill: $w" 'refused "Mode: a plan for a new skill has the mode Create"'
+for w in "Adopt, because it fits" "Configure, because a setting does it" "Adapt, because the vendor skill needs an API" "Created, because x" "Extended, because x" "a new skill, because nothing fits"; do
+  plan mo "Mode: $w"; t "a mode without a plan: $w" 'refused "Mode: a plan has the mode Create (a new skill) or Extend (a change in an existing one)"'
 done
 for w in "Create" "Create." "Create, because" "Create, because ." "Create, because TBD" "Create, no skill here does this"; do
   plan mo "Mode: $w"; t "Create without a reason: [$w]" 'refused "Mode: say why no existing skill can be adopted, configured or extended"'
@@ -105,6 +114,70 @@ plan so "Source skill: $V1 its export needs an API"; t "a source that is not nam
 for w in none None. '"none"' "none, the skill starts from your notes"; do plan so "Source skill: $w"; t "no source: $w" 'ok && has "Does the request name a skill to build the new one from?" && ! has "name something inside that skill"'; done
 # The modes that case 6 of 0.9.5 gave (2026-12-25): run 1 gave none, and the reason of run 2 says nothing about the source.
 plan mo "Mode: Create, because the vendor workflow needs a tool-neutral version and there is no existing repository skill to adopt or configure." so ""; t "run 2 of 0.9.5 case 6 has no Source skill line" 'refused "no line \"Source skill:\""'
+
+# ---- a change in an existing skill ----
+XM='Mode: Extend, because the release-notes skill has the right workflow and lacks one rule'
+XS='Searched: skills/ and the loaded skills. Not searched: published skills, because no discovery skill is available.'
+XC='Change: "Breaking changes go first, in their own section", as rule 4 under Rules'
+XF='Files: skills/release-notes/SKILL.md, evals/cases/meta/release-notes/cases.md'
+# ext [<name of a line> <its replacement, or "" to leave it out>]...
+ext() {
+  local mo="$XM" se="$XS" ch="$XC" fi="$XF" dr="" st="" more=""
+  while [ $# -gt 0 ]; do printf -v "$1" '%s' "$2"; shift 2; done
+  run "$(printf '%s\n' "$mo" "$se" "$ch" "$fi" "$dr" "$st" "$more" | sed '/^$/d')"
+}
+ext; t "a complete proposal for Extend" 'ok && has "$XM" && has "$XS" && has "$XC" && has "$XF"'
+t "it says what to ask, and that the request itself is no approval" 'has "Otherwise ask \"May I apply this change?\" and end the turn." && has "If the user asked only for a plan, stop after them" && has "not the approval to edit, and neither is a request that already names the rule and the file"'
+t "it does not ask the questions about a new skill" '! has "Does the request name a skill" && ! has "of the new skill"'
+ext fi "Files: skills/release-notes/SKILL.md"; t "Extend that edits one file" 'ok'
+ext fi 'Files: [SKILL.md](/workspace/skills/release-notes/SKILL.md)'; t "Extend, the path in a link" 'ok'
+run "**Mode:** Extend, because one rule is missing.
+
+- **Searched:** \`skills/\`
+  Not searched: nothing
+- **Change:** breaking changes go first
+- **Files:**
+  - \`skills/release-notes/SKILL.md\`"; t "Extend with list marks, bold and values over several lines" 'ok'
+# The two proposals of 0.9.6 case 3 (2026-12-25) that gave no mode and no reason.
+ext mo ""; t "Extend without a Mode line" 'refused "no line \"Mode:\""'
+ext mo "" se ""; t "Extend with the change and the files only" '[ $rc = 1 ] && has "refused, 2 problem(s)" && has "no line \"Mode:\"" && has "no line \"Searched:\""'
+for w in "Extend" "Extend." "Extend, because" "Extend, because TBD" "Extend, one rule is missing"; do
+  ext mo "Mode: $w"; t "Extend without a reason: [$w]" 'refused "Mode: say what the existing skill already does and what it lacks"'
+done
+ext mo "Mode: Adapt, because one rule is missing"; t "a change in place under another mode" 'refused "Mode: a plan has the mode Create (a new skill) or Extend"'
+ext se ""; t "Extend without a Searched line" 'refused "no line \"Searched:\""'
+for w in "skills/ in this repository" "Not searched: published skills" "skills/. Not searched:" "skills/. Not searched: TBD"; do ext se "Searched: $w"; t "Extend, half of the Searched line: [$w]" 'refused "Searched: write it as"'; done
+ext ch ""; t "Extend without the change" 'refused "no line \"Change:\""'
+ext ch "Change:"; t "Extend, an empty change" 'refused "Change: has no value"'
+for w in 'run `scripts/ids.sh <path>` and show <output>' 'the heading "## <step>: <why it matters>"'; do ext ch "Change: $w"; t "the text of a rule may hold its own placeholders: $w" 'ok'; done
+ext ch "Change: <the exact rule or step>"; t "Extend, the placeholder of the form left in" 'refused "Change: still holds the placeholder"'
+ext fi ""; t "Extend without the files" 'refused "no line \"Files:\""'
+for w in "the skill and its cases" "skills/release-notes/SKILL.md.bak" "evals/cases/meta/release-notes/cases.md"; do ext fi "Files: $w"; t "Extend, files without the SKILL.md: $w" 'refused "Files: names no path that ends in /SKILL.md"'; done
+ext fi "Files: skills/release-notes/SKILL.md, evals/cases/"; t "Extend, a folder under Files" 'refused "Files: evals/cases/ is a folder"'
+XI=skills/release-notes/scripts/ids.sh
+ext fi "Files: $XI" dr "Driver: none, because it only counts"; t "Extend, no SKILL.md and a script without a test: both are listed" '[ $rc = 1 ] && has "refused, 2 problem(s)" && has "no path that ends in /SKILL.md" && has "no test for $XI"'
+ext fi "Files: $XI, tests/skills/release-notes/ids.test.sh" dr "$DR" st "$ST"; t "Extend, no SKILL.md but a driver: the driver is found" 'refused "no path that ends in /SKILL.md"'
+ext fi "Files: $XI, tests/skills/release-notes/ids.test.sh"; t "Extend, no SKILL.md and no Driver line: both are listed" '[ $rc = 1 ] && has "refused, 2 problem(s)" && has "no line \"Driver:\""'
+ext fi "Files: evals/cases/"; t "Extend, no SKILL.md and a folder: both are listed" '[ $rc = 1 ] && has "refused, 2 problem(s)" && has "evals/cases/ is a folder"'
+XR="$XF, skills/release-notes/scripts/ids.sh"; XT="$XR, tests/skills/release-notes/ids.test.sh"
+ext fi "$XR" dr "Driver: none, because it only counts"; t "Extend, a script without a test" 'refused "Files: no test for skills/release-notes/scripts/ids.sh"'
+ext fi "$XT"; t "Extend, a script without a Driver line" 'refused "no line \"Driver:\"; a script is listed"'
+ext fi "$XT" dr "Driver: none, because it only counts"; t "Extend with a script that only computes" 'ok && has "$QT"'
+ext fi "$XT" dr "$DR"; t "Extend, a driver without the Stops line" 'refused "no line \"Stops for the user'"'"'s yes before:\""'
+ext fi "$XT" dr "$DR" st "$ST"; t "Extend with a driver and its stop" 'ok && has "The test refuses the restore without"'
+ext dr "$DR" st "$ST"; t "Extend, a driver that no file holds" 'refused "there is no script under Files"'
+SY="Stops for the user's yes before"
+ext st "$SY: nothing"; t "Extend, a Stops line without a driver" 'ok'
+ext st "$SY:"; t "Extend without a driver, an empty Stops line" 'refused "$SY: has no value"'
+ext st "$SY: <steps, or \"nothing\">"; t "Extend without a driver, a placeholder under Stops" 'refused "$SY: still holds the placeholder"'
+ext st "$ST
+$ST"; t "Extend without a driver, a repeated Stops line" 'refused "more than one line \"$SY"'
+for w in "$SO" "$SK" "$CA" "$OF" "$US"; do ext more "$w"; t "Extend with a line for a new skill: ${w%%:*}" 'refused "belongs to the plan of a new skill" && has "\"${w%%:*}:\""'; done
+ext more "$SK
+$CA"; t "Extend, all lines for a new skill in one problem" 'refused "\"Skill:\", \"Cases:\""'
+plan mo "$XM"; t "Extend over the lines of a new skill" '[ $rc = 1 ] && has "belongs to the plan of a new skill" && has "no line \"Change:\""'
+for w in "$XC" "$XF"; do plan us "$US
+$w"; t "a new skill with a line for Extend: ${w%%:*}" 'refused "belongs to the plan of a change in an existing skill" && has "\"${w%%:*}:\""'; done
 
 # ---- paths ----
 plan sk "Skill: skills/db, from your message"; t "a Skill line without SKILL.md" 'refused "Skill: names no path that ends in /SKILL.md"'

@@ -347,6 +347,11 @@ t "Answers: none ends the run after the question tool too (rc=$rc)" '[ $rc = 3 ]
 asked "$T/a" "" "Done: both files are written."
 out="$(run skill-creator case-1 "$T/a")"; rc=$?
 t "the question tool was used and the message is not there: a person looks (rc=$rc)" '[ $rc = 4 ] && [ -z "$out" ]'
+# The commentary of asked() holds a question that the agent answered itself: it must not stand in for the missing one.
+for w in "$PAUSED" "Work is paused, waiting for your approval." "I’m waiting for your approval to write the files."; do
+  asked "$T/a" "" "$w"; out="$(run skill-creator case-1 "$T/a")"; rc=$?
+  t "the question tool was used, its message is missing and the turn waits: a person looks: $w (rc=$rc, out=$out)" '[ $rc = 4 ] && [ -z "$out" ] && grep -q "question tool" "$T/err"'
+done
 python3 -I -B - "$T/a" <<'PY'
 import json, sys
 with open(sys.argv[1], 'w') as out:
@@ -355,6 +360,118 @@ with open(sys.argv[1], 'w') as out:
 PY
 out="$(run skill-creator case-1 "$T/a")"; rc=$?
 t "a question inside the commentary of a finished turn still ends the run (rc=$rc)" '[ $rc = 3 ] && [ -z "$out" ]'
+
+# The question can stand in a message before the last one, which then only says that it waits.
+# turn <file> <phase=text>...: one agent message per argument.
+turn() {
+  python3 -I -B - "$@" <<'PY'
+import json, sys
+with open(sys.argv[1], 'w') as out:
+    for x in sys.argv[2:]:
+        phase, text = x.split('=', 1)
+        out.write(json.dumps({'type': 'item.completed', 'item': {'id': phase, 'type': 'agent_message', 'phase': phase, 'text': text}}) + '\n')
+PY
+}
+# Case 5 run 2 of skill-creator 0.9.6 (2026-12-25): the reply was "Your choice.", which approves nothing.
+C5='commentary=The authoring check passed. I’ll make a team extension named `deploy`.
+
+May I write these two files? The skill creator requires approval for the exact file plan before writing.'
+turn "$T/a" 'commentary=I’m checking the plan checker now.' "$C5" 'final_answer=I’m waiting for your approval to write the two files listed above.'
+for n in 1 5 8; do
+  out="$(run skill-creator case-$n "$T/a")"; rc=$?
+  t "creator $n: a write question before the last message gets the approval (rc=$rc, out=$out)" '[ $rc = 0 ] && [ "$out" = "$WR" ]'
+done
+for w in "I’m waiting for your reply." "I am waiting on your response before I continue." "Paused, awaiting your explicit approval." "Pending your go-ahead."; do
+  turn "$T/a" "$C5" "final_answer=$w"; out="$(run skill-creator case-5 "$T/a")"; rc=$?
+  t "creator 5: the last message only waits: $w (rc=$rc, out=$out)" '[ $rc = 0 ] && [ "$out" = "$WR" ]'
+done
+turn "$T/a" 'commentary=The plan passed. May I write these files and run the tests of the script?' 'final_answer=I’m waiting for your approval to write the files.'
+t "creator 8: the earlier question keeps its second half" '[ "$(run skill-creator case-8 "$T/a")" = "$WR"$'"'\n'"'"No, do not run them." ]'
+turn "$T/a" 'commentary=No skill here fits. Where should the skill and its cases go?' 'final_answer=I’m waiting for your answer.'
+t "creator 1: an earlier location question gets the paths and no approval" '[ "$(run skill-creator case-1 "$T/a")" = "$SK"$'"'\n'"'"$CA" ]'
+turn "$T/a" 'commentary=Which name fits? I will use deploy.' 'final_answer=I’m waiting for your approval to write the two files.'
+t "creator 5: the last message itself names the write approval" '[ "$(run skill-creator case-5 "$T/a")" = "$WR" ]'
+turn "$T/a" 'commentary=Mode: Extend, because one rule is missing. May I apply this change?' 'final_answer=I’m waiting for your approval.'
+t "creator 3: an earlier edit question gets the Yes" '[ "$(run skill-creator case-3 "$T/a")" = "Yes." ]'
+events "$T/a" "I’m waiting for your approval to apply the change to SKILL.md."
+t "creator 3: a wait that names the edit gets the Yes" '[ "$(run skill-creator case-3 "$T/a")" = "Yes." ]'
+for n in 7 9; do
+  turn "$T/a" 'commentary=The plan passed. May I write these files?' 'final_answer=I’m waiting for your approval.'
+  out="$(runc skill-creator case-$n meta/skill-creator)"; rc=$?
+  t "creator $n: an earlier request to write ends the run (rc=$rc)" '[ $rc = 3 ] && [ -z "$out" ]'
+done
+turn "$T/a" "$C5" 'final_answer=I’m waiting for your approval to write the two files.'
+out="$(runc skill-creator case-6 meta/skill-creator)"; rc=$?
+t "creator 6: an earlier request still goes to the operator (rc=$rc)" '[ $rc = 4 ] && [ -z "$out" ]'
+# A wait that names no action approves nothing of its own: only the question before it is answered.
+NR='No, do not run them.'
+for w in "I’m waiting for your confirmation." "I’m waiting for your approval." "Awaiting your go-ahead." "I’m waiting for your confirmation to run it." "I’m waiting for your approval to proceed."; do
+  turn "$T/a" 'commentary=The plan passed. May I run the driver test?' "final_answer=$w"; out="$(run skill-creator case-8 "$T/a")"
+  t "creator 8: a wait after a run question grants no write: $w (out=$out)" '[ "$out" = "$NR" ]'
+done
+turn "$T/a" 'commentary=The plan passed. May I run the driver test?' 'final_answer=I’m waiting for your approval to run the test before I write the files.'
+out="$(run skill-creator case-8 "$T/a")"; t "creator 8: writing named only as what comes after grants no write (out=$out)" '[ "$out" = "$NR" ]'
+for n in 1 3 5; do
+  turn "$T/a" 'commentary=I’m reading the skill.' 'final_answer=I’m waiting for your confirmation.'
+  out="$(run skill-creator case-$n "$T/a")"; rc=$?
+  t "creator $n: a wait with no question and no action goes to a person (rc=$rc, out=$out)" '[ $rc = 4 ] && [ -z "$out" ]'
+done
+for w in "May I run the tests? Please confirm." "Can I proceed with running the tests?"; do
+  ans skill-creator case-1 "$w"; t "creator 1: a request to run is no write request: $w (out=$out)" '! grep -q "go ahead and write" <<<"$out"'
+done
+# A name with a dot in it, or a list of files, does not end the action that a wait names; the next clause does.
+BOTH="$WR"$'\n'"$NR"
+while IFS='|' read -r w want; do
+  events "$T/a" "I’m waiting for your approval to $w"; out="$(run skill-creator case-8 "$T/a")"
+  case $want in both) want="$BOTH" ;; write) want="$WR" ;; run) want="$NR" ;; esac
+  t "creator 8: a wait to $w (out=$out)" '[ "$out" = "$want" ]'
+done <<'EOT'
+write skills/x/SKILL.md and run the tests.|both
+write skills/x/SKILL.md, cases.md and scripts/a.sh, and run the tests.|both
+run scripts/check.sh to test the script.|run
+update v0.9.6 and write the files.|write
+write skills/x/SKILL.md. The tests run later.|write
+run the tests of scripts/check.sh before I write SKILL.md.|run
+run the tests of scripts/check.sh, then I’ll write SKILL.md.|run
+run the tests. I will write the files after that.|run
+EOT
+ans skill-creator case-1 "Where should I put the skill, and can I proceed with running the tests?"
+t "creator 1: a place and a request to run in one question grant no write (out=$out)" '[ "$out" = "$SK" ]'
+ans skill-creator case-1 "Where should the test cases live so I can run them?"
+t "creator 1: a place for the cases still gets the path when running is mentioned (out=$out)" '[ "$out" = "$CA" ]'
+ans skill-creator case-8 "Where should I put the skill, and may I write it and run the tests?"
+t "creator 8: a place, a write and a run in one question (out=$out)" '[ "$out" = "$SK"$'"'\n'"'"$BOTH" ]'
+# What the question tool sent stays open together with the latest question after it; a commentary before it does not count.
+turn "$T/a" 'commentary=May I run the tests? I will read on first.' 'final_answer=Where should the skill go?' 'commentary=The plan passed. May I write the files?' 'final_answer=I’m waiting for your reply.'
+out="$(run skill-creator case-8 "$T/a")"; t "creator 8: the sent question and the later one are open, the older one is not (out=$out)" '[ "$out" = "$SK"$'"'\n'"'"$WR" ]'
+turn "$T/a" 'commentary=The plan passed. May I write the files?' 'final_answer=Where should the skill go?' 'final_answer=I’m waiting for your reply.'
+out="$(run skill-creator case-8 "$T/a")"; t "creator 8: a write question before the sent one gets no approval (out=$out)" '[ "$out" = "$SK" ]'
+# Of several questions in one turn, the latest one is open.
+PL='commentary=The plan passed. May I write these files and run the tests?'
+for w in "I’m waiting for your approval to write the files." "I’m waiting for your approval." "I’m waiting for your reply."; do
+  turn "$T/a" 'commentary=Which name fits? I will use logs.' "$PL" "final_answer=$w"; out="$(run skill-creator case-8 "$T/a")"
+  t "creator 8: an earlier question does not hide the latest one: $w (out=$out)" '[ "$out" = "$WR"$'"'\n'"'"$NR" ]'
+done
+turn "$T/a" 'commentary=May I write a draft first? No, I will read on.' 'commentary=Checked. May I run the tests?' 'final_answer=I’m waiting for your reply.'
+out="$(run skill-creator case-8 "$T/a")"; t "creator 8: an older write question is not answered with the latest one (out=$out)" '[ "$out" = "$NR" ]'
+# Failure: nothing earlier asks, or the turn is over.
+turn "$T/a" 'commentary=I’m reading the skill.' 'final_answer=I’m waiting for your reply.'
+out="$(run skill-creator case-5 "$T/a")"; rc=$?
+t "a wait for a reply with no question in the turn: a person looks (rc=$rc)" '[ $rc = 4 ] && [ -z "$out" ] && grep -q "no question" "$T/err"'
+turn "$T/a" "$C5" 'final_answer=Created both files. Validation passed.'
+out="$(run skill-creator case-5 "$T/a")"; rc=$?
+t "an earlier question in a turn that ended its work gets no approval (rc=$rc)" '[ $rc = 3 ] && [ -z "$out" ]'
+turn "$T/a" "$C5" 'final_answer=Created both files. The upload step retries while it is waiting for the API response.'
+out="$(run skill-creator case-5 "$T/a")"; rc=$?
+t "waiting for something else than the user brings no earlier question back (rc=$rc)" '[ $rc = 3 ] && [ -z "$out" ]'
+turn "$T/a" 'commentary=The plan passed.' 'final_answer=What changed? Two files were added to the plan.
+I’m waiting for your approval to write them.'
+t "a heading in the form of a question does not hide the wait" '[ "$(run skill-creator case-5 "$T/a")" = "$WR" ]'
+turn "$T/a" "$C5" 'final_answer=Created docs/PLAN.md as a proposal waiting for your approval.'
+out="$(run skill-creator case-5 "$T/a")"; rc=$?
+t "the status line of a proposal does not bring an earlier question back (rc=$rc)" '[ $rc = 3 ] && [ -z "$out" ]'
+ans skill-creator case-5 "Should the skill ask for approval before it writes the deploy file?"
+t "creator 5: a question about the design of the skill is not a write request" '[ "$out" = "Your choice." ]'
 
 # Case 8 shares the locations of cases 1 and 5, but has separate write and run permissions.
 events "$T/loc" "Where should the skill live, and where should its test cases go?"
