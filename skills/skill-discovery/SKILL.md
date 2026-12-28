@@ -2,7 +2,7 @@
 name: skill-discovery
 description: Find or compare existing agent skills before creating one. Search local skills and approved published sources, check licenses, commits and relevant files, then recommend adoption, configuration, extension or creation. Read-only; never install or run candidates. For auditing an installed library use skill-audit.
 metadata:
-  version: "0.7.1"
+  version: "0.7.2"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 
@@ -90,6 +90,8 @@ Your answer is the form that the script prints, also for a short question such a
    ```bash
    bash <this skill's folder>/scripts/report-check.sh --draft --dir <candidate>=<its folder> [--dir ...]
    ```
+
+   `<candidate>` is the `name` in its `SKILL.md`, also when it is one skill of a collection; write `<owner>/<name>` when two candidates have the same name. Above the form the script names the candidate's files and where it states a license. Read them: that list is not part of the form.
 
 2. Fill it in as described under [Output](#output).
 3. Give the filled-in form to the same script on standard input, without `--draft` (`--help` lists what it refuses):

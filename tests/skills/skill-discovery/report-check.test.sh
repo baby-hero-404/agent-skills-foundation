@@ -177,7 +177,7 @@ fill() {
 }
 filled() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; draft ${o[@]+"${o[@]}"}; out="$(cd "$T/ws" && fill "$@" | bash "$S" ${o[@]+"${o[@]}"} 2>&1)"; rc=$?; }
 draft --dir log=skills/log
-t "form: number of files and source are filled in" '[ $rc = 0 ] && has "| log | local: \`skills/log\` |" && has "/2 files" && has "the folder holds SKILL.md, references/mono.md" && has "**Rules that can discard work:** none" && ! has "report: ok."'
+t "form: number of files and source are filled in" '[ $rc = 0 ] && has "| log | local: \`skills/log\` |" && has "/2 files" && has "- log: files: SKILL.md, references/mono.md." && has "log: <fill: the files you did not read to the end; or \"none\">" && has "**Rules that can discard work:** none" && ! has "report: ok."'
 out="$(cd "$T/ws" && bash "$S" --dir log=skills/log <<<"$out" 2>&1)"; rc=$?; t "form: sent back as it is" 'refused "the form is not filled in on"'
 filled --dir log=skills/log -- MIT Adopt 'Adopt log'; t "form: filled in, it is accepted" 'ok'
 echo '**Handler "before" its schema?** Delete “it”, and *start again* now.' > "$T/ws/skills/form/SKILL.md"
@@ -197,6 +197,35 @@ draft --dir log=skills/log --dir log=skills/strict; t "form: two folders of one 
 draft --no-discard-rule log; t "form: --no-discard-rule belongs to the check" '[ $rc = 64 ] && has "belongs to the check"'
 draft --dir log=no/such; t "form: no such folder" '[ $rc = 64 ] && has "no such folder"'
 SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names both commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --dir" "$SK" && grep -q -F "report-check.sh --dir" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
+
+# The name of a candidate is the one in its SKILL.md
+mkdir -p "$T/clone/sk" "$T/ws/skills/named"
+printf '%s\n' '---' 'name: "real-name"' 'description: x' 'license: MIT' '---' 'name: other' 'Do it.' > "$T/clone/sk/SKILL.md"
+NAMED="| real-name | $U | MIT | covered (SKILL.md); read 1/1 files | Adopt |"
+check --dir real-name="$T/clone/sk" -- rows "$NAMED" end 'Adopt real-name'; t "the name in SKILL.md" 'ok'
+check --dir o/real-name="$T/clone/sk" -- rows "${NAMED/real-name/o/real-name}" end 'Adopt o/real-name'; t "the name with its owner" 'ok'
+check --dir sk="$T/clone/sk" -- rows "${NAMED/real-name/sk}" end 'Adopt sk'; t "another name" 'refused "names the skill \"real-name\"; use that name"'
+draft --dir sk="$T/clone/sk"; t "form: another name" '[ $rc = 1 ] && has "names the skill \"real-name\"" && has "form: refused, 1 problem(s)" && ! has "## Skill discovery"'
+printf '%s\r\n' '---' "name: 'named'" '---' 'Do it.' > "$T/ws/skills/named/SKILL.md"
+draft --dir named=skills/named; t "form: a name in single quotes, Windows line ends" '[ $rc = 0 ]'
+printf '%s\n' '---' 'name: My Skill' '---' 'Do it.' > "$T/ws/skills/named/SKILL.md"
+draft --dir named=skills/named; t "form: a name that cannot stand in a table row is not enforced" '[ $rc = 0 ]'
+
+# The form says where a license is stated
+draft --dir real-name="$T/clone/sk"; t "form: the license field" '[ $rc = 0 ] && has "- real-name: files: SKILL.md. License: \"license: MIT\" in its SKILL.md."'
+draft --dir pub="$T/clone/pub"; t "form: no license anywhere" 'has "License: no field in its SKILL.md, no license file in its folder or above it in its repository."'
+echo x > "$T/LICENSE"; draft --dir pub="$T/clone/pub"; t "form: a license above the repository does not count" 'has "License: no field"'
+echo x > "$T/clone/LICENSE"; echo x > "$T/clone/pub/copying.md"; draft --dir pub="$T/clone/pub"
+t "form: license files in the folder and at the root of the repository" 'has "License: file pub/copying.md; file LICENSE."'
+echo x > "$T/ws/LICENCE.txt"; draft --dir log=skills/log; t "form: a license at the root of the workspace" 'has "License: file LICENCE.txt."'
+rm "$T/clone/pub/copying.md"
+
+# Double quotes that the agent escaped
+echo '- "Already spent X hours, deleting it is wasteful"' > "$T/ws/skills/form/SKILL.md"
+form '- "Already spent X hours, deleting it is wasteful"' rules 'form: "- \"Already spent X hours, deleting it is wasteful\"" (SKILL.md:1)'; t "escaped double quotes inside a quotation" 'ok'
+form 'Delete the "old" code.' rules 'form: \"Delete the \"old\" code.\" (SKILL.md:1)'; t "escaped double quotes around a quotation" 'ok'
+form 'say "Delete the \"old\" code."' rules "form: \"say 'Delete the \\'old\\' code.'\" (SKILL.md:1)"; t "a line with escaped quotes, quoted with single ones" 'ok'
+form 'Delete the "old" code.' rules 'form: "Keep the \"old\" code." (SKILL.md:1)'; t "invented words with escaped double quotes" '[ $rc = 1 ] && has "that line of form does not hold \"Keep the"'
 
 # Options
 check -- ; t "a row without --dir" 'refused "log: no --dir log="'

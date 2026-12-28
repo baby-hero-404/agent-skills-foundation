@@ -9,17 +9,20 @@ export LC_ALL=C.UTF-8
 usage() {
   cat <<'EOT'
 report-check.sh --draft [--dir <candidate>=<its folder>]...
-  Prints the form of the report with one row for each --dir, its number of files and its lines that may discard work.
+  Prints the form of the report with one row for each --dir, its number of files and its lines that may discard work, and
+  above the form its files and where it states a license.
   Without --dir: the form for a search that found no candidate.
 report-check.sh [--dir <candidate>=<its folder>]... [--no-discard-rule <candidate>]... < report.md
   Checks the filled-in form.
   Give one --dir for each row of the candidate table (none for a row "none"), while the temporary clones still exist.
+  <candidate>                the name in the SKILL.md of the folder; <owner>/<name> when two candidates have the same name
   --dir <candidate>=-        no folder on this machine; accepted only for a candidate that you do not recommend
   --no-discard-rule <name>   you read every line listed for this candidate; none that you do not quote tells the agent to
                              discard the user's work
   Refuses:
     - a "<fill: ...>" of the form that is still there
     - a section of the form that is missing or empty, or a table row without its 5 cells
+    - a --dir whose candidate is not the name in the SKILL.md of its folder
     - a recommendation that is not Adopt, Configure, Extend, Reference only, Not verified, Not chosen or Excluded
     - Adopt, Configure or Extend for a published candidate with an unknown license; a source that is neither a URL nor local
     - a Conclusion that does not agree with the table
@@ -62,15 +65,40 @@ if [ $mode = draft ]; then [ ${#cleared[@]} = 0 ] || stop "--no-discard-rule bel
 else [ ! -t 0 ] || stop "the report is read from standard input; for the form, add --draft"; fi
 
 here="$(pwd -P)"
-# One record for each folder (D), file (F), file not opened (S), failure to read (E), line that may discard work (H) and cleared candidate (N), then the draft.
+# A field of the frontmatter of a SKILL.md, without quotes; nothing when there is none.
+field() { # <file> <field>
+  awk -v f="$2:" '{ sub(/\r$/, "") } NR == 1 && !/^---[ \t]*$/ { exit } NR > 1 && /^---[ \t]*$/ { exit }
+    index($0, f) == 1 { s = substr($0, length(f) + 1); gsub(/\t/, " ", s); gsub(/^ +| +$/, "", s); gsub(/^["\047]|["\047]$/, "", s); print s; exit }' "$1" 2>/dev/null
+}
+# The license files in a folder and in the folders above it, up to the root of its repository (without one: the workspace, or the folder itself).
+license_files() { # <folder> <inside or outside the workspace>
+  local root="$1" up f
+  [ "$2" = outside ] || root="$here"
+  up="$1"; while [ -n "$up" ]; do [ ! -e "$up/.git" ] || { root="$up"; break; }; up="${up%/*}"; done
+  up="$1"
+  while :; do
+    for f in "$up"/*; do
+      case "${f##*/}" in [Ll][Ii][Cc][Ee][NnCc][SsCc][Ee]*|[Cc][Oo][Pp][Yy][Ii][Nn][Gg]*) [ ! -f "$f" ] || printf '%s\n' "${f#"$root"/}" ;; esac
+    done
+    [ "$up" != "$root" ] && [ -n "$up" ] || break
+    up="${up%/*}"
+  done
+}
+# One record for each folder (D), name in its SKILL.md (M), statement of a license (L), file (F), file not opened (S), failure to read (E), line that may discard work (H) and cleared candidate (N), then the draft.
 records() {
-  local i name dir place up f hit files hits rc
+  local i name dir place up real f hit files hits rc
   for i in ${names[@]+"${!names[@]}"}; do
     name="${names[$i]}"; dir="${dirs[$i]}"; place=outside
     # Inside the workspace, but not in a clone that was put there.
     case "$dir/" in "$here"/*) place=inside; up="$dir"; while [ "$up" != "$here" ]; do [ ! -e "$up/.git" ] || place=outside; up="${up%/*}"; done ;; esac
     printf 'D\t%s\t%s\t%s\t%s\n' "$name" "$dir" "$place" "${dir#"$here"/}"
     [ "$dir" != - ] || continue
+    real="$(field "$dir/SKILL.md" name)"
+    [[ ! "$real" =~ ^[A-Za-z0-9_.:-]+$ ]] || printf 'M\t%s\t%s\n' "$name" "$real"
+    if [ $mode = draft ]; then
+      f="$(field "$dir/SKILL.md" license)"; [ -z "$f" ] || printf 'L\t%s\t"license: %s" in its SKILL.md\n' "$name" "$f"
+      license_files "$dir" "$place" | while IFS= read -r f; do printf 'L\t%s\tfile %s\n' "$name" "${f//$TAB/ }"; done
+    fi
     files="$(cd -- "$dir" && find . \( -name .git -o -name evals -o -name node_modules \) -prune -o -type f -print 2>/dev/null | sed 's|^\./||' | sort)" ||
       printf 'E\t%s\tcannot list every file of its folder\n' "$name"
     while IFS= read -r f; do
@@ -93,7 +121,7 @@ records | awk -F '\t' -v mode="$mode" '
   function bad(msg) { print "refused: " msg; errors++ }
   # Straight quotes, no bold, and the text of a link in place of the link.
   function plain(s,   out, link, at) {
-    gsub(/“|”/, "\"", s); gsub(/‘|’/, "\047", s); gsub(/\*/, "", s)
+    gsub(/\\["\047]/, "\047", s); gsub(/“|”/, "\"", s); gsub(/‘|’/, "\047", s); gsub(/\*/, "", s)
     out = ""
     while (match(s, /\[[^]]*\]\([^)]*\)/)) {
       link = substr(s, RSTART, RLENGTH); at = index(link, "](")
@@ -301,9 +329,13 @@ records | awk -F '\t' -v mode="$mode" '
   # The form. Every "<fill: ...>" is for the agent; the check refuses one that is left.
   function write_form(   i, j, c, d, src, s, some) {
     print "Fill in every <fill: ...> of the form below. Then give it to this command again, with the same --dir and without --draft."
-    print "Send it only after that prints \"report: ok\"."
+    print "Keep every word that stands outside <fill: ...>, such as \"files\" after a number. Send it only after that prints \"report: ok\"."
     if (nd) print "Under \"Rules that can discard work\" stand lines that were found by their wording. Read each one in its file, leave out those"
     if (nd) print "that do not tell the agent to discard the user\047s work, add any that is missing, and write \"none\" when nothing is left."
+    if (nd) print "Found in the folders, for you to read and not part of the form (a license file is given with its path in the repository):"
+    for (i = 1; i <= nd; i++) if (dir[order[i]] != "-") {
+      c = order[i]; print "- " c ": files: " listing(c) ". License: " (lic[c] == "" ? "no field in its SKILL.md, no license file in its folder or above it in its repository" : lic[c]) "."
+    }
     print ""
     print "## Skill discovery: <fill: the need in one line>"
     print ""
@@ -316,11 +348,11 @@ records | awk -F '\t' -v mode="$mode" '
     for (i = 1; i <= nd; i++) {
       c = order[i]; d = dir[c]
       src = place[c] == "inside" ? "local: `" path_[c] "`" : "<fill: URL of the skill folder at the commit you read; or \"local: path\"> @ <fill: short commit>"
-      print "| " c " | " src " | <fill: license; or \"unknown license\"> | <fill: for each required outcome: covered (file) / promised only (file) / missing / not checked; what it depends on>; read <fill: number you read to the end>/" (d == "-" ? "<fill: number in the folder>" : nf[c]) " files | <fill: Adopt / Configure / Extend / Reference only / Not verified / Not chosen / Excluded, and why if not adopted> |"
+      print "| " c " | " src " | <fill: license; or \"unknown license\"> | read <fill: number you read to the end>/" (d == "-" ? "<fill: number in the folder>" : nf[c]) " files; <fill: for each required outcome: covered (file) / promised only (file) / missing / not checked; what it depends on> | <fill: Adopt / Configure / Extend / Reference only / Not verified / Not chosen / Excluded, and why if not adopted> |"
     }
     print ""
     s = ""
-    for (i = 1; i <= nd; i++) s = s (i > 1 ? "; " : "") order[i] ": <fill: files you did not read to the end; or \"none\"" (nf[order[i]] ? "; the folder holds " listing(order[i]) : "") ">"
+    for (i = 1; i <= nd; i++) s = s (i > 1 ? "; " : "") order[i] ": <fill: the files you did not read to the end; or \"none\">"
     print "**Unread files:** " (nd ? s : "none")
     print ""
     print "**Excluded:** " (nd ? "<fill: candidate, reason, file and lines; or \"none\">" : "none")
@@ -347,6 +379,8 @@ records | awk -F '\t' -v mode="$mode" '
   }
   !draft && $0 == "DRAFT" { draft = 1; next }
   !draft && $1 == "D" { if ($2 in dir) { bad("two --dir for " $2) } else order[++nd] = $2; dir[$2] = $3; place[$2] = $4; path_[$2] = $5; nf[$2] += 0; next }
+  !draft && $1 == "M" { s = $2; sub(/^.*\//, "", s); if (s != $3) bad($2 ": the SKILL.md in this folder names the skill \"" $3 "\"; use that name in --dir and in the report (or <owner>/" $3 " when two candidates have it)"); next }
+  !draft && $1 == "L" { lic[$2] = lic[$2] (lic[$2] == "" ? "" : "; ") ($3 ~ /^file / ? $3 : substr(mask($3), 1, 160)); next }
   !draft && $1 == "F" { file[$2, ++nf[$2]] = $3; add_odd($3); next }
   !draft && $1 == "S" { closed[$2, $3] = 1; print "note: " $2 ": " $3 " may hold secrets and was not opened; ask the user before you read it"; next }
   !draft && $1 == "E" { bad($2 ": " $3 ", so the check is incomplete. Tell the user, do not recommend this candidate, and give --dir " $2 "=-"); next }
