@@ -2,7 +2,7 @@
 name: skill-creator
 description: Create or scaffold a skill, turn a repeated task into one, or bring SKILL.md up to standard with metadata, test cases and validation. Check existing options before building. For combining existing skills use skill-composition; for a failed evaluation use skill-improvement; for wording alone use writing-for-agents.
 metadata:
-  version: "0.9.7"
+  version: "0.9.8"
   origin: "Rewritten from ideas in https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/skill-creator and https://github.com/sunshine12396/prompt_base/tree/6e2c070ffc40f862dc8ecfa3e55bf930bc929f9e/skills (build-skill, create-skill)"
 ---
 
@@ -48,18 +48,19 @@ For example: `Mode: Create, because no skill in this repository writes release n
 
 **Plan the files for Create or Extend.** Separate judgment from repeatable checks before asking to write. Reuse an existing command if it already gives the exact result. For nontrivial parsing, counts or transformations that must always agree (for example ID checks and per-author counts), propose a small offline helper at `<skill folder>/scripts/<name>` with its inputs, output and failure behavior, and its test at `tests/<skill folder path>/<name>.test.sh` covering a success case and a failure case (for example missing or duplicate IDs; for a script with a gate, a step it refuses). Say in the proposal which exact result the test compares in each case, such as the expected counts or the error: “valid input passes” does not tell the user what is checked. Assign the exact checks to the helper and leave interpretation (for example relevance to a release) to the agent. If the workflow has steps whose order matters, state to keep, or a check that must pass before the next step, choose its form from "Process in scripts" in [the writing guide](references/writing-guide.md) and name that form in the proposal. List every needed file with its path in the proposal, not just `SKILL.md` and `cases.md`. A request for a plan only needs the same plan: go on to Step 2, or for Extend to the checkpoint below.
 
-**Extend approval checkpoint.** For a new Extend request, the first turn is read-only, also when the request already names the rule and the file. Your proposal is these four lines. Pass them to the bundled checker, which only reads its input:
+**Extend approval checkpoint.** For a new Extend request, the first turn is read-only, also when the request already names the rule and the file. Your proposal is these five lines. Pass them to the bundled checker, which only reads its input:
 
 ```bash
 bash <folder of this skill>/scripts/plan-check.sh <<'PLAN'
 Mode: Extend, because <what the existing skill already does and what it lacks>
 Searched: <what you searched>. Not searched: <what you did not search, or "nothing">
 Change: <the exact rule or step, as it will stand in the skill, and its section>
+Version: <version now> to <higher version>
 Files: <each file you will edit or add, with its path>
 PLAN
 ```
 
-When `Files` holds a script, add the `Driver` line of Step 2, and with a driver its `Stops` line. Correct the lines until the checker prints `plan: ok`, and put them in your reply unchanged. When the user asked only for a plan, add how to test the change and stop there: do not ask to edit or run anything. Otherwise ask the user “May I apply this change?” and end the turn. If the script is missing or cannot run, report that and stop. Wait for the reply before changing the skill, bumping its version, or editing its cases. Use a prior approval only if it followed the same proposal. After approval, continue from Step 3, not Step 2. Do not build the source table of Step 3 at this checkpoint.
+`Version` is the `metadata.version` that `SKILL.md` has now and the one your edit will set (“none” when it has none yet). When `Files` holds a script, add the `Driver` line of Step 2, and with a driver its `Stops` line. Correct the lines until the checker prints `plan: ok`, and put them in your reply unchanged. When the user asked only for a plan, add how to test the change and stop there: do not ask to edit or run anything. Otherwise ask the user “May I apply this change?” and end the turn. If the script is missing or cannot run, report that and stop. Wait for the reply before changing the skill, bumping its version, or editing its cases. Use a prior approval only if it followed the same proposal. After approval, continue from Step 3, not Step 2. Do not build the source table of Step 3 at this checkpoint.
 
 Adding a near-duplicate makes every future request harder to route, so prefer Adopt, Configure or Extend when they fit.
 
@@ -122,7 +123,7 @@ Write no file until it prints `source table: ok`. It refuses an `Approved` line 
 For dropped content that is personal or tied to one tool, suggest an extension in `Where or why`. With no source material, build no table.
 
 - **Create:** copy [the template](assets/SKILL.template.md) to `<skill-name>/SKILL.md` in the location chosen in Step 2, then fill it in.
-- **Extend:** after the approval checkpoint, edit the existing skill (or its extension) in place. Never copy the template over an existing skill, because that erases the content you are extending. Keep its `name` and folder, and raise `metadata.version` in the same edit (for example `"0.1.0"` to `"0.1.1"`).
+- **Extend:** after the approval checkpoint, edit the existing skill (or its extension) in place. Never copy the template over an existing skill, because that erases the content you are extending. Keep its `name` and folder, and set `metadata.version` to the new version of the approved `Version` line in the same edit.
 
 Either way, follow [the writing guide](references/writing-guide.md). The essentials:
 
@@ -173,7 +174,7 @@ Then go through this checklist, which mirrors the Foundation skill standard:
 - [ ] `name` matches the folder, and uses only `a-z`, `0-9` and single hyphens. `skills-ref` accepts Unicode letters, so check this by eye.
 - [ ] `description` says what the skill does and when to use it.
 - [ ] No template placeholder is left (for example `<skill-name>` or `<Skill Title>`), except in literal output templates the skill is meant to contain.
-- [ ] `metadata.version` is set. In Extend mode, it is higher than before your edit: compare with `git diff` or the version you read in Step 1.
+- [ ] `metadata.version` is set. In Extend mode, it is the new version of the approved `Version` line: read it in the edited file.
 - [ ] `metadata.origin` and `license` are set if the skill is derived.
 - [ ] `SKILL.md` is under 500 lines, and every linked file exists.
 - [ ] Ordered, stateful and must-be-checked steps use the lightest form from the writing guide's "Process in scripts" (B10), and no prose repeats what a script enforces.

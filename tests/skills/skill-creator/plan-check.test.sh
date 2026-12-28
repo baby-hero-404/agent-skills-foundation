@@ -90,7 +90,7 @@ run "$(form create)"
 t "the form in SKILL.md is refused as it stands, in all nine lines" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 9 ] && has "refused, 9 problem(s)"'
 run "$(form create help)"
 t "the form in --help is refused as it stands, in all nine lines" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 9 ] && has "refused, 9 problem(s)"'
-for w in "" help; do run "$(form extend $w)"; t "the form for Extend is refused as it stands, in all four lines: ${w:-SKILL.md}" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 4 ] && has "refused, 4 problem(s)"'; done
+for w in "" help; do run "$(form extend $w)"; t "the form for Extend is refused as it stands, in all five lines: ${w:-SKILL.md}" '[ $rc = 1 ] && [ "$(grep -c "still holds the placeholder" <<<"$out")" = 5 ] && has "refused, 5 problem(s)"'; done
 # Every placeholder of the forms, one at a time: a form that gets a new one must teach it to the script.
 forms="$( { form create; form extend; form create help; form extend help; } | grep -o '<[^<>]*>' | sort -u)"
 out="$forms"; t "the forms have placeholders to test" '[ "$(wc -l <<<"$forms")" -ge 20 ]'
@@ -119,14 +119,15 @@ plan mo "Mode: Create, because the vendor workflow needs a tool-neutral version 
 XM='Mode: Extend, because the release-notes skill has the right workflow and lacks one rule'
 XS='Searched: skills/ and the loaded skills. Not searched: published skills, because no discovery skill is available.'
 XC='Change: "Breaking changes go first, in their own section", as rule 4 under Rules'
+XV='Version: 0.1.0 to 0.1.1'
 XF='Files: skills/release-notes/SKILL.md, evals/cases/meta/release-notes/cases.md'
 # ext [<name of a line> <its replacement, or "" to leave it out>]...
 ext() {
-  local mo="$XM" se="$XS" ch="$XC" fi="$XF" dr="" st="" more=""
+  local mo="$XM" se="$XS" ch="$XC" ve="$XV" fi="$XF" dr="" st="" more=""
   while [ $# -gt 0 ]; do printf -v "$1" '%s' "$2"; shift 2; done
-  run "$(printf '%s\n' "$mo" "$se" "$ch" "$fi" "$dr" "$st" "$more" | sed '/^$/d')"
+  run "$(printf '%s\n' "$mo" "$se" "$ch" "$ve" "$fi" "$dr" "$st" "$more" | sed '/^$/d')"
 }
-ext; t "a complete proposal for Extend" 'ok && has "$XM" && has "$XS" && has "$XC" && has "$XF"'
+ext; t "a complete proposal for Extend" 'ok && has "$XM" && has "$XS" && has "$XC" && has "$XV" && has "$XF"'
 t "it says what to ask, and that the request itself is no approval" 'has "Otherwise ask \"May I apply this change?\" and end the turn." && has "If the user asked only for a plan, stop after them" && has "not the approval to edit, and neither is a request that already names the rule and the file"'
 t "it does not ask the questions about a new skill" '! has "Does the request name a skill" && ! has "of the new skill"'
 ext fi "Files: skills/release-notes/SKILL.md"; t "Extend that edits one file" 'ok'
@@ -136,6 +137,7 @@ run "**Mode:** Extend, because one rule is missing.
 - **Searched:** \`skills/\`
   Not searched: nothing
 - **Change:** breaking changes go first
+- **Version:** \`0.1.0\` to \`0.1.1\`
 - **Files:**
   - \`skills/release-notes/SKILL.md\`"; t "Extend with list marks, bold and values over several lines" 'ok'
 # The two proposals of 0.9.6 case 3 (2026-12-25) that gave no mode and no reason.
@@ -154,6 +156,16 @@ ext ch "Change: <the exact rule or step>"; t "Extend, the placeholder of the for
 ext fi ""; t "Extend without the files" 'refused "no line \"Files:\""'
 for w in "the skill and its cases" "skills/release-notes/SKILL.md.bak" "evals/cases/meta/release-notes/cases.md"; do ext fi "Files: $w"; t "Extend, files without the SKILL.md: $w" 'refused "Files: names no path that ends in /SKILL.md"'; done
 ext fi "Files: skills/release-notes/SKILL.md, evals/cases/"; t "Extend, a folder under Files" 'refused "Files: evals/cases/ is a folder"'
+# Run 1 of 0.9.7 case 3 (2026-12-28) proposed no version, and the edit then left it at 0.1.0.
+ext ve ""; t "Extend without the version" 'refused "no line \"Version:\""'
+ext ve "Version:"; t "Extend, an empty version" 'refused "Version: has no value"'
+ext ve "$XV
+$XV"; t "Extend, a repeated version" 'refused "more than one line \"Version:\""'
+for w in "0.1.0 to 0.1.1" '"0.1.0" to "0.1.1"' "0.9.0 to 0.10.0" "0.9.9 to 1.0.0" "1.0 to 1.0.1" "1 to 2" "v1.2.3 to v1.3.0" "none to 0.1.0" "0.1.0 to 0.1.1." "0.1.0 to 0.1.1, a new rule" "from 0.1.0 to 0.1.1" "0.1.0 -> 0.1.1" "0.1.0 → 0.1.1" "1.0.0-beta.1 to 1.0.0" "1.0.0-beta.1 to 1.0.0-beta.2"; do
+  ext ve "Version: $w"; t "accepted version: $w" 'ok && has "Is the first number under Version the one that SKILL.md has now?"'
+done
+for w in "0.1.0 to 0.1.0" "0.1.1 to 0.1.0" "0.10.0 to 0.9.0" "1.0.0 to 0.9.9" "1.0.1 to 1.0" "1.0 to 1.0.0" "1.0.0 to 1.0.0-beta.1"; do ext ve "Version: $w"; t "a version that is not higher: $w" 'refused "Version: the new version must be higher than the one now"'; done
+for w in "0.1.1" "to 0.1.1" "0.1.0 to" "0.1.0 to the next patch" "a patch bump" "unchanged" "0.1.0 to none" "0.1.0, 0.1.1" "0.1.x to 0.2.0"; do ext ve "Version: $w"; t "a version line without both versions: $w" 'refused "Version: write it as"'; done
 XI=skills/release-notes/scripts/ids.sh
 ext fi "Files: $XI" dr "Driver: none, because it only counts"; t "Extend, no SKILL.md and a script without a test: both are listed" '[ $rc = 1 ] && has "refused, 2 problem(s)" && has "no path that ends in /SKILL.md" && has "no test for $XI"'
 ext fi "Files: $XI, tests/skills/release-notes/ids.test.sh" dr "$DR" st "$ST"; t "Extend, no SKILL.md but a driver: the driver is found" 'refused "no path that ends in /SKILL.md"'
@@ -176,7 +188,7 @@ for w in "$SO" "$SK" "$CA" "$OF" "$US"; do ext more "$w"; t "Extend with a line 
 ext more "$SK
 $CA"; t "Extend, all lines for a new skill in one problem" 'refused "\"Skill:\", \"Cases:\""'
 plan mo "$XM"; t "Extend over the lines of a new skill" '[ $rc = 1 ] && has "belongs to the plan of a new skill" && has "no line \"Change:\""'
-for w in "$XC" "$XF"; do plan us "$US
+for w in "$XC" "$XV" "$XF"; do plan us "$US
 $w"; t "a new skill with a line for Extend: ${w%%:*}" 'refused "belongs to the plan of a change in an existing skill" && has "\"${w%%:*}:\""'; done
 
 # ---- paths ----

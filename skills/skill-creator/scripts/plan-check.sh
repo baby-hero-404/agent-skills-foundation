@@ -24,11 +24,13 @@ plan-check.sh < plan.txt
     Mode: Extend, because <what the existing skill already does and what it lacks>
     Searched: <what you searched>. Not searched: <what you did not search, or "nothing">
     Change: <the exact rule or step, as it will stand in the skill, and its section>
+    Version: <version now> to <higher version>
     Files: <each file you will edit or add, with its path>
+  Version is metadata.version of that skill: numbers such as 0.1.0 to 0.1.1, or "none to 0.1.0" when it has none yet.
   With a script under Files, add the Driver line of a new skill; with a driver, add its Stops line too (any Stops line is checked).
   Refuses: a label that is missing, repeated, empty, still a placeholder or of the other form; a mode other than Create and
-  Extend (no other mode has a plan), or one without a reason; Files without the SKILL.md of the skill; a source skill without
-  what stands in its way; a path without its source; a folder in place of its files; a script (a file in scripts/, or a
+  Extend (no other mode has a plan), or one without a reason; Files without the SKILL.md of the skill; a new
+  version that is not higher than the one now; a source skill without what stands in its way; a path without its source; a folder in place of its files; a script (a file in scripts/, or a
   program outside tests/) without a test of its own name in tests/, such as tests/skills/x/check.test.sh for
   skills/x/scripts/check.sh. With a script listed, Driver is required: it names the path of the state file, the step that its
   test refuses and everything that step needs ("only <it>" when that is one thing; things are counted at commas, semicolons,
@@ -92,6 +94,20 @@ awk '
     if (!at || !reason(substr(low, at))) bad("Source skill: write it as \"<path or URL> cannot be used as it is or configured, because <the step, dependency or rule in it that does not fit>\", or \"none\" when the new skill is not built from an existing one")
     else if (empty(substr(low, 1, at - 1))) bad("Source skill: names no skill")
     else built = 1
+  }
+  # A version as one word, without quotes, "v" and the mark after it; "" when it is none.
+  function version(w) { gsub(/["\047()]/, "", w); sub(/[.,;:]+$/, "", w); sub(/^v/, "", w); return w ~ /^[0-9]+(\.[0-9]+)*(-[0-9a-z.-]+)?$/ ? w : "" }
+  # Is b higher than a? Numbers count part by part, so 0.10.0 is higher than 0.9.0; 1.0.0-beta comes before 1.0.0.
+  function higher(a, b,   x, y, i, n, m) {
+    n = split(a, x, /[.-]/); m = split(b, y, /[.-]/)
+    for (i = 1; (i <= n && x[i] ~ /^[0-9]+$/) || (i <= m && y[i] ~ /^[0-9]+$/); i++) { if (y[i] + 0 > x[i] + 0) return 1; if (y[i] + 0 < x[i] + 0) return 0 }
+    return index(a, "-") && a != b
+  }
+  function check_version(   v, w, old, new) {
+    v = bare(value["Version"]); gsub(/->|→/, " to ", v); sub(/^from[ \t]+/, "", v); split(v, w, /[ \t]+/)
+    old = w[1] ~ /^none["\047]*$/ ? "none" : version(w[1]); new = version(w[3])
+    if (old == "" || w[2] != "to" || new == "") bad("Version: write it as \"<metadata.version now> to <a higher one>\", such as 0.1.0 to 0.1.1, or \"none to 0.1.0\" when the skill has none yet")
+    else if (old != "none" && !higher(old, new)) bad("Version: the new version must be higher than the one now, but " new " is not higher than " old)
   }
   # Is there a path to this file? It must end in the file name itself: SKILL.md.bak is another file. The text after it goes to rest.
   function names_path(name, file,   at, before) {
@@ -172,8 +188,8 @@ awk '
     if (n < 2 && tolower(needs) !~ /^only /) bad("Driver: lists one thing that the step needs (" needs "); add every other record, copy and check, or write \"only " needs "\"")
   }
   BEGIN {
-    nl = split("Mode|Searched|Source skill|Skill|Cases|Other files|Driver|Used when|Produces|Stops for the user\047s yes before|Change|Files", label, "|")
-    nh = split("<what the existing|<what you searched|<what you did not|<the exact rule|<each file|<why nothing|<why no|<path or URL|<its path|<what in it|<path of|<the user\047s words|<each script|<the costly|<every record|<the requests|<requests|<the output|<output>|<each step|<steps|<step>|<why|<list>|<path>", hole, "|")
+    nl = split("Mode|Searched|Source skill|Skill|Cases|Other files|Driver|Used when|Produces|Stops for the user\047s yes before|Change|Version|Files", label, "|")
+    nh = split("<what the existing|<what you searched|<what you did not|<the exact rule|<version now|<higher version|<each file|<why nothing|<why no|<path or URL|<its path|<what in it|<path of|<the user\047s words|<each script|<the costly|<every record|<the requests|<requests|<the output|<output>|<each step|<steps|<step>|<why|<list>|<path>", hole, "|")
   }
   {
     sub(/\r$/, ""); text = text $0 "\n"; line = $0
@@ -195,9 +211,10 @@ awk '
       check_form("Source skill|Skill|Cases|Other files|Used when|Produces", "a new skill", "put every file under Files, or choose Create when the request is for a new skill")
       if (filled("Searched")) check_searched()
       filled("Change")
+      if (filled("Version")) check_version()
       if (filled("Files")) { names_path("Files", "SKILL.md"); check_files("Files") }
     } else {
-      check_form("Change|Files", "a change in an existing skill", "a new skill has its files under Skill, Cases and Other files")
+      check_form("Change|Version|Files", "a change in an existing skill", "a new skill has its files under Skill, Cases and Other files")
       if (filled("Source skill")) check_source()
       place("Skill", "SKILL.md"); place("Cases", "cases.md")
       if (filled("Other files")) check_files("Other files")
@@ -209,8 +226,10 @@ awk '
     if (errors) { print "plan: refused, " errors " problem(s). Correct the lines and check them again before you show them."; exit 1 }
     print "plan: ok"
     print "Not checked: whether the lines are true and complete. Go through the request step by step before you show them:"
-    if (extend) print "- Is Change the exact text or step, and does Files name every file that will change, the test cases included?"
-    else if (built) print "- Does the reason under Source skill name something inside that skill, such as a step it cannot skip? That no other skill exists here is no such reason."
+    if (extend) {
+      print "- Is Change the exact text or step, and does Files name every file that will change, the test cases included?"
+      print "- Is the first number under Version the one that SKILL.md has now? Read it there."
+    } else if (built) print "- Does the reason under Source skill name something inside that skill, such as a step it cannot skip? That no other skill exists here is no such reason."
     else print "- Does the request name a skill to build the new one from? Then it belongs under Source skill."
     if (scripts) print "- Which exact result does each test compare on success, such as the expected counts, and which error on refusal? Say it below these lines; \"valid input passes\" names no result."
     if (driver) print "- The test refuses " step " without: " needs ". Which record, copy or check of the request is not in that list?"
