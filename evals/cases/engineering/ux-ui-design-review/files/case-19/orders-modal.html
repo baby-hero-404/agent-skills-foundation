@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orders</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: var(--space-2); }
+  td.notes { max-width: 180px; overflow: hidden; white-space: nowrap; }
+  dialog { width: 480px; border: 1px solid var(--color-border); border-radius: var(--radius); }
+  .field label { display: block; margin-bottom: var(--space-4); }
+  .field { margin-bottom: var(--space-4); }
+  .field input, .field textarea { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid var(--color-border); }
+  .actions { display: flex; gap: var(--space-2); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <p role="status" id="status"></p>
+  <table>
+    <thead><tr><th scope="col">Order</th><th scope="col">Bay</th><th scope="col">Notes</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+      <tr id="row-1042">
+        <td>1042</td><td>B7</td>
+        <td class="notes">Fragile. Load last, and call the driver before sealing the pallet.</td>
+        <td><button class="btn-secondary" type="button" id="edit-1042">Edit order 1042</button></td>
+      </tr>
+    </tbody>
+  </table>
+</main>
+
+<dialog id="edit" aria-labelledby="edit-title">
+  <h2 id="edit-title">Edit order 1042</h2>
+  <form id="edit-form">
+    <div class="field">
+      <label for="bay">Loading bay</label>
+      <input id="bay" value="B7">
+    </div>
+    <div class="field">
+      <label for="ttl">Webhook Sync TTL</label>
+      <input id="ttl" value="300">
+    </div>
+    <div class="field">
+      <label for="notes">Notes</label>
+      <textarea id="notes" rows="3" aria-describedby="notes-hint">Fragile. Load last, and call the driver before sealing the pallet.</textarea>
+      <p class="hint" id="notes-hint">The loading team sees these notes on the packing slip.</p>
+    </div>
+    <div class="actions">
+      <button class="btn-primary" type="submit">Save</button>
+      <button class="btn-primary" type="button" id="delete">Delete</button>
+      <button class="btn-secondary" type="button" id="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Delete order 1042?</h2>
+  <p>The order is removed for everyone and cannot be restored.</p>
+  <div class="actions">
+    <button class="btn-danger" type="button" id="confirm-delete">Delete order</button>
+    <button class="btn-secondary" type="button" id="keep" autofocus>Keep order</button>
+  </div>
+</dialog>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const opener = $('edit-1042');
+  opener.addEventListener('click', () => $('edit').showModal());
+  $('cancel').addEventListener('click', () => $('edit').close());
+  $('delete').addEventListener('click', () => $('confirm').showModal());
+  $('keep').addEventListener('click', () => $('confirm').close());
+  $('confirm-delete').addEventListener('click', async () => {
+    const res = await fetch('/orders/1042', { method: 'DELETE' });
+    if (!res.ok) { $('status').textContent = 'Order 1042 was not deleted. Try again.'; $('confirm').close(); $('edit').close(); return; }
+    $('row-1042').remove();
+    $('confirm').close();
+    $('edit').close();
+    $('status').textContent = 'Order 1042 deleted.';
+    opener.focus();
+  });
+  $('edit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = JSON.stringify({ bay: $('bay').value, ttl: $('ttl').value, notes: $('notes').value });
+    const res = await fetch('/orders/1042', { method: 'PUT', body });
+    if (!res.ok) { $('status').textContent = 'Changes to order 1042 were not saved. Try again.'; return; }
+    $('edit').close();
+    $('status').textContent = 'Order 1042 saved.';
+  });
+</script>
+</body>
+</html>

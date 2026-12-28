@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store overview</title>
+<style>
+  :root { --text: #1f2328; --muted: #59636e; --accent: #0b57d0; --danger: #b3261e; --surface: #ffffff; --border: #6e7781; }
+  body { margin: 0; padding: 24px; font: 16px/1.5 system-ui, sans-serif; color: var(--text); background: var(--surface); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .badge { background: var(--danger); color: #fff; font-weight: 700; padding: 10px 16px; border-radius: 6px; }
+  .btn { font: inherit; padding: 10px 16px; border-radius: 6px; }
+  .btn-primary { background: var(--accent); color: #fff; border: 1px solid var(--accent); font-weight: 700; }
+  .btn-secondary { background: none; color: var(--accent); border: 1px solid var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.08); } }
+  label { display: block; margin-top: 24px; }
+  input { font: inherit; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+  .error { color: var(--danger); margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Store overview</h1>
+  <div class="bar">
+    <span class="badge">New</span>
+    <span class="badge">Beta</span>
+    <span class="badge">Summer</span>
+    <span class="badge">12 products</span>
+    <span class="badge">Updated today</span>
+    <a class="btn btn-primary" href="/orders?status=late">Review 3 late orders</a>
+    <a class="btn btn-secondary" href="/tour">Take a tour</a>
+  </div>
+
+  <h2>How payouts work</h2>
+  <p>We collect the payments your customers make during the week and send the total to your bank account on the following Tuesday. Refunds and card fees are taken from the total before it is sent, so the amount can be lower than your sales for the week. Banks need up to two working days to show the payment, and a public holiday can add another day. If your balance is below 20 dollars, we keep it and add it to the next payout.</p>
+
+  <h2>Late order alerts</h2>
+  <form id="alerts" novalidate>
+    <label for="email">Send alerts to</label>
+    <input id="email" type="email" autocomplete="email" aria-describedby="email-error">
+    <p class="error" id="email-error" hidden>Enter an email address like name@example.com.</p>
+    <p><button class="btn btn-primary" type="submit">Save alert address</button></p>
+    <p role="status" id="status"></p>
+  </form>
+</main>
+<script>
+  const email = document.getElementById('email');
+  const error = document.getElementById('email-error');
+  const status = document.getElementById('status');
+  const valid = () => email.value !== '' && email.validity.valid;
+
+  email.addEventListener('blur', () => {
+    if (email.value !== '' && !valid()) {
+      error.hidden = false;
+      email.setAttribute('aria-invalid', 'true');
+    }
+  });
+
+  document.getElementById('alerts').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    error.hidden = valid();
+    email.setAttribute('aria-invalid', String(!valid()));
+    if (!valid()) { email.focus(); return; }
+    status.textContent = 'Saving.';
+    const res = await fetch('/alerts', { method: 'POST', body: email.value }).catch(() => null);
+    status.textContent = res && res.ok ? 'Alert address saved.' : 'The address was not saved. Try again.';
+  });
+</script>
+</body>
+</html>

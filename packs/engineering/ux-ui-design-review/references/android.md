@@ -1,6 +1,6 @@
 # Android
 
-Used by `ux-ui-design-review` for native Android apps (Views or Jetpack Compose), and for a React Native or Flutter app when the user names Android as the platform. Units are dp for layout and touch targets and sp for text; do not use CSS px or pt here. Sources were checked on 2026-12-17; each number links to Android Developers or Material Design 3.
+Used by `ux-ui-design-review` for native Android apps (Views or Jetpack Compose), and for a React Native or Flutter app when the user names Android as the platform. Units are dp for layout and touch targets and sp for text; do not use CSS px or pt here. Sources were checked on 2026-12-17, and those for pane layouts on 2026-12-28; each number links to Android Developers or Material Design 3.
 
 ## Units and targets
 
@@ -17,7 +17,7 @@ Used by `ux-ui-design-review` for native Android apps (Views or Jetpack Compose)
 ## Navigation
 
 - System Back and predictive back: handle back with `OnBackPressedCallback` instead of the deprecated `onBackPressed()` ([Predictive back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture)).
-- Adapt navigation to the window size class ([Window size classes](https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes)): Compact (below 600 dp) one column with a bottom navigation bar and bottom sheets; Medium (600–839 dp) a navigation rail or two panes; Expanded (840–1199 dp), Large (1200–1599 dp) and Extra-large (1600 dp and up) a rail or drawer with several columns.
+- Adapt navigation to the window size class ([Window size classes](https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes)): Compact (below 600 dp) one column with a bottom navigation bar and bottom sheets; Medium (600–839 dp) a navigation rail, usually still with one pane; Expanded (840–1199 dp), Large (1200–1599 dp) and Extra-large (1600 dp and up) a rail or drawer with several columns.
 - A dialog blocks the content behind it until it closes, then focus returns to a sensible control.
 
 ## Forms and input
@@ -29,7 +29,8 @@ Used by `ux-ui-design-review` for native Android apps (Views or Jetpack Compose)
 
 - Pull to refresh with `PullToRefreshBox` in Compose Material 3.
 - Lists add the bottom inset so the last item is not hidden behind the navigation bar.
-- On Medium and wider windows, show list and detail side by side instead of stretching one column.
+- List and detail appear side by side from Expanded (840 dp). Medium and Compact show one at a time, and Back returns from the detail to the list ([Canonical layouts](https://developer.android.com/develop/adaptive-apps/guides/canonical-layouts)). Two panes on Medium are possible but need a strong reason, because they can look too packed ([Pane scaffold](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/layout/package-summary)).
+- When the window changes size, keep the state: an open detail stays open when the window narrows, and its list item shows as selected when the window widens ([Canonical layouts](https://developer.android.com/develop/adaptive-apps/guides/canonical-layouts)).
 
 ## Content pages
 

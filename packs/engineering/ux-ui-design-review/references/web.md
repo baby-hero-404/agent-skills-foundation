@@ -1,6 +1,6 @@
 # Web
 
-Used by `ux-ui-design-review` when the interface runs in a browser: HTML, CSS or JavaScript source, a responsive site, a PWA, or the content area of an Electron or Tauri app. Units are CSS px. Sources were checked on 2026-12-17; each number links to its source. WCAG levels below come from WCAG 2.2, a W3C Recommendation for web content.
+Used by `ux-ui-design-review` when the interface runs in a browser: HTML, CSS or JavaScript source, a responsive site, a PWA, or the content area of an Electron or Tauri app. Units are CSS px. Sources were checked on 2026-12-17, and those for dialogs, validation and line width on 2026-12-28; each number links to its source. WCAG levels below come from WCAG 2.2, a W3C Recommendation for web content.
 
 ## Units and targets
 
@@ -20,7 +20,7 @@ Used by `ux-ui-design-review` when the interface runs in a browser: HTML, CSS or
 
 - [2.4.2](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html) (A): each page has a title that describes it.
 - Keep shareable state such as tabs and filters in the URL, so the browser Back button and a shared link return to the same view.
-- When a dialog closes, return focus to the control that opened it.
+- When a dialog closes, return focus to the control that opened it. If that control no longer exists (the dialog deleted its row, for example), or the next step is clearly elsewhere, move focus to the element where the work continues ([Dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)). When the dialog confirms something hard to undo, consider placing the first focus on the least destructive action. The pattern is W3C guidance, not a WCAG requirement.
 - [2.5.7](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) (AA): functionality operated by dragging also works with a single pointer without dragging, unless dragging is essential or the behavior comes from the browser and is not changed by the author. [2.5.1](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html) (A): multipoint or path-based gestures also work with a single pointer and no path, unless the gesture is essential (a freehand signature, for example).
 
 ## Forms and input
@@ -28,6 +28,7 @@ Used by `ux-ui-design-review` when the interface runs in a browser: HTML, CSS or
 - [3.3.2](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html) (A): visible labels or instructions; a placeholder is not a label.
 - [1.3.5](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html) (AA): fields about the user carry the matching `autocomplete` value, such as `email` or `given-name`.
 - [3.3.1](https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html) (A): the field in error is identified in text. [3.3.3](https://www.w3.org/WAI/WCAG22/Understanding/error-suggestion.html) (AA): the message suggests a correction. Connect it to the field with `aria-describedby`.
+- **When to check a field:** guidance differs, so neither timing is a defect by itself. [GOV.UK](https://design-system.service.gov.uk/patterns/validation/) waits until the user submits the page, unless user research supports checking earlier. [Baymard](https://baymard.com/blog/inline-form-validation), from tests of online shops, checks when the user leaves the field. Both warn against checking before the user has finished typing. Baymard also removes the message on the keystroke that makes the value valid; an error that stays until the next submit tells the user a correct value is wrong.
 - [3.3.7](https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html) (A): do not ask again for information already entered in the same process, unless re-entry is essential.
 - [3.3.8](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html) (AA): no step of sign-in requires a cognitive function test (remembering a password, solving a puzzle, transcribing characters) unless there is an alternative method, a mechanism that helps (paste and password managers work, so do not block them), a test that only asks to recognize objects, or one that asks to identify non-text content (such as a photo) the user provided to the site. A CAPTCHA that asks to recognize objects passes 3.3.8 (AA); it does not pass [3.3.9](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-enhanced.html) (AAA).
 - [3.3.4](https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data.html) (AA): legal, financial or data-changing submissions are reversible, checked or confirmed.
@@ -40,6 +41,8 @@ Used by `ux-ui-design-review` when the interface runs in a browser: HTML, CSS or
 
 ## Content pages
 
+- Long text that runs the full width of a wide window is hard to follow from line to line. [1.4.8](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html) (AAA) asks that users can get lines of at most 80 characters (40 for Chinese, Japanese and Korean); below AAA this is a recommendation. It does not apply to tables or short labels.
+- Put the main point and any condition, price or warning at the start of its block, not at the end of a long paragraph.
 - [2.4.6](https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html) (AA): headings and labels describe their topic or purpose.
 - [3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html) (A): `<html lang>`. [3.1.2](https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html) (AA): `lang` on passages in another language.
 - [2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html) (A): moving or auto-updating content that lasts more than 5 seconds can be paused, stopped or hidden.

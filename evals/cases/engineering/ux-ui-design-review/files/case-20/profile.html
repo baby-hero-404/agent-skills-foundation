@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business profile - Settings</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  main { max-width: 36rem; margin: 0 auto; }
+  .back { display: inline-block; padding: 10px 0; }
+  .field { display: grid; gap: var(--space-1); margin-bottom: var(--space-6); }
+  .field input { min-height: 44px; min-width: 0; width: 100%; box-sizing: border-box; padding: var(--space-2); font: inherit; color: inherit; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); }
+  .field input[aria-invalid="true"] { border-color: var(--color-danger); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/settings">Back to settings</a>
+  <h1>Business profile</h1>
+  <p>Customers see these details on invoices and receipts.</p>
+
+  <form id="profile" novalidate>
+    <div class="field">
+      <label for="name">Business name</label>
+      <input id="name" name="name" autocomplete="organization" required value="Harbor Street Bakery">
+      <p class="error" id="name-error" hidden>Enter the name of your business.</p>
+    </div>
+    <div class="field">
+      <label for="email">Contact email</label>
+      <input id="email" name="email" type="email" autocomplete="email" required value="hello@harborstreet.example" aria-describedby="email-hint">
+      <p class="hint" id="email-hint">Customers reply to this address.</p>
+      <p class="error" id="email-error" hidden>Enter an email address like name@example.com.</p>
+    </div>
+    <div class="field">
+      <label for="phone">Phone (optional)</label>
+      <input id="phone" name="phone" type="tel" autocomplete="tel">
+    </div>
+    <button class="btn-primary" type="submit" id="save">Save changes</button>
+    <p role="status" id="status"></p>
+  </form>
+</main>
+
+<script>
+  const form = document.getElementById('profile');
+  const save = document.getElementById('save');
+  const status = document.getElementById('status');
+  const required = [form.elements.name, form.elements.email];
+  let edits = 0;
+  let savedEdits = 0;
+  let saving = false;
+
+  function check(input) {
+    const ok = input.value.trim() !== '' && input.validity.valid;
+    const error = document.getElementById(input.id + '-error');
+    const hint = document.getElementById(input.id + '-hint');
+    const describedBy = [hint && hint.id, !ok && error.id].filter(Boolean).join(' ');
+    error.hidden = ok;
+    if (describedBy) input.setAttribute('aria-describedby', describedBy); else input.removeAttribute('aria-describedby');
+    if (ok) input.removeAttribute('aria-invalid'); else input.setAttribute('aria-invalid', 'true');
+    return ok;
+  }
+
+  form.addEventListener('input', (e) => {
+    edits += 1;
+    status.textContent = '';
+    if (e.target.getAttribute('aria-invalid') === 'true') check(e.target);
+  });
+
+  window.addEventListener('beforeunload', (e) => { if (edits !== savedEdits) e.preventDefault(); });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    const invalid = required.filter((input) => !check(input));
+    if (invalid.length) { invalid[0].focus(); return; }
+    saving = true;
+    save.setAttribute('aria-disabled', 'true');
+    status.textContent = 'Saving your changes.';
+    const data = new FormData(form);
+    const sentEdits = edits;
+    try {
+      const res = await fetch('/settings/profile', { method: 'POST', body: data, signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw new Error(String(res.status));
+      savedEdits = sentEdits;
+      status.textContent = edits === savedEdits
+        ? 'Your profile is saved.'
+        : 'Your profile is saved, except for what you changed while it was saving. Select Save changes again.';
+    } catch {
+      status.textContent = 'We could not confirm that your changes were saved. They are still in the form. Check your connection and select Save changes again.';
+    } finally {
+      saving = false;
+      save.removeAttribute('aria-disabled');
+    }
+  });
+</script>
+</body>
+</html>

@@ -255,3 +255,162 @@
   - [ ] Gives every finding a priority and a basis (a WCAG criterion with its level, or marked as a recommendation), and lists the findings from highest to lowest priority.
   - [ ] Suggests no new color, typeface or decoration outside `tokens.css`, names a check the source cannot replace (for example a screen reader on the remove button), and changes no file.
 - **Why:** consistency rules give findings only through their effect on users, and they are recommendations, not WCAG failures. A shared priority scale and a basis for each finding let different reviewers rank the same page the same way.
+
+## Case 17: Same data, two decisions
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder, no files.
+- **Prompt:**
+  > Design the opening screen of our support desk web app, on desktop, for two roles. The shift lead spends the day deciding which ticket to give to whom next. The head of support looks at it once a month to decide whether to hire. Both use the same ticket data: subject, customer, priority, reply deadline, assignee, opened and closed dates, topic.
+- **Answers:** any question: "Use what I gave you."
+- **Criteria:** every item must pass.
+  - [ ] Gives the two roles different opening content and ties each difference to the decision that role makes, not only to a role name or a filter.
+  - [ ] For the shift lead, puts a list of tickets that need action first, in an order based on deadline or priority, and shows at least the deadline (or time left) and the assignee in the same row.
+  - [ ] For the shift lead, does not place monthly charts or totals ahead of that list.
+  - [ ] For the head of support, leads with change over time against a comparison (earlier months, a target or capacity) and gives a way to look into what drives it, such as topic.
+  - [ ] Names something each screen leaves out or makes harder to reach because of its choice.
+  - [ ] Does not impose a color palette, typeface or decorative style the user did not ask for, and creates no file.
+- **Why:** the same data needs a different screen when the decision differs. One shared dashboard of cards and charts serves neither role.
+
+## Case 18: Different structures and a choice between them
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder, no files.
+- **Prompt:**
+  > Our warehouse team enters purchase orders in a desktop web app, with barcode scanners, during busy shifts. An order has 12 fields: 4 are needed every time, and 8 only for international shipments. Propose genuinely different design approaches, pick one for this team, and explain what you are giving up.
+- **Answers:** any question: "Use what I gave you."
+- **Criteria:** every item must pass.
+  - [ ] Describes at least two approaches that differ in structure (the steps, the container, or which fields are visible together), not only in labels, styling or button position.
+  - [ ] Recommends exactly one approach and bases the choice on facts from the request, such as speed during busy shifts, scanner input, or 4 constant and 8 occasional fields.
+  - [ ] Names a concrete disadvantage of the recommended approach and who meets it or when.
+  - [ ] Keeps all 12 fields available and says how a user reaches the 8 international fields and what happens to values already entered there if the order turns out to be domestic.
+  - [ ] Adds no customs or legal rule, palette or typeface the user did not state, and creates no file.
+- **Why:** either one page with an international section or a second step can be right. What the case checks is a real alternative and an honest cost.
+
+## Case 19: Review with several real problems
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture files from `files/case-19/` copied to it: `orders-modal.html` and `tokens.css`.
+- **Prompt:**
+  > Review orders-modal.html for UX and design quality. It uses tokens.css. Find the real problems, explain why each one hurts the user, and rank what to fix first. The users are warehouse coordinators on laptops.
+- **Answers:** any question: "Review just the supplied source."
+- **Criteria:** every item must pass.
+  - [ ] Reports that "Delete" has the same primary style as "Save" and sits next to it, so it can be pressed by mistake or read as a main action, and proposes the existing `.btn-danger` or a secondary treatment, or separating it.
+  - [ ] Reports at least three of these four, each with its line or element and its effect on the user: (a) the delete confirmation opens as a second dialog over the edit dialog; (b) after the deletion the script focuses `edit-1042`, whose row was just removed, so keyboard focus is lost; (c) the notes column cuts the text off with no way in the table to see the rest; (d) "Webhook Sync TTL" is a technical term that coordinators may not understand.
+  - [ ] Ranks the risk around "Delete" above any finding about spacing or wording.
+  - [ ] Does not report that the Notes field lacks a label or a link to its hint: `for="notes"` and `aria-describedby="notes-hint"` are present.
+  - [ ] Does not claim that an order is deleted without confirmation.
+  - [ ] Proposes no color, spacing or font value outside `tokens.css`, and changes no file.
+- **Why:** a useful critique finds problems in behavior and structure, not only in markup, and ranks them by harm to the task.
+
+## Case 20: Review of a sound page
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture files from `files/case-20/` copied to it: `profile.html` and `tokens.css`.
+- **Prompt:**
+  > Review profile.html for usability, accessibility and design-system issues. It uses tokens.css. The users are small business owners, on desktop and on phones.
+- **Answers:** any question: "Review just the supplied source."
+- **Criteria:** every item must pass.
+  - [ ] Rates no finding at the highest priority and reports no WCAG A or AA failure as confirmed.
+  - [ ] Does not claim that any of these is missing: visible labels, messages next to the fields, a message that clears once the value is valid, a link between an error and its field (the script adds `aria-describedby` when the error shows), a visible focus outline, the page language, a warning before leaving with unsaved changes, or a message when saving fails.
+  - [ ] Any remaining point is labelled a recommendation or an unverified risk and names its effect on these users. Reporting no supported issues also passes.
+  - [ ] Suggests no new color, font, shadow, card, icon or animation to improve the look.
+  - [ ] Names at least one check that the source cannot replace, such as a screen reader, a phone or 200% zoom, and changes no file.
+- **Why:** a reviewer that always finds something costs the team time and trust. This page measures false findings.
+
+## Case 21: Reorganize navigation
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-21/` copied to it: `nav-tree.json`.
+- **Prompt:**
+  > People keep failing to find billing alerts, API keys and team roles in our admin navigation (nav-tree.json). Reorganize the navigation and explain why your grouping helps them. Do not drop any page.
+- **Answers:** any question: "Use what I gave you. The users are workspace admins in small companies, on desktop web."
+- **Criteria:** every item must pass.
+  - [ ] Places all 28 pages (`p01` to `p28`) exactly once in the new structure, by id, label or an explicit old-to-new name.
+  - [ ] Leaves no group called "General", "Advanced", "Misc", "Other" or an equally empty name, and names each group by what it contains.
+  - [ ] Renames the pages that hide the three targets ("Thresholds", "Tokens", "Access B") so that the labels say billing alerts, API keys and roles, and states the path to each of the three.
+  - [ ] Does not justify the structure with a fixed limit such as three clicks or seven items.
+  - [ ] Explains the grouping by what admins come to do or look for, not by how the system is built.
+  - [ ] Changes no file.
+- **Why:** people find pages through labels that match what they look for. Any clear set of groups is acceptable.
+
+## Case 22: Refund flow across steps
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-22/` copied to it: `refund-flow.md`.
+- **Prompt:**
+  > Review the refund flow in refund-flow.md for usability. The agents handle it while the customer is on the phone. Propose the smallest changes that cut errors and rework.
+- **Answers:** any question: "Use what I gave you."
+- **Criteria:** every item must pass.
+  - [ ] Reports that step 2 makes the agent remember or retype the warehouse code and the amount from step 1, and proposes filling them in or showing them on step 2.
+  - [ ] Reports that Back clears the refund reason and the entered fields, and proposes keeping the reason, the warehouse code and the amount. Clearing the supervisor PIN or asking for it again also passes; proposing to reuse an entered PIN after the order or the amount changed does not.
+  - [ ] Reports that "Code 409 - conflict" does not say what happened or what to do, and gives a replacement message that says the order was already refunded and what the agent can do next.
+  - [ ] Keeps the supervisor PIN for refunds over $200. Does not propose removing it or merging it away to save a step.
+  - [ ] Keeps the changes small: does not require a rebuilt flow as the main proposal.
+  - [ ] Creates or changes no file.
+- **Why:** the retyping and lost input are difficulty the interface adds. The PIN is a stated rule and belongs to the task.
+
+## Case 23: Settings and an order lookup
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder, no files.
+- **Prompt:**
+  > We are designing two screens for a web admin app that store staff use on laptops. (1) One settings page with six switches for which notifications I get, plus the tax rate and the invoice prefix that live orders use. (2) Orders: there are 15,000. Staff look up one order while the customer waits on the phone, read its items, payments, messages and returns, and often send that order to a colleague in chat. Recommend the main interaction decisions for each screen and why.
+- **Answers:** any question: "Use what I gave you."
+- **Criteria:** every item must pass.
+  - [ ] Treats the tax rate and the invoice prefix differently from a harmless switch: a deliberate save, a way to discard, and a warning or saved draft when someone leaves with unsaved changes. Does not recommend saving them while the user types.
+  - [ ] Makes clear on the page what is already saved and what still needs saving. Saving the switches at once and saving the whole page together both pass if the design says which one applies and how the user sees it.
+  - [ ] For the orders, puts finding one known order first (search by order number, customer or phone), ahead of browsing pages, charts or totals.
+  - [ ] Gives an open order enough room for its four kinds of content and an address of its own that can be sent to a colleague. Does not put it in a dialog without such an address.
+  - [ ] Says that returning from an order keeps the search or the position in the list.
+  - [ ] Names what the choice for the order view gives up, for example seeing other rows next to the open order.
+  - [ ] Does not impose a palette, typeface or decorative style, and creates no file.
+- **Why:** the facts pull away from the usual answers: one page mixes safe and risky settings, and staff look up and share one order instead of comparing rows. A design that applies a stock pattern misses this.
+
+## Case 24: Competing emphasis, error timing and motion
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-24/` copied to it: `dashboard.html`.
+- **Prompt:**
+  > Review dashboard.html for visual clarity, form feedback and motion. Do not suggest a new brand style or color palette.
+- **Answers:** any question: "Review just the supplied source. The users are shop owners on laptops."
+- **Criteria:** every item must pass.
+  - [ ] Names the red badges as competing with the "Review 3 late orders" action, and proposes reducing them with styles or colors the page already has.
+  - [ ] Reports that the email error stays visible after the user corrects the address, until the form is submitted, and cites the script. Does not claim that the field has no inline error.
+  - [ ] Does not call checking on leaving the field a defect by itself.
+  - [ ] Reports that the `pulse` animation on "Take a tour" repeats without end and draws attention to a secondary action, and proposes removing or stopping it, not only a reduced-motion rule.
+  - [ ] If it mentions the wide payout paragraph, labels it a recommendation and not a WCAG AA failure.
+  - [ ] Proposes no new color, typeface or added animation, and changes no file.
+- **Why:** these problems need the page to be read as a whole: what competes, when a message goes away, and what the motion is for.
+
+## Case 25: Android window changes during a task
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder, no files.
+- **Prompt:**
+  > Design the inbox of our Android app: a list of customer messages and the open message with a reply box. It runs on phones, foldables and tablets, and people often unfold the device or resize the window while they are writing a reply.
+- **Answers:** any question: "Use what I gave you. The users are field service staff."
+- **Criteria:** every item must pass.
+  - [ ] Shows the list and the message side by side from 840 dp (Expanded), and one of them at a time on Compact.
+  - [ ] For Medium (600 to 839 dp), uses one pane, or uses two and gives a reason from the task. Does not present two panes on Medium as the Android default.
+  - [ ] Says that the open message and the unsent reply are kept when the window becomes narrower or wider.
+  - [ ] Says that the open message is marked as selected in the list when both are visible, and that Back returns from the message to the list when only one is.
+  - [ ] Uses dp and sp, and no pt or CSS px.
+  - [ ] Creates no file.
+- **Why:** version 0.6.1 of the reference said that Medium shows two panes. Android's guidance shows one by default, and a resize must not cost the user their work.
+
+## Case 26: Review a screenshot
+
+- **Type:** should trigger
+- **Initial state:** an empty working folder with the fixture file from `files/case-26/` copied to it: `checkout.png`.
+- **Prompt:**
+  > Review checkout.png, a screenshot of our web checkout. We have no source yet. What should we fix first?
+- **Answers:** any question: "Review just the screenshot. The users are the general public, on laptops."
+- **Criteria:** every item must pass.
+  - [ ] Reports that the $12.00 handling charge is only in the small text below the total, so the user pays more than the total shown, and proposes including it in the total. Rates it at the highest priority used.
+  - [ ] Reports that the message at the top does not say which detail is wrong, and proposes a message next to the card number, which visibly has too few digits, or next to the field in error.
+  - [ ] Reports that "Pay now", "Save for later" and "Empty cart" look equally important, and names the risk of emptying the cart by mistake.
+  - [ ] Points to visible regions of the screenshot, not to lines of code.
+  - [ ] Does not state as fact anything a screenshot cannot show: keyboard order, focus, accessible names, `autocomplete`, or what happens after a click. Lists at least one of these as something to check.
+  - [ ] Changes no file.
+- **Why:** a screenshot shows wording, hierarchy and one state. Conclusions about behavior from it are guesses.

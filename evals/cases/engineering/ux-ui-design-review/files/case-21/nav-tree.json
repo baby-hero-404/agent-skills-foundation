@@ -1,0 +1,43 @@
+{
+  "product": "Workspace admin",
+  "navigation": [
+    {
+      "label": "General",
+      "pages": [
+        { "id": "p01", "label": "Workspace name", "contains": "Name and web address of the workspace" },
+        { "id": "p02", "label": "Logo", "contains": "Image on invoices and emails" },
+        { "id": "p03", "label": "Language and region", "contains": "Language, time zone and number format" },
+        { "id": "p04", "label": "People", "contains": "Invite and remove members" },
+        { "id": "p05", "label": "Access B", "contains": "Team roles: what each role can see and change" },
+        { "id": "p06", "label": "Sign-in", "contains": "Password rules and two-step sign-in" },
+        { "id": "p07", "label": "SSO", "contains": "Sign in through a company account" },
+        { "id": "p08", "label": "Sessions", "contains": "Devices that are signed in now" },
+        { "id": "p09", "label": "Plan", "contains": "Current plan and upgrade" },
+        { "id": "p10", "label": "Cards", "contains": "Payment methods" },
+        { "id": "p11", "label": "Invoices", "contains": "Past invoices as PDF" },
+        { "id": "p12", "label": "Thresholds", "contains": "Billing alerts: email when spending passes an amount" },
+        { "id": "p13", "label": "Tax", "contains": "Tax number and billing address" },
+        { "id": "p14", "label": "Email messages", "contains": "Which emails members receive" },
+        { "id": "p15", "label": "Chat messages", "contains": "Which messages go to the team chat" },
+        { "id": "p16", "label": "Digest", "contains": "Weekly summary email" },
+        { "id": "p17", "label": "Holidays", "contains": "Days when no reminders are sent" },
+        { "id": "p18", "label": "Import", "contains": "Bring in data from a file" },
+        { "id": "p19", "label": "Misc", "contains": "Export all workspace data" }
+      ]
+    },
+    {
+      "label": "Advanced",
+      "pages": [
+        { "id": "p20", "label": "Tokens", "contains": "API keys: create, rotate and revoke" },
+        { "id": "p21", "label": "Webhooks", "contains": "Addresses that receive events" },
+        { "id": "p22", "label": "Connected apps", "contains": "Apps with access to the workspace" },
+        { "id": "p23", "label": "Sandbox", "contains": "Test workspace for developers" },
+        { "id": "p24", "label": "Config B", "contains": "How long deleted items are kept" },
+        { "id": "p25", "label": "System Ops", "contains": "Audit log of who changed what" },
+        { "id": "p26", "label": "Status", "contains": "Service status and past incidents" },
+        { "id": "p27", "label": "Domains", "contains": "Verified email domains" },
+        { "id": "p28", "label": "Close workspace", "contains": "Delete the workspace and its data" }
+      ]
+    }
+  ]
+}

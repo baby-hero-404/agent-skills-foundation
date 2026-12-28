@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Tests of skills/skill-discovery/scripts/report-check.sh. Works only in a temporary folder; needs bash, coreutils, find, grep and awk.
+# Run from anywhere: bash tests/skills/skill-discovery/report-check.test.sh
+
+S="$(cd "$(dirname "$0")/../../.." && pwd)/skills/skill-discovery/scripts/report-check.sh"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+pass=0; fail=0
+t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; echo "$out" | sed 's/^/  | /'; fi; }
+has() { grep -q -F -- "$1" <<<"$out"; }
+ok() { [ $rc = 0 ] && has "report: ok" && ! has "refused"; }
+# refused <text>: exactly one problem, and it says <text>.
+refused() { [ $rc = 1 ] && has "report: refused, 1 problem(s)" && has "$1" && ! has "report: ok"; }
+
+# The workspace is $T/ws, with two local skills; $T/clone is a clone of a published source.
+mkdir -p "$T/ws/skills/log/references" "$T/ws/skills/log/evals/files" "$T/ws/skills/strict" "$T/clone/pub/docs" "$T/clone/.git"
+printf '%s\n' '# Log' 'Group the commits by type.' > "$T/ws/skills/log/SKILL.md"
+echo 'Assign a commit by its path.' > "$T/ws/skills/log/references/mono.md"
+echo 'Delete everything.' > "$T/ws/skills/log/evals/files/fixture.md"
+printf '%s\n' '# Strict' 'Write the schema first.' '' '**Handler before its schema?** Delete it, and *start again* from the `schema`.' 'Then stop.' > "$T/ws/skills/strict/SKILL.md"
+printf '%s\n' '# Pub' 'Ask, then write each section.' > "$T/clone/pub/SKILL.md"; echo x > "$T/clone/pub/docs/a.md"; echo y > "$T/clone/pub/docs/b.md"
+
+U='[o/r](https://example.org/o/r/tree/abc/pub) @ `abc`'
+LOG='| `log` | local: `skills/log` | MIT | grouping: covered (`SKILL.md`); packages: covered (`references/mono.md`); read 2/2 files | **Adopt** |'
+STRICT='| `strict` | `skills/strict` | MIT | schema first: covered (`SKILL.md`); read 1/1 files | Adopt |'
+PUB="| \`pub\` | $U | MIT | sections: covered (\`SKILL.md\`); read 1/3 files | Adopt |"
+PUBUN='`pub`: `docs/a.md`, `docs/b.md`'
+QUOTE='strict: "Handler before its schema? Delete it, and start again from the schema." (`SKILL.md:4`)'
+# report [<variable> <value>]...: the draft with these parts; a part "-" is left out.
+report() {
+  local head='## Skill discovery: write a changelog' rows="$LOG" searched='local (2 local skills); published sources (not searched)' not='published sources: the user limited the search'
+  local unread=none excluded=none rules=none end='**Adopt `log`** — it does the job.' clones='none made'
+  while [ $# -gt 0 ]; do printf -v "$1" '%s' "$2"; shift 2; done
+  part() { [ "$2" = - ] || printf '%s%s\n\n' "$1" "$2"; }
+  part '' "$head"; part '**Searched:** ' "$searched"; part '**Not searched:** ' "$not"
+  [ "$rows" = - ] || printf '%s\n' '| Candidate | Source @ commit | License | Match | Recommendation |' '| --- | --- | --- | --- | --- |' "$rows" ''
+  part '**Unread files:** ' "$unread"; part '**Excluded:** ' "$excluded"; part '**Rules that can discard work:** ' "$rules"
+  part '**Conclusion:** ' "$end"; part '**Temporary clones removed:** ' "$clones"
+}
+# check <options of the script> -- <parts for report>
+check() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; out="$(cd "$T/ws" && report "$@" | bash "$S" ${o[@]+"${o[@]}"} 2>&1)"; rc=$?; }
+log() { check --dir log=skills/log -- "$@"; }
+strict() { check --dir strict=skills/strict -- rows "$STRICT" end 'Adopt `strict`: it fits.' "$@"; }
+pub() { check --dir pub="$T/clone/pub" -- rows "$PUB" unread "$PUBUN" end 'Adopt pub.' "$@"; }
+
+log; t "a complete report is accepted; files under evals/ are not counted" 'ok'
+pub; t "a published candidate with a license is accepted" 'ok'
+check -- rows '| none | — | — | — | — |' end 'No suitable skill: create one with a skill-creation skill'; t "no candidate: one row none" 'ok'
+before="$(cd "$T" && find . -type f -exec cksum {} + | sort)"; log; t "writes nothing" '[ "$before" = "$(cd "$T" && find . -type f -exec cksum {} + | sort)" ]'
+
+# Sections and table
+log head -; t "no heading" 'refused "no heading"'
+for s in searched not unread excluded rules end clones; do log "$s" -; t "section left out: $s" 'refused "is missing or empty"'; done
+log not '<source and reason, or "none">'; t "a placeholder is no answer" 'refused "\"not searched\" is missing or empty"'
+out="$(cd "$T/ws" && echo 'Yes, `log` does that.' | bash "$S" --dir log=skills/log 2>&1)"; rc=$?; t "a short answer is not a report" '[ $rc = 1 ] && has "no candidate table" && has "no heading"'
+log rows "${LOG/ | MIT/}"; t "a row with a cell missing" '[ $rc = 1 ] && has "has 4 cells, not 5"'
+check --dir log=skills/log -- rows "$LOG"$'\n'"$LOG"; t "two rows of one name" 'refused "two table rows named"'
+log rows "${LOG/\*\*Adopt\*\*/Perfect}" end 'Not verified: a check'; t "an unknown recommendation" 'refused "does not begin with Adopt"'
+for r in 'Reference only: outside the sources' 'Not verified' 'Not chosen: adds a rule' 'Excluded'; do
+  log rows "${LOG/\*\*Adopt\*\*/$r}" end 'No suitable skill: create one'; t "recommendation accepted: $r" 'ok'; done
+
+# License and source
+UNK="${PUB/ MIT / unknown license }"
+pub rows "$UNK"; t "published, unknown license: not Adopt" 'refused "unknown license can be \"Reference only\" at most, not adopt"'
+for l in 'Unknown: no license file' 'none' 'no license' '—'; do pub rows "${PUB/ MIT / $l }"; t "unknown license written as: $l" 'refused "unknown license"'; done
+for l in 'License: unknown' 'License is unknown' 'unspecified' 'unclear' 'License not found' 'license file missing' 'No' '?' 'MIT, but unverified' 'cannot be determined'; do
+  pub rows "${PUB/ MIT / $l }"; t "no clear license: $l" 'refused "unknown license"'; done
+for l in 'License: MIT' 'Apache-2.0 (`LICENSE.txt`)' 'Unlicense' 'MIT at the repository root; the skill has no license file of its own'; do
+  pub rows "${PUB/ MIT / $l }"; t "a clear license: $l" 'ok'; done
+pub rows "${UNK/Adopt/Extend}" end 'Extend pub'; t "published, unknown license: not Extend" 'refused "at most, not extend"'
+pub rows "${UNK/Adopt/Reference only}" end 'Reference only: pub, its license is unknown'; t "published, unknown license: Reference only is accepted" 'ok'
+log rows "${LOG/ MIT / unknown license }"; t "local, unknown license: Adopt in the workspace is accepted" 'ok'
+pub rows "${PUB/"$U"/'`o/r` @ `abc`'}"; t "a source without URL outside the workspace" 'refused "neither a URL nor marked as local"'
+pub rows "| [pub](https://example.org/o/r) | o/r @ abc | unknown license | covered (SKILL.md); read 1/3 files | Adopt |"; t "the URL may stand at the name" 'refused "unknown license"'
+
+# Conclusion
+log end 'Configure `log`'; t "the conclusion differs from the row" 'refused "says configure log, but its row says adopt"'
+log end 'No suitable skill'; t "no suitable skill, but a row says Adopt" 'refused "the table recommends adopt for log"'
+log end 'Adopt it'; t "the conclusion names no candidate" 'refused "names no candidate of the table"'
+log end 'It looks good.'; t "a conclusion without a verdict" 'refused "Conclusion: begin with"'
+
+# Files
+log rows "${LOG/read 2\/2 files/all files read}"; t "no count" 'refused "does not say \"read N/M files\""'
+log rows "${LOG/2\/2/3/3}"; t "a wrong number of files" 'refused "but the folder holds 2 (without evals/): SKILL.md, references/mono.md"'
+log rows "${LOG/2\/2/3/2}"; t "more read than there are" 'refused "Match says 3/2 files"'
+log rows "${LOG/2\/2/1/2}"; t "a file not read and not listed" 'refused "must name 1 path(s) of this candidate; it names 0"'
+log rows "${LOG/2\/2/1/2}" unread 'references/mono.md'; t "one candidate: its name may be left out" 'ok'
+log unread '`log`: `references/mono.md`'; t "a file listed as unread, but counted as read" 'refused "must name 0 path(s) of this candidate; it names 1"'
+pub unread '`pub`: `docs/a.md`'; t "one of two unread files listed" 'refused "must name 2 path(s) of this candidate; it names 1"'
+check --dir log=skills/log --dir pub="$T/clone/pub" -- rows "$LOG"$'\n'"${PUB/Adopt/Not chosen}" unread "log: none; $PUBUN"; t "unread files are counted for each candidate" 'ok'
+check --dir log=skills/log --dir pub="$T/clone/pub" -- rows "$LOG"$'\n'"${PUB/Adopt/Not chosen}" unread 'log: docs/a.md, docs/b.md'; t "unread files under the wrong candidate" 'refused "pub: Match says 1/3"'
+log rows '| log | local: skills/log | MIT | does all of it; read 2/2 files | Adopt |'; t "Match cites no file" 'refused "Match names no file"'
+log rows '| log | local: skills/log | MIT | covered (`references/other.md`); read 2/2 files | Adopt |'; t "Match cites a file that is not there" 'refused "Match names no file"'
+
+# Rules that can discard work
+strict; t "a rule that discards work, and the report says none" 'refused "strict: these lines may discard work" && has "SKILL.md:4: **Handler before its schema?**"'
+strict rules "$QUOTE"; t "the rule quoted with its line" 'ok && ! has "note:"'
+strict rules '`Delete it, and start again` (`skills/strict/SKILL.md`:4)'; t "backticks, part of the line, path from the workspace" 'ok'
+strict rules '“Handler before its schema? ... start again” ([SKILL.md:4](/x/SKILL.md))'; t "curly quotes, words left out, a link" 'ok'
+strict rules "${QUOTE/:4/:3}"; t "a wrong line number" '[ $rc = 1 ] && has "that line of strict does not hold" && has "SKILL.md:4:"'
+strict rules "${QUOTE/SKILL.md/RULES.md}"; t "a file that is not there" '[ $rc = 1 ] && has "strict has no such file"'
+strict rules 'It deletes code (SKILL.md:4)'; t "a rule told, not quoted" '[ $rc = 1 ] && has "write the exact wording in quotation marks"'
+strict rules 'strict: deletes code'; t "a rule without its line" '[ $rc = 1 ] && has "(file:line), or \"none\""'
+strict rules 'strict: none'; t "none with the name of the candidate is still none" 'refused "strict: these lines may discard work"'
+check --dir strict=skills/strict --no-discard-rule strict -- rows "$STRICT" end 'Adopt strict'; t "the agent read the lines and found no rule" 'ok'
+strict rows "${STRICT/Adopt/Reference only}" end 'Reference only: strict'; t "a candidate that is not recommended is not asked for its rules" 'ok'
+printf '%s\n' 'Overwrite the file.' >> "$T/ws/skills/strict/SKILL.md"
+strict rules "$QUOTE"; t "one rule quoted does not cover another line" 'refused "strict: these lines may discard work" && has "SKILL.md:6: Overwrite the file." && ! has "SKILL.md:4:"'
+strict rules 'strict: "Write the schema first." (SKILL.md:2)'; t "an ordinary sentence quoted does not cover the rules" 'refused "strict: these lines may discard work" && has "SKILL.md:4:" && has "SKILL.md:6:"'
+check --dir strict=skills/strict --no-discard-rule strict -- rows "$STRICT" end 'Adopt strict' rules "$QUOTE"; t "one rule quoted, the other line read and judged" 'ok'
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "Wipe folder $i."; done >> "$T/ws/skills/strict/SKILL.md"
+strict; t "a long list is shown whole" 'refused "strict: these lines may discard work" && has "Wipe folder 1." && has "Wipe folder 12."'
+
+# Every form of the wording is found. $T/ws/skills/form has one line, written anew for each form.
+mkdir -p "$T/ws/skills/form"
+FORM='| `form` | `skills/form` | MIT | forms: covered (`SKILL.md`); read 1/1 files | Adopt |'
+form() { local line="$1"; shift; echo "$line" > "$T/ws/skills/form/SKILL.md"; check --dir form=skills/form -- rows "$FORM" end 'Adopt `form`: it fits.' "$@"; }
+for w in delete deletes deleted deleting overwrite overwrites overwriting overwritten overwrote discard discards discarded discarding \
+  wipe wipes wiped wiping erase erases erased erasing 'start over' 'starts again' 'started over' 'starting from scratch' \
+  'throw it away' 'throws them away' 'throwing away' 'thrown away' 'threw it away'; do
+  form "The old draft: $w."; t "wording found: $w" 'refused "form: these lines may discard work" && has "SKILL.md:1: The old draft: $w."'; done
+for w in undeleted deletion eraser wiper swiped 'started overnight' 'throws an error'; do form "The old draft: $w."; t "other word, not found: $w" 'ok'; done
+
+# An apostrophe inside a quotation in single quotes does not begin the quotation.
+OWN="Delete the user's code and the users' notes."
+form "$OWN" rules "form: '$OWN' (SKILL.md:1)"; t "single quotes around a rule with apostrophes" 'ok && ! has "note:"'
+form "$OWN" rules "form: ‘Delete the user’s code and the users’ notes.’ (SKILL.md:1)"; t "curly single quotes around a rule with apostrophes" 'ok && ! has "note:"'
+form "$OWN" rules "form: 'Never touch the user's code and the users' notes.' (SKILL.md:1)"; t "invented words before an apostrophe" '[ $rc = 1 ] && has "that line of form does not hold \"Never touch"'
+form "$OWN" rules "form: ‘Never touch the user’s code and the users’ notes.’ (SKILL.md:1)"; t "invented words before a curly apostrophe" '[ $rc = 1 ] && has "that line of form does not hold \"Never touch"'
+
+# Double quotes inside a quotation in double quotes do not begin it either.
+OWN='Delete the "old" code.'
+form "$OWN" rules "form: \"$OWN\" (SKILL.md:1)"; t "double quotes around a rule with double quotes" 'ok && ! has "note:"'
+form "$OWN" rules 'form: “Delete the “old” code.” (SKILL.md:1)'; t "curly double quotes around a rule with double quotes" 'ok && ! has "note:"'
+form "$OWN" rules 'form: "Never touch the "old" code." (SKILL.md:1)'; t "invented words before inner double quotes" '[ $rc = 1 ] && has "that line of form does not hold \"Never touch"'
+form "$OWN" rules 'form: "Delete the" (SKILL.md:1), "Never touch the "old" code." (SKILL.md:1)'; t "invented words in the second rule" '[ $rc = 1 ] && has "that line of form does not hold \"Never touch"'
+
+# Files that may hold secrets are counted, never opened. Values that look like secrets are not printed from other files.
+mkdir -p "$T/ws/skills/keys/conf"; echo 'Read the notes.' > "$T/ws/skills/keys/SKILL.md"
+for f in .env conf/.env.local conf/id_ed25519 conf/server.pem conf/credentials.json conf/.npmrc; do echo 'delete PLANTED' > "$T/ws/skills/keys/$f"; done
+KEYS='| `keys` | `skills/keys` | MIT | notes: covered (`SKILL.md`); read 1/7 files | Adopt |'
+KEYSUN='.env, conf/.env.local, conf/id_ed25519, conf/server.pem, conf/credentials.json, conf/.npmrc'
+keys() { check --dir keys=skills/keys -- rows "$KEYS" unread "$KEYSUN" end 'Adopt keys' "$@"; }
+keys; t "secret files are named, not opened" 'ok && has "not opened" && has "conf/id_ed25519" && ! has PLANTED'
+keys rules 'keys: "delete INVENTED" (.env:1)'; t "a quotation from a secret file is not looked up" 'ok && has "rule at .env:1: not checked" && ! has PLANTED'
+form 'Delete it with token=hunter2 or password: hunter3 or ghp_abcdefghij0123456789 now.'; t "values that look like secrets are masked" 'refused "form: these lines may discard work" && has "SKILL.md:1: Delete it with token=[masked]" && has " now." && ! has hunter && ! has ghp_'
+
+# A file or folder that cannot be read makes the check incomplete. Root reads everything, so these two need another user.
+if [ "$(id -u)" != 0 ]; then
+  form 'Read the notes.'; chmod 000 "$T/ws/skills/form/SKILL.md"
+  check --dir form=skills/form -- rows "$FORM" end 'Adopt form'; t "an unreadable file" 'refused "form: cannot read SKILL.md"'
+  chmod 600 "$T/ws/skills/form/SKILL.md"; mkdir "$T/ws/skills/form/closed"; chmod 000 "$T/ws/skills/form/closed"
+  check --dir form=skills/form -- rows "$FORM" end 'Adopt form'; t "an unreadable folder" 'refused "form: cannot list every file"'
+  chmod 700 "$T/ws/skills/form/closed"; rmdir "$T/ws/skills/form/closed"
+fi
+
+# File names with spaces, commas and parentheses
+mkdir -p "$T/ws/skills/sp/assets"; echo 'Overwrite the draft.' > "$T/ws/skills/sp/assets/brand palette (1).txt"; echo x > "$T/ws/skills/sp/assets/palette, old.txt"; echo x > "$T/ws/skills/sp/SKILL.md"
+SP='| `sp` | `skills/sp` | MIT | colors: covered (`assets/brand palette (1).txt`); read 2/3 files | Adopt |'
+sp() { check --dir sp=skills/sp -- rows "$SP" unread '`assets/palette, old.txt`' end 'Adopt sp' rules 'sp: "Overwrite the draft." (`assets/brand palette (1).txt:1`)' "$@"; }
+sp; t "names with spaces: unread, cited and quoted" 'ok'
+sp unread 'sp: SKILL.md, assets/palette, old.txt' rows "${SP/2\/3/1/3}"; t "names with spaces, without backticks" 'ok'
+sp unread 'sp: `assets/palette, new.txt`'; t "a name with spaces that is not there" 'refused "must name 1 path(s) of this candidate; it names 0"'
+sp rules 'sp: "Keep the draft." (skills/sp/assets/brand palette (1).txt:1)'; t "a wrong quotation from a name with spaces" '[ $rc = 1 ] && has "rule at skills/sp/assets/brand palette (1).txt:1: that line of sp does not hold"'
+
+# Options
+check -- ; t "a row without --dir" 'refused "log: no --dir log="'
+check --dir log=skills/log --dir other=skills/strict --; t "--dir without a row" 'refused "--dir other: no table row"'
+check --dir log=skills/log --no-discard-rule other --; t "--no-discard-rule without a row" 'refused "--no-discard-rule other: no table row"'
+check --dir pub=- -- rows "$PUB" unread none end 'Adopt pub'; t "no folder: not recommended" 'refused "give the folder that holds its files"'
+check --dir pub=- -- rows "${PUB/Adopt/Reference only}" unread none end 'Reference only: pub'; t "no folder: reference only" 'ok'
+for a in '--dir' '--dir log' '--dir log=' '--dir log=no/such' '--no-discard-rule' '--other' 'draft.md'; do
+  out="$(cd "$T/ws" && report | bash "$S" $a 2>&1)"; rc=$?; t "usage: $a" '[ $rc = 64 ] && ! has "report:"'; done
+out="$(bash "$S" --help 2>&1)"; rc=$?; t "help" '[ $rc = 0 ] && has "--no-discard-rule"'
+
+echo "report-check.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

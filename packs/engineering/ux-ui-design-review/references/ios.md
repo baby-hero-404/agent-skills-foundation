@@ -1,6 +1,6 @@
 # iOS and iPadOS
 
-Used by `ux-ui-design-review` for native iPhone and iPad apps, and for a React Native or Flutter app when the user names iOS as the platform. Units are points (pt); do not use CSS px or dp here. Sources were checked on 2026-12-17; each number links to Apple's Human Interface Guidelines (HIG). WCAG is a web standard: cite it for a native app only as Apple does, as guidance.
+Used by `ux-ui-design-review` for native iPhone and iPad apps, and for a React Native or Flutter app when the user names iOS as the platform. Units are points (pt); do not use CSS px or dp here. Sources were checked on 2026-12-17, and those for split views, nonmodal and stacked sheets, alerts and settings on 2026-12-28; each number links to Apple's Human Interface Guidelines (HIG). WCAG is a web standard: cite it for a native app only as Apple does, as guidance.
 
 ## Units and targets
 
@@ -19,7 +19,9 @@ Used by `ux-ui-design-review` for native iPhone and iPad apps, and for a React N
 
 - A tab bar holds the top-level sections and keeps each tab's state ([HIG Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)).
 - A navigation stack goes back with the Back button at the top leading edge or a swipe from the leading edge.
-- A sheet holds a task scoped to its parent, with a clear way to cancel or finish ([HIG Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)). When it closes, VoiceOver focus returns to the control that opened it.
+- A sheet holds a task scoped to its parent, with a clear way to cancel or finish ([HIG Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)). When it closes, VoiceOver focus returns to the control that opened it, or to the next logical element if that control is gone. Show one sheet at a time: close the first before opening another. When people need the parent view while they work, a sheet can be nonmodal.
+- A split view suits a regular-width window, not a compact one such as an iPhone in portrait. Keep the current item highlighted in the list pane, and keep a way between panes at every iPad window width ([HIG Split views](https://developer.apple.com/design/human-interface-guidelines/split-views)).
+- Do not show an alert for a common action that can be undone, even a destructive one. For an uncommon destructive action that cannot be undone, show one with a Cancel button ([HIG Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)).
 - Do not take over system edge gestures (Home, app switching). Defer them with `preferredScreenEdgesDeferringSystemGestures` only in an immersive full-screen experience.
 - iPadOS: the pointer complements touch and does not replace it, so keep touch-sized hit regions. Do not override system keyboard shortcuts.
 
@@ -30,6 +32,7 @@ Used by `ux-ui-design-review` for native iPhone and iPad apps, and for a React N
 
 ## Lists, tables and dashboards
 
+- Options for one task, such as filtering a list or hiding parts of a view, belong on that screen. The app's settings hold general options that rarely change and do not repeat system settings ([HIG Settings](https://developer.apple.com/design/human-interface-guidelines/settings)).
 - Pull to refresh with `UIRefreshControl` or `.refreshable`; check spacing at the largest Dynamic Type sizes.
 - Rows grow with Dynamic Type instead of truncating; the last row scrolls clear of the Home indicator and tab bar.
 
