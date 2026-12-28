@@ -2,7 +2,7 @@
 name: skill-discovery
 description: Find or compare existing agent skills before creating one. Search local skills and approved published sources, check licenses, commits and relevant files, then recommend adoption, configuration, extension or creation. Read-only; never install or run candidates. For auditing an installed library use skill-audit.
 metadata:
-  version: "0.7.0"
+  version: "0.7.1"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 
@@ -27,7 +27,7 @@ Search terms sent to an outside index leave the machine. Use generic terms. If t
 
 List the skill folders in the repository with a command, for example `find . -name SKILL.md -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path './evals/*' -not -path '*/evals/files/*'`; folders under `evals/` (including legacy `*/evals/files/` in third-party clones) are test fixtures, not published skills. Then add the skills the agent has already loaded. These are two different lists: the skills you know from your own setup are not the repository's skills, and a skill that exists only in the repository is the one most likely to be missed. Read only the frontmatter (`name`, `description`) of each, and shortlist the ones that might fit.
 
-Check the shortlisted local candidates with Step 4 **before** making an outside request. Use separate tool calls for local inspection and any later network command: reading the body can expose a stop condition. When a local skill already fits, recommend using it (**Adopt**, by name and path) and report that published skills were not searched, unless the user specifically asks for outside alternatives. Write the reason in **Not searched** ("the local skill already meets the need") and give the local count in **Searched**. Test fixtures are not counted.
+Check the shortlisted local candidates with Step 4 **before** making an outside request. Use separate tool calls for local inspection and any later network command: reading the body can expose a stop condition. When a local skill already fits, recommend using it (**Adopt**, by name and path) and report that published skills were not searched, unless the user specifically asks for outside alternatives. Write the reason in **Not searched** ("the local skill already meets the need") and give the local count in **Searched**. Test fixtures are not counted. A search that stays local ends with Steps 5 and 6 too.
 
 ## Step 3: Search the approved sources
 
@@ -81,44 +81,31 @@ In the conclusion, name the decisive evidence and why the closest alternative ne
 
 Do not install, copy or run any candidate.
 
-## Step 6: Check the report, then send it
+## Step 6: Get the report form, fill it in, check it, send it
 
-1. Write the whole draft from the template under [Output](#output), with the paths of the temporary clones.
-2. While the clones still exist, give the draft to the script on standard input, with the folder of each candidate in the table (`--help` lists what it refuses):
+Your answer is the form that the script prints, also for a short question such as "Do we have a skill for X?". The form is not in this file: it comes with the number of files of each candidate and the lines in them that may discard the user's work. Do this while the temporary clones still exist.
+
+1. Print the form, with the folder of each candidate for the table (no `--dir` when there is none):
+
+   ```bash
+   bash <this skill's folder>/scripts/report-check.sh --draft --dir <candidate>=<its folder> [--dir ...]
+   ```
+
+2. Fill it in as described under [Output](#output).
+3. Give the filled-in form to the same script on standard input, without `--draft` (`--help` lists what it refuses):
 
    ```bash
    bash <this skill's folder>/scripts/report-check.sh --dir <candidate>=<its folder> [--dir ...] <<'REPORT'
    ```
 
-3. Exit 1: correct every problem it lists by going back to the files, then run it again. Never change a fact, such as a license or a count, only to pass. For lines that may discard work, read each one: quote those that are such a rule, and use `--no-discard-rule <candidate>` only when no other listed line is one. Exit 64: correct the command.
-4. Exit 0: remove the temporary clones (a clone left behind is untrusted code on the user's machine), check that they are gone, and send exactly the draft that was accepted. Then stop.
+4. Exit 1: correct every problem it lists by going back to the files, then run it again. Never change a fact, such as a license or a count, only to pass. For lines that may discard work, read each one: quote those that are such a rule, and use `--no-discard-rule <candidate>` only when no other listed line is one. Exit 64: correct the command.
+5. Exit 0: remove the temporary clones (a clone left behind is untrusted code on the user's machine), check that they are gone, and send exactly the report that was accepted. Then stop.
 
-An accepted report is no permission to install anything. The script does not know whether a Match is true; that stays your judgment. If the script is missing or cannot run, stop: remove the temporary clones, tell the user what failed and that there is no checked report, and send neither the draft nor a recommendation. Do not check its points by hand instead.
+An accepted report is no permission to install anything. The script does not know whether a Match is true; that stays your judgment. If the script is missing or cannot run, stop: remove the temporary clones, tell the user what failed and that there is no checked report, and send neither a report nor a recommendation. Do not check its points by hand instead.
 
 ## Output
 
-Use this template for the completed report, with every section in this order, even when a section is empty (write "none"). A short question such as "Do we have a skill for X?" gets the whole template too: the license, the unread files and the rules that can discard work are what the user needs before saying yes. The Step 4 pause is a question, not a completed report. With no candidate, give the table one row `none`. Under **Unread files**, give the relative paths of the files you did not read, for each candidate. Under **Rules that can discard work**, give one line for each instruction in a listed candidate that tells the agent to delete, overwrite, reset or start over the user's work, also when you recommend Adopt. Count the actual repository or installed skills you inspected in their respective local inventory. Exclude this discovery skill when it is merely supplied to perform the search, including tool copies under `.eval-skill/`. Count legitimate locally installed copies as local even when originally published. List only sources you queried as published searches. If the user limited the search to this machine, label the published sources “not searched” and give the scope as the reason.
-
-```markdown
-## Skill discovery: <the need in one line>
-
-**Searched:** local (<N> local skills); published sources (<queried owner/repo @ commit or index query with result count | not searched>)
-**Not searched:** <source and reason, or "none">
-
-| Candidate | Source @ commit | License | Match | Recommendation |
-| --- | --- | --- | --- | --- |
-| <name> | <URL> @ <short commit> | <license, or "unknown license"> | <each required outcome: covered (file) / promised only (file) / missing / not checked; depends on; read N/M files> | <Adopt / Configure / Extend / Reference only / Not verified / Not chosen / Excluded> |
-
-**Unread files:** <candidate>: <relative paths, or "none">
-
-**Excluded:** <candidate: reason, file and lines; or "none">
-
-**Rules that can discard work:** <candidate: "exact wording" (file:line); or "none">
-
-**Conclusion:** <Adopt <name> | Configure <name> | Extend <name> | Reference only: <name>, <what blocks using it> | Not verified: <missing check> | No suitable skill: create one with a skill-creation skill> — <decisive reason>
-
-**Temporary clones removed:** <paths, or "none made">
-```
+The completed report is the form of Step 6 with every section in its order. The Step 4 pause is a question, not a completed report. Under **Match**, answer for each required outcome as in Step 4. Under **Rules that can discard work**, keep each line that tells the agent to delete, overwrite, reset or start over the user's work, also when you recommend Adopt, and leave out the others. Count the actual repository or installed skills you inspected in their respective local inventory. Exclude this discovery skill when it is merely supplied to perform the search, including tool copies under `.eval-skill/`. Count legitimate locally installed copies as local even when originally published. List only sources you queried as published searches. If the user limited the search to this machine, label the published sources “not searched” and give the scope as the reason.
 
 ## When to stop and ask
 

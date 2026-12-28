@@ -162,6 +162,42 @@ sp unread 'sp: SKILL.md, assets/palette, old.txt' rows "${SP/2\/3/1/3}"; t "name
 sp unread 'sp: `assets/palette, new.txt`'; t "a name with spaces that is not there" 'refused "must name 1 path(s) of this candidate; it names 0"'
 sp rules 'sp: "Keep the draft." (skills/sp/assets/brand palette (1).txt:1)'; t "a wrong quotation from a name with spaces" '[ $rc = 1 ] && has "rule at skills/sp/assets/brand palette (1).txt:1: that line of sp does not hold"'
 
+# The lines of a file may be cited in Match
+for w in 'SKILL.md:1' '`SKILL.md:1-2`' '(SKILL.md:1–2)' 'skills/log/SKILL.md:1,2' '[SKILL.md:1](/x/SKILL.md:1)' 'SKILL.md#L1-L2'; do
+  log rows "| log | local: skills/log | MIT | covered $w; read 2/2 files | Adopt |"; t "Match cites a file with its lines: $w" 'ok'; done
+log rows '| log | local: skills/log | MIT | covered (other.md:1); read 2/2 files | Adopt |'; t "Match cites lines of a file that is not there" 'refused "Match names no file"'
+form 'Delete the old draft.' rules 'form: "Delete the old draft." (SKILL.md:1–1)'; t "a rule with a range of lines, written with a dash" 'ok'
+
+# The form
+# draft <options>; fill <license> <recommendation> <conclusion>: the printed form, filled in as an agent that read every file would
+draft() { out="$(cd "$T/ws" && bash "$S" --draft "$@" 2>&1 < /dev/null)"; rc=$?; }
+fill() {
+  sed -E -e '1,/^$/d' -e "s/<fill: license[^>]*>/$1/; s/<fill: for each[^>]*>/all: covered (SKILL.md)/; s/<fill: Adopt \/[^>]*>/$2/; s/<fill: Adopt NAME[^>]*>/$3/" \
+    -e 's/<fill: URL[^>]*>/https:\/\/example.org\/o\/r/; s/read <fill: number you[^>]*>\/([0-9]+)/read \1\/\1/; s/<fill: files you did[^>]*>/none/g; s/<fill: number>/1/; s/<fill: [^>]*>/none/g' <<<"$out"
+}
+filled() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; draft ${o[@]+"${o[@]}"}; out="$(cd "$T/ws" && fill "$@" | bash "$S" ${o[@]+"${o[@]}"} 2>&1)"; rc=$?; }
+draft --dir log=skills/log
+t "form: number of files and source are filled in" '[ $rc = 0 ] && has "| log | local: \`skills/log\` |" && has "/2 files" && has "the folder holds SKILL.md, references/mono.md" && has "**Rules that can discard work:** none" && ! has "report: ok."'
+out="$(cd "$T/ws" && bash "$S" --dir log=skills/log <<<"$out" 2>&1)"; rc=$?; t "form: sent back as it is" 'refused "the form is not filled in on"'
+filled --dir log=skills/log -- MIT Adopt 'Adopt log'; t "form: filled in, it is accepted" 'ok'
+echo '**Handler "before" its schema?** Delete “it”, and *start again* now.' > "$T/ws/skills/form/SKILL.md"
+draft --dir form=skills/form; t "form: a line that may discard work, with its place" '[ $rc = 0 ] && has "- form: \"**Handler '"'before'"' its schema?** Delete" && has "(SKILL.md:1)"'
+filled --dir form=skills/form --dir sp=skills/sp -- MIT Adopt 'Adopt form'; t "form: the filled-in lines pass the check, also with quotation marks and odd file names" 'ok'
+echo "Delete it with token=hunter2 now, $(printf 'word %.0s' $(seq 80))end." > "$T/ws/skills/form/SKILL.md"
+draft --dir form=skills/form; t "form: secrets and a long end are left out" '[ $rc = 0 ] && has "Delete it with token=... now" && ! has hunter && ! has "end."'
+filled --dir form=skills/form -- MIT Adopt 'Adopt form'; t "form: a line with parts left out passes the check" 'ok'
+draft --dir log=skills/log --dir pub="$T/clone/pub"; t "form: one row for each candidate; the source outside the workspace is asked for" '[ $rc = 0 ] && has "| log |" && has "| pub | <fill: URL" && has "/3 files"'
+filled --dir pub="$T/clone/pub" -- 'unknown license' Adopt 'Adopt pub'; t "form: filled in with a published candidate of unknown license" 'refused "at most, not adopt"'
+mkdir -p "$T/ws/tmp/r/.git" "$T/ws/tmp/r/pub"; echo x > "$T/ws/tmp/r/pub/SKILL.md"
+draft --dir pub=tmp/r/pub; t "form: a clone inside the workspace is not local" '[ $rc = 0 ] && has "| pub | <fill: URL"'
+draft; t "form: no candidate" '[ $rc = 0 ] && has "| none | — |" && has "**Unread files:** none"'
+filled -- MIT Adopt 'No suitable skill'; t "form: no candidate, filled in" 'ok'
+draft --dir pub=-; t "form: a candidate without a folder" '[ $rc = 0 ] && has "<fill: number in the folder> files"'
+draft --dir log=skills/log --dir log=skills/strict; t "form: two folders of one name" '[ $rc = 1 ] && has "form: refused, 1 problem(s)" && has "two --dir for log" && ! has "## Skill discovery"'
+draft --no-discard-rule log; t "form: --no-discard-rule belongs to the check" '[ $rc = 64 ] && has "belongs to the check"'
+draft --dir log=no/such; t "form: no such folder" '[ $rc = 64 ] && has "no such folder"'
+SK="$(dirname "$(dirname "$S")")/SKILL.md"; t "SKILL.md names both commands and does not repeat the form" 'grep -q -F "report-check.sh --draft --dir" "$SK" && grep -q -F "report-check.sh --dir" "$SK" && ! grep -q "^| Candidate\|^## Skill discovery:" "$SK"'
+
 # Options
 check -- ; t "a row without --dir" 'refused "log: no --dir log="'
 check --dir log=skills/log --dir other=skills/strict --; t "--dir without a row" 'refused "--dir other: no table row"'

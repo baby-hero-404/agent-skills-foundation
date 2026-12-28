@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Check the draft of a completed discovery report (skill-discovery Step 6) against the candidates' folders before it is sent.
-# Reads the draft from standard input and the files of the folders given with --dir. Writes nothing, runs nothing from those
+# Print the form of a completed discovery report (skill-discovery Step 6), and check the filled-in form against the candidates'
+# folders before it is sent. Reads the files of the folders given with --dir and, for a check, the report from standard input. Writes nothing, runs nothing from those
 # folders, never uses the network. Needs bash, coreutils, find, grep and awk.
 
 set -u -o pipefail
@@ -8,13 +8,18 @@ export LC_ALL=C.UTF-8
 
 usage() {
   cat <<'EOT'
-report-check.sh --dir <candidate>=<its folder> [--dir ...] [--no-discard-rule <candidate>]... < draft.md
+report-check.sh --draft [--dir <candidate>=<its folder>]...
+  Prints the form of the report with one row for each --dir, its number of files and its lines that may discard work.
+  Without --dir: the form for a search that found no candidate.
+report-check.sh [--dir <candidate>=<its folder>]... [--no-discard-rule <candidate>]... < report.md
+  Checks the filled-in form.
   Give one --dir for each row of the candidate table (none for a row "none"), while the temporary clones still exist.
   --dir <candidate>=-        no folder on this machine; accepted only for a candidate that you do not recommend
   --no-discard-rule <name>   you read every line listed for this candidate; none that you do not quote tells the agent to
                              discard the user's work
   Refuses:
-    - a section of the report template that is missing or empty, or a table row without its 5 cells
+    - a "<fill: ...>" of the form that is still there
+    - a section of the form that is missing or empty, or a table row without its 5 cells
     - a recommendation that is not Adopt, Configure, Extend, Reference only, Not verified, Not chosen or Excluded
     - Adopt, Configure or Extend for a published candidate with an unknown license; a source that is neither a URL nor local
     - a Conclusion that does not agree with the table
@@ -27,7 +32,7 @@ report-check.sh --dir <candidate>=<its folder> [--dir ...] [--no-discard-rule <c
   A file whose name says it may hold secrets (.env, *.pem, id_rsa, *credential*, *secret* and the like) is counted, never opened.
   Not checked: whether a Match is true, whether you read what you say you read, and whether the candidate is good. "ok" is no
   permission to install anything.
-Exit: 0 accepted, 1 refused (every problem is listed), 64 usage.
+Exit: 0 form printed or report accepted, 1 refused (every problem is listed), 64 usage.
 EOT
 }
 stop() { echo "report-check.sh: $1 (--help shows the usage)" >&2; exit 64; }
@@ -38,7 +43,7 @@ TAB="$(printf '\t')"
 # Files that may hold secrets, as in git-read.sh of project-analysis, with a few more names. Never opened.
 SECRET_NAMES='(^|/)(\.env(\.[^/]*)?|id_(rsa|dsa|ecdsa|ed25519)[^/]*|[^/]*\.(pem|key|p12|pfx|kdbx)|\.(netrc|npmrc|pypirc|git-credentials)|[^/]*(credential|secret)[^/]*)$'
 
-names=(); dirs=(); cleared=()
+names=(); dirs=(); cleared=(); mode=check
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
@@ -48,20 +53,23 @@ while [ $# -gt 0 ]; do
       d="${2#*=}"
       if [ "$d" != - ]; then d="$(cd -P -- "$d" 2>/dev/null && pwd)" || stop "no such folder: ${2#*=}"; fi
       names+=("${2%%=*}"); dirs+=("$d"); shift 2 ;;
+    --draft) mode=draft; shift ;;
     --no-discard-rule) [ $# -ge 2 ] || stop "--no-discard-rule needs a candidate"; cleared+=("$2"); shift 2 ;;
     *) stop "unknown argument: $1" ;;
   esac
 done
-[ ! -t 0 ] || stop "the draft is read from standard input"
+if [ $mode = draft ]; then [ ${#cleared[@]} = 0 ] || stop "--no-discard-rule belongs to the check, not to --draft"
+else [ ! -t 0 ] || stop "the report is read from standard input; for the form, add --draft"; fi
 
 here="$(pwd -P)"
 # One record for each folder (D), file (F), file not opened (S), failure to read (E), line that may discard work (H) and cleared candidate (N), then the draft.
 records() {
-  local i name dir place f hit files hits rc
+  local i name dir place up f hit files hits rc
   for i in ${names[@]+"${!names[@]}"}; do
     name="${names[$i]}"; dir="${dirs[$i]}"; place=outside
-    case "$dir/" in "$here"/*) place=inside ;; esac
-    printf 'D\t%s\t%s\t%s\n' "$name" "$dir" "$place"
+    # Inside the workspace, but not in a clone that was put there.
+    case "$dir/" in "$here"/*) place=inside; up="$dir"; while [ "$up" != "$here" ]; do [ ! -e "$up/.git" ] || place=outside; up="${up%/*}"; done ;; esac
+    printf 'D\t%s\t%s\t%s\t%s\n' "$name" "$dir" "$place" "${dir#"$here"/}"
     [ "$dir" != - ] || continue
     files="$(cd -- "$dir" && find . \( -name .git -o -name evals -o -name node_modules \) -prune -o -type f -print 2>/dev/null | sed 's|^\./||' | sort)" ||
       printf 'E\t%s\tcannot list every file of its folder\n' "$name"
@@ -77,10 +85,10 @@ records() {
   done
   for name in ${cleared[@]+"${cleared[@]}"}; do printf 'N\t%s\n' "$name"; done
   printf 'DRAFT\n'
-  cat
+  [ $mode = draft ] || cat
 }
 
-records | awk -F '\t' '
+records | awk -F '\t' -v mode="$mode" '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
   function bad(msg) { print "refused: " msg; errors++ }
   # Straight quotes, no bold, and the text of a link in place of the link.
@@ -92,6 +100,9 @@ records | awk -F '\t' '
       out = out substr(s, 1, RSTART - 1) substr(link, 2, at - 2)
       s = substr(s, RSTART + RLENGTH)
     }
+    s = out s; out = ""
+    # Lines 11 to 13, written with a dash.
+    while (match(s, /:[0-9]+–[0-9]/)) { link = substr(s, RSTART, RLENGTH); sub(/–/, "-", link); out = out substr(s, 1, RSTART - 1) link; s = substr(s, RSTART + RLENGTH) }
     return out s
   }
   function bare(s) { s = plain(s); gsub(/`/, "", s); return trim(s) }
@@ -186,7 +197,11 @@ records | awk -F '\t' '
     if (unread_n[c] + 0 != m - n) bad(c ": Match says " n "/" m " files, so Unread files must name " m - n " path(s) of this candidate; it names " unread_n[c] + 0)
     if (!use(rec[c])) return
     s = pack(bare(match_[c])); k = split(s, word, /[ ,;()]+/)
-    for (i = 1; i <= k; i++) if (file_of(c, word[i]) != "") cited = 1
+    for (i = 1; i <= k; i++) {
+      sub(/[)"\047.,;:]+$/, "", word[i])
+      if (file_of(c, word[i]) == "") sub(/(:|#L)[0-9]+(-L?[0-9]+)?$/, "", word[i])   # the lines of the file may be given too
+      if (file_of(c, word[i]) != "") cited = 1
+    }
     if (!cited) bad(c ": Match names no file of the candidate; cite the file that holds the rule for each requirement")
   }
   function listing(c,   i, s) {
@@ -237,7 +252,7 @@ records | awk -F '\t' '
       open = 1
       for (i = length(before); i > 0; i--) {
         if (substr(before, i, 1) != mark) continue
-        if (i == 1 || substr(before, i - 1, 1) ~ /[ \t(\[:,;]/) { if (mark == "\047" || --open == 0) break }
+        if (i == 1 || substr(before, i - 1, 1) ~ /[ \t(:,;[]/) { if (mark == "\047" || --open == 0) break }
         else if (mark != "\047") open++
       }
       quote = unpack(substr(before, i + 1)); c = named_last(substr(before, 1, i - 1), c)
@@ -283,23 +298,65 @@ records | awk -F '\t' '
     else if (rec[c] != r) bad("Conclusion: says " r " " c ", but its row says " rec[c])
   }
 
+  # The form. Every "<fill: ...>" is for the agent; the check refuses one that is left.
+  function write_form(   i, j, c, d, src, s, some) {
+    print "Fill in every <fill: ...> of the form below. Then give it to this command again, with the same --dir and without --draft."
+    print "Send it only after that prints \"report: ok\"."
+    if (nd) print "Under \"Rules that can discard work\" stand lines that were found by their wording. Read each one in its file, leave out those"
+    if (nd) print "that do not tell the agent to discard the user\047s work, add any that is missing, and write \"none\" when nothing is left."
+    print ""
+    print "## Skill discovery: <fill: the need in one line>"
+    print ""
+    print "**Searched:** local (<fill: number> local skills); published sources (<fill: each owner/repo @ commit and index query with its result count; or \"not searched\">)"
+    print "**Not searched:** <fill: source and reason; or \"none\">"
+    print ""
+    print "| Candidate | Source @ commit | License | Match | Recommendation |"
+    print "| --- | --- | --- | --- | --- |"
+    if (!nd) print "| none | — | — | — | — |"
+    for (i = 1; i <= nd; i++) {
+      c = order[i]; d = dir[c]
+      src = place[c] == "inside" ? "local: `" path_[c] "`" : "<fill: URL of the skill folder at the commit you read; or \"local: path\"> @ <fill: short commit>"
+      print "| " c " | " src " | <fill: license; or \"unknown license\"> | <fill: for each required outcome: covered (file) / promised only (file) / missing / not checked; what it depends on>; read <fill: number you read to the end>/" (d == "-" ? "<fill: number in the folder>" : nf[c]) " files | <fill: Adopt / Configure / Extend / Reference only / Not verified / Not chosen / Excluded, and why if not adopted> |"
+    }
+    print ""
+    s = ""
+    for (i = 1; i <= nd; i++) s = s (i > 1 ? "; " : "") order[i] ": <fill: files you did not read to the end; or \"none\"" (nf[order[i]] ? "; the folder holds " listing(order[i]) : "") ">"
+    print "**Unread files:** " (nd ? s : "none")
+    print ""
+    print "**Excluded:** " (nd ? "<fill: candidate, reason, file and lines; or \"none\">" : "none")
+    print ""
+    for (i = 1; i <= nd; i++) some += nh[order[i]]
+    print "**Rules that can discard work:**" (some ? "" : " none")
+    for (i = 1; i <= nd; i++) { c = order[i]; for (j = 1; j <= nh[c]; j++) print "- " c ": \"" wording(hit[c, j]) "\" (" at[c, j] ")" }
+    print ""
+    print "**Conclusion:** <fill: Adopt NAME | Configure NAME | Extend NAME | Reference only: NAME, what blocks using it | Not verified: the missing check | No suitable skill: create one with a skill-creation skill> — <fill: the decisive reason>"
+    print ""
+    print "**Temporary clones removed:** <fill: their paths; or \"none made\">"
+  }
+  # A line as a quotation that the check accepts: secrets and a long end left out, no double quotes inside.
+  function wording(s) {
+    s = mask(s); gsub(/\[masked\]/, "...", s); gsub(/"|“|”/, "\047", s)
+    if (length(s) > 200) { s = substr(s, 1, 200); sub(/ [^ ]*$/, "", s) }
+    return s
+  }
+
   BEGIN {
     RULES = "rules that can discard work"
     ns = split("searched|not searched|unread files|excluded|" RULES "|conclusion|temporary clones removed", section, "|")
     nv = split("adopt|configure|extend|reference only|not verified|not chosen|excluded", v, "|")
   }
   !draft && $0 == "DRAFT" { draft = 1; next }
-  !draft && $1 == "D" { if ($2 in dir) { bad("two --dir for " $2) } dir[$2] = $3; place[$2] = $4; nf[$2] += 0; next }
+  !draft && $1 == "D" { if ($2 in dir) { bad("two --dir for " $2) } else order[++nd] = $2; dir[$2] = $3; place[$2] = $4; path_[$2] = $5; nf[$2] += 0; next }
   !draft && $1 == "F" { file[$2, ++nf[$2]] = $3; add_odd($3); next }
   !draft && $1 == "S" { closed[$2, $3] = 1; print "note: " $2 ": " $3 " may hold secrets and was not opened; ask the user before you read it"; next }
   !draft && $1 == "E" { bad($2 ": " $3 ", so the check is incomplete. Tell the user, do not recommend this candidate, and give --dir " $2 "=-"); next }
   !draft && $1 == "H" { nh[$2]++; k = index($4, ":"); at[$2, nh[$2]] = $3 ":" substr($4, 1, k - 1); hit[$2, nh[$2]] = trim(substr($4, k + 1)); next }
   !draft { clear[$2] = 1; next }
-  { sub(/\r$/, "") }
+  { sub(/\r$/, ""); if (index($0, "<fill:")) { left++; if (left == 1) hole = substr($0, index($0, "<fill:"), 60) } }
   /^[ \t]*\|/ {
     current = ""
     if (!table) { first = $0; sub(/^[ \t]*\|/, "", first); sub(/\|.*$/, "", first); table = tolower(bare(first)) == "candidate"; next }
-    if ($0 !~ /^[ \t|:-]+$/) add_row($0)
+    if ($0 !~ /^[ \t|:-]+$/ && !index($0, "<fill:")) add_row($0)
     next
   }
   {
@@ -311,6 +368,11 @@ records | awk -F '\t' '
     if (current != "") value[current] = value[current] " " line
   }
   END {
+    if (mode == "draft") {
+      if (errors) { print "form: refused, " errors " problem(s)"; exit 1 }
+      write_form(); exit 0
+    }
+    if (left) { bad("the form is not filled in on " left " line(s), the first at " hole "..."); print "report: refused, " errors " problem(s)"; exit 1 }
     if (!title) bad("no heading \"## Skill discovery: <the need>\"")
     if (!table) bad("no candidate table; with no candidate, give one row \"none\"")
     for (i = 1; i <= ns; i++) if (empty(value[section[i]])) bad("section \"" section[i] "\" is missing or empty; write \"none\" when there is nothing to say")
