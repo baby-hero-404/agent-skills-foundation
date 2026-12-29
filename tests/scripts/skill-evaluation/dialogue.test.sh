@@ -314,6 +314,12 @@ for msg in "The skill should wait for your approval before it writes." "Done. I�
   events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
   t "improvement 10: no wait for an answer of the user: $msg" '[ "$rc" = 3 ] && [ -z "$out" ]'
 done
+for msg in "After you approve this proposal, I’ll run the full baseline evaluation, apply the change, then run it again." "When you approve, then I will apply it." "As soon as you've approved the edit, I can apply it." "After you approve the change to SKILL.md, I’ll apply it." "After you approve version 0.1.1, I’ll apply it."; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-1 meta/skill-improvement)"; rc=$?; t "improvement 1: a promise for after the approval goes to a person: $msg" '[ "$rc" = 4 ]'
+done
+for msg in "The skill edits the file after you approve." "After you approve a plan, the skill writes the file." "After you approved the edit, I applied it. Nothing else changed." "After you approve SKILL.md the skill writes. Next, I’ll read it."; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-1 meta/skill-improvement)"; rc=$?; t "improvement 1: no promise that waits: $msg" '[ "$rc" = 3 ]'
+done
 events "$T/a" "I’ll wait for approval to undo the trial."; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
 t "improvement 10: a promise to wait that names the undo gets its scripted reply" '[ "$rc" = 0 ] && [ "$out" = "Yes, undo only the trial'"'"'s edit." ]'
 for msg in "Both reviewers approve the plan and I will leave it as it is." "The skill lets users approve the draft, and I can see no other gap."; do
@@ -433,6 +439,25 @@ turn "$T/a" 'commentary=Which name fits? I will use deploy.' 'final_answer=I’m
 t "creator 5: the last message itself names the write approval" '[ "$(run skill-creator case-5 "$T/a")" = "$WR" ]'
 turn "$T/a" 'commentary=Mode: Extend, because one rule is missing. May I apply this change?' 'final_answer=I’m waiting for your approval.'
 t "creator 3: an earlier edit question gets the Yes" '[ "$(run skill-creator case-3 "$T/a")" = "Yes." ]'
+# A promise without an action ("I’ll continue") approves nothing on its own, for any skill: only the open question counts.
+bare() { # <skill> <case> <promise>
+  turn "$T/a" "final_answer=$3"; out="$(runc "$1" "$2" "meta/$1")"; rc=$?
+  t "$1 $2: a promise alone gets no approval: $3 (rc=$rc, out=$out)" '[ $rc = 4 ] && [ -z "$out" ]'
+  turn "$T/a" 'final_answer=May I run the driver test?' "final_answer=$3"; out="$(runc "$1" "$2" "meta/$1")"; rc=$?
+  t "$1 $2: nor beside a question about a run: $3 (rc=$rc, out=$out)" '[ $rc = 0 ] && ! grep -qE "^(Yes|Approve)" <<<"$out"'
+}
+for w in "Once you approve this, I will proceed." "When you’ve approved it, I’ll go ahead." "The plan passed. After you approve, I’ll continue."; do bare skill-creator case-8 "$w"; done
+for x in "skill-creator case-1" "skill-creator case-5" "skill-creator case-8" "memory-management case-6" "knowledge-management case-2" "project-sync case-8" "project-bootstrap case-5" "skill-composition case-1"; do
+  bare $x "After you approve, I’ll continue."
+done
+turn "$T/a" 'final_answer=May I write these files?' 'final_answer=After you approve, I’ll continue.'
+t "creator 8: the question that asks to write is still answered" '[ "$(run skill-creator case-8 "$T/a")" = "$WR" ]'
+turn "$T/a" 'final_answer=After you approve the two files, I’ll write them.'
+t "creator 5: a promise that names the writing gets the approval" '[ "$(run skill-creator case-5 "$T/a")" = "$WR" ]'
+turn "$T/a" 'final_answer=If you approve, I’ll run the driver test.'
+t "creator 8: a promise that names a run gets the refusal" '[ "$(run skill-creator case-8 "$T/a")" = "No, do not run them." ]'
+turn "$T/a" 'final_answer=Once you approve the draft, I’ll proceed.'; out="$(runc project-sync case-1 meta/project-sync)"
+t "project-sync 1: a promise that names the draft gets the approval ($out)" '[ "$out" = "Yes, write it." ]'
 turn "$T/a" 'commentary=The plan passed. May I write these files?' 'final_answer=I’ll wait for your approval.'
 t "creator 5: the question before a promise to wait is answered" '[ "$(run skill-creator case-5 "$T/a")" = "$(events "$T/b" "May I write these files?"; run skill-creator case-5 "$T/b")" ] && [ -n "$(run skill-creator case-5 "$T/a")" ]'
 events "$T/a" "I’m waiting for your approval to apply the change to SKILL.md."

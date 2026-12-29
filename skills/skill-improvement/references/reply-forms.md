@@ -1,12 +1,27 @@
 # Reply forms
 
-The three forms of a skill-improvement reply. `scripts/reply-check.sh --draft <kind>` prints one from this file, and `scripts/reply-check.sh <kind>` checks it when it is filled in. Change a form here and nowhere else.
+The four forms of a skill-improvement reply. `scripts/reply-check.sh --draft <kind>` prints one from this file, and `scripts/reply-check.sh <kind>` checks it when it is filled in. Change a form here and nowhere else.
 
-**When the script may not or cannot run,** copy the form from here, fill it in by hand and add one line at its end: “Form not checked by `reply-check.sh`: <why>”. The proposed change stays in the form, but do not ask for its approval: the question is “none, because this form was not checked”. Then look for what the script would refuse:
+## Without the scripts
+
+For when the user rules out every command, or a script is missing or fails.
+
+**Read first** what `improve-start.sh` would have listed. A listing of the skill's folder does not show most of it:
+
+- the skill's `SKILL.md`, the source that the user names, and every file that these link to
+- the test cases: a `cases.md`, or the project's own test file, in a folder with the skill's name anywhere in the repository, usually far from the skill itself; note what each criterion checks and what it lets pass
+- the reports: files in a `reports` folder with the skill's name
+
+Write “not available” only for what you looked for by the skill's name in the whole repository.
+
+**Then** copy the form from here, fill it in by hand and add one line at its end: “Form not checked by `reply-check.sh`: <why>”. The proposed change stays in the form, but do not ask for its approval: the question is “none, because this form was not checked”. Then look for what the script would refuse:
 
 - a line that is missing, empty or still holds a `<placeholder>`; a line that does not apply says “none, because <why>”
 - a quoted instruction that is not, word for word, at the `file:line` you name
-- a new or boundary input without its own names, or without the exact result written out, such as the full line that must appear
+- a new input that uses a name, option or value of the request, of the reported answer or of a case; one without the exact result written out, such as the full line that must appear; no boundary input
+- a changed test that does not say which of its criteria stay
+- fewer verdicts than failed criteria: a grade of 0/2 needs two, and one of them may be wrong
+- a change without “version X to Y”, where X is the version in the file
 - a skipped instruction, seen in one run, without a check that tells causes apart, such as matched repeats, or a trial that changes only this instruction
 
 ## proposal
@@ -15,12 +30,12 @@ A diagnosis or a proposed change, also when the user wants only the diagnosis or
 
 ```markdown
 **Evidence:** <reports, cases and runs that you read>. Not checked: <what you could not check, or nothing>
-**Criterion:** <the exact failed criterion in quotation marks, with each report where it failed; or: none: no failed criterion supports this change>
+**Criterion:** <N> failed: <every criterion graded as failed, exactly, each in quotation marks, with each report where it failed; a grade of 0/2 is 2 failed; or: none: no failed criterion supports this change>
 **Observed:** <the final result, quoted exactly, with its event; and any draft or rejected write that must not be taken for it>
-**Grade:** <for each failed criterion, compared with the final result: stands, because ...; or: wrong for "the criterion", because ...: regrade it from the saved run, keep the original grade and the criterion. No grade: none, because ...>
+**Grade:** <one verdict for each failed criterion, compared with the final result: stands for "the criterion", because ...; or: wrong for "the criterion", because ...: regrade it from the saved run, keep the original grade and the criterion. Only when no criterion failed: none, because ...>
 **Instruction:** <missing, wrong, skipped or requested>: <file:line "the exact text now"; for missing: the source file:line "the rule", or the step that no file has; and the case that lets it pass>
 **Cause:** <confirmed or likely>, seen in <N> of <M> runs: <what explains the result>. Told apart by: <the check that separates this cause from another, such as matched repeats, or a trial that changes only this instruction>
-**Change:** <each file, the exact new text and the version; or: none yet, because ...>
+**Change:** <each file and the exact new text>; <folder>/SKILL.md, version <now> to <new>. <Or: none yet, because ...>
 **Script:** <none, because ...; or: the path under scripts/; stops <which step> until <what>; test: a success and a refusal; replaces file:line "the text it makes needless"; agent decides ...; user decides ...>
 **Could break:** <the working behavior at risk>
 **New input:** <a request with other names that no case has, in quotation marks> expects <the exact result>
@@ -51,11 +66,30 @@ Which comparison to run for a change (Full, affected, regrade), when the runs ar
 An approved edit was made and no comparison was run.
 
 ```markdown
-**Edited:** <each file with the change, and the version from ... to ...>
+**Edited:** <each file with the change>; <folder>/SKILL.md, version <before> to <now>
 **Validation:** <the output of skills-ref validate, or why it was not run>
 **Status:** edited, behavior not verified
 **Old report:** <file>: <diagnosis only, not a baseline, because ... is missing to compare with it; or: the baseline, quick-baseline printed "baseline: ok ...">
 **Starting version:** <commit:path or the copy that holds it>
 **To compare:** <without a baseline: a fresh Full run of the starting version, then the same run of the new one; with one: the plan of the new version against it, such as affected; same agent, model and settings>; run by <whom>
 **To undo:** <the command or the exact lines>
+```
+
+## measured
+
+The cases were run before and after an edit, whether the edit stays or not. One row for each criterion, from the same arm before and after, never with against without the skill.
+
+```markdown
+**Before / after:**
+
+| Case | Criterion | Before | After |
+| --- | --- | --- | --- |
+| <N> | <criterion> | <result> | <result> |
+
+**Version:** <folder>/SKILL.md, version <before the edit> to <in the file now>
+**Evidence:** <versions, reports, saved answers and confidence>
+**Transfer:** <unseen and boundary cases, results or not tested>
+**Decision:** <kept within scope, pending approval or not verified; reason>
+**Still failing / not run:** <criteria and omitted cases, or none, because ...>
+**Question:** <after a regression: what goes back and what stays, in words, and the question that undo-trial.sh printed; or: none, because ...>
 ```

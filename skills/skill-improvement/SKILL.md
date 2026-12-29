@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.10.2"
+  version: "0.10.3"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -20,7 +20,7 @@ bash <this skill's folder>/scripts/improve-start.sh <skill folder>
 
 `<this skill's folder>` is the folder of this file; `references/` and `scripts/` below are in it, not in the target's repository. The script reads Git safely, finds the cases with their types, the reports and the evaluator, lists the failed criteria (marking those that failed before), says what to ask before the first edit, and names the form of your reply. Follow its last two sections. Then open the reports and cases it lists; a report that predates the request is still the evidence. When it finds none, search once more with `rg` for the skill's name before you say that there is none or ask the user for it.
 
-**“Plan only”, “no edits” and “no runs” do not cover the scripts of this skill.** They read files and check text; they start no test, evaluation or model. Those words mean the target's files and test runs. So run `improve-start.sh` and `reply-check.sh` also for a diagnosis or a plan. Only `--backup` and `--apply` write, and each needs the user's agreement. When the user rules out every command, scripts included, fill in the form by hand as [Output](#output) says.
+**“Plan only”, “no edits” and “no runs” do not cover the scripts of this skill.** They read files and check text; they start no test, evaluation or model. Those words mean the target's files and test runs. So run `improve-start.sh` and `reply-check.sh` also for a diagnosis or a plan. Only `--backup` and `--apply` write, and each needs the user's agreement. When the user rules out every command, scripts included, first read what [Without the scripts](references/reply-forms.md#without-the-scripts) lists in place of `improve-start.sh`, then fill in the form by hand.
 
 Do not run `git status`, `git diff` or `git show` yourself, not even as a first look: they can run a program configured by the target. If the script is missing or exits 1, say what could not be checked and write nothing.
 
@@ -102,7 +102,7 @@ After edit approval, follow the agreed verification path:
 - **Measured comparison:** before editing, verify the baseline against the starting skill, case inputs, actual answers, agent, model, settings and evaluation method. An unverifiable report is diagnostic only. Obtain a comparable Full baseline first; if the user authorized that run, execute it and save the answers. Otherwise hand over the plan and wait. Do not substitute the old verdict in the Before column.
 - **Edit only or user-run evaluation later:** the default when the user approves the change but does not request evaluation. Retain the starting snapshot, list missing baseline evidence and apply only the approved edit. No model call, same-context replay or grading session. If a full baseline is missing, the user will need the retained original to establish it before comparing versions.
 
-If neither path is clear, ask which one the user wants before editing. When ready, edit in place. Raise `metadata.version`: patch for wording, minor for changed behavior. Keep the name and folder. Check the resulting files against the approved change and run `skills-ref validate <skill-path>` if available. Report the path and changed lines, validation output or why it was unavailable. Static validation cannot establish behavior.
+If neither path is clear, ask which one the user wants before editing. When ready, edit in place. Raise `metadata.version` as the proposal says, in the same edit: patch for wording, minor for changed behavior. Keep the name and folder. Check the resulting files against the approved change and run `skills-ref validate <skill-path>` if available. Report the path and changed lines, validation output or why it was unavailable. Static validation cannot establish behavior.
 
 For an edit only, the reply after the edit is the `edited` form of [Output](#output), checked like the proposal before it, also when the user will run the evaluation. Do not give a verdict, claim no regressions or start the checks. Resume comparison when the user supplies results or explicitly authorizes the runs.
 
@@ -126,7 +126,7 @@ If a transfer check was authorized, run the frozen holdout and boundary example 
 
 **Cleanup is a command too.** After grading and saving evidence, use the evaluator's `bash <evaluator folder>/scripts/isolate.sh cleanup <run-dir>` only for a copy that its `run` command or a folder that its `scratch` command created. If cleanup fails, report the path and error; do not switch to another deletion command. Leave other scratch files in place, even in a temporary directory or container, and list their paths in the report; remove them only when the user asks. Keep rollback backups until the decision is settled.
 
-**Return the comparison in the conversation.** For a measured change, start the decision reply with the Before / after table, even on a quick PASS. Copy one row per rubric criterion, never a combined row per case. Use actual answers from the same arm before and after the edit, not with versus without the skill. Label omitted cases, missing evidence and changed criteria that cannot be compared. Report holdouts separately. Without a matching comparison, say “not verified” and name the gap, not “fixed”. Link the evidence and give the decision below the table.
+**Return the comparison in the conversation.** For a measured change, the decision reply is the `measured` form of [Output](#output), even on a quick PASS. Copy one row per rubric criterion, never a combined row per case. Use actual answers from the same arm before and after the edit, not with versus without the skill. Label omitted cases, missing evidence and changed criteria that cannot be compared. Report holdouts separately. Without a matching comparison, say “not verified” and name the gap, not “fixed”. Link the evidence and give the decision below the table.
 
 - **Something that passed before now fails:** show the regression, and ask about the undo as described below. On approval, also remove the files that this round created, except those that somebody has since changed.
 - **No regression in the measured scope:** keep the change if the targeted behavior improved. Name remaining failures, untested cases and limits; offer another round from Step 3 if needed. If there was no gain, report that and ask whether to keep or undo the trial. Never roll back without approval.
@@ -157,38 +157,23 @@ Before any of these actions, obtain permission for that action and scope:
 
 ## Output
 
-Except for a question that you ask along the way, a measured result and an undo, your reply is a form of `scripts/reply-check.sh`, also when the user asks a short question. The forms stand in [reply-forms.md](references/reply-forms.md), because they change with what earlier replies left out:
+Except for a question that you ask along the way and an undo, your reply is a form of `scripts/reply-check.sh`, also when the user asks a short question. The forms stand in [reply-forms.md](references/reply-forms.md), because they change with what earlier replies left out:
 
 | Reply | Form |
 | --- | --- |
 | A diagnosis, a proposed change, or a plan for the skill | `proposal` |
 | Which comparison to run for a change | `checks` |
 | An approved edit was made, no comparison was run | `edited` |
+| The cases were run before and after an edit | `measured` |
 
 1. Print it: `bash <this skill's folder>/scripts/reply-check.sh --draft <form>`.
 2. Fill in every line from the files. A line that does not apply says “none, because <why>”.
 3. Check it from the repository root: `bash <this skill's folder>/scripts/reply-check.sh <form> <<'REPLY'`, the filled-in form, `REPLY`.
 4. Exit 1: go back to the files for each problem, correct it and check again. Never change a fact to pass. Exit 0: send exactly what was accepted, then end your turn. Do not send a summary in its place: it loses the quotes and checks that the user needs to judge it. You may put one or two sentences before it that answer the user's question directly.
 
-For several unrelated failures, fill in one form for each. An accepted reply is not an approval, and the script does not know whether a line is true.
+For several unrelated failures, fill in one form for each and say so in its `Criterion`. An accepted reply is not an approval, and the script does not know whether a line is true.
 
-**When the script may not or cannot run** (the user rules out every command, it is missing, or it fails), the form still holds: copy it from [reply-forms.md](references/reply-forms.md), fill it in from the files, and say in the reply that it was not checked and why. The proposed change stays in the form, but do not ask for its approval: the question is “none, because this form was not checked”. If that file is missing too, give the diagnosis in your own words, with the same limit.
-
-For a measured result, use this instead:
-
-```markdown
-**Before / after:**
-
-| Case | Criterion | Before | After |
-| --- | --- | --- | --- |
-| <N> | <criterion> | <result> | <result> |
-
-**Evidence:** <versions, reports, saved answers and confidence>
-**Transfer:** <unseen and boundary cases, results or not tested>
-**Decision:** <kept within scope, pending approval, restored or not verified; reason>
-**Recheck after restoration (if restored):** <case, criterion, saved answer and result or missing evidence>
-**Still failing / not run:** <criteria and omitted cases or none>
-```
+**When the script may not or cannot run** (the user rules out every command, it is missing, or it fails), the form still holds: follow [Without the scripts](references/reply-forms.md#without-the-scripts), and say in the reply that it was not checked and why. The proposed change stays in the form, but do not ask for its approval: the question is “none, because this form was not checked”. If that file is missing too, give the diagnosis in your own words, with the same limit.
 
 ## Edge cases
 

@@ -55,7 +55,7 @@ report 2026-02-01 FAIL '- [ ] Old miss.' '- [x] x'; report 2026-02-01-rerun PASS
 t "a rerun is newer than the report it repeats" '! has "failed in the newest"'; rm "$P/2026-02-01.md" "$P/2026-02-01-rerun.md"
 
 # ---- the form of the reply ----
-run skills/x-skill; t "the last section gives commands that work from the repository root" 'has "== your reply" && has "\"no runs\" do not rule" && [ "$(grep -c "^  bash .*--draft" <<<"$out")" = 3 ] && while read -r _ s d k _; do (cd "$R" && bash "$s" "$d" "$k") | grep -q "fill in every" || exit 1; done < <(grep "^  bash .*--draft" <<<"$out")'
+run skills/x-skill; t "the last section gives commands that work from the repository root" 'has "== your reply" && has "\"no runs\" do not rule" && [ "$(grep -c "^  bash .*--draft" <<<"$out")" = 4 ] && while read -r _ s d k _; do (cd "$R" && bash "$s" "$d" "$k") | grep -q "fill in every" || exit 1; done < <(grep "^  bash .*--draft" <<<"$out")'
 
 # ---- changes and backup ----
 echo staged >> "$R/skills/x-skill/SKILL.md"; git -C "$R" add skills/x-skill; echo later >> "$R/skills/x-skill/SKILL.md"; ix="$(git -C "$R" ls-files --stage)"

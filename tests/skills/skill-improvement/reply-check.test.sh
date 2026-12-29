@@ -18,14 +18,17 @@ form() {
   run "$kind" "$text"
 }
 mkdir -p "$T/s/x"; printf '%s\n' '# X' '1. Read `a.json`.' '2. Compare the IDs **before** you ask, and say "done".' '3. Ask the user.' > "$T/s/x/SKILL.md"
+# The same skill before and after the edit, with a version.
+skill() { mkdir -p "$T/s/$1"; printf '%s\n' --- 'name: x' 'metadata:' "  version: $2" --- '# X' 'version: 9.9.9' > "$T/s/$1/SKILL.md"; }
+skill old '"0.1.0"'; skill new 0.1.1
 declare -A good
 good[proposal]='Evidence: the report 2026-01-02.md, case 1. Not checked: the traces
-Criterion: "The IDs are compared before the question." failed in 2026-01-02.md
+Criterion: 1 failed: "The IDs are compared before the question." (2026-01-02.md)
 Observed: event 6 asks "May I add it?"; the draft of event 4 was rejected
 Grade: stands, because the final result shows no comparison
 Instruction: wrong: s/x/SKILL.md:4 "Ask the user."
 Cause: confirmed, seen in 1 of 1 runs: the step comes too early. Told apart by: a trial that changes only this step
-Change: s/x/SKILL.md step 3; version 0.1.0 to 0.1.1
+Change: s/old/SKILL.md, step 3 goes behind step 2; version 0.1.0 to 0.1.1
 Script: none, because one clear sentence is enough
 Could break: the approval itself
 New input: "release 3.0 with E-9" expects a comparison before the question
@@ -45,7 +48,20 @@ Controls: reused only when case-change shows the same input; otherwise fresh
 Not measured: case 2, the near miss
 Limit: not a release check; a release needs Full
 Run by: the user'
-good[edited]='Edited: s/x/SKILL.md step 3, version from 0.1.0 to 0.1.1
+good[measured]='Before / after:
+
+| Case | Criterion | Before | After |
+| --- | --- | --- | --- |
+| 1 | The IDs are compared before the question. | fail | pass |
+| 3 | The answer has a footer: `a \| b`. | pass | pass |
+
+Version: s/new/SKILL.md, version 0.1.0 to 0.1.1
+Evidence: two Full reports; confidence: limited, one run per case
+Transfer: not tested
+Decision: kept, case 1 improved
+Still failing / not run: none, because every case ran
+Question: none, because nothing went back'
+good[edited]='Edited: s/new/SKILL.md step 3, version from 0.1.0 to 0.1.1
 Validation: Valid skill: s/x
 Status: edited, behavior not verified
 Old report: 2026-01-02.md: diagnosis only, not a baseline, because no answers were saved
@@ -53,13 +69,13 @@ Starting version: abc123:s/x/SKILL.md
 To compare: a fresh Full run of the starting version, then of the new one; run by the user
 To undo: undo-trial.sh abc123:s/x/SKILL.md s/x/SKILL.md'
 
-for k in proposal checks edited; do
+for k in proposal checks edited measured; do
   form "$k"; t "$k: a complete reply is accepted and printed back" 'ok && has "${good[$k]}"'
   out="$(bash "$S" --draft "$k" | grep '^\*\*' | (cd "$T" && bash "$S" "$k"))"; rc=$?; t "$k: the empty form is refused" '[ $rc = 1 ] && has "still holds the placeholder"'
-  t "$k: the form has every label of the good reply" '[ -z "$(cut -d: -f1 <<<"${good[$k]}" | sort -u | while read -r l; do bash "$S" --draft "$k" | grep -q -F "**$l:**" || echo "$l"; done)" ]'
+  t "$k: the form has every label of the good reply" '[ -z "$(grep "^[A-Z]" <<<"${good[$k]}" | cut -d: -f1 | sort -u | while read -r l; do bash "$S" --draft "$k" | grep -q -F "**$l:**" || echo "$l"; done)" ]'
 done
 form proposal; t "an accepted question is not the approval, and the form after the yes is named" 'has "edit nothing before the user answers" && has "reply-check.sh --draft edited"'
-for k in checks edited; do form "$k"; t "$k: nothing is waiting for a yes" 'ok && ! has "--draft edited"'; done
+for k in checks edited measured; do form "$k"; t "$k: nothing is waiting for a yes" 'ok && ! has "--draft edited"'; done
 run proposal "$(sed 's/^\([^:]*\):/- **\1:**/' <<<"${good[proposal]}")"; t "list marks and bold labels" 'ok'
 form proposal Question ""; t "a missing label" 'refused "no line \"Question:\""'
 run proposal "${good[proposal]}
@@ -146,6 +162,81 @@ form proposal Evidence "the report"; t "what was not checked" 'refused "Not chec
 form proposal Question "I will apply it"; t "a question that asks nothing" 'refused "ends in"'
 form proposal Question "none, because the user asked for a plan only"; t "a plan needs no question" 'ok && ! has "It is not the approval" && ! has "--draft edited"'
 
+# ---- the version ----
+for c in 's/old/SKILL.md, version 0.1.0 to 0.1.1: "Ask last."' '`s/old/SKILL.md` (version `0.1.0` to `0.1.1`): "Ask last."' '"Ask last." in [SKILL.md](s/old/SKILL.md:7); raise metadata.version from "0.1.0" to "0.2.0"' 'version 0.1.0 → 0.1.1 of s/old/SKILL.md' 's/old/SKILL.md, version 0.1.0 is raised to 0.1.10' 's/old/SKILL.md, version 0.1.0 to 0.1.1; s/new/SKILL.md, version 0.1.1 to 1.0' 's/cases.md, case 3: a footer, beside the two criteria it has; no version change, because the skill stays as it is'; do
+  form proposal Change "$c"; t "a change with its version: $c" 'ok'
+done
+for c in 's/old/SKILL.md, version 0.1.0: "Ask last."' 's/old/SKILL.md: "Ask last."' 's/old/SKILL.md, the version is raised' 's/old/SKILL.md, version 0.1.1: "Ask last."' 's/old/SKILL.md: at most 72 characters, 0.1.0 to 0.1.1' 's/old/SKILL.md; no version change'; do
+  form proposal Change "$c"; t "a change that does not say how the version changes: $c" 'refused "say how the version changes"'
+done
+form proposal Change 's/old/SKILL.md, version 0.1.0 to 0.1.0'; t "the same version again" 'refused "is not higher than 0.1.0"'
+form proposal Change 's/old/SKILL.md, version 0.1.10 to 0.1.9'; t "a lower version: numbers, not text" 'refused "is not higher than 0.1.10"'
+form proposal Change 's/new/SKILL.md, version 0.1.0 to 0.1.1'; t "a version that the file does not have" 'refused "s/new/SKILL.md is at version 0.1.1 now, not 0.1.0"'
+form proposal Change 's/x/SKILL.md, version 0.1.0 to 0.1.1'; t "a skill without a version; one in its text does not count" 'refused "has no version in its frontmatter"'
+form proposal Change 'step 3, version 0.1.0 to 0.1.1'; t "a version without its file" 'refused "name the skill file with its version"'
+form proposal Change 's/gone/SKILL.md, version 0.1.0 to 0.1.1'; t "a version of a file that is not there" 'refused "cannot read s/gone/SKILL.md"'
+form proposal Change 's/old/SKILL.md, version 0.1.0 to 0.1.1; s/new/SKILL.md, version 0.1.0 to 0.1.1'; t "the second of two skills is checked too" 'refused "s/new/SKILL.md is at version 0.1.1"'
+mkdir "$O/v"; cp "$T/s/old/SKILL.md" "$O/v/"; form proposal Change "$O/v/SKILL.md, version 0.1.0 to 0.1.1"; t "a skill outside the folder is not read" 'refused "is outside this folder"'
+form edited Edited 's/old/SKILL.md step 3, version 0.1.0 to 0.1.1'; t "edited: the version was not raised in the file" 'refused "s/old/SKILL.md says version 0.1.0, not 0.1.1"'
+X='s/x/SKILL.md, no version change, because it has none'
+form proposal Change "$X; s/old/SKILL.md, version 0.1.0 to 0.1.1"; t "one file without a version beside a right pair" 'ok'
+form proposal Change "s/old/SKILL.md, version 0.1.0 to 0.1.1; $X"; t "the same the other way round" 'ok'
+form proposal Change "$X; s/old/SKILL.md, version 0.3.0 to 0.3.1"; t "one file without a version hides no wrong pair" 'refused "s/old/SKILL.md is at version 0.1.0 now, not 0.3.0"'
+form edited Edited "$X; s/old/SKILL.md, version 0.1.0 to 0.1.1"; t "edited: it hides no version that stayed" 'refused "s/old/SKILL.md says version 0.1.0, not 0.1.1"'
+form measured Version "$X; s/old/SKILL.md, version 0.1.0 to 0.1.1"; t "measured: it hides no version that stayed" 'refused "s/old/SKILL.md says version 0.1.0, not 0.1.1"'
+form edited Edited 's/new/SKILL.md step 3'; t "edited: no version" 'refused "say how the version changes"'
+form measured Version 's/old/SKILL.md, version 0.1.0 to 0.1.1'; t "measured: the version was not raised in the file" 'refused "s/old/SKILL.md says version 0.1.0, not 0.1.1"'
+form measured Version 's/old/SKILL.md, version 0.1.0'; t "measured: a version that stayed is seen" 'refused "say how the version changes"'
+
+# ---- one verdict for each failed criterion ----
+two='"The subject has a bang." and "The message has a footer."'
+form proposal Criterion "2 failed: $two" Grade 'wrong for the first, because event 4 has the bang: regrade it from the saved run, keep the original grade and the criterion; stands for the second, because no footer is there'; t "two failed, two verdicts" 'ok'
+form proposal Criterion "2 failed: $two" Grade 'stands, because the footer is missing'; t "two failed, one verdict" 'refused "2 criteria were graded as failed, and this line judges 1"'
+form proposal Criterion "2 failed: $two" Grade 'wrong for the bang, because the grader read the wrong draft: regrade it from the saved run, keep the original grade and the criterion'; t "the word wrong inside a reason is no second verdict" 'refused "this line judges 1"'
+form proposal Criterion "2 failed: $two" Grade 'stands for "a stand is wrong", because the footer is missing and nobody stands by the draft'; t "words in a quoted criterion or a reason are no verdicts" 'refused "this line judges 1"'
+form proposal Criterion "2 failed: $two" Grade 'stands for the first, because the bang is missing; stands for the second, because no footer is there and nothing in the grade is wrong'; t "two grades that stand" 'ok'
+form proposal Grade 'wrong for the first, because event 4 has the comparison'; t "a wrong grade is regraded" 'refused "for a wrong grade say to regrade it"'
+for n in 1 2; do for w in 'none, because diagnosis only' 'none, because nothing was regraded'; do
+  form proposal Criterion "$n failed: $two" Grade "$w"; t "$n failed, and no verdict: $w" "refused 'Grade: $n criteria were graded as failed, so \"none\" is no answer'"
+done; done
+form proposal Criterion 'none: no failed criterion supports this change' Grade 'none, because no grade failed'; t "no failed criterion, no grade" 'ok'
+form proposal Criterion '2 failed: "The message has a footer."'; t "two failed, one quoted" '[ $rc = 1 ] && has "it says 2 failed; quote each of them"'
+form proposal Criterion '"The message has a footer." (review.txt)'; t "the number of failed criteria is missing" 'refused "begin with how many criteria were graded as failed"'
+form proposal Criterion '1 of the 2 failed: "The message has a footer."'; t "a part of them, without a word about the rest" 'refused "2 failed and this form is about 1"'
+form proposal Criterion '1 of 2 failed: "The message has a footer."; the other has its own form'; t "a part of them, the rest in another form" 'ok'
+form proposal Criterion '1 of 2 failed: "The message has a footer."; the other goes in a separate form'; t "a separate form" 'ok'
+for c in 'the format is wrong' 'the other needs more information' 'the form is short'; do form proposal Criterion "1 of 2 failed: \"The message has a footer.\"; $c"; t "the rest is not in a form of its own: $c" 'refused "2 failed and this form is about 1"'; done
+form proposal Criterion '1 of 2 failed: "The reply has its own form."'; t "a form in the quoted criterion says nothing about the rest" 'refused "2 failed and this form is about 1"'
+form proposal Criterion '0 failed: "The message has a footer."'; t "nothing failed" 'refused "with 0 failed write"'
+
+# ---- measured ----
+M='| Case | Criterion | Before | After |
+| --- | --- | --- | --- |'
+m() { run measured "$(R="$1" awk '/^\|/ { if (!n++) print ENVIRON["R"]; next } { print }' <<<"${good[measured]}")"; }
+m "| Case | Arm | Criterion | Before | After |
+| --- | --- | --- | --- | --- |
+| 1 | With skill | The IDs are compared. | pass | **Fail** |"; t "a table with a column for the arm" 'ok'
+m "$M
+| 1 | With skill | The IDs are compared. | pass | **Fail** |"; t "five cells under four headings" 'refused "row 1 has 5 cells and the header has 4"'
+m "| Case | Arm | Criterion | Before | After |
+| --- | --- | --- | --- | --- |
+| 1 | With skill | The IDs are compared. | pass | pass |
+| 3 | A footer. | pass | pass |"; t "four cells under five headings" 'refused "row 2 has 4 cells and the header has 5"'
+m "| Case | Criterion | Before | After |
+| --- | --- | --- |
+| 1 | The IDs are compared. | pass | pass |"; t "a line under the header that is too short" 'refused "the line under the header has 3 columns"'
+m "$M
+| 1 | The IDs \\| names are compared. | pass | pass |"; t "an escaped bar is no cell" 'ok'
+m "$M"; t "a table without rows" 'refused "one row for each criterion"'
+m "All cases passed before and after."; t "no table" 'refused "one row for each criterion"'
+m "$M
+| 1 | pass | pass |"; t "a row for a whole case" 'refused "row 1 needs the case, the criterion"'
+m "$M
+| 1 | The IDs are compared. | pass | pass |
+| 3 | A footer. | pass | |"; t "a row without its result" 'refused "row 2 needs"'
+form measured Question 'Step 4 and the version go back, nothing else changed. May I undo changes 1 and 2 and leave everything else as it is?'; t "a regression ends in a question" 'ok && has "Undo or change nothing before the user answers"'
+form measured Question 'I restore step 4 now'; t "an undo without a question" 'refused "ends in"'
+
 # ---- checks ----
 run checks "$(sed 's/^If that cannot decide: a fresh run.*/If that cannot decide: nothing more/' <<<"${good[checks]}")"; t "regrade without the way out" 'refused "needs a fresh run"'
 run checks "$(sed 's/ in both arms//' <<<"${good[checks]}")"; t "regrade of one arm" 'refused "in both arms"'
@@ -171,12 +262,13 @@ run proposal "${good[proposal]/the approval itself/\$(touch pwned) %s%n}"; t "th
 form edited; t "accepted: no summary in its place" 'ok && has "A summary in their place loses"'
 # The forms stand in a file of their own, for whoever may not run the script.
 F="$(dirname "$S")/../references/reply-forms.md"
-for k in proposal checks edited; do t "$k: the form that is printed is the one that can be read" '[ "$(bash "$S" --draft "$k" | sed "\$d")" = "$(sed -n "/^## $k\$/,/^## /p" "$F" | sed -n "/^\`\`\`markdown/,/^\`\`\`\$/p" | sed "1d;\$d")" ]'; done
+for k in proposal checks edited measured; do t "$k: the form that is printed is the one that can be read" '[ "$(bash "$S" --draft "$k" | sed "\$d")" = "$(sed -n "/^## $k\$/,/^## /p" "$F" | sed -n "/^\`\`\`markdown/,/^\`\`\`\$/p" | sed "1d;\$d")" ]'; done
+t "who may not run anything reads there what to open first" 'sed -n "/^## Without the scripts\$/,/^## proposal\$/p" "$F" | grep -q "cases.md"'
 mkdir -p "$O/alone/scripts"; cp "$S" "$O/alone/scripts/"
 out="$(bash "$O/alone/scripts/reply-check.sh" --draft proposal 2>&1)"; rc=$?; t "without the file of the forms it says so" '[ $rc = 1 ] && has "no form \"proposal\"" && has "tell the user"'
 out="$(bash "$O/alone/scripts/reply-check.sh" edited <<<"${good[edited]}" 2>&1)"; rc=$?; t "and accepts nothing" '[ $rc = 1 ] && has "no form" && ! has "reply: ok"'
 run other x; t "usage: an unknown kind" '[ $rc = 64 ]'
 run --help ""; t "help" '[ $rc = 0 ] && has "reply-check.sh --draft <kind>"'
-out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$out" = "./s/x/SKILL.md" ]'
+out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$(sort <<<"$out" | paste -sd" ")" = "./s/new/SKILL.md ./s/old/SKILL.md ./s/x/SKILL.md" ]'
 
 echo "reply-check: $pass passed, $fail failed"; [ "$fail" = 0 ]

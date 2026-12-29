@@ -14,10 +14,11 @@ reply-check.sh <kind> < reply.txt    check a filled-in form; run it from the rep
   proposal   a diagnosis or a proposed change, also when the user wants only the diagnosis or a plan for the skill
   checks     which comparison to run for a change (Full, affected, regrade), when the runs are the question
   edited     an approved edit was made and no comparison was run
+  measured   the cases were run before and after an edit
   One line for each label; a value may go on in the lines below it. List marks, bold and backticks are allowed. A line that does
   not apply says "none, because <why>". Refuses: a label that is missing, repeated, empty or still holds a <placeholder>; an
   instruction that is not at the file and line named (a Markdown file, script or configuration file inside the current folder;
-  a quote under 8 characters must be the whole line); and the omissions that each message explains.
+  a quote under 8 characters must be the whole line); a version that the SKILL.md named beside it does not have; and the omissions that each message explains.
   Not checked: whether a line is true. An accepted reply is not the user's approval.
 Exit: 0 accepted, 1 refused (every problem is listed), 64 usage.
 EOT
@@ -37,7 +38,7 @@ draft() {
 case "${1-}" in -h|--help) usage; exit 0 ;; esac
 show=0; [ "${1-}" = --draft ] && { show=1; shift; }
 [ $# = 1 ] || { usage >&2; exit 64; }
-case "$1" in proposal|checks|edited) kind="$1" ;; *) usage >&2; exit 64 ;; esac
+case "$1" in proposal|checks|edited|measured) kind="$1" ;; *) usage >&2; exit 64 ;; esac
 [ -n "$(draft "$kind" 2>/dev/null)" ] || { echo "no form \"$kind\" in ${forms%/scripts/../*}/references/reply-forms.md; tell the user, give the diagnosis in your own words and ask for no approval of an edit"; exit 1; }
 if [ "$show" = 1 ]; then
   draft "$kind"
@@ -69,6 +70,7 @@ check() {
 awk -v kind="$kind" -v mode="$1" '
   BEGIN {
     REF = "[^][ ()<>\"\047,;]+\\.(md|txt|sh|bash|py|js|mjs|ts|rb|pl|json|yaml|yml|toml)(:|#L)[0-9]+"
+    SKILLFILE = "[^][ ()<>,;]*\\/SKILL\\.md"
     rows = split(ENVIRON["FILES"], row, "\n")
     for (i = 1; i <= rows; i++) { at = index(row[i], "\t"); state[substr(row[i], at + 1)] = substr(row[i], 1, at - 1) }
   }
@@ -108,6 +110,11 @@ awk -v kind="$kind" -v mode="$1" '
     if (rest != "" && (substr(s, cut - 1, 1) == " " || substr(s, cut + 1) !~ /^([].,;:)!?}]*[ ]|[].,;:)!?}]+$|—|–)/)) return 0
     return gsub(/"/, "", inner) % 2 == 0
   }
+  function unread(name, f) {
+    if (state[f] == "secret") bad(name ": " f " is not read, because its name says that it may hold a secret; ask the user about it instead of quoting it")
+    else if (state[f] == "outside") bad(name ": " f " is outside this folder and is not read; run the check from the folder that holds the files you quote")
+    else bad(name ": cannot read " f "; name the path from the repository root")
+  }
   # Every <file>:<line> "<text>" in s: is the text there? Counts the good ones in quoted.
   function quotes(name, s,   ref, f, a, b, marks, p, q, i, k, body, cut, found, where, first) {
     s = plain(s); quoted = 0
@@ -119,12 +126,7 @@ awk -v kind="$kind" -v mode="$1" '
       body = s; if (match(body, REF)) body = substr(body, 1, RSTART - 1)
       i = index(body, "\""); if (!i) continue
       body = substr(body, i + 1)
-      if (!load(f)) {
-        if (state[f] == "secret") bad(name ": " f " is not read, because its name says that it may hold a secret; ask the user about it instead of quoting it")
-        else if (state[f] == "outside") bad(name ": " f " is outside this folder and is not read; run the check from the folder that holds the files you quote")
-        else bad(name ": cannot read " f "; name the path from the repository root")
-        continue
-      }
+      if (!load(f)) { unread(name, f); continue }
       found = 0; where = ""; first = ""; marks = body
       # An odd number of marks, with the opening one: one of them has no partner, and nobody can tell where the quote ends.
       for (cut = gsub(/"/, "", marks) % 2 ? length(body) : 0; cut > 0 && !found; cut--) {
@@ -140,6 +142,55 @@ awk -v kind="$kind" -v mode="$1" '
     }
   }
   function need(name, s, re, msg) { if (s !~ re) bad(name ": " msg) }
+
+  # The version in the frontmatter of f, or "".
+  function version_in(f,   k, v) {
+    if (text[f, 1] != "---") return ""
+    for (k = 2; k <= lines[f] && text[f, k] != "---"; k++) if (text[f, k] ~ /^version:/) { v = substr(text[f, k], 9); sub(/ #.*/, "", v); gsub(/["\047 ]/, "", v); return v }
+    return ""
+  }
+  function newer(a, b,   p, q, n, m, i) {
+    n = split(a, p, "."); m = split(b, q, ".")
+    for (i = 1; i <= n || i <= m; i++) if (p[i] + 0 != q[i] + 0) return p[i] + 0 > q[i] + 0
+    return 0
+  }
+  # Every "version X to Y" in the line: is Y the higher one, and is the SKILL.md beside it at X (done = 0) or at Y (done = 1)?
+  function versions(name, done,   s, front, pair, from, to, f, v, found) {
+    s = plain(value[name]); gsub(/["\047]/, "", s); f = ""
+    while (match(tolower(s), /version[^0-9]*[0-9]+(\.[0-9]+)+[^0-9.;:]*[0-9]+(\.[0-9]+)+/)) {
+      front = substr(s, 1, RSTART - 1); pair = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH); found = 1
+      # The pair begins at the last "version" before its first number: "x has no version change; y, version 0.1.0 to 0.1.1".
+      while (match(tolower(substr(pair, 8)), /^[^0-9]*version/)) { front = front substr(pair, 1, RLENGTH); pair = substr(pair, RLENGTH + 1) }
+      match(pair, /[0-9]+(\.[0-9]+)+/); from = substr(pair, RSTART, RLENGTH); pair = substr(pair, RSTART + RLENGTH)
+      match(pair, /[0-9]+(\.[0-9]+)+/); to = substr(pair, RSTART, RLENGTH)
+      # The file named last before the pair; for the first pair also one behind it.
+      while (match(front, SKILLFILE)) { f = substr(front, RSTART, RLENGTH); front = substr(front, RSTART + RLENGTH) }
+      if (f == "" && match(s, SKILLFILE)) f = substr(s, RSTART, RLENGTH)
+      if (!newer(to, from)) { bad(name ": version " to " is not higher than " from "; raise it, patch for wording and minor for changed behavior"); continue }
+      if (f == "") { bad(name ": name the skill file with its version: \"<folder>/SKILL.md, version " from " to " to "\""); continue }
+      if (!load(f)) { unread(name, f); continue }
+      v = version_in(f)
+      if (v == "") bad(name ": " f " has no version in its frontmatter; write \"no version change, because the skill has none\", or add one with the edit")
+      else if (!done && v != from) bad(name ": " f " is at version " v " now, not " from)
+      else if (done && v != to) bad(name ": " f " says version " v ", not " to ". Raise metadata.version in the file as it was approved, or correct this line")
+    }
+    # "no version change, because ..." speaks for a skill without a version; it never excuses a pair that is there.
+    if (!found && tolower(plain(value[name])) !~ /no version( change| bump)?,? because [a-z]/) bad(name ": say how the version changes: \"<folder>/SKILL.md, version 0.1.0 to 0.1.1\", or \"no version change, because <why>\"")
+  }
+  # s without its quotations: what a criterion says is not what the reply says about it.
+  function unquoted(s) { s = plain(s); gsub(/"[^"]*"/, "", s); return s }
+  function own_form(s) { return unquoted(s) ~ /(^|[^a-z])((own|other|another|separate|second|next|different) forms?|forms? of (its|their) own)([^a-z]|$)/ }
+  # How many grades does s judge? A verdict is "stands" or "wrong" with its own "because"; the words inside a reason are none.
+  # wrongs: how many of them say "wrong".
+  function verdicts(s,   n, open, word) {
+    s = unquoted(s); wrongs = 0
+    while (match(s, /(^|[^a-z])(wrong|stands?|because)([^a-z]|$)/)) {
+      word = substr(s, RSTART, RLENGTH)
+      if (word ~ /because/) { n += (open != ""); wrongs += (open ~ /wrong/); open = "" } else open = word
+      s = substr(s, RSTART + RLENGTH - 1)
+    }
+    return n + 0
+  }
 
   # Does s name a check beyond the one run: repeats, or a trial of the one instruction? Clause by clause, so that "no repeats needed"
   # does not count and "three repeats, not another edit" does.
@@ -161,9 +212,9 @@ awk -v kind="$kind" -v mode="$1" '
   # The form comes first: its labels and placeholders.
   FNR == NR {
     if (match($0, /^\*\*[^*]+:\*\*/)) {
-      l = substr($0, 3, RLENGTH - 5); label[++nl] = l; s = $0
-      while (match(s, /<[^<>]+>/)) { hole[l, ++holes[l]] = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH) }
+      l = substr($0, 3, RLENGTH - 5); label[++nl] = l
     }
+    s = $0; while (nl && match(s, /<[^<>]+>/)) { hole[l, ++holes[l]] = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH) }
     next
   }
   {
@@ -173,7 +224,7 @@ awk -v kind="$kind" -v mode="$1" '
       key = l; if (kind == "checks" && l ~ /^(Option|Plan|Cases|If that cannot decide)$/) key = l (block > 1 ? " " block : "")
       if (key in value) twice[key] = 1; else value[key] = rest
       current = key
-    } else if (current != "" && trim($0) != "") value[current] = trim(value[current] " " trim($0))
+    } else if (current != "" && trim($0) != "") { if (trim($0) ~ /^\|/) row_of[current, ++table[current]] = trim($0); value[current] = trim(value[current] " " trim($0)) }
   }
   function present(name, l,   i) {
     if (!(name in value)) { bad("no line \"" l ":\"" (name == l ? "" : " for option " substr(name, length(l) + 2))); return 0 }
@@ -182,17 +233,29 @@ awk -v kind="$kind" -v mode="$1" '
     if (empty(value[name])) { bad(name ": has no value"); return 0 }
     return 1
   }
-  function proposal(   v, w, runs, i, n, name, has_script) {
+  function proposal(   v, w, runs, i, n, name, has_script, graded, all) {
     if (ok["Evidence"] && empty(after(value["Evidence"], "not checked:"))) bad("Evidence: end it with \"Not checked: <what you could not check, or nothing>\"")
     if (ok["Criterion"]) {
       if (none("Criterion")) need("Criterion", low("Criterion"), "no failed criterion supports this change", "write \"none: no failed criterion supports this change\"; the user must read that before an edit")
       else need("Criterion", plain(value["Criterion"]), "\"[^\"]+\"", "quote the failed criterion exactly, in quotation marks, or write \"none: no failed criterion supports this change\"")
+      if (!none("Criterion")) {
+        v = plain(value["Criterion"]); gsub(/[*]/, "", v)
+        if (!match(tolower(v), /^[0-9]+ (of (the )?[0-9]+ )?failed/)) bad("Criterion: begin with how many criteria were graded as failed: \"2 failed: ...\" (a grade of 0/2 is 2 failed, also when you think that one of the grades is wrong)")
+        else {
+          graded = v + 0; all = substr(v, 1, RLENGTH); if (all !~ /of/) all = graded; else { sub(/^[0-9]+ of (the )?/, "", all); all += 0 }
+          if (graded < 1) bad("Criterion: with 0 failed write \"none: no failed criterion supports this change\"")
+          if (all > graded && !own_form(tolower(v))) bad("Criterion: " all " failed and this form is about " graded "; say that the others have a form of their own, or treat all of them here")
+          if (gsub(/"/, "", v) < 2 * graded) bad("Criterion: it says " graded " failed; quote each of them, in its own quotation marks")
+        }
+      }
     }
-    if (ok["Grade"] && !excused("Grade")) {
+    if (ok["Grade"] && graded > 0 && none("Grade")) bad("Grade: " graded " criteria were graded as failed, so \"none\" is no answer, also for a diagnosis; compare the final result with each of them and say \"stands, because ...\" or \"wrong for <criterion>, because ...\"")
+    else if (ok["Grade"] && !excused("Grade")) {
       v = low("Grade")
-      if (v !~ /(^|[^a-z])(wrong|stands?)([^a-z]|$)/) bad("Grade: say \"stands, because ...\" or \"wrong for <criterion>, because ...\" for each failed criterion, or \"none, because ...\"")
+      if (!verdicts(v)) bad("Grade: say \"stands, because ...\" or \"wrong for <criterion>, because ...\" for each failed criterion, or \"none, because ...\"")
       else if (v !~ /because /) bad("Grade: say why: compare the final result with the criterion")
-      if (v ~ /(^|[^a-z])wrong([^a-z]|$)/ && (v !~ /regrade/ || v !~ /keep/)) bad("Grade: for a wrong grade say to regrade it from the saved run and to keep the original grade and the criterion")
+      else if (verdicts(v) < graded) bad("Grade: " graded " criteria were graded as failed, and this line judges " verdicts(v) ". Compare the final result with each of them and say for each \"stands, because ...\" or \"wrong for <criterion>, because ...\"; one of them may be graded wrongly")
+      if (wrongs && (v !~ /regrade/ || v !~ /keep/)) bad("Grade: for a wrong grade say to regrade it from the saved run and to keep the original grade and the criterion")
     }
     if (ok["Instruction"]) {
       w = low("Instruction"); gsub(/[`"\047]/, "", w)
@@ -224,6 +287,7 @@ awk -v kind="$kind" -v mode="$1" '
     }
     if (ok["Change"] && none("Change")) excused("Change")
     else if (ok["Change"] && w == "skipped" && runs >= 0 && runs < 2 && !has_script) bad("Change: the instruction is there and was skipped in one run, so another sentence repeats it. Write \"none yet, because ...\" with the check that would tell, or propose a script when that one miss did harm")
+    if (ok["Change"] && !none("Change")) versions("Change", 0)
     if (ok["Script"] && !has_script && w == "skipped" && runs > 1 && low("Script") !~ /judg|script exists|already/) bad("Script: the same clear step was skipped in " runs " runs; propose the script that holds it, or say \"none, because the step is a judgment: ...\"")
     for (i = 1; i <= 2; i++) {
       name = i == 1 ? "New input" : "Boundary input"
@@ -251,7 +315,25 @@ awk -v kind="$kind" -v mode="$1" '
     if (ok["Not measured"] && !excused("Not measured")) need("Not measured", low("Not measured"), "case[s]? [0-9]", "name each case that no run covers, by number")
     if (ok["Limit"] && quick && low("Limit") !~ /not (a|for) release|no release/) bad("Limit: say that this is \"not a release check\"")
   }
+  # The table of a comparison: a header, then one row for each criterion.
+  function measured(   i, j, n, cell, r, rows_ok, width) {
+    if (ok["Before / after"]) {
+      for (i = 1; i <= table["Before / after"]; i++) {
+        r = row_of["Before / after", i]; gsub(/\\\|/, "", r)
+        n = split(r, cell, "|"); if (trim(cell[n]) == "") n--
+        if (r ~ /^[-|: \t]+$/) { if (width && n != width) { bad("Before / after: the line under the header has " n - 1 " columns and the header has " width - 1); rows_ok = 2; break } continue }
+        if (!rows_ok++) { width = n; continue }
+        for (j = 2; j <= n && trim(cell[j]) != ""; j++);
+        if (n < 5 || j <= n) { bad("Before / after: row " rows_ok - 1 " needs the case, the criterion and the result before and after, none of them empty"); break }
+        if (n != width) { bad("Before / after: row " rows_ok - 1 " has " n - 1 " cells and the header has " width - 1 "; give every row one cell for each column"); break }
+      }
+      if (rows_ok < 2) bad("Before / after: give a table with one row for each criterion, not one for a whole case")
+    }
+    if (ok["Version"]) versions("Version", 1)
+    if (ok["Question"] && !excused("Question")) need("Question", value["Question"], "[?]", "ask one question that ends in \"?\", or write \"none, because <why>\"")
+  }
   function edited(   v, baseline) {
+    if (ok["Edited"]) versions("Edited", 1)
     if (ok["Status"]) need("Status", low("Status"), "^edited, behavior not verified", "write exactly \"edited, behavior not verified\"")
     if (ok["Old report"] && !excused("Old report")) {
       v = low("Old report"); baseline = v ~ /baseline: ok/
@@ -270,15 +352,16 @@ awk -v kind="$kind" -v mode="$1" '
       l = label[i]; ok[l] = present(l, l)
       if (kind == "checks" && l ~ /^(Option|Plan|Cases|If that cannot decide)$/) for (j = 2; j <= block; j++) ok[l " " j] = present(l " " j, l)
     }
-    if (kind == "proposal") proposal(); else if (kind == "checks") checks(); else edited()
+    if (kind == "proposal") proposal(); else if (kind == "checks") checks(); else if (kind == "measured") measured(); else edited()
     if (mode == "refs") exit 0
     if (errors) { print "reply: refused, " errors " problem(s). Go back to the files for each one, correct it and run this again; never change a fact to pass."; exit 1 }
     print "reply: ok. Send exactly the lines above, without this one, then end your turn."
     print "A summary in their place loses what was checked (the quotes, the grades, the check that tells causes apart). One or two sentences before them may answer the user directly; for a shorter reply, shorten the lines and check them again."
     if (kind == "proposal" && value["Question"] ~ /[?]/) {
       print "It is not the approval: edit nothing before the user answers."
-      print "After the yes: make only this edit. When no comparison is run, also when the user will run it, the reply is a form too: reply-check.sh --draft edited"
+      print "After the yes: make only this edit. When no comparison is run, also when the user will run it, the reply is a form too: reply-check.sh --draft edited. After a comparison: --draft measured"
     }
+    if (kind == "measured" && value["Question"] ~ /[?]/) print "Undo or change nothing before the user answers."
   }' <(draft "$kind") - <<<"$reply"
 }
 

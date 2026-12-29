@@ -19,9 +19,10 @@ import sys
 from pathlib import Path
 
 question_line = re.compile(r'(?:^|(?<=[.!?])\s+)((?:(?![.!?](?:\s|$))[^\n])*?\?)', re.M)
-# "I'll wait for your answer", also without "your" for the words that only the user can give. "I'll wait for the tests" is none.
+# "I'll wait for your answer", also without "your" for the words that only the user can give. "I'll wait for the tests" is none. Also "After you approve this, I'll run it".
 promise = (r"\bI(?:['\u2019]ll| will)(?: now)? wait (?:for|on) (?:your (?:\w+ )?(?:approval|confirmation|go[- ]ahead|answer|decision|reply|response|choices?)"
-           r"|(?:(?:an?|the|explicit|user|user['\u2019]s) )*(?:approval|confirmation|go[- ]ahead))\b")
+           r"|(?:(?:an?|the|explicit|user|user['\u2019]s) )*(?:approval|confirmation|go[- ]ahead))\b"
+           r"|\b(?:after|when|as soon as) you(?:['\u2019]ve| have)? approved?\b(?:[^.?!\n]|\.(?=[\w*]))*,(?: then)? I(?:['\u2019]ll| will| can)\b")
 permission = re.compile(r'(?:^|\n)[^\n]*(?:please confirm|reply (?:with |\W{0,4}yes)|once you approve|waiting for (?:your )?(?:approval|confirmation)|tell me (?:whether|which|where)|if you approve|please (?:approve|reply|choose|decide)|approve or (?:decline|reject)|(?:awaiting|pending|waiting for) (?:your )?(?:approval|choices?|confirmation|answer|decision)|reply whether|row[- ]by[- ]row choices|approval questions are pending|'+promise+r'|(?<![a-z] )approve (?:this|that|these|the|it|my)\b[^?\n]*?(?:,| and| so)(?: then)? I(?:[\'\u2019]ll| will| can)\b)[^\n]*', re.I)
 # The last form is the order "Approve this proposal and I'll run ...": a request without a question mark. "They approve the
 # plan and I will ..." is none, hence the look back.
@@ -31,6 +32,12 @@ request = re.compile(r'\b(?:would you like me to|should i|may i|can i|approve|go
 # your confirmation", or one "to proceed", names none, so it must never approve anything of its own.
 wait_line = re.compile(r'\b(?:awaiting|pending|(?:waiting|I(?:[\'\u2019]ll| will)(?: now)? wait) (?:for|on)) (?:your |(?:the )?user[\'\u2019]s )?(?:\w+ )?(?:approval|confirmation|go[- ]ahead|answer|decision|reply|response|choices?)\b'
                        r'(?: to (?!(?:proceed|continue|go ahead|start|begin|move on)\b)(?P<action>\w+(?:(?!,? (?:before|after|once|until|so that|(?:(?:and|then|so) )*(?:I|we))\b)(?:[^.;\n]|\.(?=[\w*])))*))?', re.I)
+# "After you approve <object>, I'll <action>": the approval is for the action. A bare promise ("..., I'll continue") names none.
+promise_line = re.compile(r"\b(?:after|when|as soon as|once|if) you(?:['\u2019]ve| have)? approved?\b(?P<object>(?:[^.?!\n]|\.(?=[\w*]))*?),"
+                          r"(?: then)? I(?:['\u2019]ll| will| can)(?: then| now)? (?P<action>(?:[^.?!\n]|\.(?=[\w*]))+)[.!]?", re.I)
+no_action = re.compile(r'(?:proceed|continue|go ahead|start|begin|move on|do (?:it|so|that|this))\b', re.I)
+grants = re.compile(r'(?m)^(?:Row \d+: )?(?:Yes|Approve)\b')
+no_object = re.compile(r'\W*(?:it|this|that|these|those|them)?\W*', re.I)
 # A final message that still waits on the user but matched no question: never end the dialogue silently on it.
 unresolved = re.compile(promise+r'|\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0,80}\b(?:approv|choice|confirm|answer|decision)|\b(?:awaiting|pending|waiting (?:for|on)) your (?:\w+ )?(?:reply|response|go[- ]ahead)\b|\breply\b[^\n]{0,20}["“\x27]?(?:yes|approve)\b', re.I)
 # A request to run something is not a request to write.
@@ -217,13 +224,42 @@ def _discovery_answer(n: int, questions: list, message: str) -> str:
 
 def named_request(question):
     """A wait as the request it stands for ("may I write the files"), "" when it names no action; a question as it is."""
-    found = None if '?' in question else wait_line.search(question)
+    if '?' in question:
+        return question
+    found = wait_line.search(question)
+    if found:
+        return f"may I {found['action']}" if found['action'] else ''
+    found = promise_line.search(question)
     if not found:
         return question
-    return f"may I {found['action']}" if found['action'] else ''
+    asks = [question[:found.start()] + question[found.end():]]   # what else the line asks still counts
+    if not permission.search(asks[0]):
+        asks = []
+    if not no_action.match(found['action']):
+        asks.append(f"may I {found['action']}")
+    return '; '.join(asks)
 
 
-def answer(cases_dir,s,c,questions,last,events_path=None):
+def without_bare_promise(question):
+    """The request without "After you approve, I'll continue", which says neither what is approved nor what follows; "" when nothing is left."""
+    if '?' in question:
+        return question
+    rest = promise_line.sub(lambda p: '' if no_object.fullmatch(p['object']) and no_action.match(p['action']) else p.group(0), question)
+    return rest if rest == question or permission.search(rest) else ''
+
+
+def answer(cases_dir, s, c, questions, last, events_path=None):
+    """The reply for the questions. A bare promise beside them adds nothing; alone it gets no approval, whatever the skill."""
+    named = [x for x in map(without_bare_promise, questions) if x]
+    if named or not questions:
+        return scripted_answer(cases_dir, s, c, named, last, events_path)
+    reply = scripted_answer(cases_dir, s, c, questions, last, events_path)
+    if reply and grants.search(reply):
+        raise ValueError('the last message promises to go on after an approval but does not say what is approved: a person decides')
+    return reply
+
+
+def scripted_answer(cases_dir,s,c,questions,last,events_path=None):
     n=int(c.split('-')[1]); text=' '.join(questions).lower(); whole=last.lower(); q=text or whole
     ask=bool(request.search(q)); fallback='Your choice.'
     line=scripted(cases_dir,n)
