@@ -25,7 +25,7 @@ printf '%s\n' '# Test Cases: x' '' '## Case 1: Main' '' '- **Criteria:**' '  - [
 declare -A good
 good[proposal]='Evidence: the report 2026-01-02.md, case 1. Not checked: the traces
 Criterion: 1 failed: "The IDs are compared before the question." (2026-01-02.md)
-Test cases: s/x/cases.md:6 "The IDs are compared before the question.", checks the order, lets pass a wrong comparison
+Test cases: s/x/cases.md:6 "The IDs are compared before the question." and s/x/cases.md:7 "The answer names each ID.", checks the order, lets pass a wrong comparison
 Observed: event 6 asks "May I add it?"; the draft of event 4 was rejected
 Grade: stands, because the final result shows no comparison
 Instruction: wrong: s/x/SKILL.md:4 "Ask the user."
@@ -83,6 +83,7 @@ run proposal "$(sed 's/^\([^:]*\):/- **\1:**/' <<<"${good[proposal]}")"; t "list
 form proposal Question ""; t "a missing label" 'refused "no line \"Question:\""'
 run proposal "${good[proposal]}
 Change: again"; t "a repeated label" 'refused "more than one line \"Change:\""'
+form proposal Change 's/old/SKILL.md: "add a line Migration: <old> -> <new>"; version 0.1.0 to 0.1.1'; t "a rule with angle brackets of its own is no placeholder" 'ok'
 form proposal "Could break" "tbd"; t "a label without a value" 'refused "Could break: has no value"'
 
 # ---- the quoted instruction ----
@@ -234,14 +235,32 @@ ln -s "$O/r.txt" "$T/r2.txt"; echo 'with skill 0/2' > "$O/r.txt"; form proposal 
 form proposal "Test cases" 'not checked'; t "the cases were not opened" 'refused "open them now"'
 form proposal "Test cases" 'none, because they were not opened'; t "nor is that a reason" 'refused "open them now"'
 for w in 'traces were not checked' 'the trace has not been read'; do
-  form proposal "Test cases" "s/x/cases.md:6 \"The IDs are compared before the question.\", checks x, lets pass y; $w"; t "something else was not opened: $w" 'ok'
+  form proposal "Test cases" "s/x/cases.md:6 \"The IDs are compared before the question.\" and s/x/cases.md:7 \"The answer names each ID.\", checks x, lets pass y; $w"; t "something else was not opened: $w" 'ok'
   form proposal "Test cases" "none, because no file is named after the skill; $w"; t "no cases, and something else was not opened: $w" 'ok'
 done
 for w in 'they weren’t read' 'the test cases have not been opened' 's/x/cases.md was not opened' 'not checked' 'never opened'; do form proposal "Test cases" "none, because $w"; t "unopened cases are no reason: $w" 'refused "open them now"'; done
 form proposal "Test cases" 's/x/cases.md, not opened'; t "the file, but not opened" 'refused "open them now"'
 form proposal "Test cases" 's/x/cases.md, checks the order, lets pass a wrong comparison'; t "the cases without a quote" 'refused "quote a criterion of the case"'
 form proposal "Test cases" 's/x/cases.md:7 "The IDs are compared before the question.", lets pass nothing that matters here'; t "a criterion that stands on another line" 'refused "line 6 does"'
-form proposal "Test cases" 's/x/cases.md:7 "The answer names each ID."'; t "what the case lets pass" 'refused "say what that case lets pass"'
+form proposal "Test cases" 's/x/cases.md:6 "The IDs are compared before the question." and s/x/cases.md:7 "The answer names each ID."'; t "what the case lets pass" 'refused "say what that case lets pass"'
+# Every criterion of the case that the first quote stands in, so that the reader sees all that it checks.
+C1='s/x/cases.md:6 "The IDs are compared before the question."'; LP='lets pass a wrong comparison'
+form proposal "Test cases" "$C1, $LP"; t "a criterion of the case is left out: it is named with its line" 'refused "case 1 of s/x/cases.md has more criteria: line 7 \"The answer names each ID.\""'
+form proposal "Test cases" 's/x/cases.md:7 "The answer names `each` ID.", lets pass the order'; t "the first criterion is left out" 'refused "line 6 \"The IDs are compared"'
+form proposal "Test cases" "$C1, :7 “The answer names each ID.”, $LP"; t "the second one with only its line number" 'ok'
+form proposal "Test cases" 's/x/cases.md:6 "IDs are compared before" and "names each ID", lets pass a wrong comparison'; t "a part of each criterion is enough" 'ok'
+form proposal "Test cases" "$C1, checks that the answer has every ID, $LP"; t "in other words is not quoted" 'refused "line 7"'
+form proposal "Test cases" 's/x/cases.md:10 "Explains the release.", lets pass nothing that matters here'; t "a case with one criterion" 'ok'
+form proposal "Test cases" 's/x/cases.md:10 "Explains the release."; also '"$C1, $LP"; t "the first quote says which case it is about" 'ok'
+form proposal "Test cases" "$C1, lets pass y; case 2: s/x/cases.md:10 \"Explains the release.\""; t "a second case does not fill the gap of the first" 'refused "line 7"'
+form proposal "Test cases" 's/x/cases.md:13 "The answer has a footer: `a | b`.", lets pass z'; t "a list item under another heading is no criterion of the case" 'ok'
+form proposal "Test cases" 's/x/cases.md:15 "no criterion", lets pass z'; t "a quote outside a case has no list to compare with" 'ok'
+printf '%s\n' '## Case 1: Long' '- [ ] The answer names the old flag in the footer.' '- [ ] The answer names the old flag in the subject, as "--out".' '- [x] **Writes** nothing.' '  - [ ] The answer names the old flag in the footer. Twice.' > "$T/s/x/like.md"
+L='s/x/like.md:2 "The answer names the old flag in the footer."'
+form proposal "Test cases" "$L, \"The answer names the old flag\", \"Writes nothing.\", lets pass z"; t "a part that fits several criteria stands for none" 'refused "line 3 \"The answer names the old flag in the subject"'
+form proposal "Test cases" "$L, \"in the footer. Twice.\", \"The answer names the old flag in the subject, as \"--out\".\", \"Writes nothing.\", lets pass z"; t "a criterion with a quote inside, and one that begins like another" 'ok'
+form proposal "Test cases" "$L, lets pass z"; t "all missing criteria are named at once" 'refused "line 3" && has "line 4 \"Writes nothing.\"" && has "line 5"'
+rm "$T/s/x/like.md"
 form proposal "Test cases" 'none, because no file in the repository stands in a folder named x'; t "no test cases, and where they were looked for" 'ok'
 form proposal "Test cases" 'none'; t "no test cases without a reason" 'refused "Test cases: say why"'
 
@@ -329,6 +348,20 @@ run measured "$(sed -e 's|^Test cases: .*|Test cases: s/x/cases.md|' <<<"${good[
 c "$R1" "Test cases" "the usual ones"; t "no file is named" 'refused "name the file with the cases"'
 c "$R1" "Test cases" "s/gone/cases.md"; t "a cases file that is not there" 'refused "cannot read s/gone/cases.md"'
 printf '%s\n' 'def test_ids(): pass' > "$T/s/x/test_x.py"; c "$R1" "Test cases" "s/x/test_x.py"; t "a test file without numbered cases cannot be counted" 'ok'; rm "$T/s/x/test_x.py"
+
+# ---- measured: the columns belong to the trial ----
+a() { local r="| 1 | The IDs are compared before the question. | $1 | $2 |
+| 1 | The answer names each ID. | pass | pass |
+$R2
+$R3"; shift 2; c "$r" "$@"; }
+BK='s/old/SKILL.md, back at version 0.1.0 after the undo'
+a pass fail Version "$BK" Evidence 'the replay of the restored skill passes case 1'; t "undone: the trial's results in the table, the replay in Evidence" 'ok'
+for w in 'pass on restored replay' 'pass after the undo' 'not replayed; passed before' 'pass (replay)'; do a pass "$w" Version "$BK"; t "a result of the restored skill in the table: $w" 'refused "row 1 gives a result of the restored skill"'; done
+a pass 'pass on the restored skill'; t "also when the version line does not speak of an undo" 'refused "row 1 gives a result of the restored skill"'
+a 'fail (same-context replay)' 'pass (same-context replay)'; t "a replay of the edited version is a run like any other" 'ok'
+a 'pass (same-context replay)' 'fail (same-context replay)' Version "$BK"; t "also when that version was undone" 'ok'
+a pass 'fail: did not restore the file'; t "what the answer did is no result of a restored skill" 'ok'
+run measured "$(sed 's/| Before | After |/| Before | After | After the undo |/; s/| --- |$/| --- | --- |/; s/| pass |$/| pass | pass |/' <<<"${good[measured]}")"; t "a column for the restored skill" 'refused "the header has a column for the restored skill"'
 
 # ---- measured: a trial that was undone ----
 for v in 's/old/SKILL.md, back at version 0.1.0 after the undo' 's/old/SKILL.md, back at version 0.1.0 after the undo, the trial had 0.2.0' 's/old/SKILL.md, version 0.1.0 to 0.2.0; restored to 0.1.0 after the regression' 's/old/SKILL.md is restored to 0.1.0; the version 0.2.0 of the trial was undone' 's/old/SKILL.md, back at version 0.1.0; s/new/SKILL.md, version 0.1.0 to 0.1.1' 'no version change, because the trial was undone'; do

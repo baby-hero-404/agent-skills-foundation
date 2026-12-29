@@ -116,7 +116,7 @@ awk -v kind="$kind" -v mode="$1" '
     else if (state[f] == "outside") bad(name ": " f " is outside this folder and is not read; run the check from the folder that holds the files you quote")
     else bad(name ": cannot read " f "; name the path from the repository root")
   }
-  # Every <file>:<line> "<text>" in s: is the text there? Counts the good ones in quoted.
+  # Every <file>:<line> "<text>" in s: is the text there? Counts the good ones in quoted; the first of them stands in q_file at q_line.
   function quotes(name, s,   ref, f, a, b, marks, p, q, i, k, body, cut, found, where, first) {
     s = plain(s); quoted = 0
     while (match(s, REF "(-L?[0-9]+)?")) {
@@ -134,7 +134,7 @@ awk -v kind="$kind" -v mode="$1" '
         if (substr(body, cut, 1) != "\"" || !closes(body, cut)) continue
         q = trim(substr(body, 1, cut - 1)); if (q == "") continue
         first = q
-        for (k = a; k <= b && k <= lines[f]; k++) if (holds(f, k, q)) found = 1
+        for (k = a; k <= b && k <= lines[f]; k++) if (holds(f, k, q)) { found = 1; if (!quoted) { q_file = f; q_line = k } }
         if (!found && where == "") for (k = 1; k <= lines[f]; k++) if (holds(f, k, q)) { where = k; break }
       }
       if (found) quoted++
@@ -143,6 +143,24 @@ awk -v kind="$kind" -v mode="$1" '
     }
   }
   function need(name, s, re, msg) { if (s !~ re) bad(name ": " msg) }
+
+  # The criteria that s leaves out of the case around line k of f, each with its line, or "". A criterion counts when s has all of it, or
+  # a quoted part of at least 8 characters that fits no other criterion of that case.
+  function left_out(s, f, k,   from, item, n, part, parts, i, j, hits, hit, seen, out) {
+    for (from = k; from > 0 && text[f, from] !~ /^## /; from--);
+    if (!from || text[f, from] !~ /^## Case [0-9]+/) return ""
+    for (k = from + 1; k <= lines[f] && text[f, k] !~ /^## /; k++) if (text[f, k] ~ /^- \[[ xX]\] /) { item[++n] = trim(substr(text[f, k], 7)); at_line[n] = k }
+    s = plain(s); parts = split(s, part, "\"")
+    for (i = 1; i <= n; i++) if (index(s, item[i])) seen[i] = 1
+    for (j = 1; j <= parts; j++) {
+      part[j] = trim(part[j]); if (length(part[j]) < 8) continue
+      hits = 0; for (i = 1; i <= n; i++) if (index(item[i], part[j])) { hits++; hit = i }
+      if (hits == 1) seen[hit] = 1
+    }
+    for (i = 1; i <= n; i++) if (!seen[i]) out = out (out == "" ? "" : ", ") "line " at_line[i] " \"" item[i] "\""
+    match(text[f, from], /^## Case [0-9]+/); case_name = "case " substr(text[f, from], 9, RLENGTH - 8)
+    return out
+  }
 
   # The version in the frontmatter of f, or "".
   function version_in(f,   k, v) {
@@ -314,6 +332,7 @@ awk -v kind="$kind" -v mode="$1" '
       n = errors; quotes("Test cases", value["Test cases"])
       if (!quoted && errors == n && v ~ UNREAD) bad("Test cases: open them now; reading a file starts no run. Then quote the criterion")
       else if (!quoted && errors == n) bad("Test cases: quote a criterion of the case that this is about: <file>:<line> \"<the exact text>\"; or write \"none, because <where you looked for them by the name of the skill>\"")
+      if (quoted && errors == n && (v = left_out(value["Test cases"], q_file, q_line)) != "") bad("Test cases: " case_name " of " q_file " has more criteria: " v ". Quote each of them too, or a part that only it has, so that the reader sees all that this case checks. Put the case that this is about first")
       if (quoted) need("Test cases", low("Test cases"), "lets? pass", "say what that case lets pass, or \"lets pass nothing that matters here\"")
     }
     runs = -1
@@ -383,6 +402,11 @@ awk -v kind="$kind" -v mode="$1" '
     if (short != "" && had[""]) bad("Before / after: begin each row with the number of its case, as in " f)
     else if (short != "") bad("Before / after: " f " has more criteria than the table: " short ". Give each one its row, \"not verified\" where a result is missing. A case that was not run at all has one row: | <N> | all | not run | not run |")
   }
+  # Does a result speak of the restored skill, not of the trial? A same-context replay is how a trial itself may be run.
+  function of_restored(c) {
+    c = tolower(plain(c)); gsub(/same-context re-?play/, "", c)
+    return c ~ /restored (re-?play|re-?run|run|skill)|after (the |its |an )?(undo|restor)/ || (c ~ /re-?play/ && low("Version") ~ /(back|restored|returned|reverted) (at|to) |undo/)
+  }
   # The table of a comparison: a header, then one row for each criterion.
   function measured(   i, j, n, cell, r, rows_ok, width, col, id) {
     if (ok["Before / after"]) {
@@ -390,10 +414,12 @@ awk -v kind="$kind" -v mode="$1" '
         r = row_of["Before / after", i]; gsub(/\\\|/, "", r)
         n = split(r, cell, "|"); if (trim(cell[n]) == "") n--
         if (r ~ /^[-|: \t]+$/) { if (width && n != width) { bad("Before / after: the line under the header has " n - 1 " columns and the header has " width - 1); rows_ok = 2; break } continue }
+        if (!rows_ok && tolower(cell[n - 1] cell[n]) ~ /restor|undo|re-?play/) { bad("Before / after: the header has a column for the restored skill. The last two columns are the results before the edit and of the edited version; what a replay after the undo gave goes to Evidence"); rows_ok = 2; break }
         if (!rows_ok++) { width = n; col = 3; for (j = 2; j <= n; j++) if (tolower(plain(cell[j])) ~ /^criteri(on|a)$/) col = j; continue }
         for (j = 2; j <= n && trim(cell[j]) != ""; j++);
         if (n < 5 || j <= n) { bad("Before / after: row " rows_ok - 1 " needs the case, the criterion and the result before and after, none of them empty"); break }
         if (n != width) { bad("Before / after: row " rows_ok - 1 " has " n - 1 " cells and the header has " width - 1 "; give every row one cell for each column"); break }
+        if (of_restored(cell[n - 1]) || of_restored(cell[n])) { bad("Before / after: row " rows_ok - 1 " gives a result of the restored skill. These columns stay with the trial, also after its undo, so that the user sees why it was undone: write what the edited version did there, and the replay in Evidence"); break }
         id = match(cell[2], /[0-9]+/) ? substr(cell[2], RSTART, RLENGTH) + 0 : ""; if (!has[id, tolower(plain(cell[col]))]++) had[id]++
         if (tolower(plain(cell[n - 1])) ~ /^not (re-?)?run([^a-z]|$)/ || tolower(plain(cell[n - 2])) ~ /^not (re-?)?run([^a-z]|$)/) unrun[id] = 1
       }

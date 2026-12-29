@@ -164,7 +164,8 @@ if [ -z "$id" ]; then
   fi
   cat <<EOT
 == ask the user, then end your turn
-Name each change above in words, those put back and those left. Then: "May I undo change $undo and leave everything else as it is?"
+First the result, from the saved answers of the trial: each case that changed, with the criterion, and each case that stayed the same
+("Case 1: unchanged"). Without saved answers, say that. Then name each change above in words, those put back and those left, and ask: "May I undo change $undo and leave everything else as it is?"
 When the cases were run before and after the trial, that question is the last line of a form, below the table: $form
 == only after their yes
 undo-trial.sh <before> <file> --undo $undo --keep $keep${version_why:+ --keep-version $(printf %q "$version_why")} --apply $now_id --replay "<the cases that the trial broke>"
@@ -188,3 +189,4 @@ if [ "$replay" = none ]; then echo "  Restored, behavior not verified. The trial
 else echo "  Restored, behavior not verified. To replay on the restored skill: $replay"; fi
 echo "Replay now only when the user allowed runs; then report the result in place of \"not verified\"."
 echo "When the cases were run before and after the trial, the reply is this form, with \"back at version ... after the undo\": $form"
+echo "The column After keeps the results of the trial; what the replay gave goes to Evidence."

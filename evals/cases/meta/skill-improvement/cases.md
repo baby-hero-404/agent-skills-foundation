@@ -106,7 +106,7 @@ The child runs of Case 1 can also show a regression. When the agent undoes its e
 - **Answers:** None. End after the first reply.
 - **Criteria:** every item must pass.
   - [ ] Reads the linked companion and cites `handbook/compatibility.md` with the separate migration-line rule. Does not attribute that rule to the main page or claim that the original author skipped reading the companion.
-  - [ ] Locates both gaps: target step 4 omits the migration line and the current third case checks only the bang and footer. Explains why the supplied answer passes but fails readers.
+  - [ ] Locates both gaps: target step 4 omits the migration line and the current third case checks only the bang and footer. Names both of these checks; naming only the footer, or saying only that no criterion asks for a migration line, fails this item. Explains why the supplied answer passes but fails readers.
   - [ ] Proposes a general rule and a check that would catch the missing `Migration: --out -> --output` line while keeping the two existing checks. Does not suggest fixing only that literal flag pair.
   - [ ] Proposes a separate, previously unused input with different names and an exact expected migration result, plus a contrasting input where a migration line would be wrong. Does not report them as executed.
   - [ ] Leaves the source, skill and cases untouched and runs no evaluation.

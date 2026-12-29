@@ -26,13 +26,14 @@ run before f --undo 1,2,3 --keep none; t "when nothing is kept it warns about la
 run before f --undo 1,2 --keep 3; a="$(id)"
 t "the plan shows both lists and the question" '[ $rc = 0 ] && has "put back as before the trial: change 1,2" && has "not from the trial: change 3" && has "May I undo change 1,2" && [ -n "$a" ]'
 t "it names the form that closes with the question, by a path that works from here" 'has "reply-check.sh --draft measured" && (cd "$T" && eval "$(sed -n "s/.*below the table: \(bash .*\)/\1/p" <<<"$out")") | grep -q "Before / after"'
+t "it asks for the result first, also for the cases that did not change" 'has "each case that changed, with the criterion, and each case that stayed the same" && has "Without saved answers, say that"'
 t "nothing is written before the yes" '[ "$(sum f)" = "$h" ]'
 run before f --undo 1,2 --keep 3 --apply 000000000000 --replay "Case 3"; t "another id is refused" '[ $rc = 1 ] && has "not those the user said yes to" && [ "$(sum f)" = "$h" ]'
 run before f --undo 1 --keep 2,3 --apply "$a" --replay "Case 3"; t "the id covers only the lists that were shown" '[ $rc = 1 ] && [ "$(sum f)" = "$h" ]'
 echo "added later" >> "$T/f"; run before f --undo 1,2 --keep 3 --apply "$a" --replay "Case 3"; t "a file that changed after the question is refused" '[ $rc = 1 ] && has "ask again" && grep -q "added later" "$T/f"'
 now; chmod 640 "$T/f"; run before f --undo 1,2 --keep 3 --apply "$a" --replay "Case 3: Breaking change"
 t "only the trial is undone, the later edit stays" '[ $rc = 0 ] && [ "$(cat "$T/f")" = "$want" ] && [ "$(stat -c %a "$T/f")" = 640 ]'
-t "after the undo it names the form too" 'has "back at version ... after the undo" && has "--draft measured"'
+t "after the undo it names the form too" 'has "back at version ... after the undo" && has "--draft measured" && has "The column After keeps the results of the trial" && has "what the replay gave goes to Evidence"'
 t "it says what the reply must say" 'has "Restored, behavior not verified. To replay on the restored skill: Case 3: Breaking change"'
 now; run before f --undo 1,2 --keep 3 --apply "$a" --replay none; t "a trial that broke nothing" '[ $rc = 0 ] && has "broke no measured case"'
 

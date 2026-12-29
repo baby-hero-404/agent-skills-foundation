@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.10.4"
+  version: "0.10.5"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -129,7 +129,7 @@ If a transfer check was authorized, run the frozen holdout and boundary example 
 
 **Cleanup is a command too.** After grading and saving evidence, use the evaluator's `bash <evaluator folder>/scripts/isolate.sh cleanup <run-dir>` only for a copy that its `run` command or a folder that its `scratch` command created. If cleanup fails, report the path and error; do not switch to another deletion command. Leave other scratch files in place, even in a temporary directory or container, and list their paths in the report; remove them only when the user asks. Keep rollback backups until the decision is settled.
 
-**Return the comparison in the conversation.** For a measured change, the decision reply is the `measured` form of [Output](#output), even on a quick PASS. Copy one row per rubric criterion of every case that was run, the near miss too, never a combined row per case; the script compares the table with the cases file. Use actual answers from the same arm before and after the edit, not with versus without the skill. Label omitted cases, missing evidence and changed criteria that cannot be compared. Report holdouts separately. Without a matching comparison, say “not verified” and name the gap, not “fixed”. Link the evidence and give the decision below the table.
+**Return the comparison in the conversation.** For a measured change, the decision reply is the `measured` form of [Output](#output), even on a quick PASS. Copy one row per rubric criterion of every case that was run, the near miss too, never a combined row per case; the script compares the table with the cases file. Use actual answers from the same arm before and after the edit, not with versus without the skill. “After” stays the result of the edited version when it has been undone. Label omitted cases, missing evidence and changed criteria that cannot be compared. Report holdouts separately. Without a matching comparison, say “not verified” and name the gap, not “fixed”. Link the evidence and give the decision below the table.
 
 - **Something that passed before now fails:** show the regression, and ask about the undo as described below. On approval, also remove the files that this round created, except those that somebody has since changed.
 - **No regression in the measured scope:** keep the change if the targeted behavior improved. Name remaining failures, untested cases and limits; offer another round from Step 3 if needed. If there was no gain, report that and ask whether to keep or undo the trial. Never roll back without approval.
@@ -137,13 +137,13 @@ If a transfer check was authorized, run the frozen holdout and boundary example 
 **Undo with `scripts/undo-trial.sh`**, for this round and for a trial of an earlier session, one file at a time. Never copy an older version over the file, and do not rewrite it by hand: both lose what the user changed since.
 
 1. `undo-trial.sh <before> <file>` numbers every change since the starting version. Compare each with the record of the trial. What the record does not name is somebody else's work, even when the user did not point to it. The version that the trial raised is part of the trial and goes back with its text.
-2. `undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none>` shows the result and the question. Name in words what goes back (each step, and the version) and what stays, ask, and end your turn.
+2. `undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none>` shows the result and the question. First report what the saved answers of the trial show: each case that changed, with its criterion, and each case that stayed the same. Then name in words what goes back (each step, and the version) and what stays, ask, and end your turn.
 3. After the yes, run the command that it printed, with the cases that the trial broke. It refuses when the file changed in the meantime. A change that mixes the trial with later work cannot be separated: show it and stop.
 
 After the undo:
 
 1. Run `improve-start.sh` again: HEAD and the index entries must be as they were.
-2. Replay each regressed case with the restored skill when runs are authorized. Prefer a fresh isolated session with the same prompt, initial state, model, settings and rubric. Send only the restored skill, relevant case and inputs. If no separate runner is available, label an authorized same-context replay limited confidence. Save the answer and report the formerly failing criterion with its new result.
+2. Replay each regressed case with the restored skill when runs are authorized. Prefer a fresh isolated session with the same prompt, initial state, model, settings and rubric. Send only the restored skill, relevant case and inputs. If no separate runner is available, label an authorized same-context replay limited confidence. Save the answer and report the formerly failing criterion with its new result, in the line `Evidence` of the form.
 3. Without that replay, put the line that the script printed (“Restored, behavior not verified. To replay …”) in your reply, with the reason.
 
 Never run `git reset` or `git clean` on the whole repository.
