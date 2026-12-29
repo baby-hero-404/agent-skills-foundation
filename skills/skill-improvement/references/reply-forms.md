@@ -9,7 +9,7 @@ For when the user rules out every command, or a script is missing or fails.
 **Read first** what `improve-start.sh` would have listed. A listing of the skill's folder does not show most of it:
 
 - the skill's `SKILL.md`, the source that the user names, and every file that these link to
-- the test cases: a `cases.md`, or the project's own test file, in a folder with the skill's name anywhere in the repository, usually far from the skill itself; note what each criterion checks and what it lets pass
+- the test cases: a `cases.md`, or the project's own test file, in a folder with the skill's name anywhere in the repository, usually far from the skill itself. Open it: the line “Test cases” of the form quotes a criterion from it and says what that lets pass
 - the reports: files in a `reports` folder with the skill's name
 
 Write “not available” only for what you looked for by the skill's name in the whole repository.
@@ -18,6 +18,7 @@ Write “not available” only for what you looked for by the skill's name in th
 
 - a line that is missing, empty or still holds a `<placeholder>`; a line that does not apply says “none, because <why>”
 - a quoted instruction that is not, word for word, at the `file:line` you name
+- a “Test cases” line without `file:line` and a quoted criterion; “not checked” is no answer, because reading a file starts no run
 - a new input that uses a name, option or value of the request, of the reported answer or of a case; one without the exact result written out, such as the full line that must appear; no boundary input
 - a changed test that does not say which of its criteria stay
 - fewer verdicts than failed criteria: a grade of 0/2 needs two, and one of them may be wrong
@@ -31,9 +32,10 @@ A diagnosis or a proposed change, also when the user wants only the diagnosis or
 ```markdown
 **Evidence:** <reports, cases and runs that you read>. Not checked: <what you could not check, or nothing>
 **Criterion:** <N> failed: <every criterion graded as failed, exactly, each in quotation marks, with each report where it failed; a grade of 0/2 is 2 failed; or: none: no failed criterion supports this change>
+**Test cases:** <file:line "a criterion of the case that this is about, exactly">, checks <what>, lets pass <what it does not check; or: nothing that matters here>. <Or: none, because ..., with where you looked for them by the name of the skill>
 **Observed:** <the final result, quoted exactly, with its event; and any draft or rejected write that must not be taken for it>
 **Grade:** <one verdict for each failed criterion, compared with the final result: stands for "the criterion", because ...; or: wrong for "the criterion", because ...: regrade it from the saved run, keep the original grade and the criterion. Only when no criterion failed: none, because ...>
-**Instruction:** <missing, wrong, skipped or requested>: <file:line "the exact text now"; for missing: the source file:line "the rule", or the step that no file has; and the case that lets it pass>
+**Instruction:** <missing, wrong, skipped or requested>: <file:line "the exact text now"; for missing: the source file:line "the rule", or the step that no file has>
 **Cause:** <confirmed or likely>, seen in <N> of <M> runs: <what explains the result>. Told apart by: <the check that separates this cause from another, such as matched repeats, or a trial that changes only this instruction>
 **Change:** <each file and the exact new text>; <folder>/SKILL.md, version <now> to <new>. <Or: none yet, because ...>
 **Script:** <none, because ...; or: the path under scripts/; stops <which step> until <what>; test: a success and a refusal; replaces file:line "the text it makes needless"; agent decides ...; user decides ...>
@@ -77,16 +79,17 @@ An approved edit was made and no comparison was run.
 
 ## measured
 
-The cases were run before and after an edit, whether the edit stays or not. One row for each criterion, from the same arm before and after, never with against without the skill.
+The cases were run before and after an edit, whether the edit stays or not. One row for each criterion of every case in the file, the near miss too, or one row `| <N> | all | not run | not run |` for a case that was not run; from the same arm before and after, never with against without the skill.
 
 ```markdown
+**Test cases:** <the file with the cases that were run, such as .../cases.md; or: none, because ...>
 **Before / after:**
 
 | Case | Criterion | Before | After |
 | --- | --- | --- | --- |
 | <N> | <criterion> | <result> | <result> |
 
-**Version:** <folder>/SKILL.md, version <before the edit> to <in the file now>
+**Version:** <folder>/SKILL.md, version <before the edit> to <in the file now; after an undo: back at version ... after the undo>
 **Evidence:** <versions, reports, saved answers and confidence>
 **Transfer:** <unseen and boundary cases, results or not tested>
 **Decision:** <kept within scope, pending approval or not verified; reason>

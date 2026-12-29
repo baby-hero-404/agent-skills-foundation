@@ -21,9 +21,11 @@ mkdir -p "$T/s/x"; printf '%s\n' '# X' '1. Read `a.json`.' '2. Compare the IDs *
 # The same skill before and after the edit, with a version.
 skill() { mkdir -p "$T/s/$1"; printf '%s\n' --- 'name: x' 'metadata:' "  version: $2" --- '# X' 'version: 9.9.9' > "$T/s/$1/SKILL.md"; }
 skill old '"0.1.0"'; skill new 0.1.1
+printf '%s\n' '# Test Cases: x' '' '## Case 1: Main' '' '- **Criteria:**' '  - [ ] The IDs are compared before the question.' '  - [ ] The answer names `each` ID.' '' '## Case 2: Near miss' '  - [ ] Explains the release.' '' '## Case 3: Footer' '  - [ ] The answer has a footer: `a | b`.' '## Notes' '- [ ] no criterion' > "$T/s/x/cases.md"
 declare -A good
 good[proposal]='Evidence: the report 2026-01-02.md, case 1. Not checked: the traces
 Criterion: 1 failed: "The IDs are compared before the question." (2026-01-02.md)
+Test cases: s/x/cases.md:6 "The IDs are compared before the question.", checks the order, lets pass a wrong comparison
 Observed: event 6 asks "May I add it?"; the draft of event 4 was rejected
 Grade: stands, because the final result shows no comparison
 Instruction: wrong: s/x/SKILL.md:4 "Ask the user."
@@ -48,7 +50,8 @@ Controls: reused only when case-change shows the same input; otherwise fresh
 Not measured: case 2, the near miss
 Limit: not a release check; a release needs Full
 Run by: the user'
-good[measured]='Before / after:
+good[measured]='Test cases: none, because the project keeps its cases in a service
+Before / after:
 
 | Case | Criterion | Before | After |
 | --- | --- | --- | --- |
@@ -74,7 +77,7 @@ for k in proposal checks edited measured; do
   out="$(bash "$S" --draft "$k" | grep '^\*\*' | (cd "$T" && bash "$S" "$k"))"; rc=$?; t "$k: the empty form is refused" '[ $rc = 1 ] && has "still holds the placeholder"'
   t "$k: the form has every label of the good reply" '[ -z "$(grep "^[A-Z]" <<<"${good[$k]}" | cut -d: -f1 | sort -u | while read -r l; do bash "$S" --draft "$k" | grep -q -F "**$l:**" || echo "$l"; done)" ]'
 done
-form proposal; t "an accepted question is not the approval, and the form after the yes is named" 'has "edit nothing before the user answers" && has "reply-check.sh --draft edited"'
+form proposal; t "an accepted question is not the approval, and the form after the yes is named" 'has "edit nothing before the user answers" && has "reply-check.sh --draft edited" && has "withdraws nothing"'
 for k in checks edited measured; do form "$k"; t "$k: nothing is waiting for a yes" 'ok && ! has "--draft edited"'; done
 run proposal "$(sed 's/^\([^:]*\):/- **\1:**/' <<<"${good[proposal]}")"; t "list marks and bold labels" 'ok'
 form proposal Question ""; t "a missing label" 'refused "no line \"Question:\""'
@@ -209,6 +212,39 @@ for c in 'the format is wrong' 'the other needs more information' 'the form is s
 form proposal Criterion '1 of 2 failed: "The reply has its own form."'; t "a form in the quoted criterion says nothing about the rest" 'refused "2 failed and this form is about 1"'
 form proposal Criterion '0 failed: "The message has a footer."'; t "nothing failed" 'refused "with 0 failed write"'
 
+# The number of failed criteria is compared with the grade in the files that the reply names.
+rv() { printf '%s\n' 'Evaluation excerpt, case 3.' "$1" > "$T/review.txt"; }
+g1() { form proposal Evidence 'review.txt. Not checked: nothing' "$@"; }
+C2="2 failed: $two" G2='wrong for the bang, because event 4 has it: regrade it from the saved run, keep the original grade and the criterion; stands for the footer, because it is absent'
+rv 'Grade: with skill 0/2, without skill 2/2.'
+g1; t "0/2 in the file, one failed in the reply" 'refused "review.txt:2 says \"with skill 0/2\", so 2 criteria were graded as failed, not 1"'
+g1 Criterion "$C2" Grade "$G2"; t "0/2 in the file, two failed in the reply" 'ok'
+g1 Criterion '1 of 2 failed: "The message has a footer."; the other has its own form'; t "the other one in its own form" 'ok'
+form proposal Criterion '1 failed: "The message has a footer." (review.txt, case 3)'; t "the file is named in the criterion" 'refused "so 2 criteria"'
+form proposal; t "a file that the reply does not name is not looked for" 'ok'
+g1 Criterion '1 failed: "The message has a footer."; review.txt:2 is not about this, because it grades case 4'; t "a grade of something else, with the reason" 'ok'
+g1 Criterion '1 failed: "The message has a footer."; review.txt:2 is not about this, because'; t "the same without the reason" 'refused "so 2 criteria"'
+g1 Criterion '1 failed: "The message has a footer."; review.txt:1 is not about this, because it is a title'; t "another line" 'refused "so 2 criteria"'
+g1 Criterion 'none: no failed criterion supports this change' Grade 'none, because the grade is about another rule'; t "a change that no criterion asks for" 'ok'
+for w in 'With skill: 1 of 3' '| 3 | with-skill: fail (0/2) |' '**With the skill:** 2 of 5 criteria failed' 'with skill: 2/3 criteria not met' 'With skill 2/5 were not satisfied' 'with skill 2 of 3 criteria missed' 'with skill 2/3 are unmet' 'with skill failed 2 of 3' 'with skill, it failed 2 of the 3' 'with skill: failed 0/2' 'with skill 0/2 failed' 'with skill passed 1 of 3 criteria' 'with skill 1/3 criteria met' 'with skill 0/2 met'; do rv "$w"; g1; t "another way to write the grade: $w" 'refused "so 2 criteria"'; done
+for w in 'without skill 0/2, with skill 2/2' 'with skill 1/2' 'with skill 0/3 runs passed' 'With skill: fail (1/3 runs)' 'with skill 1 of 4 cases' 'with skillful 0/2' 'with skill 2/3 criteria met' 'with skill passed 2 of 3' 'with skill failed 1 of 5' 'with skill 1/5 criteria not met' 'with skill 0/3 matched runs' 'with skill 0/3 criteria not met' 'with skill 2/2; before: 0/2' 'case 1: with skill 0/3; case 3: with skill 1/2'; do rv "$w"; g1; t "one failed criterion fits: $w" 'ok'; done
+ln -s "$O/r.txt" "$T/r2.txt"; echo 'with skill 0/2' > "$O/r.txt"; form proposal Evidence 'r2.txt. Not checked: nothing'; t "a grade outside the folder is not read" 'ok'; rm "$T/r2.txt" "$T/review.txt"
+
+# ---- the test cases of a proposal ----
+form proposal "Test cases" 'not checked'; t "the cases were not opened" 'refused "open them now"'
+form proposal "Test cases" 'none, because they were not opened'; t "nor is that a reason" 'refused "open them now"'
+for w in 'traces were not checked' 'the trace has not been read'; do
+  form proposal "Test cases" "s/x/cases.md:6 \"The IDs are compared before the question.\", checks x, lets pass y; $w"; t "something else was not opened: $w" 'ok'
+  form proposal "Test cases" "none, because no file is named after the skill; $w"; t "no cases, and something else was not opened: $w" 'ok'
+done
+for w in 'they weren’t read' 'the test cases have not been opened' 's/x/cases.md was not opened' 'not checked' 'never opened'; do form proposal "Test cases" "none, because $w"; t "unopened cases are no reason: $w" 'refused "open them now"'; done
+form proposal "Test cases" 's/x/cases.md, not opened'; t "the file, but not opened" 'refused "open them now"'
+form proposal "Test cases" 's/x/cases.md, checks the order, lets pass a wrong comparison'; t "the cases without a quote" 'refused "quote a criterion of the case"'
+form proposal "Test cases" 's/x/cases.md:7 "The IDs are compared before the question.", lets pass nothing that matters here'; t "a criterion that stands on another line" 'refused "line 6 does"'
+form proposal "Test cases" 's/x/cases.md:7 "The answer names each ID."'; t "what the case lets pass" 'refused "say what that case lets pass"'
+form proposal "Test cases" 'none, because no file in the repository stands in a folder named x'; t "no test cases, and where they were looked for" 'ok'
+form proposal "Test cases" 'none'; t "no test cases without a reason" 'refused "Test cases: say why"'
+
 # ---- measured ----
 M='| Case | Criterion | Before | After |
 | --- | --- | --- | --- |'
@@ -236,6 +272,77 @@ m "$M
 | 3 | A footer. | pass | |"; t "a row without its result" 'refused "row 2 needs"'
 form measured Question 'Step 4 and the version go back, nothing else changed. May I undo changes 1 and 2 and leave everything else as it is?'; t "a regression ends in a question" 'ok && has "Undo or change nothing before the user answers"'
 form measured Question 'I restore step 4 now'; t "an undo without a question" 'refused "ends in"'
+
+# ---- the table and the cases file ----
+c() { # c <rows> [<label> <line>]...: a measured reply about s/x/cases.md with these rows
+  local text; text="$(R="$M
+$1" awk '/^\|/ { if (!n++) print ENVIRON["R"]; next } { print }' <<<"${good[measured]}" | sed 's|^Test cases: .*|Test cases: s/x/cases.md|')"; shift
+  while [ $# -gt 0 ]; do text="$(L="$1" V="$2" awk 'BEGIN { l = ENVIRON["L"] ":" } index($0, l) == 1 { print l " " ENVIRON["V"]; next } { print }' <<<"$text")"; shift 2; done
+  run measured "$text"
+}
+R1='| 1 | The IDs are compared before the question. | fail | pass |
+| 1 | The answer names each ID. | pass | pass |'
+R2='| Case 2: Near miss | Explains the release. | pass | pass |'
+R3='| 3. Footer | The answer has a footer: `a \| b`. | pass | pass |'
+NR='Still failing / not run'
+c "$R1
+$R2
+$R3"; t "a row for every criterion" 'ok'
+c "$R1
+$R3"; t "the near miss was left out without a word" 'refused "case 2 (0 of 1)"'
+c "$R2"; t "all missing cases are named at once" 'refused "case 1 (0 of 2), case 3 (0 of 1)"'
+c "$R1
+$R2
+$R3" "Test cases" "none, because the cases are s/x/cases.md"; t "a reason why there is no file to compare with" 'ok'
+c "$(head -n1 <<<"$R1")
+$R2
+$R3"; t "one criterion of a case is missing" 'refused "case 1 (1 of 2)"'
+c "$(head -n1 <<<"$R1")
+$(head -n1 <<<"$R1")
+$R2
+$R3"; t "the same criterion twice is one" 'refused "case 1 (1 of 2)"'
+U2='| 2 | all | not run | not run |'
+c "$R1
+$U2
+| 3 | all | not run: the budget was spent | not run |"; t "one row for each case that was not run" 'ok'
+c "$R1
+$R2
+| 3 | all | pass | not run |"; t "run before the edit only" 'ok'
+c "$R1
+$U2
+$R3" "$NR" 'case 3 still fails'; t "the table decides, not the text below it" 'ok'
+for w in "case 2 failed, case 3 not run" "case 2 and case 3 were not skipped" "case 3 skipped the footer; case 2 omitted the footer" "cases 2 and 3 were not run"; do c "$R1" "$NR" "$w"; t "the text below the table replaces no row: $w" 'refused "case 2 (0 of 1), case 3 (0 of 1)" && has "has one row: | <N> | all | not run | not run |"'; done
+c "$(head -n1 <<<"$R1")
+$U2
+$R3"; t "the row of one case does not cover another" 'refused "case 1 (1 of 2)"'
+c "$(head -n1 <<<"$R1")
+$U2
+$R3" "$NR" "case 1 was not run"; t "a case with a part of its rows was run" 'refused "case 1 (1 of 2)"'
+for w in 'not runnable' 'running' 'did not run the check' 'pass'; do c "$R1
+$U2
+| 3 | all | pass | $w |
+"; t "one row, whatever its result, is a row of the case with one criterion: $w" 'ok'; c "| 1 | all | pass | $w |
+$U2
+$R3"; t "a result that is not \"not run\": $w" 'refused "case 1 (1 of 2)"'; done
+c "| Main | The IDs are compared before the question. | fail | pass |"; t "rows without the number of their case" 'refused "begin each row with the number"'
+run measured "$(sed -e 's|^Test cases: .*|Test cases: s/x/cases.md|' <<<"${good[measured]}" | awk '/^\|/ { if (!n++) print "| Case | Arm | Criterion | Before | After |\n|---|---|---|---|---|\n| 1 | with | The IDs are compared before the question. | fail | pass |\n| 1 | with | The answer names each ID. | pass | pass |\n| 2 | with | all | not run | not run |\n| 3 | with | all | not run | not run |"; next } { print }')"; t "the criterion stands in another column" 'ok'
+c "$R1" "Test cases" "the usual ones"; t "no file is named" 'refused "name the file with the cases"'
+c "$R1" "Test cases" "s/gone/cases.md"; t "a cases file that is not there" 'refused "cannot read s/gone/cases.md"'
+printf '%s\n' 'def test_ids(): pass' > "$T/s/x/test_x.py"; c "$R1" "Test cases" "s/x/test_x.py"; t "a test file without numbered cases cannot be counted" 'ok'; rm "$T/s/x/test_x.py"
+
+# ---- measured: a trial that was undone ----
+for v in 's/old/SKILL.md, back at version 0.1.0 after the undo' 's/old/SKILL.md, back at version 0.1.0 after the undo, the trial had 0.2.0' 's/old/SKILL.md, version 0.1.0 to 0.2.0; restored to 0.1.0 after the regression' 's/old/SKILL.md is restored to 0.1.0; the version 0.2.0 of the trial was undone' 's/old/SKILL.md, back at version 0.1.0; s/new/SKILL.md, version 0.1.0 to 0.1.1' 'no version change, because the trial was undone'; do
+  form measured Version "$v"; t "undone: $v" 'ok'
+done
+form measured Version 's/new/SKILL.md, back at version 0.1.0 after the undo'; t "a file that is not back yet" 'refused "s/new/SKILL.md says version 0.1.1, not 0.1.0"'
+form measured Version 's/old/SKILL.md, back at version 0.1.0; s/old/../new/SKILL.md, version 0.1.0 to 0.1.2'; t "an undone skill hides no wrong pair of another" 'refused "says version 0.1.1, not 0.1.2"'
+form measured Version 'back at version 0.1.0 after the undo'; t "undone, without the file" 'refused "name the skill file, so that its version can be checked"'
+for v in 'no version change, because the trial was undone; back at version 0.9.9' 'no version change, because the full trial was undone and the file is restored to 0.1.0.'; do form measured Version "$v"; t "a version that nobody can check: $v" 'refused "SKILL.md, back at version 0."'; done
+form measured Version 's/old/SKILL.md, no version change, because the trial was undone and the file is restored to 0.1.0'; t "the same with its file" 'ok'
+form measured Version 's/old/SKILL.md, no version change, because it is back at version 0.9.9'; t "the same with a wrong version" 'refused "says version 0.1.0, not 0.9.9"'
+form measured Version 's/x/SKILL.md, back at version 0.1.0'; t "undone, a file without a version" 'refused "says version nothing"'
+form measured Version 's/old/SKILL.md, version 0.1.0 to 0.2.0'; t "the refusal names the line for an undo" 'refused "s/old/SKILL.md, back at version 0.1.0 after the undo"'
+form edited Edited 's/old/SKILL.md, back at version 0.1.0'; t "edited: nothing is undone there" 'refused "say how the version changes"'
 
 # ---- checks ----
 run checks "$(sed 's/^If that cannot decide: a fresh run.*/If that cannot decide: nothing more/' <<<"${good[checks]}")"; t "regrade without the way out" 'refused "needs a fresh run"'
@@ -269,6 +376,6 @@ out="$(bash "$O/alone/scripts/reply-check.sh" --draft proposal 2>&1)"; rc=$?; t 
 out="$(bash "$O/alone/scripts/reply-check.sh" edited <<<"${good[edited]}" 2>&1)"; rc=$?; t "and accepts nothing" '[ $rc = 1 ] && has "no form" && ! has "reply: ok"'
 run other x; t "usage: an unknown kind" '[ $rc = 64 ]'
 run --help ""; t "help" '[ $rc = 0 ] && has "reply-check.sh --draft <kind>"'
-out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$(sort <<<"$out" | paste -sd" ")" = "./s/new/SKILL.md ./s/old/SKILL.md ./s/x/SKILL.md" ]'
+out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$(LC_ALL=C sort <<<"$out" | paste -sd" ")" = "./s/new/SKILL.md ./s/old/SKILL.md ./s/x/SKILL.md ./s/x/cases.md" ]'
 
 echo "reply-check: $pass passed, $fail failed"; [ "$fail" = 0 ]

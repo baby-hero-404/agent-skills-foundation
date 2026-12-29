@@ -230,7 +230,7 @@ Print a form, fill it in from the files, let the script check it, and send what 
   bash $form --draft checks     which comparison to run for a change
   bash $form --draft edited     an approved edit was made and no comparison was run
   bash $form --draft measured   the cases were run before and after an edit
-Only a question along the way and an undo need no form (Output in SKILL.md).
+Only a question along the way and the undo of a trial that was not measured need no form (Output in SKILL.md).
 "Plan only", "no edits" and "no runs" do not rule this script or that one out: they read files and check text.
 EOT
 [ "$git_state" != failed ] && [ "$git_state" != merge ]

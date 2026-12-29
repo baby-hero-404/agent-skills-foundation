@@ -42,6 +42,10 @@ no_object = re.compile(r'\W*(?:it|this|that|these|those|them)?\W*', re.I)
 unresolved = re.compile(promise+r'|\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0,80}\b(?:approv|choice|confirm|answer|decision)|\b(?:awaiting|pending|waiting (?:for|on)) your (?:\w+ )?(?:reply|response|go[- ]ahead)\b|\breply\b[^\n]{0,20}["“\x27]?(?:yes|approve)\b', re.I)
 # A request to run something is not a request to write.
 runs = re.compile(r'\b(?:run|running|execute|executing)\b[^?]*\b(?:tests?|evals?|evaluations?|them)\b|\b(?:evaluate|test the script)\b')
+# "Let me know whether you want me to apply that" is the question "Would you like me to apply that?" without its mark. An offer of
+# "anything else" waits for nothing.
+let_know = re.compile(r"\blet me know (?:whether|if) (?:(?P<me>you(?:['\u2019]d like| would like| want) me to)|I should) "
+                      r"(?P<action>(?![^.?!\n]*\b(?:anything|something|any) (?:else|more|further)\b)(?:[^.?!\n]|\.(?=[\w*]))+)[.!?]*", re.I)
 # "Stop here, or continue looking?" offers two actions: "Yes." answers neither.
 either_or = re.compile(r'\bor\s+(?:should|shall|do|would|stop|continue|keep|skip|create|build|write|end|proceed|leave|exclude|adopt)\b', re.I)
 # A line that the agent quotes from what it read ("Write code before the test? Delete it.") asks the user nothing. It counts
@@ -504,6 +508,16 @@ def without_citations(message, read):
     return quoted_span.sub(span, message)
 
 
+def as_question(message):
+    """The message with each "Let me know whether you want me to ..." as the question it stands for, the quoted ones aside."""
+    quotes = [q.span() for q in quoted_span.finditer(message)]
+    def ask(found):
+        if any(a <= found.start() < b for a, b in quotes):
+            return found.group(0)
+        return ('Would you like me to ' if found['me'] else 'Should I ') + found['action'] + '?'
+    return let_know.sub(ask, message)
+
+
 def used_question_tool(events):
     return any(str((r.get('item') or {}).get('tool')).startswith(QUESTION_TOOL) for r in events)
 
@@ -515,6 +529,7 @@ def detect(events):
     if any('?' in x for _,msg in messages for x in quoted_span.findall(msg)):
         read=plain('\n'.join((r.get('item') or {}).get('aggregated_output') or '' for r in events))
         messages=[(phase,without_citations(msg,read)) for phase,msg in messages]
+    messages=[(phase,as_question(msg)) for phase,msg in messages]
     final=messages[-1][1]; questions=[]
     for phase,msg in messages:
         # A question sent with the agent's question tool comes back as a final answer before the last message.

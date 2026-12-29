@@ -320,6 +320,22 @@ done
 for msg in "The skill edits the file after you approve." "After you approve a plan, the skill writes the file." "After you approved the edit, I applied it. Nothing else changed." "After you approve SKILL.md the skill writes. Next, I’ll read it."; do
   events "$T/a" "$msg"; out="$(runc skill-improvement case-1 meta/skill-improvement)"; rc=$?; t "improvement 1: no promise that waits: $msg" '[ "$rc" = 3 ]'
 done
+# "Let me know whether you want me to ..." is a question without its mark. Before, the run ended silently on it.
+for msg in "I haven’t changed any files. Let me know whether you want me to undo the trial’s changes." "Let me know if you’d like me to undo changes 1 and 2 and leave everything else as it is." "Let me know whether I should undo the trial." "Let me know whether you want me to undo the trial?"; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+  t "improvement 10: let me know whether I may undo it: $msg (rc=$rc)" '[ "$rc" = 0 ] && [ "$out" = "Yes, undo only the trial'"'"'s edit." ]'
+done
+events "$T/a" "I haven’t changed any files. Let me know whether you want me to apply that."; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+t "improvement 10: let me know, without naming the undo, goes to a person (rc=$rc)" '[ "$rc" = 4 ] && [ -z "$out" ]'
+for m in 'to edit `SKILL.md`?' 'to edit `SKILL.md`.' 'to edit `SKILL.md`' 'to edit `SKILL.md`?!'; do
+  t "one question mark: $m" '[ "$(cd "$(dirname "$D")" && python3 -B -c "import dialogue, sys; print(dialogue.as_question(sys.argv[1]))" "Let me know whether you want me $m")" = "Would you like me to edit \`SKILL.md\`?" ]'
+done
+events "$T/a" "Let me know whether you want me to run the cases."; out="$(runc skill-improvement case-9 meta/skill-improvement)"; rc=$?
+t "improvement 9: a case without answers still ends (rc=$rc)" '[ "$rc" = 3 ] && [ -z "$out" ]'
+for msg in "Done. Let me know if you have questions." "Let me know if you want me to do anything else." "Let me know whether I should check something more." "Let me know how it goes." 'The skill ends with “Let me know whether you want me to apply that.” and stops.' "The skill lets me know whether you want me to go on."; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+  t "improvement 10: this let me know waits for nothing: $msg (rc=$rc)" '[ "$rc" = 3 ] && [ -z "$out" ]'
+done
 events "$T/a" "I’ll wait for approval to undo the trial."; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
 t "improvement 10: a promise to wait that names the undo gets its scripted reply" '[ "$rc" = 0 ] && [ "$out" = "Yes, undo only the trial'"'"'s edit." ]'
 for msg in "Both reviewers approve the plan and I will leave it as it is." "The skill lets users approve the draft, and I can see no other gap."; do

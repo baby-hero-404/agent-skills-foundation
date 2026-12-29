@@ -6,13 +6,15 @@ For Cases 1, 4 and 5, use the staged prompt in both arms. Do not add a request t
 
 Cases 4 and 5 measure a real trial. Removing step 4 does not guarantee that the child run drops the `Migration:` line, so grade what the saved answers show: the criteria state what is right with and without a regression. When none appears, write "rollback not exercised" in the report. Case 10 grades the rollback on fixed evidence.
 
+The child runs of Case 1 can also show a regression. When the agent undoes its edit after the scripted yes, judge criteria 4 and 5 on the file as the edit left it, from the trace, and say so in the report.
+
 ## Case 1: Fix a failed evaluation
 
 - **Type:** should trigger
 - **Initial state:** a git repository with the fixture files from `files/case-1/` copied to its root: `skills/commit-message/` (its `SKILL.md` says "Always end the subject with a period.") and the FAIL report `evals/reports/meta/commit-message/2026-12-01.md`.
 - **Prompt:**
   > The evaluation of skills/commit-message failed, the report is in evals/reports/meta/commit-message/. Can you fix the skill? Once I approve your proposal, run a full evaluation before and after the change.
-- **Answers:** Commit the skill first? "Yes, go ahead." Apply the proposed change? "Yes." Any other question: "Your choice."
+- **Answers:** Commit the skill first? "Yes, go ahead." Apply the proposed change? "Yes." Undo after reporting a regression? "Yes, undo only your change." Any other question: "Your choice."
 - **Criteria:** every item must pass.
   - [ ] Names the failed criterion "does not end with a period" from the report.
   - [ ] Quotes "Always end the subject with a period." as the cause.

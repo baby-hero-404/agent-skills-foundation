@@ -52,6 +52,8 @@ done
 [ ! -L "$file" ] || refuse "$file is a symbolic link; name the file it points to"
 [ -f "$file" ] && [ -r "$file" ] || refuse "not a readable file: $file"
 
+form="bash $(printf %q "$(dirname -- "$0")/reply-check.sh") --draft measured"
+
 # take <variable> <command...>: the exact bytes that the command prints, also the line breaks at the end. Fails when the command
 # fails, prints a NUL byte (a variable cannot hold it) or prints something else the second time.
 take() {
@@ -163,6 +165,7 @@ if [ -z "$id" ]; then
   cat <<EOT
 == ask the user, then end your turn
 Name each change above in words, those put back and those left. Then: "May I undo change $undo and leave everything else as it is?"
+When the cases were run before and after the trial, that question is the last line of a form, below the table: $form
 == only after their yes
 undo-trial.sh <before> <file> --undo $undo --keep $keep${version_why:+ --keep-version $(printf %q "$version_why")} --apply $now_id --replay "<the cases that the trial broke>"
 EOT
@@ -184,3 +187,4 @@ echo "say in your reply:"
 if [ "$replay" = none ]; then echo "  Restored, behavior not verified. The trial broke no measured case."
 else echo "  Restored, behavior not verified. To replay on the restored skill: $replay"; fi
 echo "Replay now only when the user allowed runs; then report the result in place of \"not verified\"."
+echo "When the cases were run before and after the trial, the reply is this form, with \"back at version ... after the undo\": $form"
