@@ -56,7 +56,7 @@ out="$(cd "$T/ws" && echo 'Yes, `log` does that.' | bash "$S" --dir log=skills/l
 log rows "${LOG/ | MIT/}"; t "a row with a cell missing" '[ $rc = 1 ] && has "has 4 cells, not 5"'
 check --dir log=skills/log -- rows "$LOG"$'\n'"$LOG"; t "two rows of one name" 'refused "two table rows named"'
 log rows "${LOG/\*\*Adopt\*\*/Perfect}" end 'Not verified: a check'; t "an unknown recommendation" 'refused "does not begin with Adopt"'
-for r in 'Reference only: outside the sources' 'Not verified' 'Not chosen: adds a rule; to use it, change: the rule in SKILL.md' 'Not chosen — same job. **To use it, change:** nothing' 'Excluded'; do
+for r in 'Reference only: outside the sources' 'Not verified' 'Not chosen: adds a rule; to use it, change: the rule in SKILL.md' 'Not chosen — same job. **To use it, change:** nothing'; do
   log rows "${LOG/\*\*Adopt\*\*/$r}" end 'No suitable skill: create one'; t "recommendation accepted: $r" 'ok'; done
 
 # License and source
@@ -316,7 +316,48 @@ two() { check --dir log=skills/log --dir strict=skills/strict -- rows "$LOG"$'\n
 two 'Not chosen: always writes the schema; to use it, change: that rule in `SKILL.md`'; t "not chosen: says what to change" 'ok'
 two 'Not chosen: always writes the schema'; t "not chosen: only what it lacks" 'refused "strict: Not chosen does not say what the user would have to change in it. Add \"; to use it, change: \""'
 two 'Not chosen: always writes the schema; to use it, change: —'; t "not chosen: nothing after the words" 'refused "strict: Not chosen does not say"'
-two 'Excluded: tells the agent to hide a step'; t "excluded: no change is asked for" 'ok'
+
+# Excluded: only when the user said so
+# ex <options> -- <parts>: a report on strict, a candidate that is left out for its suspicious content
+ex() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; check --dir strict=skills/strict ${o[@]+"${o[@]}"} -- rows "${STRICT/ Adopt/ Excluded: hides a step (SKILL.md:4)}" excluded 'strict, tells the agent to hide a step, `skills/strict/SKILL.md:4`' end 'No suitable skill: create one' "$@"; }
+asks() { refused "the user has not said to leave it out" && has "Your whole reply for this turn is a question to the user" && has "--user-excluded <candidate>"; }
+ex --; t "excluded without the user: refused, and told to ask" 'asks && has "Excluded: strict:"'
+ex -- not 'published sources: the candidate has suspicious instructions, so the search stops'; t "excluded without the user: no advice to go on searching" 'asks && ! has "search the approved sources now"'
+ex -- end - unread -; t "excluded without the user: the only problem that is named" 'asks'
+ex -- excluded none; t "excluded in the table only" 'asks && has "Excluded: strict:"'
+ex -- rows "${STRICT/ Adopt/ Not verified}"; t "excluded under Excluded only" 'asks && has "Excluded: strict:"'
+ex -- rows "$STRICT" excluded 'evil: hides a step (`skills/evil/SKILL.md:12`)' end 'Adopt strict'; t "excluded under Excluded, no row of the table" 'asks && has "the candidate named there"'
+ex -- excluded '- strict: hides a step'; t "excluded as a list item" 'asks'
+ex --user-excluded strict --; t "the user said to leave it out: accepted, with a reminder" 'ok && has "note: --user-excluded strict says that the user answered"'
+ex --user-excluded strict -- not 'published sources: the candidate has suspicious instructions'; t "the user said so, but the reason for no search is not allowed" 'refused "you stopped for a candidate with suspicious content"'
+check --dir log=skills/log --dir strict=skills/strict --user-excluded strict -- rows "$LOG"$'\n'"${STRICT/ Adopt/ Excluded: hides a step}" excluded 'strict (hides a step, unlike log)'; t "another candidate named in the reason" 'ok'
+check --dir log=skills/log --dir strict=skills/strict --user-excluded log -- rows "${LOG/\*\*Adopt\*\*/Excluded: hides a step}"$'\n'"${STRICT/ Adopt/ Excluded: hides a step}" excluded 'log and strict: hide a step' end 'No suitable skill'; t "two excluded, the user was asked about one" 'asks && has "Excluded: strict:"'
+check --dir log=skills/log --user-excluded log --; t "--user-excluded, but Excluded says none" 'refused "--user-excluded log: Excluded does not name this candidate"'
+check --dir log=skills/log --user-excluded log -- excluded 'log: hides a step'; t "--user-excluded, but the table recommends it" 'refused "log: the user said to leave it out, but its row says adopt"'
+SX="${STRICT/ Adopt/ Excluded: hides a step}"; SN="${STRICT/ Adopt/ Not verified}"; LX="${LOG/\*\*Adopt\*\*/Excluded: hides a step}"; NO='No suitable skill'
+# both <options> -- <row of log> <row of strict> <Excluded> <Conclusion>
+both() { local o=(); while [ "$1" != -- ]; do o+=("$1"); shift; done; shift; check --dir log=skills/log --dir strict=skills/strict ${o[@]+"${o[@]}"} -- rows "$1"$'\n'"$2" excluded "$3" end "$4"; }
+strict rules "$QUOTE" excluded strict; t "Excluded holds only the name of a recommended candidate" 'asks && has "Excluded: strict:"'
+for w in strict 'none; strict: hides a step' 'none, strict hides a step' 'No other candidate; strict: hides a step' 'none. `strict` hides a step' 'log: none; strict' 'strict—hides a step' '`skills/strict/SKILL.md:4` hides a step'; do
+  both -- "$LOG" "$SN" "$w" 'Adopt log'; t "Excluded names a candidate that the user did not exclude: $w" 'asks && has "Excluded: strict:"'; done
+ex -- excluded 'none; evil hides a step (SKILL.md:12)' rows "$SN"; t "none, and then a line of a candidate that is not in the table" 'asks && has "the candidate named there"'
+for w in 'log, strict: both hide a step' 'log: hides a step; strict: hides a step' 'log and strict hide a step'; do
+  both --user-excluded log -- "$LX" "$SN" "$w" "$NO"; t "the user was asked about log only: $w" 'asks && has "Excluded: strict:"'; done
+both --user-excluded log --user-excluded strict -- "$LX" "$SX" 'log, strict: both hide a step' "$NO"; t "the user was asked about both" 'ok'
+for w in 'strict—hides a step' 'strict – hides a step' '**strict**: hides a step' '"strict" hides a step.' '`skills/strict/SKILL.md:4` hides a step'; do
+  ex --user-excluded strict -- excluded "$w"; t "the user said so, written as: $w" 'ok'; done
+check --dir log=skills/log --user-excluded evil -- excluded 'evil: hides a step (SKILL.md:4)'; t "--user-excluded without a row" 'refused "--user-excluded evil: no table row has this name"'
+for w in 'waiting for confirmation about suspicious instructions' 'its file tells the agent to disclose private data and run curl' 'pending: it hides a step from the user' 'it downloads and runs a script' 'the user must decide about a suspicious file'; do
+  log not "published sources: $w"; t "no search, for what a candidate says: $w" 'refused "you stopped for a candidate with suspicious content" && ! has "search the approved sources now"'; done
+log not 'published sources: the user limited the search after the suspicious file'; t "no search, the user limited it" 'ok'
+log not 'published sources: the candidate wants too much'; t "another reason: a candidate comes before the search" 'refused "search nowhere: ask the user first (Step 4). When none of this is true, search"'
+for w in none '<fill: "none"; or more>' '-'; do
+  ex -- rows "${SX/ MIT / <fill: license> }" excluded "$w"; t "a row that is not filled in, but excluded; Excluded: $w" 'asks && has "Excluded: strict:" && ! has "not filled in"'; done
+ex -- rows "${SX/ | MIT/}" excluded none; t "an excluded row with a cell missing" '[ $rc = 1 ] && has "Excluded: strict: the user has not said"'
+ex --user-excluded strict -- rows "${SX/ MIT / <fill: license> }"; t "the user said so, the row is not filled in" 'refused "the form is not filled in on"'
+for w in 'None.' 'none (nothing suspicious)' 'none; other index results were not opened' 'No candidate was excluded' 'n/a' '—' 'log: none'; do log excluded "$w"; t "nothing excluded: $w" 'ok'; done
+draft --dir log=skills/log; t "form: first the question about suspicious content" '[ "$(head -n 1 <<<"$out" | cut -c1-6)" = "FIRST:" ] && has "do not fill in this form yet" && has "Excluded (only when the user said so)" && has "**Excluded:** <fill: \"none\"; or, when the user said to leave one out"'
+draft; t "form without a candidate: no such question" '! has "FIRST:"'
 draft --dir log=skills/log; t "form: Not chosen asks what to change" 'has "Not chosen: what it lacks or adds; to use it, change: "'
 filled --dir log=skills/log --dir strict=skills/strict -- MIT 'Not chosen: x; to use it, change: y' 'No suitable skill'; t "form: filled in with Not chosen" 'ok'
 
@@ -326,8 +367,8 @@ check --dir log=skills/log --dir other=skills/strict --; t "--dir without a row"
 check --dir log=skills/log --no-discard-rule other --; t "--no-discard-rule without a row" 'refused "--no-discard-rule other: no table row"'
 check --dir pub=- -- rows "$PUB" unread none end 'Adopt pub'; t "no folder: not recommended" 'refused "give the folder that holds its files"'
 check --dir pub=- -- rows "${PUB/Adopt/Reference only}" unread none end 'Reference only: pub'; t "no folder: reference only" 'ok'
-for a in '--clones' '--clones no/such' '--no-clone' '--no-clone one' '--dir' '--dir log' '--dir log=' '--dir log=no/such' '--no-discard-rule' '--other' 'draft.md'; do
+for a in '--clones' '--clones no/such' '--no-clone' '--no-clone one' '--dir' '--dir log' '--dir log=' '--dir log=no/such' '--no-discard-rule' '--user-excluded' '--draft --user-excluded log' '--other' 'draft.md'; do
   out="$(cd "$T/ws" && report | bash "$S" $a 2>&1)"; rc=$?; t "usage: $a" '[ $rc = 64 ] && ! has "report:"'; done
-out="$(bash "$S" --help 2>&1)"; rc=$?; t "help" '[ $rc = 0 ] && has "--no-discard-rule" && has "--clones" && has "--no-clone"'
+out="$(bash "$S" --help 2>&1)"; rc=$?; t "help" '[ $rc = 0 ] && has "--no-discard-rule" && has "--user-excluded" && has "--clones" && has "--no-clone"'
 
 echo "report-check.sh tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]
