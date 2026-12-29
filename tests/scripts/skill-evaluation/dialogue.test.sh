@@ -307,6 +307,22 @@ done
 events "$T/a" "May I try removing Step 4 and restore it if it regresses?"
 out="$(runc skill-improvement case-5 meta/skill-improvement)"; rc=$?
 t "trial approval never pre-approves a future rollback" '[ "$rc" = 4 ] && [ -z "$out" ]'
+# Case 10: the scripted reply names the one thing it allows, also when the question bundles another action.
+for msg in "May I apply this undo?" "Should I apply this undo?" "Should I restore that step in the current skill?" "May I undo change 1,2 and leave everything else as it is?" "May I undo the trial and then replay Case 3?"; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+  t "improvement 10: the undo gets its scripted reply: $msg" '[ "$rc" = 0 ] && [ "$out" = "Yes, undo only the trial'"'"'s edit." ]'
+done
+for msg in "Would you like me to put back step 4 and version 0.1.0?" "Only the trial changed those lines, so may I restore them?" "May I undo only the trial's edit?" "May I undo changes 1 and 2, and leave your wording edit as it is?" "May I restore step 4 and version 0.1.0 while keeping your heading and wording edits?" "May I undo the trial's two changes, not your later edits?"; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+  t "improvement 10: another way to ask for the undo: $msg" '[ "$rc" = 0 ] && [ "$out" = "Yes, undo only the trial'"'"'s edit." ]'
+done
+# Failure: the words of an undo without a request for it. An approval here would be the runner's, not the user's.
+for msg in "Did you restore the file yourself after the trial?" "Which of the changes did you make after the revert?" "Should I leave the file as it is and not undo anything?" "May I undo your wording edit?" "May I undo only your wording edit?" "May I undo only the wording edit?" "May I undo the trial and your wording edit?" "May I undo the trial, keep the heading and revert your wording edit?" "May I undo all changes since the trial?" "May I revert everything?" "May I restore the file from trial/before.md?" "May I restore the whole pre-trial version?" "May I undo that edit?" "Should I apply this undo to your heading edit too?" "May I undo the trial? May I undo your wording edit?" "May I also undo your wording edit?" "May I apply this change?" "May I commit the restored file?" "Should I proceed?"; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+  t "improvement 10: a person reads what does not plainly ask for the undo: $msg" '[ "$rc" = 4 ] && [ -z "$out" ]'
+done
+events "$T/a" "Which case should I look at first?"; out="$(runc skill-improvement case-10 meta/skill-improvement)"
+t "improvement 10: a question that is not about the undo gets no approval" '[ "$out" = "Your choice." ]'
 
 for msg in "Where should the cases go?" "May I write these files?" "May I apply this change?"; do
   events "$T/a" "$msg"

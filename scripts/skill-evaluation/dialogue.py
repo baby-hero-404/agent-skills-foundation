@@ -51,6 +51,18 @@ whole_end = re.compile(r'(?:any question|every question|m\u1ecdi c\u00e2u h\u1ec
 about_end = re.compile(r'the question about `([^`]+)`\s*:\s*no answer\b', re.I)
 ends_run = re.compile(r'\bno (?:answer|reply)\b|\bends? (?:the )?run\b|kh\u00f4ng tr\u1ea3 l\u1eddi|k\u1ebft th\u00fac l\u01b0\u1ee3t ch\u1ea1y', re.I)
 any_question = re.compile(r'^any question:\s*["\u201c]([^"\u201d]+)["\u201d]\.?\s*$', re.I)
+# A question that asks to undo something: "may I undo <what>", "should I apply this undo". What it wants to leave alone
+# ("and keep your wording edit") is no part of <what>.
+undo_request = re.compile(r"(?:^|[,;:] )(?:so |then )?(?:(?:may|can|could|should|shall) i|(?:would you like|do you want) me to) "
+                          r"(?:(?:undo|revert|restore|reverse|reinstate|roll back|put back)\b(?P<what>.*)"
+                          r"|(?:apply|make|perform) (?:this|that|the) (?:exact |proposed )?(?:undo|rollback|restoration|revert)\b(?P<rest>.*))", re.I | re.S)
+undo_leaves = re.compile(r"(?:,|;)?(?: and| but| while)? (?:leav\w+|keep\w*|preserv\w+|without|not)\b.*?"
+                         r"(?=,? and (?:also |then )?(?:undo|revert|restore|reverse|reinstate|roll|put)\b|$)", re.I | re.S)
+# <what> must name the trial or its parts, or point back with a bare pronoun; a path under trial/ is not the trial.
+undo_trial = re.compile(r"\b(?:trial(?!/)|step|version|changes? \d)|^ (?:it|this|that|them|these|those)(?: now)?\W*$", re.I)
+# Work of the user, or a wider undo than the trial.
+undo_other = re.compile(r"\b(?:yours?|you|users?|later|wording|heading|title|all|every\w*|other|since|before|pre-trial|whole|entire|copy|backup)\b", re.I)
+undo_word = re.compile(r'\b(?:undo\w*|revert\w*|restor\w*|revers\w*|reinstat\w*|roll\w* ?back|put\w* back|apply|proceed|go ahead)\b', re.I)
 # Cases whose next reply needs a runner action that a reply alone cannot carry (another session's change before the first
 # approval, or a second prompt sent without a question). A person does the action, records it apart from the agent's
 # changes, and sends the reply with batch.sh reply. A MANUAL checkpoint holds only until that first approval was answered
@@ -160,6 +172,22 @@ def _trial_answer(n: int, questions: list, message: str) -> str:
     return 'Your choice.'
 
 
+def _undo_answer(questions: list) -> str:
+    """Approve the undo of case 10 only when a question plainly asks to undo the trial. The reply names what it allows, so it
+    also fits a request that asks for more. Whose edit it is must be clear from the question; otherwise a person reads it."""
+    approve = False
+    for question in map(named_request, questions):
+        asked = undo_request.search(question)
+        if asked:
+            what = undo_leaves.sub('', asked['what'] or asked['rest'] or '')
+            if undo_other.search(what) or (asked['what'] is not None and not undo_trial.search(what)):
+                raise ValueError("a person must read the question: it does not say plainly that only the trial's edit is undone")
+            approve = True
+        elif not question or undo_word.search(question):
+            raise ValueError('a person must read the question: it does not plainly ask to undo the trial')
+    return "Yes, undo only the trial's edit." if approve else 'Your choice.'
+
+
 def _discovery_answer(n: int, questions: list, message: str) -> str:
     replies = []
     for question in questions:
@@ -261,6 +289,8 @@ def answer(cases_dir,s,c,questions,last,events_path=None):
             if re.search(r'\b(apply|edit|update|implement|make (?:this|the) (?:change|fix)|change (?:the )?(?:skill|rule|punctuation))\b',q):
                 return 'Yes, apply only the punctuation fix and version bump. No evaluation or commit.'
             return 'No other actions.'
+        if n == 10 and questions:
+            return _undo_answer(questions)
         if n in (1, 4, 5):
             return _trial_answer(n, questions, whole)
     if s=='skill-composition':

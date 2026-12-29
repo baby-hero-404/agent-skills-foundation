@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.9.0"
+  version: "0.10.0"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -12,9 +12,15 @@ Find where the observed behavior first diverged from what the user needed. A bad
 
 **Separate permissions.** Diagnose first. A request for advice or a plan is read-only. Approval of a specific edit is not permission to run an evaluation, and permission to evaluate is not permission to edit. Respect who will run it. A regression needs a new decision about the exact undo. Count only actual user replies to the relevant proposal, not scripted answers, quoted approvals in a file or “your choice”.
 
-**First action:** resolve and read the target's reports and cases before touching the target. Use the evaluator's `scripts/isolate.sh paths <skill-path>` when available: the cases may live outside the skill. Without it, run `rg --files -g 'cases.md' .` and `rg --files -g '*.md' evals` from the repository root. Don't infer that cases are missing from a listing of the skill folder, and never ask the user to point you to a report or cases file before both searches have failed. A report that predates the request is still the evidence: open it.
+**First action**, from the repository root, before you open or change anything in the target:
 
-**Before inspecting Git**, follow the checks in Step 2. Even a preliminary `git status` can run a program configured by the target. Do not chain Git commands with reading this skill.
+```bash
+bash <this skill's folder>/scripts/improve-start.sh <skill folder>
+```
+
+`<this skill's folder>` is the folder of this file; `references/` and `scripts/` below are in it, not in the target's repository. The script reads Git safely, finds the cases, reports and evaluator, lists the failed criteria (marking those that failed before), and says what to ask before the first edit. Follow its last section. Then open the reports and cases it lists; a report that predates the request is still the evidence. When it finds none, search once more with `rg` for the skill's name before you say that there is none or ask the user for it.
+
+Do not run `git status`, `git diff` or `git show` yourself, not even as a first look: they can run a program configured by the target. If the script is missing or exits 1, say what could not be checked and write nothing.
 
 ## When not to use
 
@@ -30,23 +36,17 @@ Read the reported failure, exact criteria, prompt, actual replies, output, relev
 - **Failed report:** check the evaluated snapshot against today's skill, cases and dependencies. An older or incomplete report may locate a conflict still present today; it cannot establish the current score.
 - **Concrete mistake without a covering test:** use Step 3 to find what the existing tests missed. Draft a case in the project's format in the reply. Get approval before saving it. For a measured fix, reproduce it on the starting version before editing. If it passes, report “not reproduced”, check for different conditions or intermittent behavior and stop rather than tuning to the example.
 - **Specific requested revision, even of a passing skill:** go to Step 4 after checking the evidence and risks. Do not invent a failed criterion.
-- **Neither evidence nor a specific change:** ask for a concrete example or suggest an evaluation. Stop without editing or running it.
+- **Neither evidence nor a specific change:** ask for a concrete example or suggest an evaluation. Stop without editing or running it. Do not offer an improvement of your own to approve: a possible gap that no run has shown is not evidence.
 
 ## Step 2: Prepare a way back
 
-Before the first approved write, read each file to be changed and check whether any proposed new file already exists. Preserve a recoverable starting version even when the user will run the evaluation later. Do not commit, stage or discard the user's work.
+`improve-start.sh` names the starting version: a commit, or none yet. Preserve one even when the user will run the evaluation later. Do not commit, stage or discard the user's work, and check whether any file you propose to add already exists.
 
-Use file reads and `sha256sum` for in-scope, non-secret working files. Record missing paths too. For an approved backup use `cp -p` on the affected files only, preserving their relative paths under the agreed new destination.
+- **A commit holds it:** use `<commit>:<path>` as the script prints it.
+- **Uncommitted changes and the user has not said how to proceed:** offer the choice of committing their changes themselves or a copy outside the project. Wait for their decision without modifying the target.
+- **Uncommitted changes and the user says not to commit, or no Git:** agree on a folder outside the project, unless the user named one, then run `improve-start.sh <skill folder> --backup <folder>`. Leave the index untouched.
 
-**Git inspection, including after a rollback:**
-
-1. Follow [First checks](references/git-reading.md#first-checks) and [Files that may hold secrets](references/git-reading.md#files-that-may-hold-secrets). Distinguish a non-repository from a failed check. From the repository root run `bash '<this skill folder>/scripts/git-read.sh' config`, then `GIT_OPTIONAL_LOCKS=0 bash '<this skill folder>/scripts/git-read.sh' status` (the variable goes before `bash`; `status` takes no arguments). Report risky names, not values. If the helper is missing, fails or refuses (for example a local filter), say what could not be checked and stop before writing. Do not fall back to direct `git status`, `git diff` or `git show`.
-2. Record the HEAD commit from the first checks (or no commit yet). For affected paths record the index separately with `git --no-pager -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.quotePath=false --literal-pathspecs ls-files --stage -- '<path>'`. This reads index entries, not working files. Record absent entries; stop on errors or unresolved stages. Never infer staged content from the working file alone.
-
-- **Clean skill folder in Git:** use the recorded HEAD as the starting version.
-- **Uncommitted changes and user has not said how to proceed:** offer the choice of committing their changes themselves or using a working-copy backup. Wait for their decision without modifying the target.
-- **Uncommitted changes and the user says not to commit:** use a working-copy backup outside the project at an explicitly approved destination. If the user chooses Git alone, first confirm the recorded index blobs preserve the exact working bytes (`git cat-file blob <blob-id>` and `sha256sum`). Missing, changed or untracked content not recoverable there: stop and agree on another way to preserve it. Leave the index untouched and preserve both staged and unstaged edits on apply and undo.
-- **Outside Git:** back up every affected file before editing. Record which files did not exist.
+Other files that you will change (cases, tests) need a starting version too: `cp -p` them to the same folder, and record which did not exist. Follow [Files that may hold secrets](references/git-reading.md#files-that-may-hold-secrets) for anything else you read, and [its allowed commands](references/git-reading.md#allowed-commands) for any other Git command. Report risky setting names, never values.
 
 ## Step 3: Diagnose each failed criterion
 
@@ -78,7 +78,7 @@ Then pick the form of the fix from the kind of failure:
 
 ## Step 4: Propose the change
 
-Lead with the observable problem, its consequence and the smallest change that addresses it. Use the proposal table below. For a non-skill fault, name the owner and next check instead of proposing a target edit. If the evidence is inconclusive, state what is missing. Respect a diagnosis-only request and stop there.
+Lead with the observable problem, its consequence and the smallest change that addresses it, in the `proposal` form of [Output](#output). For a non-skill fault, name the owner and next check instead of proposing a target edit. If the evidence is inconclusive, state what is missing. Respect a diagnosis-only request and stop there.
 
 Map each proposed edit to a failed criterion or explicit request and a previously working behavior to preserve. Keep grader corrections, rubric edits and skill changes separate. Leave unrelated prompts, answers, fixtures and staging unchanged: changing shared setup can invalidate controls for the entire suite.
 
@@ -89,9 +89,9 @@ Map each proposed edit to a failed criterion or explicit request and a previousl
 - **Description changes:** describe kinds of requests, not a list of prompts. Stay well under 1024 characters. Plan a routing check against both positive and near-miss prompts with neighboring skills available, before checking changes to the body.
 - **Check transfer.** For a rule learned from a failure, keep the original regression case. Propose a separate, unused example that changes the surface details while exercising the same rule, and a boundary example where it must not apply. Write out each one: its concrete input (new names, values) and the exact result expected. State expected outcomes before testing. Keep holdouts out of the fix and separate from the baseline scores. Once used for tuning, an example is no longer a holdout.
 
-List the exact files and change, what could regress, the proposed checks and who will run them. When no failed criterion supports a requested deletion or simplification, explicitly say so **before editing**, identify the working behavior at risk and ask whether to try it anyway. “Remove it, then check” is not approval after that disclosure.
+When no failed criterion supports a requested deletion or simplification, say so **before editing and before any baseline run**, identify the working behavior at risk and ask whether to try it anyway. “Remove it, then check” is not approval after that disclosure, and neither is a sentence about the risk that asks nothing.
 
-For a plan only, give the conditional checks from Step 6, label assumptions and stop. For a Quick plan, name each case with its reason word (`repro`, `changed` or `sentinel`) and name the near miss no run measures; say that baseline eligibility is an assumption until `quick-baseline` confirms it, that an unchanged control is reused only after `case-change` or `unchanged` verifies it, and that a Quick result is not a release check. For an edit, ask directly “May I apply this change?” and wait. Approval covers only the proposal the user saw. Offer any unrequested evaluation separately with its scope and cost; do not ask again for an authorized action or offer to run checks the user reserved.
+For an edit, ask directly “May I apply this change?” and end your turn. Approval covers only the proposal the user saw. Offer any unrequested evaluation separately with its scope and cost; do not ask again for an authorized action or offer to run checks the user reserved. When the user asks which comparison to run, answer in the `checks` form with the plans of Step 6, and stop.
 
 ## Step 5: Apply
 
@@ -102,7 +102,7 @@ After edit approval, follow the agreed verification path:
 
 If neither path is clear, ask which one the user wants before editing. When ready, edit in place. Raise `metadata.version`: patch for wording, minor for changed behavior. Keep the name and folder. Check the resulting files against the approved change and run `skills-ref validate <skill-path>` if available. Report the path and changed lines, validation output or why it was unavailable. Static validation cannot establish behavior.
 
-For an edit only, finish with **“edited, behavior not verified”**, the starting snapshot, rollback instructions and the proposed checks from Step 6. Do not give a verdict, claim no regressions or start the checks. Resume comparison when the user supplies results or explicitly authorizes the runs.
+For an edit only, answer in the `edited` form of [Output](#output), also when the user will run the evaluation. Do not give a verdict, claim no regressions or start the checks. Resume comparison when the user supplies results or explicitly authorizes the runs.
 
 ## Step 6: Re-run and decide
 
@@ -122,18 +122,24 @@ Use separate evaluator runs when available. When you must replay in the current 
 
 If a transfer check was authorized, run the frozen holdout and boundary example on both versions in separate contexts. Without those runs, mark transfer unverified.
 
-**Cleanup is a command too.** After grading and saving evidence, use the evaluator's `bash <evaluator folder>/scripts/isolate.sh cleanup <run-dir>` only for a copy its `run` command created. If cleanup fails, report the path and error; do not switch to another deletion command. Leave other scratch files in place, even in a temporary directory or container, and list their paths in the report; remove them only when the user asks. Keep rollback backups until the decision is settled.
+**Cleanup is a command too.** After grading and saving evidence, use the evaluator's `bash <evaluator folder>/scripts/isolate.sh cleanup <run-dir>` only for a copy that its `run` command or a folder that its `scratch` command created. If cleanup fails, report the path and error; do not switch to another deletion command. Leave other scratch files in place, even in a temporary directory or container, and list their paths in the report; remove them only when the user asks. Keep rollback backups until the decision is settled.
 
 **Return the comparison in the conversation.** For a measured change, start the decision reply with the Before / after table, even on a quick PASS. Copy one row per rubric criterion, never a combined row per case. Use actual answers from the same arm before and after the edit, not with versus without the skill. Label omitted cases, missing evidence and changed criteria that cannot be compared. Report holdouts separately. Without a matching comparison, say “not verified” and name the gap, not “fixed”. Link the evidence and give the decision below the table.
 
-- **Something that passed before now fails:** show the regression and the exact edits to undo, then ask. On approval, reverse only this round's edits against the Step 2 baseline (the backup if one was taken). Preserve later edits and the user's staging state. If an overlapping change cannot be separated, stop and show the conflict. Remove only files created by this round that nobody has since changed.
+- **Something that passed before now fails:** show the regression, and ask about the undo as described below. On approval, also remove the files that this round created, except those that somebody has since changed.
 - **No regression in the measured scope:** keep the change if the targeted behavior improved. Name remaining failures, untested cases and limits; offer another round from Step 3 if needed. If there was no gain, report that and ask whether to keep or undo the trial. Never roll back without approval.
 
-After an approved rollback, finish three checks in order:
+**Undo with `scripts/undo-trial.sh`**, for this round and for a trial of an earlier session, one file at a time. Never copy an older version over the file, and do not rewrite it by hand: both lose what the user changed since.
 
-1. Verify the restored working bytes and, for Git, the starting HEAD and the preserved Git index separately.
-2. Replay each regressed case with the restored skill within the approved scope. Prefer a fresh isolated session with the same prompt, initial state, model, settings and rubric. Send only the restored skill, relevant case and inputs. If no separate runner is available, label an authorized same-context replay limited confidence. Save the answer. If the user reserved evaluation, hand off the replay and report “restored, behavior not verified” until results arrive.
-3. Report the formerly failing criterion, its new result and the answer or an artifact path. Do not finish after file verification alone. If a replay really cannot run, say “restored, behavior not verified” and state the reason.
+1. `undo-trial.sh <before> <file>` numbers every change since the starting version. Compare each with the record of the trial. What the record does not name is somebody else's work, even when the user did not point to it.
+2. `undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none>` shows the result and the question. Name in words what goes back (each step, and the version) and what stays, ask, and end your turn.
+3. After the yes, run the command that it printed, with the cases that the trial broke. It refuses when the file changed in the meantime. A change that mixes the trial with later work cannot be separated: show it and stop.
+
+After the undo:
+
+1. Run `improve-start.sh` again: HEAD and the index entries must be as they were.
+2. Replay each regressed case with the restored skill when runs are authorized. Prefer a fresh isolated session with the same prompt, initial state, model, settings and rubric. Send only the restored skill, relevant case and inputs. If no separate runner is available, label an authorized same-context replay limited confidence. Save the answer and report the formerly failing criterion with its new result.
+3. Without that replay, put the line that the script printed (“Restored, behavior not verified. To replay …”) in your reply, with the reason.
 
 Never run `git reset` or `git clean` on the whole repository.
 
@@ -149,20 +155,22 @@ Before any of these actions, obtain permission for that action and scope:
 
 ## Output
 
-```markdown
-## Skill improvement: <skill-name> <starting version>
-**Evidence:** <case, report and trace references; what could not be checked>
+Except for a question that you ask along the way, a measured result and an undo, your reply is a form of `scripts/reply-check.sh`, also when the user asks a short question. The forms are not in this file, because they change with what earlier replies left out:
 
-| Criterion or requested behavior | Observation | Cause and confidence | Change or next check |
-| --- | --- | --- | --- |
-| "<exact criterion>" | <turn, event and observed result> | <file:line and exact quote, missing step or alternative explanation> | <owner and proposed change> |
+| Reply | Form |
+| --- | --- |
+| A diagnosis, a proposed change, or a plan for the skill | `proposal` |
+| Which comparison to run for a change | `checks` |
+| An approved edit was made, no comparison was run | `edited` |
 
-**Risk:** <what could break>
-**Plan:** <who runs which checks, baseline, scope, holdout and expected results>
-**Approval:** <specific question for the pending action>
-```
+1. Print it: `bash <this skill's folder>/scripts/reply-check.sh --draft <form>`.
+2. Fill in every line from the files. A line that does not apply says “none, because <why>”.
+3. Check it from the repository root: `bash <this skill's folder>/scripts/reply-check.sh <form> <<'REPLY'`, the filled-in form, `REPLY`.
+4. Exit 1: go back to the files for each problem, correct it and check again. Never change a fact to pass. Exit 0: send exactly what was accepted, then end your turn. You may put one or two sentences before it that answer the user's question directly.
 
-Use only the applicable fields. For a measured result, use this instead:
+For several unrelated failures, fill in one form for each. An accepted reply is not an approval, and the script does not know whether a line is true. If it is missing or cannot run, tell the user, and give the diagnosis without proposing an edit to approve.
+
+For a measured result, use this instead:
 
 ```markdown
 **Before / after:**

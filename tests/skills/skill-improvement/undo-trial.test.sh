@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Tests of skills/skill-improvement/scripts/undo-trial.sh. Works only in a temporary folder; needs bash, coreutils, awk, diff, git.
+# Run from anywhere: bash tests/skills/skill-improvement/undo-trial.test.sh
+
+S="$(cd "$(dirname "$0")/../../.." && pwd)/skills/skill-improvement/scripts/undo-trial.sh"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+export HOME="$T" GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+pass=0; fail=0
+t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; echo "$out" | sed 's/^/  | /'; fi; }
+run() { out="$(cd "$T" && bash "$S" "$@" 2>&1)"; rc=$?; }
+has() { grep -q -F -- "$1" <<<"$out"; }
+id() { sed -n 's/.*--apply \([0-9a-f]*\).*/\1/p' <<<"$out"; }
+sum() { sha256sum < "$T/$1"; }
+
+# A trial that removed step 4 and raised the version; the user edited the last line afterwards.
+printf '%s\n' 'version: 0.1.0' '# Title' '1. one' '2. two' '3. three' '4. four' '' '## Output' 'Only the message.' > "$T/before"
+now() { sed -e 's/0\.1\.0/0.1.1/' -e '/^4\. /d' -e 's/^Only the message/Only the requested message/' "$T/before" > "$T/f"; }
+want="$(sed 's/^Only the message/Only the requested message/' "$T/before")"
+
+now; h="$(sum f)"
+run before f; t "lists every change, numbered" '[ $rc = 0 ] && has "since before: 3" && has "change 3 (line 8 now)" && has "before: 4. four" && has "now:    Only the requested message."'
+run before f --undo 1,2 --keep none; t "a change in neither list is refused" '[ $rc = 1 ] && has "change 3 is in neither list"'
+run before f --undo 1,2,3 --keep 3; t "a change in both lists is refused" '[ $rc = 1 ] && has "change 3 is named twice"'
+run before f --undo 1,2,4 --keep 3; t "a change that does not exist is refused" '[ $rc = 1 ] && has "there is no change 4"'
+run before f --undo 1,2,3 --keep none; t "when nothing is kept it warns about later edits of the user" '[ $rc = 0 ] && has "becomes identical to before" && has "one of the changes above is theirs"'
+run before f --undo 1,2 --keep 3; a="$(id)"
+t "the plan shows both lists and the question" '[ $rc = 0 ] && has "put back as before the trial: change 1,2" && has "not from the trial: change 3" && has "May I undo change 1,2" && [ -n "$a" ]'
+t "nothing is written before the yes" '[ "$(sum f)" = "$h" ]'
+run before f --undo 1,2 --keep 3 --apply 000000000000 --replay "Case 3"; t "another id is refused" '[ $rc = 1 ] && has "not those the user said yes to" && [ "$(sum f)" = "$h" ]'
+run before f --undo 1 --keep 2,3 --apply "$a" --replay "Case 3"; t "the id covers only the lists that were shown" '[ $rc = 1 ] && [ "$(sum f)" = "$h" ]'
+echo "added later" >> "$T/f"; run before f --undo 1,2 --keep 3 --apply "$a" --replay "Case 3"; t "a file that changed after the question is refused" '[ $rc = 1 ] && has "ask again" && grep -q "added later" "$T/f"'
+now; chmod 640 "$T/f"; run before f --undo 1,2 --keep 3 --apply "$a" --replay "Case 3: Breaking change"
+t "only the trial is undone, the later edit stays" '[ $rc = 0 ] && [ "$(cat "$T/f")" = "$want" ] && [ "$(stat -c %a "$T/f")" = 640 ]'
+t "it says what the reply must say" 'has "Restored, behavior not verified. To replay on the restored skill: Case 3: Breaking change"'
+now; run before f --undo 1,2 --keep 3 --apply "$a" --replay none; t "a trial that broke nothing" '[ $rc = 0 ] && has "broke no measured case"'
+
+# ---- what the yes covers, and a write that cannot lose anything ----
+# plan <file>: the id for the undo of the trial in that file; do_it <file>: apply it.
+plan() { run before "$1" --undo 1,2 --keep 3; a="$(id)"; }
+do_it() { run before "$1" --undo 1,2 --keep 3 --apply "$a" --replay "Case 3"; }
+now; mkdir -p "$T/twin"; cp "$T/f" "$T/twin/f"; h="$(sum twin/f)"; plan f
+do_it twin/f; t "a yes for one file does not cover another with the same text" '[ $rc = 1 ] && has "not those the user said yes to" && [ "$(sum twin/f)" = "$h" ]'
+ino="$(stat -c %i "$T/f")"; do_it "$T/twin/../f"; t "the same file by another path is the same file" '[ $rc = 0 ] && [ "$(cat "$T/f")" = "$want" ]'
+t "the new file takes the place of the old one in one step, and nothing else stays" '[ "$(stat -c %i "$T/f")" != "$ino" ] && [ -z "$(find "$T" -name ".undo-trial.*")" ]'
+# shim <command>: the user saves the file while the script runs that command, right after it did its work.
+shim() { mkdir -p "$T/bin.$1"; printf '#!/bin/sh\n%s "$@"; r=$?\n[ -e "%s" ] || { : > "%s"; echo "saved meanwhile" >> "%s"; }\nexit $r\n' "$(command -v "$1")" "$T/did.$1" "$T/did.$1" "$T/f" > "$T/bin.$1/$1"; chmod +x "$T/bin.$1/$1"; }
+for c in sha256sum mktemp cp; do
+  now; plan f; shim $c; PATH="$T/bin.$c:$PATH" do_it f
+  t "an edit saved while the undo runs is kept: during $c" '[ -e "$T/did.$c" ] && [ $rc = 1 ] && has "ask again" && [ "$(tail -n1 "$T/f")" = "saved meanwhile" ] && [ "$(wc -l < "$T/f")" = 9 ]'
+done
+t "the unfinished copy is named, not deleted" '[ -f "$(sed -n "s/.*stays at \([^:]*\):.*/\1/p" <<<"$out")" ]'
+find "$T" -maxdepth 1 -name '.undo-trial.*' -exec rm {} +
+now; plan f; h="$(sum f)"; out="$(cd "$T" && trap '' XFSZ && ulimit -f 0 && bash "$S" before f --undo 1,2 --keep 3 --apply "$a" --replay none 2>/dev/null)"; rc=$?
+t "a write that fails leaves the file whole" '[ $rc = 1 ] && has "could not be written completely" && [ "$(sum f)" = "$h" ]'
+find "$T" -maxdepth 1 -name '.undo-trial.*' -exec rm {} +
+ln "$T/f" "$T/second"; do_it f; t "a file with a second name is refused" '[ $rc = 1 ] && has "second name" && [ "$(sum f)" = "$h" ]'; rm "$T/second"
+# No scratch files, so nothing to delete: it works without a folder for them, and never calls rm.
+mkdir "$T/norm"; printf '#!/bin/sh\ntouch "%s"\n' "$T/rm-ran" > "$T/norm/rm"; chmod +x "$T/norm/rm"
+now; TMPDIR="$T/none" PATH="$T/norm:$PATH" plan f; TMPDIR="$T/none" PATH="$T/norm:$PATH" do_it f; t "it makes no scratch files and deletes nothing" '[ $rc = 0 ] && [ "$(cat "$T/f")" = "$want" ] && [ ! -e "$T/rm-ran" ]'
+now; run before f --undo 1,2 --keep 3; a="$(id)"
+
+# ---- places of a change ----
+undo() { # undo <before> <now> <undo> <keep>: the resulting text in $res
+  printf "$1" > "$T/b"; printf "$2" > "$T/g"; run b g --undo "$3" --keep "$4"; local i; i="$(id)"; [ -n "$i" ] || { res="(no id)"; return; }
+  run b g --undo "$3" --keep "$4" --apply "$i" --replay none; res="$(cat "$T/g"; echo x)"
+}
+undo 'a\nb\nc\n' 'b\nc\n' 1 none; t "a first line that was removed" '[ "$res" = "$(printf "a\nb\nc\nx")" ]'
+undo 'a\nb\nc\n' 'a\nb\n' 1 none; t "a last line that was removed" '[ "$res" = "$(printf "a\nb\nc\nx")" ]'
+undo 'a\nb\n' 'new\na\nb\nend\n' 1 2; t "an added first line goes, an added last line stays" '[ "$res" = "$(printf "a\nb\nend\nx")" ]'
+undo 'a\nb\nc\nd\n' 'a\nB1\nB2\nc\nD\n' 1 2; t "one line replaced by two" '[ "$res" = "$(printf "a\nb\nc\nD\nx")" ]'
+undo 'a\nb\nc' 'A\nb\nC' 1 2; t "no line break at the end: none is added" '[ "$res" = "$(printf "a\nb\nCx")" ]'
+undo 'a %%s\n' 'b $(touch pwned) \\\\n\n' 1 none; t "text is never run or used as a format" '[ "$res" = "$(printf "a %%s\nx")" ] && [ ! -e "$T/pwned" ]'
+
+# ---- <commit>:<path> ----
+G="$T/repo"; mkdir -p "$G/s"; cp "$T/before" "$G/s/f"; git -C "$G" init -q; git -C "$G" add .; git -C "$G" commit -qm x
+now; cp "$T/f" "$G/s/f"; git -C "$G" add .; ix="$(git -C "$G" ls-files --stage)"
+git -C "$G" config core.fsmonitor "touch $T/ran"; git -C "$G" config diff.external "touch $T/ran"
+run_g() { out="$(cd "$G" && bash "$S" "$@" 2>&1)"; rc=$?; }
+run_g HEAD:s/f s/f --undo 1,2 --keep 3; i="$(id)"; run_g HEAD:s/f s/f --undo 1,2 --keep 3 --apply "$i" --replay "Case 3"
+t "before from a commit; the index is untouched and no configured program runs" '[ $rc = 0 ] && [ "$(cat "$G/s/f")" = "$want" ] && [ "$(git -C "$G" -c core.fsmonitor=false ls-files --stage)" = "$ix" ] && [ ! -e "$T/ran" ]'
+run_g HEAD:s/none s/f; t "a path that the commit does not have" '[ $rc = 1 ] && has "cannot read HEAD:s/none"'
+
+# ---- refusals ----
+run before before; t "nothing to undo" '[ $rc = 1 ] && has "nothing to undo"'
+# <before> gets the same care as <file>: a link names another file than the one that the user said yes to.
+ln -s before "$T/blink"; run blink f; t "before is a symbolic link" '[ $rc = 1 ] && has "blink is a symbolic link"'
+ln -s nowhere "$T/broken"; run broken f; t "before is a link to nothing" '[ $rc = 1 ] && has "symbolic link"'
+ln -s f "$G/s/l"; printf 'g' > "$G/s/t"; git -C "$G" -c core.fsmonitor=false add s/l; git -C "$G" -c core.fsmonitor=false commit -qm l
+run_g HEAD:s/l s/t; t "before is a symbolic link in the commit" '[ $rc = 1 ] && has "HEAD:s/l is a symbolic link" && ! has "change 1"'
+run_g HEAD:s s/f; t "before is a folder in the commit" '[ $rc = 1 ] && has "not a file"'
+run_g nope:s/f s/f; t "no such commit" '[ $rc = 1 ] && has "cannot read nope:s/f"'
+run_g :s/f s/f; t "the index is not a commit" '[ $rc = 1 ] && ! has "change 1"'
+cp "$T/f" "$T/-file"; run before -file; t "usage: a file that begins with -" '[ $rc = 64 ]'
+run -file before; t "usage: a before that begins with -" '[ $rc = 64 ]'
+run before ./-file; t "such a file by its path" '[ $rc = 0 ] && has "change 1"'
+run missing missing2; t "neither is there" '[ $rc = 1 ] && has "refused"'
+run missing f; t "no such before" '[ $rc = 1 ] && has "not a file"'
+run before missing; t "no such file" '[ $rc = 1 ] && has "not a readable file"'
+ln -s f "$T/link"; run before link; t "a symbolic link" '[ $rc = 1 ] && has "symbolic link"'
+printf 'a\0b\n' > "$T/bin"; run before bin; t "a binary file" '[ $rc = 1 ] && has "cannot read bin as text"'
+printf 'version: 0.1.0' > "$T/nl"; run before nl; t "only one file ends with a line break" '[ $rc = 1 ] && has "line break"'
+run before; t "usage: one argument" '[ $rc = 64 ]'
+run before f --undo 1; t "usage: --undo without --keep" '[ $rc = 64 ] && has "go together"'
+run before f --undo 1,2 --keep 3 --apply "$a"; t "usage: --apply without the cases to replay" '[ $rc = 64 ] && has "needs --undo, --keep and --replay"'
+run before f --undo "1;ls" --keep 2; t "usage: not a list of numbers" '[ $rc = 64 ]'
+run --help; t "help" '[ $rc = 0 ] && has "undo-trial.sh <before> <file>"'
+
+echo "undo-trial: $pass passed, $fail failed"; [ "$fail" = 0 ]

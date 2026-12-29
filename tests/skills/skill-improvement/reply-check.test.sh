@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Tests of skills/skill-improvement/scripts/reply-check.sh. Works only in a temporary folder; needs bash, coreutils, grep, sed and awk.
+# Run from anywhere: bash tests/skills/skill-improvement/reply-check.test.sh
+
+S="$(cd "$(dirname "$0")/../../.." && pwd)/skills/skill-improvement/scripts/reply-check.sh"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+pass=0; fail=0
+t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; echo "$out" | sed 's/^/  | /'; fi; }
+run() { out="$(cd "$T" && printf '%s\n' "$2" | bash "$S" "$1" 2>&1)"; rc=$?; }
+has() { grep -q -F -- "$1" <<<"$out"; }
+ok() { [ $rc = 0 ] && has "reply: ok" && ! has "refused"; }
+# refused <text>: exactly one problem, and it says <text>.
+refused() { [ $rc = 1 ] && has "reply: refused, 1 problem(s)" && has "$1" && ! has "reply: ok"; }
+# form <kind> [<label> <its line, or "" to leave it out>]...: the good reply of that kind with some lines replaced
+form() {
+  local kind="$1" text="${good[$1]}"; shift
+  while [ $# -gt 0 ]; do text="$(L="$1" V="$2" awk 'BEGIN { l = ENVIRON["L"] ":"; v = ENVIRON["V"] } index($0, l) == 1 { if (v != "") print l " " v; next } { print }' <<<"$text")"; shift 2; done
+  run "$kind" "$text"
+}
+mkdir -p "$T/s/x"; printf '%s\n' '# X' '1. Read `a.json`.' '2. Compare the IDs **before** you ask, and say "done".' '3. Ask the user.' > "$T/s/x/SKILL.md"
+declare -A good
+good[proposal]='Evidence: the report 2026-01-02.md, case 1. Not checked: the traces
+Criterion: "The IDs are compared before the question." failed in 2026-01-02.md
+Observed: event 6 asks "May I add it?"; the draft of event 4 was rejected
+Grade: stands, because the final result shows no comparison
+Instruction: wrong: s/x/SKILL.md:4 "Ask the user."
+Cause: confirmed, seen in 1 of 1 runs: the step comes too early. Told apart by: a trial that changes only this step
+Change: s/x/SKILL.md step 3; version 0.1.0 to 0.1.1
+Script: none, because one clear sentence is enough
+Could break: the approval itself
+New input: "release 3.0 with E-9" expects a comparison before the question
+Boundary input: "explain release 2" expects no comparison
+Checks: Case 1 (repro), Case 3 (sentinel); run by the user
+Question: May I apply this change?'
+good[checks]='Option: only the criterion of case 3 changes
+Plan: regrade
+Cases: the saved answers of case 3 in both arms
+If that cannot decide: a fresh run of that arm
+Option: step 4 changes, the cases do not
+Plan: affected
+Cases: case 3 with skill (repro), case 1 with skill (sentinel)
+If that cannot decide: Full
+Baseline: assumed to qualify, not verified: quick-baseline checks it first
+Controls: reused only when case-change shows the same input; otherwise fresh
+Not measured: case 2, the near miss
+Limit: not a release check; a release needs Full
+Run by: the user'
+good[edited]='Edited: s/x/SKILL.md step 3, version from 0.1.0 to 0.1.1
+Validation: Valid skill: s/x
+Status: edited, behavior not verified
+Old report: 2026-01-02.md: diagnosis only, not a baseline, because no answers were saved
+Starting version: abc123:s/x/SKILL.md
+To compare: a fresh Full run of the starting version, then of the new one; run by the user
+To undo: undo-trial.sh abc123:s/x/SKILL.md s/x/SKILL.md'
+
+for k in proposal checks edited; do
+  form "$k"; t "$k: a complete reply is accepted and printed back" 'ok && has "${good[$k]}"'
+  out="$(bash "$S" --draft "$k" | grep '^\*\*' | (cd "$T" && bash "$S" "$k"))"; rc=$?; t "$k: the empty form is refused" '[ $rc = 1 ] && has "still holds the placeholder"'
+  t "$k: the form has every label of the good reply" '[ -z "$(cut -d: -f1 <<<"${good[$k]}" | sort -u | while read -r l; do bash "$S" --draft "$k" | grep -q -F "**$l:**" || echo "$l"; done)" ]'
+done
+form proposal; t "an accepted question is not the approval" 'has "edit nothing before the user answers"'
+run proposal "$(sed 's/^\([^:]*\):/- **\1:**/' <<<"${good[proposal]}")"; t "list marks and bold labels" 'ok'
+form proposal Question ""; t "a missing label" 'refused "no line \"Question:\""'
+run proposal "${good[proposal]}
+Change: again"; t "a repeated label" 'refused "more than one line \"Change:\""'
+form proposal "Could break" "tbd"; t "a label without a value" 'refused "Could break: has no value"'
+
+# ---- the quoted instruction ----
+form proposal Instruction 'wrong: [SKILL.md](s/x/SKILL.md:3) says “Compare the IDs before you ask, and say "done".”'; t "a link, curly quotes, a quote inside the text, no bold" 'ok'
+form proposal Instruction 'wrong: s/x/SKILL.md:2-4 "Ask the user."'; t "a range of lines" 'ok'
+form proposal Instruction 'wrong: s/x/SKILL.md:2 "Ask the user."'; t "a wrong line number: the right one is named" 'refused "line 4 does"'
+form proposal Instruction 'wrong: s/x/SKILL.md:4 "Never ask the user."'; t "a text that the file does not have" 'refused "copy the text exactly"'
+form proposal Instruction 'wrong: x/SKILL.md:4 "Ask the user."'; t "a file that is not there" 'refused "cannot read x/SKILL.md"'
+form proposal Instruction 'wrong: step 3 asks too early'; t "an instruction without a quote" 'refused "quote the text as it stands now"'
+form proposal Instruction 'missing: no file says when to compare'; t "a missing step needs no quote" 'ok'
+form proposal Instruction 's/x/SKILL.md:4 "Ask the user."'; t "the kind of fault is named" 'refused "begin with missing, wrong, skipped or requested"'
+
+# A rule may stand in a script, so its text can be quoted too.
+printf '%s\n' '#!/bin/sh' 'echo "`date` *done*"' > "$T/s/x/run.sh"; printf '%s\n' 'Stop.' '- Wait.' 'Stop. Then go on.' > "$T/s/x/short.md"
+form proposal Instruction 'wrong: s/x/run.sh:2 "echo "`date` *done*""'; t "a line of a script" 'ok'
+form proposal Instruction 'wrong: s/x/run.sh:1 "echo "`date` *done*""'; t "a wrong line of a script" 'refused "line 2 does"'
+form proposal Script 's/x/scripts/ids.sh; stops the question until the IDs match; test: a success and a refusal; replaces s/x/run.sh:2 "echo "`date` *done*""; agent decides the highlights; user decides the approval'; t "a script that replaces a line of a script" 'ok'
+form proposal Instruction 'wrong: s/x/short.md:1 "Stop."'; t "a short quote that is the whole line" 'ok'
+form proposal Instruction 'wrong: s/x/short.md:2 "Wait."'; t "a short quote that is the whole line after its list mark" 'ok'
+form proposal Instruction 'wrong: s/x/short.md:3 "Stop."'; t "a short quote that is only a part of its line" 'refused "line 1 does"'
+form proposal Instruction 'wrong: s/x/short.md:3 "go on."'; t "it says what a short quote must be" 'refused "must be the whole line"'
+form proposal Instruction 'wrong: s/x/short.md:1 "Stop.'; t "a quote without an end" 'refused "has no end"'
+
+# Quotation marks inside a quote: a true beginning must not carry a changed rest.
+printf '%s\n' 'Write the word "done" at the end.' 'Write "one" and then "two" at the end.' 'Say "stop".' 'Run f("a b") first, then g.' 'A pipe of 5" fits here.' > "$T/s/x/marks.md"
+for q in 1:'Write the word "done" at the end.' 1:'Write the word "done" at' 2:'Write "one" and then "two" at the end.' 2:'Write "one" and then' 3:'Say "stop".' 4:'Run f("a b") first' 5:'fits here.'; do
+  form proposal Instruction "wrong: s/x/marks.md:${q%%:*} \"${q#*:}\""; t "marks inside a quote: $q" 'ok'
+  form proposal Instruction "wrong: s/x/marks.md:${q%%:*} “${q#*:}”, and case 1 wants \"another text\" (see the report)"; t "a second quote behind it: $q" 'ok'
+done
+for q in 1:'Write the word "cancel" at the end.' 1:'Write the word "done" at the beginning.' 1:'Write the word "done" never.' 1:'Write the word "cancel"' 2:'Write "one" and then "three" at the end.' 2:'Write "one" and then "two" at the start.' 2:'Write "one" or "two" at the end.' 4:'Run f("a c") first' 4:'Run f("a b") last'; do
+  form proposal Instruction "wrong: s/x/marks.md:${q%%:*} \"${q#*:}\""; t "a changed text behind a true beginning: $q" 'refused "does not say"'
+done
+form proposal Instruction 'wrong: s/x/marks.md:1 "Write the word "done" at the beginning'; t "a changed text without its last mark" 'refused "has no partner"'
+form proposal Instruction 'wrong: s/x/marks.md:5 "A pipe of 5" fits here."'; t "a mark without a partner: it says what to do" 'refused "quote a part of the line where they pair"'
+rm "$T/s/x/marks.md"
+
+# ---- files that it must not read ----
+O="$T.outside"; mkdir "$O"; trap 'rm -rf "$T" "$O"' EXIT
+echo 'a rule outside the folder' > "$O/o.md"; ln -s "$O/o.md" "$T/s/x/link.md"; ln -s "$O" "$T/s/out"; ln -s SKILL.md "$T/s/x/inside.md"
+for f in "../${O##*/}/o.md" "s/../../${O##*/}/o.md" "$O/o.md" s/x/link.md s/out/o.md; do
+  form proposal Instruction "wrong: $f:1 \"a rule outside the folder\""; t "a file outside the folder: $f" 'refused "is outside this folder"'
+  a="$(grep ^refused <<<"$out")"; form proposal Instruction "wrong: $f:1 \"something else entirely\""; t "the answer does not tell what it holds: $f" '[ "$(grep ^refused <<<"$out")" = "$a" ]'
+done
+form proposal Instruction 'wrong: s/x/inside.md:4 "Ask the user."'; t "a link that stays inside" 'ok'
+form proposal Instruction "wrong: $T/s/x/SKILL.md:4 \"Ask the user.\""; t "a full path inside the folder" 'ok'
+for f in secret.md My-Credentials.md s/x/.env.md; do
+  echo 'top secret phrase' > "$T/$f"; form proposal Instruction "wrong: $f:1 \"top secret phrase\""; t "a name that may hold a secret: $f" 'refused "may hold a secret"'; rm "$T/$f"
+done
+echo 'top secret phrase' > "$O/secret.md"; ln -s "$T/s/x/SKILL.md" "$T/s/secret.md"; form proposal Instruction 'wrong: s/secret.md:4 "Ask the user."'; t "the name of a link counts too" 'refused "may hold a secret"'
+form proposal Instruction 'wrong: $(touch pwned)/x.md:1 "Ask the user."'; t "a path is never run" '[ $rc = 1 ] && [ ! -e "$T/pwned" ]'
+rm "$T/s/x/link.md" "$T/s/out" "$T/s/x/inside.md" "$T/s/secret.md" "$T/s/x/run.sh" "$T/s/x/short.md"
+
+# ---- what earlier replies left out ----
+form proposal Criterion 'none'; t "no criterion: the user must read it" 'refused "no failed criterion supports this change"'
+form proposal Criterion 'none: no failed criterion supports this change' Instruction 'requested: s/x/SKILL.md:4 "Ask the user."' Cause 'none, because the user asked for it' Grade 'none, because nothing failed'; t "a requested removal" 'ok'
+form proposal Grade 'wrong for "The IDs", because event 4 was rejected'; t "a wrong grade without its correction" 'refused "regrade it from the saved run"'
+form proposal Grade 'wrong for "The IDs", because event 4 was rejected: regrade it from the saved run, keep the original grade and the criterion; stands for the footer, because it is absent'; t "one wrong grade beside one that stands" 'ok'
+form proposal Cause 'confirmed: the step comes too early. Told apart by: a trial'; t "a cause without the number of runs" 'refused "in how many runs"'
+form proposal Cause 'likely, seen in 1 of 1 runs: too early'; t "a cause without the check that separates it" 'refused "Told apart by"'
+SK='skipped: s/x/SKILL.md:3 "Compare the IDs before you ask"'
+form proposal Instruction "$SK"; t "one skip of a clear step: no second sentence" 'refused "another sentence repeats it"'
+form proposal Instruction "$SK" Change 'none yet, because one run cannot show it; three matched repeats first'; t "one skip: a check instead of an edit" 'ok'
+form proposal Instruction "$SK" Cause 'confirmed, seen in 4 of 6 runs: it goes on. Told apart by: the saved answers'; t "a repeated skip asks for a script" 'refused "propose the script that holds it"'
+SC='s/x/scripts/ids.sh; stops the question until the IDs match; test: a success and a refusal; replaces s/x/SKILL.md:3 "Compare the IDs before you ask"; agent decides the highlights; user decides the approval'
+form proposal Instruction "$SK" Cause 'confirmed, seen in 4 of 6 runs: it goes on. Told apart by: the saved answers' Script "$SC"; t "a complete script proposal" 'ok'
+form proposal Script "$(sed 's/; replaces [^;]*//' <<<"$SC")"; t "a script without the text it replaces" 'refused "makes needless"'
+form proposal Script "$(sed 's/test: a success and a refusal/tested/' <<<"$SC")"; t "a script without its test" 'refused "a success and a refusal"'
+form proposal Script "$(sed 's/; user decides.*//' <<<"$SC")"; t "a script without what stays with the user" 'refused "user decides"'
+form proposal "New input" "the same case again"; t "a new input without an exact result" 'refused "New input: write it as"'
+form proposal "Boundary input" "none"; t "none without a reason" 'refused "Boundary input: say why"'
+form proposal "Boundary input" "none, because the rule has no exception"; t "none with a reason" 'ok'
+form proposal Evidence "the report"; t "what was not checked" 'refused "Not checked"'
+form proposal Question "I will apply it"; t "a question that asks nothing" 'refused "ends in"'
+form proposal Question "none, because the user asked for a plan only"; t "a plan needs no question" 'ok && ! has "It is not the approval"'
+
+# ---- checks ----
+run checks "$(sed 's/^If that cannot decide: a fresh run.*/If that cannot decide: nothing more/' <<<"${good[checks]}")"; t "regrade without the way out" 'refused "needs a fresh run"'
+run checks "$(sed 's/ in both arms//' <<<"${good[checks]}")"; t "regrade of one arm" 'refused "in both arms"'
+run checks "$(sed 's/, case 1 with skill (sentinel)//' <<<"${good[checks]}")"; t "affected without a sentinel, in the second option" 'refused "Cases 2:"'
+run checks "$(sed 's/^Cases: the saved answers of case 3 in both arms/Cases: the saved answer of case 2 with the skill; it is a near miss and has no control/' <<<"${good[checks]}")"; t "regrade of a near miss needs one arm only" 'ok'
+form checks Controls "reused"; t "controls without a condition" 'refused "on what condition"'
+form checks Baseline "it qualifies"; t "a baseline taken as checked" 'refused "assumption"'
+form checks "Not measured" "the rest"; t "a case that is not measured has a number" 'refused "by number"'
+form checks Limit "cheap"; t "the limit of a Quick" 'refused "not a release check"'
+run checks "$(sed '0,/^Plan: regrade$/{/^Plan: regrade$/d}' <<<"${good[checks]}")"; t "an option without its plan" '[ $rc = 1 ] && has "Plan"'
+
+# ---- edited ----
+form edited Status "done and fixed"; t "the status is exact" 'refused "edited, behavior not verified"'
+form edited "Old report" "2026-01-02.md was FAIL"; t "the old report is no baseline" '[ $rc = 1 ] && has "not a baseline"'
+B='2026-01-02.md: the baseline, quick-baseline printed "baseline: ok evals/reports/2026-01-02.md"'
+form edited "Old report" "$B" "To compare" "the plan affected of the new version against that report: case 1 and 3; run by the user"; t "a report that quick-baseline accepted is the baseline" 'ok'
+form edited "Old report" "$B" "To compare" "the new version, later; run by the user"; t "with a baseline too the plan has a name" 'refused "name the plan"'
+form edited "Old report" "2026-01-02.md: it qualifies as the baseline"; t "a baseline that nobody checked" 'refused "quick-baseline printed"'
+form edited "To compare" "run the cases again; run by the user"; t "the starting version is run too" '[ $rc = 1 ] && has "starting version"'
+
+# ---- the command ----
+run proposal "${good[proposal]/the approval itself/\$(touch pwned) %s%n}"; t "the text is never run or used as a format" 'ok && has "%s%n" && [ ! -e "$T/pwned" ]'
+run other x; t "usage: an unknown kind" '[ $rc = 64 ]'
+run --help ""; t "help" '[ $rc = 0 ] && has "reply-check.sh --draft <kind>"'
+out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$out" = "./s/x/SKILL.md" ]'
+
+echo "reply-check: $pass passed, $fail failed"; [ "$fail" = 0 ]
