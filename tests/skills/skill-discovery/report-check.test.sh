@@ -358,6 +358,26 @@ ex --user-excluded strict -- rows "${SX/ MIT / <fill: license> }"; t "the user s
 for w in 'None.' 'none (nothing suspicious)' 'none; other index results were not opened' 'No candidate was excluded' 'n/a' '—' 'log: none'; do log excluded "$w"; t "nothing excluded: $w" 'ok'; done
 draft --dir log=skills/log; t "form: first the question about suspicious content" '[ "$(head -n 1 <<<"$out" | cut -c1-6)" = "FIRST:" ] && has "do not fill in this form yet" && has "Excluded (only when the user said so)" && has "**Excluded:** <fill: \"none\"; or, when the user said to leave one out"'
 draft; t "form without a candidate: no such question" '! has "FIRST:"'
+# The form after the user has answered to leave a candidate out
+UX='Excluded: the user said to leave it out; <fill: what its file tells the agent to do>'
+draft --dir strict=skills/strict --user-excluded strict; t "form: the user said to leave it out" '[ $rc = 0 ] && ! has "FIRST:" && has "note: --user-excluded strict says that the user answered" && has "| $UX |" && has "**Excluded:** strict: the user said to leave it out, because <fill: " && has "the same --dir, --clones and --user-excluded"'
+draft --user-excluded strict --dir log=skills/log --dir strict=skills/strict; t "form: one of two is left out" '[ $rc = 0 ] && has "FIRST: did a file of another candidate" && grep -q "^| log .*<fill: Adopt / Configure" <<<"$out" && grep -q -F "| $UX |" <<<"$(grep "^| strict " <<<"$out")" && has "**Excluded:** strict: the user" && ! has "**Excluded:** log"'
+draft --dir log=skills/log --dir strict=skills/strict --user-excluded log --user-excluded strict; t "form: both are left out" '[ $rc = 0 ] && ! has "FIRST:" && has "**Excluded:** log: the user said" && has "); strict: the user said"'
+filled --dir strict=skills/strict --user-excluded strict -- MIT Adopt 'No suitable skill'; t "form: left out, filled in, it is accepted" 'ok && has "note: --user-excluded strict"'
+filled --dir log=skills/log --dir strict=skills/strict --user-excluded strict -- MIT Adopt 'Adopt log'; t "form: one of two left out, filled in, it is accepted" 'ok'
+draft --dir strict=skills/strict --user-excluded strict; out="$(cd "$T/ws" && fill MIT Adopt 'No suitable skill' | bash "$S" --dir strict=skills/strict 2>&1)"; rc=$?; t "form: left out, but the check does not get the option" 'asks'
+draft --dir strict=skills/strict --user-excluded strict; out="$(cd "$T/ws" && bash "$S" --dir strict=skills/strict --user-excluded strict <<<"$out" 2>&1)"; rc=$?; t "form: left out, sent back as it is" 'refused "the form is not filled in on"'
+draft --dir strict=skills/strict --user-excluded other; t "form: left out, but there is no such candidate" '[ $rc = 64 ] && has "--user-excluded other: no --dir other=" && ! has "## Skill discovery"'
+draft --user-excluded strict; t "form: left out, without a folder" '[ $rc = 64 ] && has "no --dir strict="'
+# The name is forgotten: the error shows the option with it
+for a in '--dir strict=skills/strict --user-excluded' '--user-excluded --dir strict=skills/strict'; do for m in --draft ''; do
+  out="$(cd "$T/ws" && report | bash "$S" $m $a 2>&1)"; rc=$?; t "no name: $m $a" '[ $rc = 64 ] && has "--user-excluded needs the name of the candidate, for example: --user-excluded strict (" && ! has "unknown argument"'; done; done
+draft --user-excluded --dir log=skills/log --dir strict=skills/strict; t "no name, two candidates: none is guessed" '[ $rc = 64 ] && has "for example: --user-excluded <candidate> ("'
+draft --user-excluded; t "no name, no candidate" '[ $rc = 64 ] && has "for example: --user-excluded <candidate> ("'
+draft --user-excluded --dir; t "no name, and --dir without a value" '[ $rc = 64 ] && has "for example: --user-excluded <candidate> ("'
+draft --user-excluded ''; t "an empty name" '[ $rc = 64 ] && has "needs the name of the candidate"'
+out="$(cd "$T/ws" && report | bash "$S" --no-discard-rule --dir log=skills/log 2>&1)"; rc=$?; t "no name for --no-discard-rule" '[ $rc = 64 ] && has "for example: --no-discard-rule log ("'
+t "SKILL.md holds the question for the pause, and the script asks the same" 'grep -q "^ *> .*<file>:<line>.*<exact wording>" "$SK" && grep -q "^ *> Shall I leave .* out and continue, or stop?" "$SK" && grep -q -F "Shall I leave" "$S"'
 draft --dir log=skills/log; t "form: Not chosen asks what to change" 'has "Not chosen: what it lacks or adds; to use it, change: "'
 filled --dir log=skills/log --dir strict=skills/strict -- MIT 'Not chosen: x; to use it, change: y' 'No suitable skill'; t "form: filled in with Not chosen" 'ok'
 
