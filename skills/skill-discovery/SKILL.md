@@ -2,7 +2,7 @@
 name: skill-discovery
 description: Find or compare existing agent skills before creating one. Search local skills and approved published sources, check licenses, commits and relevant files, then recommend adoption, configuration, extension or creation. Read-only; never install or run candidates. For auditing an installed library use skill-audit.
 metadata:
-  version: "0.7.6"
+  version: "0.7.7"
   origin: "Ideas from https://github.com/vercel-labs/skills/tree/48b26c69ffee94fe2208b77230204f5200d76a80 (skills/find-skills, src/sources/search.ts); rewritten, no text copied"
 ---
 
@@ -43,9 +43,9 @@ Start this step only after checking local candidates and clearing all Step 4 pau
 
 Searching the approved sources with generic terms belongs to the request, so it needs no extra permission. When the project's or the user's rules ask for one, ask: that question is your whole reply for the turn, and the report comes after the answer. A report that says you are waiting for permission is neither a search nor a question.
 
-The sources and the exact commands are in [references/sources.md](references/sources.md). [`scripts/repo-skills.sh`](scripts/repo-skills.sh) lists the skills of a clone and its commit. If the user has an extension that lists more sources in the same format, read it too: its sources count as approved.
+The sources and the exact commands are in [references/sources.md](references/sources.md). [`scripts/repo-skills.sh`](scripts/repo-skills.sh) lists the skills and the commit of every clone in a folder. If the user has an extension that lists more sources in the same format, read it too: its sources count as approved.
 
-- **Approved repositories:** clone each one shallowly into a new temporary directory and record its commit. Read the frontmatter of every `SKILL.md` and shortlist. Do not read every body; that floods the context.
+- **Approved repositories:** clone each one shallowly into one new temporary folder. Wait until every `git clone` has ended, then give that folder to `repo-skills.sh` in a separate command, and record the commits it prints. Exit 1 means a clone was not listed: do what its last line says. A repository counts as searched only when the script listed it; the report form fills in the commit of every clone, listed or not. Read the frontmatter of every `SKILL.md` and shortlist. Do not read every body; that floods the context.
 - **Search index:** query it with the search terms. If a query with several words returns few results, retry with one word left out each time. Results from repositories outside the approved list are kept only as references.
 - **No network:** search only this machine, and say clearly that no published skills were searched.
 

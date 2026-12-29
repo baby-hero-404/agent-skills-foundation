@@ -31,11 +31,11 @@ Notes reflect the commits read on 2026-12-04 (`Fission-AI/OpenSpec` and `affaan-
 ## Reading a repository
 
 ```bash
-d="$(mktemp -d)/repo" && git clone --quiet --depth 1 https://github.com/<owner>/<repo>.git "$d"
-bash <this skill's folder>/scripts/repo-skills.sh "$d"
+d="$(mktemp -d)" && for r in <owner>/<repo> ...; do git clone --quiet --depth 1 "https://github.com/$r.git" "$d/${r//\//_}"; done; echo "$d"
+bash <this skill's folder>/scripts/repo-skills.sh <the folder printed above>
 ```
 
-The clone uses the network, so it is not in the script. `<this skill's folder>` is where this skill is installed (the folder that holds its `SKILL.md`). `repo-skills.sh` prints `commit: <hash>` (record it) and the path of each `SKILL.md`. If the script is missing or fails to run, report it and stop.
+The clone uses the network, so it is not in the script. `<this skill's folder>` is where this skill is installed (the folder that holds its `SKILL.md`). Run the second command only after the first has ended. `repo-skills.sh` prints, for each clone in the folder, `clone: <path>`, `commit: <hash>` (record it) and the path of each `SKILL.md`. Its last lines say how many clones it listed, and name each one it could not list (still being written, or failed). If the script is missing or fails to run, report it and stop.
 
 Read only the frontmatter of each `SKILL.md` first (the lines between the first two `---` lines). Open the body, the license and `scripts/` only for shortlisted candidates.
 
