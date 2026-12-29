@@ -124,6 +124,13 @@ form proposal Grade 'wrong for "The IDs", because event 4 was rejected: regrade 
 form proposal Cause 'confirmed: the step comes too early. Told apart by: a trial'; t "a cause without the number of runs" 'refused "in how many runs"'
 form proposal Cause 'likely, seen in 1 of 1 runs: too early'; t "a cause without the check that separates it" 'refused "Told apart by"'
 SK='skipped: s/x/SKILL.md:3 "Compare the IDs before you ask"'
+for c in 'comparing event 4, the complete final answer, with the case 3 criteria' 'the saved answer shows it' 'the skill was opened at event 1' 'the criterion only this run fails' 'no repeat needed' 'do not re-run' 'no repeats, the trace is enough' 'a trial is not needed' 'a re-run isn’t needed' 'repeats are unnecessary' 'the trace, without a trial' 'the trace instead of matched repeats' 'nobody has to run it' 'not running case 3 again'; do
+  form proposal Instruction "$SK" Change 'none yet, because one run cannot show it' Cause "confirmed, seen in 1 of 1 runs: it was skipped. Told apart by: $c"; t "one skip: the same run tells no causes apart: $c" 'refused "matched repeats, or a trial"'
+done
+for c in 'three matched repeats' 're-running the case' 'fresh runs of the same case' 'running the case again and comparing the footers' 'a trial of the reworded step' 'changing only step 4' 'removing only this instruction' 'run case 3 again' 'running case 3 again and comparing the footers' 'three more runs of case 3' 'three matched repeats, not another edit' 'without a trial: matched repeats' 'not known yet; three repeats would show it' 'a trial that changes only step 4 and not the cases' 'replaying case 3 three times' 'a trial that doesn’t touch the other steps' 'a trial where the rest is unchanged'; do
+  form proposal Instruction "$SK" Change 'none yet, because one run cannot show it' Cause "likely, seen in 1 of 1 runs: it was skipped. Told apart by: $c"; t "one skip: a check that tells causes apart: $c" 'ok'
+done
+form proposal Cause 'confirmed, seen in 1 of 1 runs: the text says so. Told apart by: the text and the answer'; t "a wrong instruction needs no repeats" 'ok'
 form proposal Instruction "$SK"; t "one skip of a clear step: no second sentence" 'refused "another sentence repeats it"'
 form proposal Instruction "$SK" Change 'none yet, because one run cannot show it; three matched repeats first'; t "one skip: a check instead of an edit" 'ok'
 form proposal Instruction "$SK" Cause 'confirmed, seen in 4 of 6 runs: it goes on. Told apart by: the saved answers'; t "a repeated skip asks for a script" 'refused "propose the script that holds it"'
@@ -161,6 +168,13 @@ form edited "To compare" "run the cases again; run by the user"; t "the starting
 
 # ---- the command ----
 run proposal "${good[proposal]/the approval itself/\$(touch pwned) %s%n}"; t "the text is never run or used as a format" 'ok && has "%s%n" && [ ! -e "$T/pwned" ]'
+form edited; t "accepted: no summary in its place" 'ok && has "A summary in their place loses"'
+# The forms stand in a file of their own, for whoever may not run the script.
+F="$(dirname "$S")/../references/reply-forms.md"
+for k in proposal checks edited; do t "$k: the form that is printed is the one that can be read" '[ "$(bash "$S" --draft "$k" | sed "\$d")" = "$(sed -n "/^## $k\$/,/^## /p" "$F" | sed -n "/^\`\`\`markdown/,/^\`\`\`\$/p" | sed "1d;\$d")" ]'; done
+mkdir -p "$O/alone/scripts"; cp "$S" "$O/alone/scripts/"
+out="$(bash "$O/alone/scripts/reply-check.sh" --draft proposal 2>&1)"; rc=$?; t "without the file of the forms it says so" '[ $rc = 1 ] && has "no form \"proposal\"" && has "tell the user"'
+out="$(bash "$O/alone/scripts/reply-check.sh" edited <<<"${good[edited]}" 2>&1)"; rc=$?; t "and accepts nothing" '[ $rc = 1 ] && has "no form" && ! has "reply: ok"'
 run other x; t "usage: an unknown kind" '[ $rc = 64 ]'
 run --help ""; t "help" '[ $rc = 0 ] && has "reply-check.sh --draft <kind>"'
 out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$out" = "./s/x/SKILL.md" ]'

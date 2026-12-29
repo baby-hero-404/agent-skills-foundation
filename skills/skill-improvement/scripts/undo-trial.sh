@@ -20,6 +20,9 @@ undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none> --apply <id> --
   --undo    the changes that the trial made, according to its record
   --keep    all the others; every change must stand in one of the two lists
   --replay  the cases that the trial broke, to be run again on the restored file ("none" when it broke none)
+  --keep-version "<who raised it, and what says so>"
+            needed when --keep holds a change of only the version line of the frontmatter. A trial raises the version, so that line goes back with
+            its text; it stays only when somebody else raised it.
   A change that holds both an edit of the trial and one of the user cannot be separated here: name it to the user and stop.
 Exit: 0 ok, 1 refused (nothing was written), 64 usage.
 EOT
@@ -32,16 +35,18 @@ case "${1-}" in -h|--help) usage; exit 0 ;; esac
 before="$1"; file="$2"; shift 2
 case "$before" in -*) die_usage ;; esac
 case "$file" in -*) die_usage ;; esac
-undo=""; keep=""; id=""; replay=""
+undo=""; keep=""; id=""; replay=""; version_why=""
 while [ $# -gt 0 ]; do
-  [ $# -ge 2 ] && [ -n "$2" ] || die_usage
+  [ $# -ge 2 ] && [ -n "${2//[[:space:]]/}" ] || die_usage
+  case "$1 $2" in "--keep-version <"*">"|"--replay <"*">") echo "$1 still holds the placeholder $2" >&2; exit 64 ;; esac
   case "$1" in
-    --undo) undo="$2" ;; --keep) keep="$2" ;; --apply) id="$2" ;; --replay) replay="$2" ;;
+    --undo) undo="$2" ;; --keep) keep="$2" ;; --apply) id="$2" ;; --replay) replay="$2" ;; --keep-version) version_why="$2" ;;
     *) die_usage ;;
   esac
   shift 2
 done
 [ -z "$undo$keep" ] || { [ -n "$undo" ] && [ -n "$keep" ]; } || { echo "name every change: --undo and --keep go together (--keep none when nothing else changed)" >&2; exit 64; }
+[ -z "$version_why" ] || [ -n "$undo" ] || { echo "--keep-version needs --undo and --keep" >&2; exit 64; }
 [ -z "$id$replay" ] || { [ -n "$id" ] && [ -n "$replay" ] && [ -n "$undo" ]; } || { echo "--apply needs --undo, --keep and --replay" >&2; exit 64; }
 
 [ ! -L "$file" ] || refuse "$file is a symbolic link; name the file it points to"
@@ -94,6 +99,14 @@ show() {
     i && on && /^[-+]/ { print (substr($0, 1, 1) == "-" ? "  before: " : "  now:    ") substr($0, 2) }'
 }
 
+# The changes that hold nothing but the version line of the frontmatter, as a list. A "version:" further down is ordinary text.
+matter_end() { printf %s "$1" | awk 'NR == 1 && !/^---[ \t\r]*$/ { exit } NR > 1 && /^---[ \t\r]*$/ { print NR; exit }'; }
+version_only="$(printf '%s\n' "$changes" | awk -v oe="$(matter_end "$old")" -v ne="$(matter_end "$now")" '
+  function close_one() { if (i && lines && !other) s = s (s == "" ? "" : ",") i }
+  /^@@ / { close_one(); i++; lines = 0; other = 0; split($2, p, /[-,]/); o = p[2] + 0; split($3, p, /[+,]/); c = p[2] + 0; next }
+  i && /^[-+]/ { lines++; at = substr($0, 1, 1) == "-" ? (o++ < oe + 0) : (c++ < ne + 0); if (!at || substr($0, 2) !~ /^[ \t]*version:/) other = 1 }
+  END { close_one(); print s }')"
+
 if [ -z "$undo" ]; then
   echo "changes in $file since $before: $n"
   show all
@@ -101,6 +114,7 @@ if [ -z "$undo" ]; then
 next: read the record of the trial and give each change to one list. Those the record names go to --undo, all others to --keep:
   undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none>
 EOT
+  [ -z "$version_only" ] || echo "Change $version_only is only the version line. The trial that raised it takes it back: --undo, together with the trial's text."
   exit 0
 fi
 
@@ -112,6 +126,11 @@ problem="$(printf '%s\n' "$undo${keep_list:+,$keep_list}" | awk -F, -v n="$n" '{
   for (i = 1; i <= NF; i++) { if ($i + 0 > n) print "there is no change " $i; if (++seen[$i + 0] == 2) print "change " $i " is named twice" }
   for (i = 1; i <= n; i++) if (!seen[i]) print "change " i " is in neither list: does the record of the trial name it (--undo), or did somebody else make it (--keep)?" }')"
 [ -z "$problem" ] || { printf '%s\n' "$problem" | sed 's/^/refused: /'; exit 1; }
+
+# A new version over the old text would say that something changed when nothing did.
+kept_version="$(printf '%s\n' "$keep_list" | awk -F, -v only=",$version_only," '{ for (i = 1; i <= NF; i++) if (index(only, "," $i + 0 ",")) { print $i + 0; exit } }')"
+[ -z "$kept_version" ] || [ -n "$version_why" ] || refuse "change $kept_version is only the version line, and it would stay while the trial's text goes back. Move it to --undo. Only when somebody else raised the version: keep it and add --keep-version \"<who raised it, and what says so>\""
+[ -n "$kept_version" ] || [ -z "$version_why" ] || refuse "--keep-version is given, but --keep holds no change of only the version line"
 
 # The current file, with the lines of <before> in place of each undone change.
 result_text() {
@@ -132,10 +151,11 @@ take result result_text || refuse "cannot build the result"
 [ "$(open_end "$now")" = no ] || result="${result%$'\n'}"
 
 # The id stands for this file and these bytes, so that a yes covers only what the user saw, and not a second file that reads the same.
-now_id="$({ printf '%s\0' "$target"; for s in "$old" "$now" "$result"; do printf %s "$s" | sha256sum; done; } | sha256sum | cut -c1-12)"
+now_id="$({ printf '%s\0' "$target"; for s in "$old" "$now" "$result" ${version_why:+"$version_why"}; do printf %s "$s" | sha256sum; done; } | sha256sum | cut -c1-12)"
 if [ -z "$id" ]; then
   echo "== put back as before the trial: change $undo"; show "$undo"
   if [ -n "$keep_list" ]; then echo "== left as it is, not from the trial: change $keep_list"; show "$keep_list"
+    [ -z "$version_why" ] || echo "   the version stays, because: $version_why (tell the user this reason)"
   else
     echo "== left as it is: nothing. $file becomes identical to $before."
     echo "   If the user said that they edited the file since, one of the changes above is theirs: read the record again."
@@ -144,7 +164,7 @@ if [ -z "$id" ]; then
 == ask the user, then end your turn
 Name each change above in words, those put back and those left. Then: "May I undo change $undo and leave everything else as it is?"
 == only after their yes
-undo-trial.sh <before> <file> --undo $undo --keep $keep --apply $now_id --replay "<the cases that the trial broke>"
+undo-trial.sh <before> <file> --undo $undo --keep $keep${version_why:+ --keep-version $(printf %q "$version_why")} --apply $now_id --replay "<the cases that the trial broke>"
 EOT
   exit 0
 fi

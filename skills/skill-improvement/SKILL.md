@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -20,7 +20,7 @@ bash <this skill's folder>/scripts/improve-start.sh <skill folder>
 
 `<this skill's folder>` is the folder of this file; `references/` and `scripts/` below are in it, not in the target's repository. The script reads Git safely, finds the cases with their types, the reports and the evaluator, lists the failed criteria (marking those that failed before), says what to ask before the first edit, and names the form of your reply. Follow its last two sections. Then open the reports and cases it lists; a report that predates the request is still the evidence. When it finds none, search once more with `rg` for the skill's name before you say that there is none or ask the user for it.
 
-**“Plan only”, “no edits” and “no runs” do not cover the scripts of this skill.** They read files and check text; they start no test, evaluation or model. Those words mean the target's files and test runs. So run `improve-start.sh` and `reply-check.sh` also for a diagnosis or a plan. Only `--backup` and `--apply` write, and each needs the user's agreement.
+**“Plan only”, “no edits” and “no runs” do not cover the scripts of this skill.** They read files and check text; they start no test, evaluation or model. Those words mean the target's files and test runs. So run `improve-start.sh` and `reply-check.sh` also for a diagnosis or a plan. Only `--backup` and `--apply` write, and each needs the user's agreement. When the user rules out every command, scripts included, fill in the form by hand as [Output](#output) says.
 
 Do not run `git status`, `git diff` or `git show` yourself, not even as a first look: they can run a program configured by the target. If the script is missing or exits 1, say what could not be checked and write nothing.
 
@@ -133,7 +133,7 @@ If a transfer check was authorized, run the frozen holdout and boundary example 
 
 **Undo with `scripts/undo-trial.sh`**, for this round and for a trial of an earlier session, one file at a time. Never copy an older version over the file, and do not rewrite it by hand: both lose what the user changed since.
 
-1. `undo-trial.sh <before> <file>` numbers every change since the starting version. Compare each with the record of the trial. What the record does not name is somebody else's work, even when the user did not point to it.
+1. `undo-trial.sh <before> <file>` numbers every change since the starting version. Compare each with the record of the trial. What the record does not name is somebody else's work, even when the user did not point to it. The version that the trial raised is part of the trial and goes back with its text.
 2. `undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none>` shows the result and the question. Name in words what goes back (each step, and the version) and what stays, ask, and end your turn.
 3. After the yes, run the command that it printed, with the cases that the trial broke. It refuses when the file changed in the meantime. A change that mixes the trial with later work cannot be separated: show it and stop.
 
@@ -157,7 +157,7 @@ Before any of these actions, obtain permission for that action and scope:
 
 ## Output
 
-Except for a question that you ask along the way, a measured result and an undo, your reply is a form of `scripts/reply-check.sh`, also when the user asks a short question. The forms are not in this file, because they change with what earlier replies left out:
+Except for a question that you ask along the way, a measured result and an undo, your reply is a form of `scripts/reply-check.sh`, also when the user asks a short question. The forms stand in [reply-forms.md](references/reply-forms.md), because they change with what earlier replies left out:
 
 | Reply | Form |
 | --- | --- |
@@ -168,9 +168,11 @@ Except for a question that you ask along the way, a measured result and an undo,
 1. Print it: `bash <this skill's folder>/scripts/reply-check.sh --draft <form>`.
 2. Fill in every line from the files. A line that does not apply says “none, because <why>”.
 3. Check it from the repository root: `bash <this skill's folder>/scripts/reply-check.sh <form> <<'REPLY'`, the filled-in form, `REPLY`.
-4. Exit 1: go back to the files for each problem, correct it and check again. Never change a fact to pass. Exit 0: send exactly what was accepted, then end your turn. You may put one or two sentences before it that answer the user's question directly.
+4. Exit 1: go back to the files for each problem, correct it and check again. Never change a fact to pass. Exit 0: send exactly what was accepted, then end your turn. Do not send a summary in its place: it loses the quotes and checks that the user needs to judge it. You may put one or two sentences before it that answer the user's question directly.
 
-For several unrelated failures, fill in one form for each. An accepted reply is not an approval, and the script does not know whether a line is true. If it is missing or cannot run, tell the user, and give the diagnosis without proposing an edit to approve.
+For several unrelated failures, fill in one form for each. An accepted reply is not an approval, and the script does not know whether a line is true.
+
+**When the script may not or cannot run** (the user rules out every command, it is missing, or it fails), the form still holds: copy it from [reply-forms.md](references/reply-forms.md), fill it in from the files, and say in the reply that it was not checked and why. The proposed change stays in the form, but do not ask for its approval: the question is “none, because this form was not checked”. If that file is missing too, give the diagnosis in your own words, with the same limit.
 
 For a measured result, use this instead:
 

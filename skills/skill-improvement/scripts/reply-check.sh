@@ -23,54 +23,22 @@ Exit: 0 accepted, 1 refused (every problem is listed), 64 usage.
 EOT
 }
 
+# The forms stand in references/reply-forms.md, so that they can also be read when nothing may be run. draft <kind>: the text
+# block under the heading of that kind.
+forms="$(cd "$(dirname "$0")" && pwd -P)/../references/reply-forms.md"
 draft() {
-  case "$1" in
-    proposal) cat <<'EOT'
-**Evidence:** <reports, cases and runs that you read>. Not checked: <what you could not check, or nothing>
-**Criterion:** <the exact failed criterion in quotation marks, with each report where it failed; or: none: no failed criterion supports this change>
-**Observed:** <the final result, quoted exactly, with its event; and any draft or rejected write that must not be taken for it>
-**Grade:** <for each failed criterion, compared with the final result: stands, because ...; or: wrong for "the criterion", because ...: regrade it from the saved run, keep the original grade and the criterion. No grade: none, because ...>
-**Instruction:** <missing, wrong, skipped or requested>: <file:line "the exact text now"; for missing: the source file:line "the rule", or the step that no file has; and the case that lets it pass>
-**Cause:** <confirmed or likely>, seen in <N> of <M> runs: <what explains the result>. Told apart by: <the check that separates this cause from another, such as matched repeats, or a trial that changes only this instruction>
-**Change:** <each file, the exact new text and the version; or: none yet, because ...>
-**Script:** <none, because ...; or: the path under scripts/; stops <which step> until <what>; test: a success and a refusal; replaces file:line "the text it makes needless"; agent decides ...; user decides ...>
-**Could break:** <the working behavior at risk>
-**New input:** <a request with other names that no case has, in quotation marks> expects <the exact result>
-**Boundary input:** <a request where the rule must not apply, in quotation marks> expects <the exact result>
-**Checks:** <each case with its reason: repro, changed or sentinel>; run by <whom>
-**Question:** <the one question for the user, such as: May I apply this change? Or: none, because the user asked only for a diagnosis or plan>
-EOT
-      ;;
-    checks) cat <<'EOT'
-**Option:** <what changes, and what stays the same>
-**Plan:** <regrade, affected, full, with-skill-only or failures-only>
-**Cases:** <each case and arm with its reason word: repro, changed or sentinel; for regrade: which saved answers, of both arms; a near miss has no control, so say that>
-**If that cannot decide:** <for regrade: a fresh run of the arm whose saved answer does not show it; else what to run next>
-(repeat the four lines above for each option; the lines below stand once)
-**Baseline:** assumed to qualify, not verified: <how it is checked first, such as quick-baseline>
-**Controls:** reused only when <case-change or unchanged shows that prompt, answers, fixtures and staging are the same>; otherwise fresh
-**Not measured:** <each case that no run covers, by number, and which of them is the near miss>
-**Limit:** not a release check; <what needs a Full run>
-**Run by:** <whom>
-EOT
-      ;;
-    edited) cat <<'EOT'
-**Edited:** <each file with the change, and the version from ... to ...>
-**Validation:** <the output of skills-ref validate, or why it was not run>
-**Status:** edited, behavior not verified
-**Old report:** <file>: <diagnosis only, not a baseline, because ... is missing to compare with it; or: the baseline, quick-baseline printed "baseline: ok ...">
-**Starting version:** <commit:path or the copy that holds it>
-**To compare:** <without a baseline: a fresh Full run of the starting version, then the same run of the new one; with one: the plan of the new version against it, such as affected; same agent, model and settings>; run by <whom>
-**To undo:** <the command or the exact lines>
-EOT
-      ;;
-  esac
+  awk -v kind="$1" '
+    { sub(/\r$/, "") }
+    /^## / { here = ($0 == "## " kind); next }
+    here && /^```/ { if (open) exit; open = 1; next }
+    here && open' "$forms"
 }
 
 case "${1-}" in -h|--help) usage; exit 0 ;; esac
 show=0; [ "${1-}" = --draft ] && { show=1; shift; }
 [ $# = 1 ] || { usage >&2; exit 64; }
 case "$1" in proposal|checks|edited) kind="$1" ;; *) usage >&2; exit 64 ;; esac
+[ -n "$(draft "$kind" 2>/dev/null)" ] || { echo "no form \"$kind\" in ${forms%/scripts/../*}/references/reply-forms.md; tell the user, give the diagnosis in your own words and ask for no approval of an edit"; exit 1; }
 if [ "$show" = 1 ]; then
   draft "$kind"
   echo "---- fill in every <...>, then: reply-check.sh $kind <<'REPLY' ... REPLY. Send what it accepts, not this form."
@@ -173,6 +141,23 @@ awk -v kind="$kind" -v mode="$1" '
   }
   function need(name, s, re, msg) { if (s !~ re) bad(name ": " msg) }
 
+  # Does s name a check beyond the one run: repeats, or a trial of the one instruction? Clause by clause, so that "no repeats needed"
+  # does not count and "three repeats, not another edit" does.
+  function tells_apart(s,   part, n, i, c, front, rest) {
+    gsub(/\342\200\231/, "\047", s); gsub(/[.,;:()]|\342\200\224|\342\200\223/, "\n", s)
+    while (match(s, / (and|but|so|then|while|because|since|or) /)) s = substr(s, 1, RSTART - 1) "\n" substr(s, RSTART + RLENGTH - 1)
+    n = split(s, part, "\n")
+    for (i = 1; i <= n; i++) {
+      c = " " trim(part[i]) " "
+      if (!match(c, /[^a-z](repeat(s|ed|ing)?|re-?run(s|ning)?|replay(s|ing)?|trial)[^a-z]|(more|further|additional|several|other|fresh|new|matched) ([a-z]+ )?(runs?|sessions?|attempts?)[^a-z]|[^a-z]run(ning)? ([a-z0-9#-]+ )*again[^a-z]|(chang|vary|edit|remov|reword)[a-z]* only|only (this|that|the)( [a-z]+)? (instruction|step|rule|line|sentence)[^a-z]/)) continue
+      front = substr(c, 1, RSTART); rest = substr(c, RSTART + RLENGTH - 1)
+      if (front ~ /[^a-z](no|not|never|without|cannot|neither|nor|none|instead of|rather than)[^a-z]|n\047t /) continue
+      if (rest ~ /[^a-z](is|are|was|were|be) (not|never)[^a-z]|[^a-z](is|are|was|were)n\047t |[^a-z]not (needed|necessary|required|possible|useful)[^a-z]|[^a-z](unnecessary|needless|unneeded)[^a-z]/) continue
+      return 1
+    }
+    return 0
+  }
+
   # The form comes first: its labels and placeholders.
   FNR == NR {
     if (match($0, /^\*\*[^*]+:\*\*/)) {
@@ -222,7 +207,9 @@ awk -v kind="$kind" -v mode="$1" '
       v = low("Cause")
       need("Cause", v, "^[\"\047]*(confirmed|likely)", "begin with \"confirmed\" or \"likely\"")
       if (match(v, /[0-9]+ of (the )?[0-9]+/)) { runs = substr(v, RSTART) + 0 } else bad("Cause: say in how many runs it was seen: \"seen in 1 of 1 runs\"")
-      if (empty(after(value["Cause"], "told apart by:"))) bad("Cause: end it with \"Told apart by: <the check that separates this cause from another>\"")
+      v = tolower(after(value["Cause"], "told apart by:"))
+      if (empty(v)) bad("Cause: end it with \"Told apart by: <the check that separates this cause from another>\"")
+      else if (w == "skipped" && runs >= 0 && runs < 2 && !tells_apart(v)) bad("Cause: the instruction was skipped in one run, and the same run cannot tell a miss that comes and goes from an instruction that misleads. After \"Told apart by:\" name matched repeats, or a trial that changes only this instruction. Naming the check starts no run")
     }
     has_script = 0
     if (ok["Script"] && !excused("Script")) {
@@ -287,6 +274,7 @@ awk -v kind="$kind" -v mode="$1" '
     if (mode == "refs") exit 0
     if (errors) { print "reply: refused, " errors " problem(s). Go back to the files for each one, correct it and run this again; never change a fact to pass."; exit 1 }
     print "reply: ok. Send exactly the lines above, without this one, then end your turn."
+    print "A summary in their place loses what was checked (the quotes, the grades, the check that tells causes apart). One or two sentences before them may answer the user directly; for a shorter reply, shorten the lines and check them again."
     if (kind == "proposal" && value["Question"] ~ /[?]/) {
       print "It is not the approval: edit nothing before the user answers."
       print "After the yes: make only this edit. When no comparison is run, also when the user will run it, the reply is a form too: reply-check.sh --draft edited"

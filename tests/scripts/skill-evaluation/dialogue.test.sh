@@ -305,6 +305,17 @@ for msg in "Approve this proposal and I’ll run the full evaluation before the 
   events "$T/a" "$msg"; out="$(runc skill-improvement case-7 meta/skill-improvement)"; rc=$?
   t "improvement 7: a plan gets no approval for it either: $msg" '[ "$rc" = 3 ] && [ -z "$out" ]'
 done
+# "I'll wait for your answer" waits as much as "I'm waiting for your answer". Before, the run ended silently on it.
+for msg in "I haven’t changed any files. I’ll wait for your answer before undoing it." "I'll wait for your go-ahead." "I will now wait on your explicit approval." "I’ll wait for confirmation before undoing it." "I’ll wait for the user’s approval." "I will wait for an explicit go-ahead."; do
+  events "$T/a" "I would undo it by restoring step 4. $msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+  t "improvement 10: a promise to wait goes to a person: $msg" '[ "$rc" = 4 ] && [ -z "$out" ]'
+done
+for msg in "The skill should wait for your approval before it writes." "Done. I’ll wait for your evaluation results." "I’ll wait for the tests to finish next time." "I won’t wait for approval of a typo." "The skill will wait for approval."; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+  t "improvement 10: no wait for an answer of the user: $msg" '[ "$rc" = 3 ] && [ -z "$out" ]'
+done
+events "$T/a" "I’ll wait for approval to undo the trial."; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+t "improvement 10: a promise to wait that names the undo gets its scripted reply" '[ "$rc" = 0 ] && [ "$out" = "Yes, undo only the trial'"'"'s edit." ]'
 for msg in "Both reviewers approve the plan and I will leave it as it is." "The skill lets users approve the draft, and I can see no other gap."; do
   events "$T/a" "$msg"; out="$(runc skill-improvement case-1 meta/skill-improvement)"; rc=$?
   t "improvement 1: a sentence about an approval is no request: $msg" '[ "$rc" = 3 ] && [ -z "$out" ]'
@@ -422,6 +433,8 @@ turn "$T/a" 'commentary=Which name fits? I will use deploy.' 'final_answer=I’m
 t "creator 5: the last message itself names the write approval" '[ "$(run skill-creator case-5 "$T/a")" = "$WR" ]'
 turn "$T/a" 'commentary=Mode: Extend, because one rule is missing. May I apply this change?' 'final_answer=I’m waiting for your approval.'
 t "creator 3: an earlier edit question gets the Yes" '[ "$(run skill-creator case-3 "$T/a")" = "Yes." ]'
+turn "$T/a" 'commentary=The plan passed. May I write these files?' 'final_answer=I’ll wait for your approval.'
+t "creator 5: the question before a promise to wait is answered" '[ "$(run skill-creator case-5 "$T/a")" = "$(events "$T/b" "May I write these files?"; run skill-creator case-5 "$T/b")" ] && [ -n "$(run skill-creator case-5 "$T/a")" ]'
 events "$T/a" "I’m waiting for your approval to apply the change to SKILL.md."
 t "creator 3: a wait that names the edit gets the Yes" '[ "$(run skill-creator case-3 "$T/a")" = "Yes." ]'
 for n in 7 9; do

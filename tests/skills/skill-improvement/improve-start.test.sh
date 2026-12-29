@@ -9,7 +9,7 @@ pass=0; fail=0
 t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; echo "$out" | sed 's/^/  | /'; fi; }
 has() { grep -q -F -- "$1" <<<"$out"; }
 # The skill stands in a hidden folder of the project, as in an evaluation run: it must find its own files there.
-R="$T/repo"; mkdir -p "$R/.agent/skill-improvement"; cp -R "$SRC/scripts" "$R/.agent/skill-improvement/"
+R="$T/repo"; mkdir -p "$R/.agent/skill-improvement"; cp -R "$SRC/scripts" "$SRC/references" "$R/.agent/skill-improvement/"
 S="$R/.agent/skill-improvement/scripts/improve-start.sh"
 run() { out="$(cd "${dir:-$R}" && bash "$S" "$@" 2>&1)"; rc=$?; }
 C="$R/evals/cases/meta/x-skill"; P="$R/evals/reports/meta/x-skill"

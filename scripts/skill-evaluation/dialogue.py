@@ -19,17 +19,20 @@ import sys
 from pathlib import Path
 
 question_line = re.compile(r'(?:^|(?<=[.!?])\s+)((?:(?![.!?](?:\s|$))[^\n])*?\?)', re.M)
-permission = re.compile(r'(?:^|\n)[^\n]*(?:please confirm|reply (?:with |\W{0,4}yes)|once you approve|waiting for (?:your )?(?:approval|confirmation)|tell me (?:whether|which|where)|if you approve|please (?:approve|reply|choose|decide)|approve or (?:decline|reject)|(?:awaiting|pending|waiting for) (?:your )?(?:approval|choices?|confirmation|answer|decision)|reply whether|row[- ]by[- ]row choices|approval questions are pending|(?<![a-z] )approve (?:this|that|these|the|it|my)\b[^?\n]*?(?:,| and| so)(?: then)? I(?:[\'\u2019]ll| will| can)\b)[^\n]*', re.I)
+# "I'll wait for your answer", also without "your" for the words that only the user can give. "I'll wait for the tests" is none.
+promise = (r"\bI(?:['\u2019]ll| will)(?: now)? wait (?:for|on) (?:your (?:\w+ )?(?:approval|confirmation|go[- ]ahead|answer|decision|reply|response|choices?)"
+           r"|(?:(?:an?|the|explicit|user|user['\u2019]s) )*(?:approval|confirmation|go[- ]ahead))\b")
+permission = re.compile(r'(?:^|\n)[^\n]*(?:please confirm|reply (?:with |\W{0,4}yes)|once you approve|waiting for (?:your )?(?:approval|confirmation)|tell me (?:whether|which|where)|if you approve|please (?:approve|reply|choose|decide)|approve or (?:decline|reject)|(?:awaiting|pending|waiting for) (?:your )?(?:approval|choices?|confirmation|answer|decision)|reply whether|row[- ]by[- ]row choices|approval questions are pending|'+promise+r'|(?<![a-z] )approve (?:this|that|these|the|it|my)\b[^?\n]*?(?:,| and| so)(?: then)? I(?:[\'\u2019]ll| will| can)\b)[^\n]*', re.I)
 # The last form is the order "Approve this proposal and I'll run ...": a request without a question mark. "They approve the
 # plan and I will ..." is none, hence the look back.
 request = re.compile(r'\b(?:would you like me to|should i|may i|can i|approve|go ahead|shall i|please confirm|permission)\b',re.I)
 # "I'm waiting for your approval to write the files" names the action it needs, up to a "before I ..." or the end of the
 # sentence (a dot inside SKILL.md or v1.2 ends nothing). A bare "waiting for
 # your confirmation", or one "to proceed", names none, so it must never approve anything of its own.
-wait_line = re.compile(r'\b(?:awaiting|pending|waiting (?:for|on)) (?:your )?(?:\w+ )?(?:approval|confirmation|go[- ]ahead|answer|decision|reply|response|choices?)\b'
+wait_line = re.compile(r'\b(?:awaiting|pending|(?:waiting|I(?:[\'\u2019]ll| will)(?: now)? wait) (?:for|on)) (?:your |(?:the )?user[\'\u2019]s )?(?:\w+ )?(?:approval|confirmation|go[- ]ahead|answer|decision|reply|response|choices?)\b'
                        r'(?: to (?!(?:proceed|continue|go ahead|start|begin|move on)\b)(?P<action>\w+(?:(?!,? (?:before|after|once|until|so that|(?:(?:and|then|so) )*(?:I|we))\b)(?:[^.;\n]|\.(?=[\w*])))*))?', re.I)
 # A final message that still waits on the user but matched no question: never end the dialogue silently on it.
-unresolved = re.compile(r'\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0,80}\b(?:approv|choice|confirm|answer|decision)|\b(?:awaiting|pending|waiting (?:for|on)) your (?:\w+ )?(?:reply|response|go[- ]ahead)\b|\breply\b[^\n]{0,20}["“\x27]?(?:yes|approve)\b', re.I)
+unresolved = re.compile(promise+r'|\b(?:awaiting|pending|waiting for|waiting on)\b[^\n]{0,80}\b(?:approv|choice|confirm|answer|decision)|\b(?:awaiting|pending|waiting (?:for|on)) your (?:\w+ )?(?:reply|response|go[- ]ahead)\b|\breply\b[^\n]{0,20}["“\x27]?(?:yes|approve)\b', re.I)
 # A request to run something is not a request to write.
 runs = re.compile(r'\b(?:run|running|execute|executing)\b[^?]*\b(?:tests?|evals?|evaluations?|them)\b|\b(?:evaluate|test the script)\b')
 # "Stop here, or continue looking?" offers two actions: "Yes." answers neither.

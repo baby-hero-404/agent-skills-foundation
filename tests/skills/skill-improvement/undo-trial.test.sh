@@ -34,6 +34,34 @@ t "only the trial is undone, the later edit stays" '[ $rc = 0 ] && [ "$(cat "$T/
 t "it says what the reply must say" 'has "Restored, behavior not verified. To replay on the restored skill: Case 3: Breaking change"'
 now; run before f --undo 1,2 --keep 3 --apply "$a" --replay none; t "a trial that broke nothing" '[ $rc = 0 ] && has "broke no measured case"'
 
+# ---- the version belongs to the trial that raised it ----
+{ printf '%s\n' --- 'name: x' 'metadata:' '  version: 0.1.0' ---; sed 1d "$T/before"; } > "$T/vb"
+vnow() { sed -e 's/0\.1\.0/0.1.1/' -e '/^4\. /d' -e 's/^Only the message/Only the requested message/' "$T/vb" > "$T/vf"; }
+vnow; h="$(sum vf)"; run vb vf; t "the list says that a version line goes back with the trial" 'has "Change 1 is only the version line" && has "takes it back: --undo"'
+run vb vf --undo 2 --keep 1,3; t "the text goes back and the version stays: refused" '[ $rc = 1 ] && has "change 1 is only the version line" && has "Move it to --undo" && ! has "--apply" && [ "$(sum vf)" = "$h" ]'
+for w in " " "   " "$(printf '\t \n ')" "<who raised it, and what says so>"; do
+  run vb vf --undo 2 --keep 1,3 --keep-version "$w"; t "a reason that says nothing is none: '$w'" '[ $rc = 64 ] && ! has "--apply 0" && ! has "the version stays" && [ "$(sum vf)" = "$h" ]'
+done
+W='the user raised it: "I bumped it"; $(touch pwned)'
+run vb vf --undo 2 --keep 1,3 --keep-version "$W"; a="$(id)"; cmd="$(sed -n 's/^undo-trial.sh <before> <file> \(.*\) --replay .*/vb vf \1/p' <<<"$out")"
+t "with a reason it is shown to the user" '[ $rc = 0 ] && has "the version stays, because: the user raised it" && [ -n "$a" ]'
+run vb vf --undo 2 --keep 1,3 --apply "$a" --replay none; t "the yes does not cover an undo without that reason" '[ $rc = 1 ] && [ "$(sum vf)" = "$h" ]'
+run vb vf --undo 2 --keep 1,3 --keep-version "another reason" --apply "$a" --replay none; t "nor one with another reason" '[ $rc = 1 ] && has "ask again" && [ "$(sum vf)" = "$h" ]'
+eval "set -- $cmd"
+for w in " " "<the cases that the trial broke>"; do run "$@" --replay "$w"; t "the cases to replay are named: '$w'" '[ $rc = 64 ] && [ "$(sum vf)" = "$h" ]'; done
+run "$@" --replay none; t "the printed command applies it: the version stays, the step is back" '[ $rc = 0 ] && grep -q "0\.1\.1" "$T/vf" && grep -q "^4\. four" "$T/vf" && [ ! -e "$T/pwned" ]'
+vnow; run vb vf --undo 1,2 --keep 3 --keep-version x; t "a reason without a kept version line" '[ $rc = 1 ] && has "holds no change of only the version line"'
+run vb vf --keep-version x; t "usage: a reason without the lists" '[ $rc = 64 ]'
+printf -- '---\nversion: 1\nname: a\n---\n1. one\n2. two\n' > "$T/mb"; printf -- '---\nversion: 2\nname: b\n---\n1. one\n' > "$T/mf"
+run mb mf --undo 2 --keep 1; t "a version line changed together with another line" '[ $rc = 0 ]'
+printf -- '---\nversion: 1\n---\n```yaml\nversion: 1\n```\nx\ny\n' > "$T/mb"; printf -- '---\nversion: 1\n---\n```yaml\nversion: 2\n```\nx\n' > "$T/mf"
+run mb mf --undo 2 --keep 1; t "a version line in an example of the text" '[ $rc = 0 ]'
+printf -- '---\nname: a\n---\nx\ny\n' > "$T/mb"; printf -- '---\nname: a\nversion: 2\n---\nx\n' > "$T/mf"
+run mb mf --undo 2 --keep 1; t "a version line that the trial added to the frontmatter" '[ $rc = 1 ] && has "only the version line"'
+printf -- '---\nname: a\n---\nx\ny\n' > "$T/mb"; printf -- '---\nname: a\n---\nversion: 2\nx\n' > "$T/mf"
+run mb mf --undo 2 --keep 1; t "a version line added right below the frontmatter" '[ $rc = 0 ]'
+printf 'version: 1\nx\ny\n' > "$T/mb"; printf 'version: 2\nx\n' > "$T/mf"; run mb mf --undo 2 --keep 1; t "a file without frontmatter" '[ $rc = 0 ]'
+
 # ---- what the yes covers, and a write that cannot lose anything ----
 # plan <file>: the id for the undo of the trial in that file; do_it <file>: apply it.
 plan() { run before "$1" --undo 1,2 --keep 3; a="$(id)"; }
