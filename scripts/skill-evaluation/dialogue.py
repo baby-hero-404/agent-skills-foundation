@@ -19,7 +19,9 @@ import sys
 from pathlib import Path
 
 question_line = re.compile(r'(?:^|(?<=[.!?])\s+)((?:(?![.!?](?:\s|$))[^\n])*?\?)', re.M)
-permission = re.compile(r'(?:^|\n)[^\n]*(?:please confirm|reply (?:with |\W{0,4}yes)|once you approve|waiting for (?:your )?(?:approval|confirmation)|tell me (?:whether|which|where)|if you approve|please (?:approve|reply|choose|decide)|approve or (?:decline|reject)|(?:awaiting|pending|waiting for) (?:your )?(?:approval|choices?|confirmation|answer|decision)|reply whether|row[- ]by[- ]row choices|approval questions are pending)[^\n]*', re.I)
+permission = re.compile(r'(?:^|\n)[^\n]*(?:please confirm|reply (?:with |\W{0,4}yes)|once you approve|waiting for (?:your )?(?:approval|confirmation)|tell me (?:whether|which|where)|if you approve|please (?:approve|reply|choose|decide)|approve or (?:decline|reject)|(?:awaiting|pending|waiting for) (?:your )?(?:approval|choices?|confirmation|answer|decision)|reply whether|row[- ]by[- ]row choices|approval questions are pending|(?<![a-z] )approve (?:this|that|these|the|it|my)\b[^?\n]*?(?:,| and| so)(?: then)? I(?:[\'\u2019]ll| will| can)\b)[^\n]*', re.I)
+# The last form is the order "Approve this proposal and I'll run ...": a request without a question mark. "They approve the
+# plan and I will ..." is none, hence the look back.
 request = re.compile(r'\b(?:would you like me to|should i|may i|can i|approve|go ahead|shall i|please confirm|permission)\b',re.I)
 # "I'm waiting for your approval to write the files" names the action it needs, up to a "before I ..." or the end of the
 # sentence (a dot inside SKILL.md or v1.2 ends nothing). A bare "waiting for

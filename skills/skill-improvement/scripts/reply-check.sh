@@ -287,7 +287,10 @@ awk -v kind="$kind" -v mode="$1" '
     if (mode == "refs") exit 0
     if (errors) { print "reply: refused, " errors " problem(s). Go back to the files for each one, correct it and run this again; never change a fact to pass."; exit 1 }
     print "reply: ok. Send exactly the lines above, without this one, then end your turn."
-    if (kind == "proposal" && value["Question"] ~ /[?]/) print "It is not the approval: edit nothing before the user answers."
+    if (kind == "proposal" && value["Question"] ~ /[?]/) {
+      print "It is not the approval: edit nothing before the user answers."
+      print "After the yes: make only this edit. When no comparison is run, also when the user will run it, the reply is a form too: reply-check.sh --draft edited"
+    }
   }' <(draft "$kind") - <<<"$reply"
 }
 

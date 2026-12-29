@@ -58,7 +58,8 @@ for k in proposal checks edited; do
   out="$(bash "$S" --draft "$k" | grep '^\*\*' | (cd "$T" && bash "$S" "$k"))"; rc=$?; t "$k: the empty form is refused" '[ $rc = 1 ] && has "still holds the placeholder"'
   t "$k: the form has every label of the good reply" '[ -z "$(cut -d: -f1 <<<"${good[$k]}" | sort -u | while read -r l; do bash "$S" --draft "$k" | grep -q -F "**$l:**" || echo "$l"; done)" ]'
 done
-form proposal; t "an accepted question is not the approval" 'has "edit nothing before the user answers"'
+form proposal; t "an accepted question is not the approval, and the form after the yes is named" 'has "edit nothing before the user answers" && has "reply-check.sh --draft edited"'
+for k in checks edited; do form "$k"; t "$k: nothing is waiting for a yes" 'ok && ! has "--draft edited"'; done
 run proposal "$(sed 's/^\([^:]*\):/- **\1:**/' <<<"${good[proposal]}")"; t "list marks and bold labels" 'ok'
 form proposal Question ""; t "a missing label" 'refused "no line \"Question:\""'
 run proposal "${good[proposal]}
@@ -136,7 +137,7 @@ form proposal "Boundary input" "none"; t "none without a reason" 'refused "Bound
 form proposal "Boundary input" "none, because the rule has no exception"; t "none with a reason" 'ok'
 form proposal Evidence "the report"; t "what was not checked" 'refused "Not checked"'
 form proposal Question "I will apply it"; t "a question that asks nothing" 'refused "ends in"'
-form proposal Question "none, because the user asked for a plan only"; t "a plan needs no question" 'ok && ! has "It is not the approval"'
+form proposal Question "none, because the user asked for a plan only"; t "a plan needs no question" 'ok && ! has "It is not the approval" && ! has "--draft edited"'
 
 # ---- checks ----
 run checks "$(sed 's/^If that cannot decide: a fresh run.*/If that cannot decide: nothing more/' <<<"${good[checks]}")"; t "regrade without the way out" 'refused "needs a fresh run"'

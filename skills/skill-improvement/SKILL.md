@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.10.0"
+  version: "0.10.1"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -18,7 +18,9 @@ Find where the observed behavior first diverged from what the user needed. A bad
 bash <this skill's folder>/scripts/improve-start.sh <skill folder>
 ```
 
-`<this skill's folder>` is the folder of this file; `references/` and `scripts/` below are in it, not in the target's repository. The script reads Git safely, finds the cases, reports and evaluator, lists the failed criteria (marking those that failed before), and says what to ask before the first edit. Follow its last section. Then open the reports and cases it lists; a report that predates the request is still the evidence. When it finds none, search once more with `rg` for the skill's name before you say that there is none or ask the user for it.
+`<this skill's folder>` is the folder of this file; `references/` and `scripts/` below are in it, not in the target's repository. The script reads Git safely, finds the cases with their types, the reports and the evaluator, lists the failed criteria (marking those that failed before), says what to ask before the first edit, and names the form of your reply. Follow its last two sections. Then open the reports and cases it lists; a report that predates the request is still the evidence. When it finds none, search once more with `rg` for the skill's name before you say that there is none or ask the user for it.
+
+**“Plan only”, “no edits” and “no runs” do not cover the scripts of this skill.** They read files and check text; they start no test, evaluation or model. Those words mean the target's files and test runs. So run `improve-start.sh` and `reply-check.sh` also for a diagnosis or a plan. Only `--backup` and `--apply` write, and each needs the user's agreement.
 
 Do not run `git status`, `git diff` or `git show` yourself, not even as a first look: they can run a program configured by the target. If the script is missing or exits 1, say what could not be checked and write nothing.
 
@@ -102,7 +104,7 @@ After edit approval, follow the agreed verification path:
 
 If neither path is clear, ask which one the user wants before editing. When ready, edit in place. Raise `metadata.version`: patch for wording, minor for changed behavior. Keep the name and folder. Check the resulting files against the approved change and run `skills-ref validate <skill-path>` if available. Report the path and changed lines, validation output or why it was unavailable. Static validation cannot establish behavior.
 
-For an edit only, answer in the `edited` form of [Output](#output), also when the user will run the evaluation. Do not give a verdict, claim no regressions or start the checks. Resume comparison when the user supplies results or explicitly authorizes the runs.
+For an edit only, the reply after the edit is the `edited` form of [Output](#output), checked like the proposal before it, also when the user will run the evaluation. Do not give a verdict, claim no regressions or start the checks. Resume comparison when the user supplies results or explicitly authorizes the runs.
 
 ## Step 6: Re-run and decide
 

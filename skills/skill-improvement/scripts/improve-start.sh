@@ -9,11 +9,12 @@ export LC_ALL=C.UTF-8 GIT_OPTIONAL_LOCKS=0
 usage() {
   cat <<'EOT'
 improve-start.sh <skill folder>
-  Print the skill's version, its cases and reports, the failed criteria of the newest report, the evaluator, the state in Git,
-  the starting version, and what to settle with the user before the first edit. Writes nothing.
+  Print the skill's version, its cases with their types, its reports, the failed criteria of the newest report, the evaluator,
+  the state in Git, the starting version, what to settle with the user before the first edit, and the command that prints the
+  form of the reply. Writes nothing.
 improve-start.sh <skill folder> --backup <folder>
-  Copy the skill folder, as it is now, to <folder>/<skill name>. <folder> is one that the user agreed to, outside the project
-  (.git counts as inside).
+  The same, and copy the skill folder, as it is now, to <folder>/<skill name>. <folder> is one that the user agreed to, outside
+  the project (.git counts as inside).
 Exit: 0 ok, 1 something that must be known before an edit could not be checked (or no copy was made), 64 usage.
 EOT
 }
@@ -59,6 +60,8 @@ leads_out() {
   case "$to" in "$skill"/*) return 1 ;; esac
 }
 
+# Where the copy would go. It is made further down, after the state in Git is known.
+to=""
 if [ $# = 3 ]; then
   # The real place, also of a folder that does not exist yet: ".." and links may lead back into the project.
   case "$3" in /*) to="$3" ;; *) to="$from/$3" ;; esac
@@ -71,11 +74,6 @@ if [ $# = 3 ]; then
   while IFS= read -r -d '' f; do
     ! leads_out "$f" || { echo "refused: ${f#"$top"/} is a symbolic link to $(readlink -- "$f"), outside the skill folder; a copy would hold the link and not the text. Ask the user what to copy"; exit 1; }
   done < <(find "$skill" -type l -print0)
-  (umask 077; mkdir -p "$to") && cp -pPR "$skill" "$to/$name" && diff -r "$skill" "$to/$name" > /dev/null ||
-    { echo "failed: no complete copy at $to/$name; do not edit the skill"; exit 1; }
-  echo "starting version saved: $to/$name (identical to $rel)"
-  echo "to undo later: scripts/undo-trial.sh $to/$name/SKILL.md $rel/SKILL.md"
-  exit 0
 fi
 
 echo "== skill"
@@ -91,12 +89,34 @@ done < <(find "$skill" \( -type f -o -type l \) -print0 | sort -z)
 list() { { find . \( -name '.?*' -o -name node_modules -o -path '*/cases/*/files' \) -prune -o -type f "$@" -print; find "./$rel" -type f "$@" -print; } 2>/dev/null | sed 's|^\./||' | sort -u; }
 echo "== cases"
 cases="$(list -name cases.md -path "*/$name/*")"
-printf '%s\n' "${cases:-none found in a folder named $name}"
+if [ -z "$cases" ]; then echo "none found in a folder named $name"
+else
+  # The type of each case, as the file states it: nobody should have to guess which case is the near miss.
+  while IFS= read -r f; do
+    echo "$f"
+    awk '
+      { gsub(/\r/, "") }
+      /^## / { id = ""; if (match($0, /^## Case [0-9]+/)) { id = substr($0, 9, RLENGTH - 8); order[++n] = id } }
+      id != "" && !(id in type) && /^[ \t]*[-*] \*\*Type:\*\*/ { t = tolower($0); type[id] = t ~ /should not trigger/ ? "no" : t ~ /should trigger/ ? "yes" : "" }
+      function ids(want,   i, s) { for (i = 1; i <= n; i++) if (type[order[i]] == want) s = s (s == "" ? "" : ", ") order[i]; return s }
+      END {
+        if ((s = ids("yes")) != "") print "  should trigger: case " s
+        if ((s = ids("no")) != "") print "  should not trigger (near miss, measured with the skill only, no control): case " s
+        if ((s = ids("")) != "") print "  type not stated: case " s
+      }' "$f" || { echo "the cases could not be read"; exit 1; }
+  done <<< "$cases"
+fi
 
 echo "== reports"
-# By file name, not by folder: the name begins with the date, and -V puts 0.9.0 before 0.10.0. A report with a "-corrected" copy
+# By file name, not by folder: the name begins with the date, and V puts 0.9.0 before 0.10.0. On one day "before", "baseline"
+# and "pre" come first ("0" sorts before every letter), so that "after" is the newer one. A report with a "-corrected" copy
 # beside it is the same evaluation, so only the copy counts; otherwise each of its failures would look like one that came back.
-reports="$(list -name '*.md' -path '*/reports/*' -path "*/$name/*" | while IFS= read -r f; do may_hold_secret "$f" || [ -f "${f%.md}-corrected.md" ] || printf '%s\t%s\n' "${f##*/}" "$f"; done | sort -V | cut -f2-)"
+sort_key() {
+  local k="-${1##*/}" w; k="${k%.md}-"
+  for w in before baseline pre; do k="${k//-$w-/-0$w-}"; done
+  k="${k#-}"; printf '%s' "${k%-}"
+}
+reports="$(list -name '*.md' -path '*/reports/*' -path "*/$name/*" | while IFS= read -r f; do may_hold_secret "$f" || [ -f "${f%.md}-corrected.md" ] || printf '%s\t%s\n' "$(sort_key "$f")" "$f"; done | sort -t "$(printf '\t')" -k1,1V -k2 | cut -f2-)"
 failed=0
 if [ -z "$reports" ]; then echo "none found in a reports folder named $name"
 else
@@ -171,7 +191,12 @@ case "$git_state" in
 esac
 
 echo "== starting version"
-if [ "$git_state" = failed ] || [ "$git_state" = merge ]; then echo "unknown, see above"
+if [ "$git_state" = failed ] || [ "$git_state" = merge ]; then echo "unknown, see above${to:+; no copy was made}"
+elif [ -n "$to" ]; then
+  (umask 077; mkdir -p "$to") && cp -pPR "$skill" "$to/$name" && diff -r "$skill" "$to/$name" > /dev/null ||
+    { echo "failed: no complete copy at $to/$name; do not edit the skill"; exit 1; }
+  echo "saved: $to/$name (identical to $rel)"
+  echo "to undo later: scripts/undo-trial.sh $to/$name/SKILL.md $rel/SKILL.md"
 elif [ -n "$start" ]; then echo "$start (usable as <before> in scripts/undo-trial.sh)"
 elif [ "$git_state" = none ]; then echo "only in the working files: agree with the user on a folder outside the project, then run this with --backup <folder>"
 else echo "not in a commit: let the user choose between committing it themselves and a copy outside the project (--backup <folder>); when they named a folder, use it"; fi
@@ -196,4 +221,15 @@ No failed criterion in the newest report supports a change to this skill. Which 
 - Neither: ask for an example of a wrong result or suggest an evaluation. Propose no edit and do not ask to apply one.
 EOT
 fi
+
+echo "== your reply"
+form="$(printf '%q' "${here#"$top"/}/reply-check.sh")"
+cat <<EOT
+Print a form, fill it in from the files, let the script check it, and send what it accepts. Also for a short question.
+  bash $form --draft proposal   a diagnosis, a proposed change, or a plan for the skill
+  bash $form --draft checks     which comparison to run for a change
+  bash $form --draft edited     an approved edit was made and no comparison was run
+Only a question along the way, a measured result and an undo need no form (Output in SKILL.md).
+"Plan only", "no edits" and "no runs" do not rule this script or that one out: they read files and check text.
+EOT
 [ "$git_state" != failed ] && [ "$git_state" != merge ]

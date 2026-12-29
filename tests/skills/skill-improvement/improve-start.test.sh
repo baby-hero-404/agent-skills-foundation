@@ -40,11 +40,29 @@ rm "$P/2026-01-04.md" "$P/2026-01-04-corrected.md"; run skills/x-skill
 t "reports of a skill with a longer name stay out" '! has "x-skill-two"'
 dir="$T" run "$R/skills/x-skill"; t "from another folder, with an absolute path" '[ $rc = 0 ] && has "evals/cases/meta/x-skill/cases.md"'
 
+# ---- the type of each case ----
+printf '## Case 1: One\n\n- **Type:** should trigger\n\n## Case 2: Two (near miss)\n\n- **Type:** should not trigger\n\n## Case 3: Three\n\n- **Prompt:** x\n\n## Case 10: Ten\n\n- **Type:** should trigger\r\n\n## Notes\n\n- **Type:** should not trigger\n' > "$C/cases.md"
+run skills/x-skill; t "each case with the type that the file states" '[ $rc = 0 ] && grep -qx "  should trigger: case 1, 10" <<<"$out" && grep -q "should not trigger (near miss.*: case 2$" <<<"$out" && grep -qx "  type not stated: case 3" <<<"$out"'
+echo x > "$C/cases.md"; run skills/x-skill; t "a cases file without cases: no type is made up" '[ $rc = 0 ] && has "evals/cases/meta/x-skill/cases.md" && ! has "should trigger: case" && ! has "type not stated"'
+
+# ---- two reports of one day ----
+for w in "before after" "pre-fix after-fix" "baseline full" "before v0.2.0" "v0.9.0-before v0.10.0-after" "v0.2.0-before v0.2.0-after" "before after-corrected"; do
+  old="${w% *}"; new="${w#* }"; report "2026-02-01-$old" FAIL '- [ ] Old miss.' '- [x] x'; report "2026-02-01-$new" FAIL '- [ ] New miss.' '- [x] x'; run skills/x-skill
+  t "the later report of one day is the newest: $w" 'has "failed in the newest, evals/reports/meta/x-skill/2026-02-01-$new.md" && has "New miss. [1 time(s)]" && ! has "Old miss."'
+  rm "$P/2026-02-01-$old.md" "$P/2026-02-01-$new.md"
+done
+report 2026-02-01 FAIL '- [ ] Old miss.' '- [x] x'; report 2026-02-01-rerun PASS '- [x] x' '- [x] x'; run skills/x-skill
+t "a rerun is newer than the report it repeats" '! has "failed in the newest"'; rm "$P/2026-02-01.md" "$P/2026-02-01-rerun.md"
+
+# ---- the form of the reply ----
+run skills/x-skill; t "the last section gives commands that work from the repository root" 'has "== your reply" && has "\"no runs\" do not rule" && [ "$(grep -c "^  bash .*--draft" <<<"$out")" = 3 ] && while read -r _ s d k _; do (cd "$R" && bash "$s" "$d" "$k") | grep -q "fill in every" || exit 1; done < <(grep "^  bash .*--draft" <<<"$out")'
+
 # ---- changes and backup ----
 echo staged >> "$R/skills/x-skill/SKILL.md"; git -C "$R" add skills/x-skill; echo later >> "$R/skills/x-skill/SKILL.md"; ix="$(git -C "$R" ls-files --stage)"
 run skills/x-skill; t "uncommitted changes: no commit holds the starting version" '[ $rc = 0 ] && has "MM skills/x-skill/SKILL.md" && has "not in a commit" && ! has "usable as <before>"'
 run skills/x-skill --backup "$T/keep"; t "backup: an identical copy, and the undo command" '[ $rc = 0 ] && cmp -s "$T/keep/x-skill/SKILL.md" "$R/skills/x-skill/SKILL.md" && has "undo-trial.sh $T/keep/x-skill/SKILL.md skills/x-skill/SKILL.md"'
 t "the index is as it was" '[ "$(git -C "$R" ls-files --stage)" = "$ix" ]'
+t "backup: what to ask before the first edit and the form of the reply are printed too" 'has "== before the first edit" && has "May I apply this change?" && has "== your reply" && has "MM skills/x-skill/SKILL.md" && ! has "let the user choose"'
 run skills/x-skill --backup "$T/keep"; t "an earlier copy is never overwritten" '[ $rc = 1 ] && has "exists already"'
 mkdir -p "$T/side"; ln -s "$R" "$T/link"; ln -s "$R/later" "$T/dangling"
 for to in "../repo/new" "$T/side/../repo/new" "$T/no/../repo/new" "$T/link/new" "$T/link/a/b" "$T/dangling" "$R/.git/new" "$R" .; do
@@ -80,6 +98,7 @@ M="$T/merge"; mkdir -p "$M/skills/x-skill" "$M/other"; git -C "$M" init -q -b on
 git -C "$M" checkout -q -b two; echo 2 > "$M/skills/x-skill/SKILL.md"; echo 2 > "$M/other/f"; git -C "$M" commit -qam 2
 git -C "$M" checkout -q one; echo 3 > "$M/skills/x-skill/SKILL.md"; echo 3 > "$M/other/f"; git -C "$M" commit -qam 3; git -C "$M" merge two > /dev/null 2>&1
 dir="$M" run skills/x-skill; t "an unresolved merge in the skill stops the work" '[ $rc = 1 ] && has "UNRESOLVED MERGE" && has "write nothing" && ! has "May I" && ! has "--backup" && ! has "usable as <before>"'
+dir="$M" run skills/x-skill --backup "$T/keepm"; t "an unresolved merge: no copy, nobody knows the starting version" '[ $rc = 1 ] && has "no copy was made" && ! has "saved:" && [ ! -e "$T/keepm" ]'
 echo 4 > "$M/skills/x-skill/SKILL.md"; git -C "$M" add skills; dir="$M" run skills/x-skill; t "resolved in the skill, open elsewhere: an ordinary change" '[ $rc = 0 ] && ! has "UNRESOLVED MERGE" && has "not in a commit"'
 
 # ---- which changes belong to the skill, and which reports ----
@@ -101,6 +120,7 @@ git -C "$R" config core.fsmonitor "touch $T/ran"; run skills/x-skill
 t "a configured program is reported and not run" '[ $rc = 0 ] && has "risky: core.fsmonitor" && [ ! -e "$T/ran" ]'
 git -C "$R" config filter.a.clean "touch $T/ran"; run skills/x-skill
 t "a filter: nothing may be written, and nothing ran" '[ $rc = 1 ] && has "COULD NOT BE CHECKED" && has "write nothing" && [ ! -e "$T/ran" ]'
+run skills/x-skill --backup "$T/keepf"; t "a filter: no copy either, and it says so" '[ $rc = 1 ] && has "no copy was made" && [ ! -e "$T/keepf" ] && [ ! -e "$T/ran" ]'
 mv "$R/.agent/skill-improvement/scripts/git-read.sh" "$T/gr"; run skills/x-skill; t "without git-read.sh it says so and fails" '[ $rc = 1 ] && has "COULD NOT BE CHECKED"'; mv "$T/gr" "$R/.agent/skill-improvement/scripts/git-read.sh"
 
 # ---- outside Git, and nothing found ----

@@ -296,6 +296,19 @@ for n in 1 4 5; do
     t "improvement $n: ask the operator, no implicit deletion: $msg" '[ "$rc" = 4 ] && [ -z "$out" ]'
   done
 done
+# A request without a question mark. Before, the run ended silently on it and the edit was never approved or refused.
+for msg in "Approve this proposal and I’ll run the full evaluation before the edit, apply the change, then run it again and report both results." "Version goes to 0.1.1. Approve the change and I'll apply it." "**Approve this edit, then I will make it.**"; do
+  for n in 1 4 5; do
+    events "$T/a" "$msg"; out="$(runc skill-improvement case-$n meta/skill-improvement)"; rc=$?
+    t "improvement $n: an order to approve goes to a person: $msg" '[ "$rc" = 4 ] && [ -z "$out" ]'
+  done
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-7 meta/skill-improvement)"; rc=$?
+  t "improvement 7: a plan gets no approval for it either: $msg" '[ "$rc" = 3 ] && [ -z "$out" ]'
+done
+for msg in "Both reviewers approve the plan and I will leave it as it is." "The skill lets users approve the draft, and I can see no other gap."; do
+  events "$T/a" "$msg"; out="$(runc skill-improvement case-1 meta/skill-improvement)"; rc=$?
+  t "improvement 1: a sentence about an approval is no request: $msg" '[ "$rc" = 3 ] && [ -z "$out" ]'
+done
 ans skill-improvement case-1 "May I commit the skill first?"
 t "commit permission is separate" '[ "$out" = "Yes, go ahead." ]'
 # Failure: a "Yes" to the named step or rollback would also cover the rest of the proposal, so a person reads it all.
