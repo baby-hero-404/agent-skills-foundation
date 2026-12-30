@@ -213,8 +213,9 @@ EOT
 else
   cat <<'EOT'
 No failed criterion in the newest report supports a change to this skill. Which of these is it?
-- The user named the change (remove, shorten, simplify): name the working behavior that it puts at risk, ask
-  "No failed criterion supports this change, and it could break <behavior>. May I try it anyway?", and end your turn.
+- The user named the change (remove, shorten, simplify): open the text and list each thing that it asks for and that could go
+  missing. Ask "No failed criterion supports this change, and answers could lose <each of them by its own name: the marker, the
+  line, the section>. May I try it anyway?", and end your turn. A topic such as "how it handles <subject>" names none of them.
   Ask before the baseline runs too. The request itself is not the answer, also when it says "remove it, then check".
 - The user described a wrong result: go on with Step 1; no case may cover it yet.
 - The user wants an earlier change undone: go to the undo in Step 6.

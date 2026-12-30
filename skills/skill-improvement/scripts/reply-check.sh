@@ -544,6 +544,24 @@ awk -v kind="$kind" -v mode="$1" '
     for (v in started) { some = v; if (index(s, v)) return }
     if (some != "" && tolower(s) !~ /(touched|keep|kept|stays?|leav(e|ing))[^?]* version|version [^?]*(stays?|remains?|is kept)/) bad("Question: say which version comes back: version " some ". Copy the whole question that undo-trial.sh printed, or say that the version stays")
   }
+  # Which cases does s name, into one[]? "cases 1, 3", "case-3", and what undo-trial.sh printed: "on the restored skill: 3".
+  function named(s,   LIST, hit) {
+    LIST = "( ?, ?(and )?| and | ?& ?| to | ?- ?)#?[0-9]+"
+    while (match(s, "cases #?[0-9]+(" LIST ")*|case[ -]?#?[0-9]+|skill: ?#?[0-9]+(" LIST ")*")) { hit = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH); cases_of(hit) }
+  }
+  # After an undo the user must learn of each case that got worse in the table whether it was run again on the restored skill. A sentence
+  # says so when it speaks of a replay and names the case; "case 3 fails and no replay was run" does not say which case is left to run.
+  function replays(   s, sentence, n, i, id, short) {
+    if (low("Version") !~ /undone|after (the |its |an )?undo|(back|restored|returned|reverted) (at|to) /) return
+    s = words(plain(value["Evidence"] "; " value["Decision"] "; " value["Still failing / not run"])); gsub(/[;!?]|[.] |[.]$/, "\n", s)
+    n = split(s, sentence, "\n"); split("", one); ones = 0
+    for (i = 1; i <= n; i++) {
+      s = sentence[i]; if (s !~ /re-?(play|run)s? (of|for) /) gsub(/(^|[^a-z])(no|without)( an?y?)?( [a-z-]+)? re-?(play|run)s?([^a-z]|$)/, " ", s)
+      if (s ~ /(^|[^a-z])re-?(play|run)|(run|ran) again/) named(s)
+    }
+    for (id = 1; id <= most; id++) if ((id in broke) && !(id in one)) short = short (short == "" ? "case " : ", case ") id
+    if (short != "") bad("Evidence: " short " passed before the trial and fails after it, and the reply does not say whether that was run again after the undo. Write what undo-trial.sh printed, \"Restored, behavior not verified. To replay on the restored skill: " short "\", with the reason; or, when it was run again, \"" short " replayed on the restored skill: <the result of each criterion>\"; or, when the trial is not the cause, \"" short " was not replayed, because <what shows that>\"")
+  }
   # The table of a comparison: a header, then one row for each criterion.
   function measured(   i, j, n, cell, r, rows_ok, width, col, id) {
     if (ok["Before / after"]) {
@@ -560,9 +578,11 @@ awk -v kind="$kind" -v mode="$1" '
         id = match(cell[2], /[0-9]+/) ? substr(cell[2], RSTART, RLENGTH) + 0 : ""; if (!has[id, tolower(plain(cell[col]))]++) had[id]++
         # Run on one side is run: that side has an answer.
         for (j = n - 1; j <= n; j++) if (tolower(plain(cell[j])) !~ /^not (re-?)?run([^a-z]|$)/) { ran[id] = ran[id, j < n ? "before" : "after"] = 1; if (id + 0 > most) most = id + 0 }
+        # A control has no undo: what it did differently is chance.
+        if (tolower(plain(cell[n - 1])) ~ /^(pass|met|meets|yes|✓|✅)/ && tolower(plain(cell[n])) ~ /^(fail|not met|unmet|no$|no[ ,;:(]|✗|❌)/ && tolower(r) !~ /without( the)? skill/) broke[id] = 1
       }
       if (rows_ok < 2) bad("Before / after: give a table with one row for each criterion, not one for a whole case")
-      else if (i > table["Before / after"] && ok["Test cases"] && !excused("Test cases")) complete()
+      else if (i > table["Before / after"]) { if (ok["Test cases"] && !excused("Test cases")) complete(); replays() }
     }
     if (ok["Edited behavior"] && !excused("Edited behavior")) behavior()
     if (ok["Version"]) versions("Version", 1)

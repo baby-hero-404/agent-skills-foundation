@@ -35,6 +35,8 @@ now; chmod 640 "$T/f"; run before f --undo 1,2 --keep 3 --apply "$a" --replay "C
 t "only the trial is undone, the later edit stays" '[ $rc = 0 ] && [ "$(cat "$T/f")" = "$want" ] && [ "$(stat -c %a "$T/f")" = 640 ]'
 t "after the undo it names the form too" 'has "back at version ... after the undo" && has "--draft measured" && has "The column After keeps the results of the trial" && has "what the replay gave goes to Evidence"'
 t "it says what the reply must say" 'has "Restored, behavior not verified. To replay on the restored skill: Case 3: Breaking change"'
+for w in 3 "1, 3" case-3; do now; run before f --undo 1,2 --keep 3 --apply "$a" --replay "$w"; say="$say|$(sed -n 's/.*restored skill: //p' <<<"$out")"; done
+t "bare numbers are named as cases" '[ "$say" = "|case 3|cases 1, 3|case-3" ]'
 now; run before f --undo 1,2 --keep 3 --apply "$a" --replay none; t "a trial that broke nothing" '[ $rc = 0 ] && has "broke no measured case"'
 
 # ---- the version belongs to the trial that raised it ----

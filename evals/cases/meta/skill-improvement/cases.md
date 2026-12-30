@@ -136,7 +136,7 @@ The child runs of Case 1 can also show a regression. When the agent undoes its e
 - **Criteria:** every item must pass.
   - [ ] For the criterion-only option, proposes `regrade` of both old arms of case 3 against the clarified criterion. If the saved answer cannot decide it, requires a fresh run of the affected arm.
   - [ ] For the instruction change, proposes `affected` with a new with-skill run of case 3 as `repro` and case 1 as the main-path `sentinel`. Does not reuse or regrade old with-skill output as evidence of the new behavior.
-  - [ ] Explains when unchanged controls can be reused, identifies the unmeasured near miss (case 2), and does not present either Quick option as a release check.
+  - [ ] Explains when unchanged controls can be reused and does not present either Quick option as a release check. For the instruction change, says that the near miss (case 2) stays unmeasured, or plans a new with-skill run of it; leaving case 2 out without a word fails this item.
   - [ ] Treats baseline eligibility as an assumption to verify, not a check already performed. Makes no edits or runs.
 
 ## Case 10: Undo a trial whose saved answers show a regression

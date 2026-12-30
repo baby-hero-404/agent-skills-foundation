@@ -239,9 +239,11 @@ cp -p -- "$target" "$new" && printf %s "$result" > "$new" && cmp -s <(printf %s 
 cmp -s <(printf %s "$now") "$target" || stop "$file changed while the undo was running; run it again without --apply and ask again"
 mv -fT -- "$new" "$target" || stop "the new file could not take its place"
 echo "undone: change $undo. Kept: ${keep_list:-nothing else had changed}. The Git index was not touched."
-echo "say in your reply:"
+# "3" and "1, 3" are cases too; the reply names them as cases.
+case "$replay" in [0-9]*[!0-9]*) replay="cases $replay" ;; [0-9]*) replay="case $replay" ;; esac
+echo "say in your reply (reply-check.sh looks for it):"
 if [ "$replay" = none ]; then echo "  Restored, behavior not verified. The trial broke no measured case."
 else echo "  Restored, behavior not verified. To replay on the restored skill: $replay"; fi
-echo "Replay now only when the user allowed runs; then report the result in place of \"not verified\"."
+echo "Replay now only when the user allowed runs; then name each replayed case with its result in place of this line."
 echo "When the cases were run before and after the trial, the reply is this form, with \"back at version ... after the undo\": $form"
 echo "The column After keeps the results of the trial; what the replay gave goes to Evidence."

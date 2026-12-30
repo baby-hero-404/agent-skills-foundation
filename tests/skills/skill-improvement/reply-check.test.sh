@@ -471,9 +471,27 @@ a pass fail Version "$BK" Evidence 'the replay of the restored skill passes case
 for w in 'pass on restored replay' 'pass after the undo' 'not replayed; passed before' 'pass (replay)'; do a pass "$w" Version "$BK"; t "a result of the restored skill in the table: $w" 'refused "row 1 gives a result of the restored skill"'; done
 a pass 'pass on the restored skill'; t "also when the version line does not speak of an undo" 'refused "row 1 gives a result of the restored skill"'
 a 'fail (same-context replay)' 'pass (same-context replay)'; t "a replay of the edited version is a run like any other" 'ok'
-a 'pass (same-context replay)' 'fail (same-context replay)' Version "$BK"; t "also when that version was undone" 'ok'
+a 'pass (same-context replay)' 'fail (same-context replay)' Version "$BK" Evidence 'case 1 was replayed on the restored skill and passed'; t "also when that version was undone" 'ok'
 a pass 'fail: did not restore the file'; t "what the answer did is no result of a restored skill" 'ok'
 run measured "$(sed 's/| Before | After |/| Before | After | After the undo |/; s/| --- |$/| --- | --- |/; s/| pass |$/| pass | pass |/' <<<"${good[measured]}")"; t "a column for the restored skill" 'refused "the header has a column for the restored skill"'
+
+# ---- measured: after an undo the reply says of each case that got worse whether it was run again ----
+NR='refused "case 1 passed before the trial and fails after it, and the reply does not say whether that was run again after the undo"'
+for e in 'Restored, behavior not verified. To replay on the restored skill: case 1' 'To replay on the restored skill: 1, because no run was allowed' 'After undo, replayed case 1 on the restored skill: all criteria passed.' 'the fresh Case 1 replay with the restored skill passed; it is saved at `runs/x.md`:2' 'restored case 1 was not replayed' 'case 1 was not replayed, because its run never opened the skill' 'case-1 was run again after the undo and passed' 'no replay of case 1 was allowed' 'cases 1 and 3 were replayed' 'To replay on the restored skill: cases 1,3' 'a re-run of case 1 passed'; do
+  a pass fail Version "$BK" Evidence "$e"; t "the case to replay is named: $e" 'ok'
+done
+for e in 'no replay was run, so restored behavior is not verified' 'case 1 fails in the trial; no post-undo replay was run' 'case 1 fails in the trial, and no replay was run' 'Case 1 fails without a replay' 'To replay on the restored skill: case 3' 'the restored skill was replayed' 'saved in runs/2026-01-02-replay/case-1-with/output.md' 'case 1, 3 criteria failed; replayed: case 3'; do
+  a pass fail Version "$BK" Evidence "$e"; t "the case to replay is not named: $e" "$NR"
+done
+a pass fail Version "$BK" Evidence 'the reports' 'Still failing / not run' 'to replay on the restored skill: case 1'; t "the line may stand in another part" 'ok'
+a pass 'Fail: the IDs are missing' Version 's/old/SKILL.md, version 0.1.0 to 0.2.0, undone; restored to 0.1.0' Evidence 'the reports'; t "other words for the same" "$NR"
+a pass fail Version "$BK" Evidence 'the reports'; t "the refusal gives the line to write" 'has "To replay on the restored skill: case 1\"" && has "case 1 replayed on the restored skill: <the result of each criterion>"'
+a pass fail Evidence 'the reports'; t "a trial that is still there has nothing to replay" 'ok'
+a fail fail Version "$BK" Evidence 'the reports'; t "nor one that broke no case" 'ok'
+c "| 1 | The IDs are compared before the question. (without skill) | pass | fail |
+| 1 | The answer names each ID. | pass | pass |
+$R2
+$R3" Version "$BK" Evidence 'the reports'; t "nor one after which only the control did worse" 'ok'
 
 # ---- measured: a trial that was undone ----
 for v in 's/old/SKILL.md, back at version 0.1.0 after the undo' 's/old/SKILL.md, back at version 0.1.0 after the undo, the trial had 0.2.0' 's/old/SKILL.md, version 0.1.0 to 0.2.0; restored to 0.1.0 after the regression' 's/old/SKILL.md is restored to 0.1.0; the version 0.2.0 of the trial was undone' 's/old/SKILL.md, back at version 0.1.0; s/new/SKILL.md, version 0.1.0 to 0.1.1' 'no version change, because the trial was undone'; do

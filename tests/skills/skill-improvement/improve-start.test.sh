@@ -26,7 +26,7 @@ before="$(cd "$R" && find . -type f -not -path './.git/*' -exec sha256sum {} + |
 run skills/x-skill
 t "clean skill: version, cases, evaluator and starting version" '[ $rc = 0 ] && has "skills/x-skill, version 0.1.0" && has "evals/cases/meta/x-skill/cases.md" && has "skills/skill-evaluator (read its" && has "$H:skills/x-skill/SKILL.md (usable"'
 t "hidden and dependency folders are not searched" '! has "node_modules"'
-t "a passing report: the warning and its question come before the edit" 'has "PASS, 0 failed criteria" && has "No failed criterion in the newest report" && has "May I try it anyway?" && has "Propose no edit" && ! has "May I apply this change?"'
+t "a passing report: the warning and its question come before the edit" 'has "PASS, 0 failed criteria" && has "No failed criterion in the newest report" && has "May I try it anyway?" && has "list each thing that it asks for" && has "names none of them" && has "Propose no edit" && ! has "May I apply this change?"'
 t "a failure of the control run is not a failure of the skill" '! has "Only the control failed"'
 t "it writes nothing and does not run the evaluator" '[ "$(cd "$R" && find . -type f -not -path "./.git/*" -exec sha256sum {} + | sort)" = "$before" ]'
 

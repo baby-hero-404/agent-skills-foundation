@@ -93,7 +93,7 @@ The cases were run before and after an edit, whether the edit stays or not. One 
 
 **Edited behavior:** <what the edit was to change, in words>. Case <N>: before <file of the saved answer>:<line> "<the whole line that shows it>", after <file of the saved answer>:<line> "<the whole line that shows it>"; <the same for every other case that was run, also when none of its criteria asks for it. In place of a quote, for that side or for both: skill not opened; or: no such part, when the answer has nothing of that kind; or: no saved answer here, because ...>
 **Version:** <folder>/SKILL.md, version <before the edit> to <in the file now; after an undo: back at version ... after the undo>
-**Evidence:** <versions, reports, saved answers and confidence; after an undo: each replayed case with its result on the restored skill>
+**Evidence:** <versions, reports, saved answers and confidence; after an undo: each case that the trial broke, replayed with its result on the restored skill, or “Restored, behavior not verified. To replay on the restored skill: case <N>”, because ...>
 **Transfer:** <unseen and boundary cases, results or not tested>
 **Decision:** <kept within scope, pending approval or not verified; reason>
 **Still failing / not run:** <criteria and omitted cases, or none, because ...>

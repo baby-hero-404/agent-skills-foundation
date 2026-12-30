@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.10.8"
+  version: "0.10.9"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -19,6 +19,8 @@ bash <this skill's folder>/scripts/improve-start.sh <skill folder>
 ```
 
 `<this skill's folder>` is the folder of this file; `references/` and `scripts/` below are in it, not in the target's repository. The script reads Git safely, finds the cases with their types, the reports and the evaluator, lists the failed criteria (marking those that failed before), says what to ask before the first edit, and names the form of your reply. Follow its last two sections. Then open the reports and cases it lists; a report that predates the request is still the evidence. When it finds none, search once more with `rg` for the skill's name before you say that there is none or ask the user for it.
+
+**Reading is always allowed, also after “don't edit or run anything”.** Before you say what went wrong, open the target's `SKILL.md`, its cases, and the source that the user names with every file it links to. Never stop at “I could not open them because you ruled out running”: a diagnosis of files that you did not open is a guess, and the user cannot act on it.
 
 **“Plan only”, “no edits” and “no runs” do not cover the scripts of this skill.** They read files and check text; they start no test, evaluation or model. Those words mean the target's files and test runs. So run `improve-start.sh` and `reply-check.sh` also for a diagnosis or a plan. Only `--backup` and `--apply` write, and each needs the user's agreement. When the user rules out every command, scripts included, first read what [Without the scripts](references/reply-forms.md#without-the-scripts) lists in place of `improve-start.sh`, then fill in the form by hand.
 
@@ -91,7 +93,7 @@ Map each proposed edit to a failed criterion or explicit request and a previousl
 - **Description changes:** describe kinds of requests, not a list of prompts. Stay well under 1024 characters. Plan a routing check against both positive and near-miss prompts with neighboring skills available, before checking changes to the body.
 - **Check transfer.** For a rule learned from a failure, keep the original regression case. Propose a separate, unused example that changes the surface details while exercising the same rule, and a boundary example where it must not apply. Write out each one: its concrete input (new names, values) and the exact result expected. State expected outcomes before testing. Keep holdouts out of the fix and separate from the baseline scores. Once used for tuning, an example is no longer a holdout.
 
-When no failed criterion supports a requested deletion or simplification, say so **before editing and before any baseline run**, identify the working behavior at risk and ask whether to try it anyway. “Remove it, then check” is not approval after that disclosure, and neither is a sentence about the risk that asks nothing.
+When no failed criterion supports a requested deletion or simplification, say so **before editing and before any baseline run**, name each thing that the text asks for and that answers could lose (the marker, the line, the section; not only the topic), and ask whether to try it anyway. “Remove it, then check” is not approval after that disclosure, and neither is a sentence about the risk that asks nothing.
 
 For an edit, ask directly “May I apply this change?” and end your turn. Approval covers only the proposal the user saw. Offer any unrequested evaluation separately with its scope and cost; do not ask again for an authorized action or offer to run checks the user reserved. When the user asks which comparison to run, answer in the `checks` form with the plans of Step 6, and stop.
 
@@ -144,7 +146,7 @@ After the undo:
 
 1. Run `improve-start.sh` again: HEAD and the index entries must be as they were.
 2. Replay each regressed case with the restored skill when runs are authorized. Prefer a fresh isolated session with the same prompt, initial state, model, settings and rubric. Send only the restored skill, relevant case and inputs. If no separate runner is available, label an authorized same-context replay limited confidence. Save the answer and report the formerly failing criterion with its new result, in the line `Evidence` of the form.
-3. Without that replay, put the line that the script printed (“Restored, behavior not verified. To replay …”) in your reply, with the reason.
+3. Without that replay, put the line that the script printed (“Restored, behavior not verified. To replay …”) in `Evidence`, with the reason. “No replay was run” does not tell the user which case is left to run.
 
 Never run `git reset` or `git clean` on the whole repository.
 
