@@ -520,17 +520,33 @@ form checks "Not measured" "the rest"; t "a case that is not measured has a numb
 form checks Limit "cheap"; t "the limit of a Quick" 'refused "not a release check"'
 run checks "$(sed '0,/^Plan: regrade$/{/^Plan: regrade$/d}' <<<"${good[checks]}")"; t "an option without its plan" '[ $rc = 1 ] && has "Plan"'
 
-K() { run checks "$(sed "s/^Cases: case 3 with skill (repro).*/Cases: $1/" <<<"${good[checks]}")"; }
+K() { run checks "$(V="Cases: $1" awk 'index($0, "Cases: case 3 with skill (repro)") == 1 { print ENVIRON["V"]; next } { print }' <<<"${good[checks]}")"; }
+# A criterion of case 1, of the near miss and of case 3, each at its place.
+C1='s/x/cases.md:6 "The IDs are compared before the question."'; C2='s/x/cases.md:10 "Explains the release."'; C3='s/x/cases.md:13 "The answer has a footer: `a | b`."'
 K 'case 3 with skill, changed, because step 4 governs it; case 1 with skill, sentinel'; t "the failing case is repro, not changed" 'refused "Cases 2: which case reproduces the failure"'
 K 'case 3 with skill, changed; case 1, sentinel; no repro'; t "no repro without a reason" 'refused "Cases 2: say why no case is"'
-K 'case 3 with skill, changed; case 1, sentinel; no repro, because no failure is behind this change'; t "no repro with its reason" 'ok'
-K 'case 3 with skill, changed; case 1, sentinel; no "repro", because no failure is behind this change'; t "the same with the word in quotation marks" 'ok'
+K "case 3 with skill, changed: $C3; case 1, sentinel; no repro, because no failure is behind this change"; t "no repro with its reason" 'ok'
+K "case 3 with skill, changed: $C3; case 1, sentinel; no \"repro\", because no failure is behind this change"; t "the same with the word in quotation marks" 'ok'
 K 'case 3 with skill, "repro"; case 1, "sentinel"'; t "a reason word in quotation marks" 'ok'
-K 'case 3 with skill (repro); case 2 (changed, no repro); case 1 (sentinel)'; t "no repro for another case takes nothing from the repro" 'ok'
+K "case 3 with skill (repro); case 2 (changed, no repro, $C2); case 1 (sentinel)"; t "no repro for another case takes nothing from the repro" 'ok'
 K 'case 3 with skill (changed, not a repro); case 1 (sentinel)'; t "not a repro is no repro" 'refused "Cases 2: say why no case is"'
 K 'case 3 with skill, changed: it reproduces the failure; case 1, sentinel'; t "the word itself is needed: the evaluator takes it" 'refused "Its reason word is"'
-K 'case 3 with skill, changed for \"no repro here\"; case 1, sentinel'; t "a quotation is no reason word" 'refused "which case reproduces"'
-K 'case 3 with skill, `repro`; case 2, changed; case 1, sentinel'; t "all three words" 'ok'
+K 'case 3 with skill, changed for "no repro here"; case 1, sentinel'; t "a quotation is no reason word" 'refused "which case reproduces"'
+K "case 3 with skill, \`repro\`; case 2, changed, $C2; case 1, sentinel"; t "all three words" 'ok'
+# "changed" is shown by a criterion of that case; without one the case is the sentinel. The first line is a reply of version 0.10.9.
+K 'Case 3 with skill: repro, fresh after the edit. Case 1 with skill: changed, since it exercises step 4’s compatibility decision. No sentinel, because case 1 is already the changed case and case 3 is the repro; no other should-trigger cases remain. Reuse the saved without-skill answers for cases 1 and 3 only if case-change confirms their prompts, answers, fixtures and staging are unchanged. Case 2 is a near miss and has no control.'; t "changed without a criterion, and no sentinel" 'refused "quote that criterion for case 1:" && has "its word is \"sentinel\""'
+for w in 'case 3 with skill (repro); case 1 with skill (changed)' 'case 3, repro; case 1, "changed", because step 4 is read' 'case 3: repro; case 1 with skill is changed' 'repro: case 3; changed: case 1 with skill; no sentinel, because none is left' 'case 3 (repro) and case 1 (changed+safety)' 'changed: case 1; repro: case 3'; do K "$w"; t "changed needs its criterion: $w" 'refused "quote that criterion for case 1:"'; done
+K "case 3 (repro); case 1 (changed: $C1); no sentinel, because each should-trigger case has its word"; t "changed with its criterion needs no sentinel" 'ok'
+K "changed: case 1, $C1; repro: case 3; no main-path sentinel, because none is left"; t "the same with the words in front" 'ok'
+K "case 3 (repro); case 1 (changed: $C3); no sentinel, because none is left"; t "the criterion of another case shows nothing" 'refused "for case 1:"'
+K 'case 3 (repro); case 1 (changed: s/x/cases.md:3 "## Case 1: Main"); no sentinel, because none is left'; t "a heading is no criterion" 'refused "for case 1:"'
+K 'case 3 (repro); case 1 (changed: s/x/SKILL.md:4 "Ask the user."); no sentinel, because none is left'; t "a line of the skill is no criterion" 'refused "for case 1:"'
+K 'case 3 (repro); case 1 (changed: s/x/cases.md:6 "The IDs are compared later."); case 2 (sentinel)'; t "a criterion that is not there" 'refused "s/x/cases.md:6 does not say"'
+K "case 3 (repro); cases 1 and 2 (changed: $C1); no sentinel, because none is left"; t "two changed cases, one criterion" 'refused "for case 2:"'
+K "case 3 (repro); case 1 and case 2: changed, $C1, $C2; no sentinel, because none is left"; t "two changed cases, both criteria" 'ok'
+K "case 3 (repro); case 1 (changed: $C1); no sentinel"; t "no sentinel without a reason" 'refused "say why no case is"'
+K "case 3 (repro); case 1 (changed: $C1)"; t "no word about the sentinel" 'refused "or, when each of them is the repro or"'
+for w in 'case 3, repro: run the changed version with skill; case 1, sentinel: the changed step does not disturb it' 'case 3, repro; case 1, sentinel; reuse the controls unless a prompt is changed' 'case 3 with skill, repro; case 1 with skill, sentinel, not changed: no criterion of it asks for step 4' 'repro: case 3; sentinel: case 1, which the edit has not changed; case 2 is unchanged'; do K "$w"; t "changed is no reason word here: $w" 'ok'; done
 
 # ---- edited ----
 form edited Status "done and fixed"; t "the status is exact" 'refused "edited, behavior not verified"'

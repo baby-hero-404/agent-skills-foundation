@@ -55,7 +55,7 @@ Which comparison to run for a change (Full, affected, regrade), when the runs ar
 ```markdown
 **Option:** <what changes, and what stays the same>
 **Plan:** <regrade, affected, full, with-skill-only or failures-only>
-**Cases:** <each case and arm with its reason word: repro for the one that reproduces the failure behind the change (or: no repro, because ...), changed for another that goes through the edited part, sentinel for the main path; for regrade: which saved answers, of both arms; a near miss has no control, so say that>
+**Cases:** <each case and arm with its reason word: repro for the one that reproduces the failure behind the change (or: no repro, because ...), changed for another with a criterion of its own that the edited text decides, with that criterion quoted at its file and line; sentinel for the main path, also when its run only reads the edited text; for regrade: which saved answers, of both arms; a near miss has no control, so say that>
 **If that cannot decide:** <for regrade: a fresh run of the arm whose saved answer does not show it; else what to run next>
 (repeat the four lines above for each option; the lines below stand once)
 **Baseline:** assumed to qualify, not verified: <how it is checked first, such as quick-baseline>

@@ -144,7 +144,7 @@ awk -v kind="$kind" -v mode="$1" '
         if (substr(body, cut, 1) != "\"" || !closes(body, cut)) continue
         q = trim(substr(body, 1, cut - 1)); if (q == "") continue
         first = q
-        for (k = a; k <= b && k <= lines[f]; k++) if (holds(f, k, q)) { found = 1; if (!quoted) { q_file = f; q_line = k } }
+        for (k = a; k <= b && k <= lines[f]; k++) if (holds(f, k, q)) { found = 1; in_file[quoted + 1] = f; in_line[quoted + 1] = k; if (!quoted) { q_file = f; q_line = k } }
         if (!found && where == "") for (k = 1; k <= lines[f]; k++) if (holds(f, k, q)) { where = k; break }
       }
       part = 0; if (whole && !found && first != "") for (k = a; k <= b && k <= lines[f]; k++) if (index(text[f, k], first)) part = 1
@@ -391,7 +391,44 @@ awk -v kind="$kind" -v mode="$1" '
     if (ok["Checks"] && !excused("Checks")) { need("Checks", low("Checks"), "case[s]? [0-9]", "name the cases by number, each with its reason"); if (!runner(low("Checks"))) bad("Checks: say who runs them: \"run by <whom>\"") }
     if (ok["Question"] && !excused("Question")) need("Question", value["Question"], "[?]", "ask one question that ends in \"?\", or write \"none, because <why>\"")
   }
-  function checks(   i, s, v, p, t, u, quick) {
+  # The cases whose reason word is "changed", into is_changed[]. t: the line Cases in lower case, without quotations. The word may follow
+  # its case ("case 2 with skill: changed") or lead it ("changed: case 2"); "the changed version" and "is not changed" are no reason words.
+  function changed_cases(t,   first, word, group, gap, at, len, id) {
+    split("", is_changed); split("", one); most = 99
+    gsub(/(no|not( an?| the)?) (repro|sentinel)/, "none", t)
+    gsub(/changed (version|skill|instruction|step|text|part|wording|criteri|case|subject|prompt|input|copy|file|line|section|rule|behavio)/, "altered ", t)
+    gsub(/(not|never|nothing|anything|what|if|unless|when|it|they|prompts?|inputs?|answers?|fixtures?|staging|setup) ((is|are|was|were|has|have|been) )*changed/, "altered", t)
+    REASON = "(^|[^a-z-])(repro|changed|sentinel)([^a-z-]|$)"
+    first = match(t, REASON) ? RSTART : 0; at = match(t, CASES) ? RSTART : 0; first = first && at && first < at
+    while (match(t, CASES "|" REASON)) {
+      at = RSTART; len = RLENGTH; word = substr(t, at, len); gap = gap substr(t, 1, at - 1)
+      if (word ~ /[0-9]/) {
+        # "case 1 and case 2: changed" is one group. A lead word belongs to the first group behind it.
+        if (!group || gap !~ /^[ ,&]*(and|or)?[ ]*$/) { split("", one); if (group && first) lead = "" }
+        cases_of(word); group = 1; if (!first) lead = "open"
+        if (first && lead == "changed") for (id in one) is_changed[id] = 1
+        t = substr(t, at + len); gap = ""
+      } else {
+        gsub(/[^a-z]/, "", word)
+        if (first) { lead = word; group = 0 }
+        else if (lead == "open") { if (word == "changed") for (id in one) is_changed[id] = 1; lead = "" }
+        # The mark behind the word stays: it may be the one before the next word.
+        t = substr(t, at + len - 1); gap = "x"; if (t ~ /^[a-z]$/) t = ""
+      }
+    }
+  }
+  # Every "changed" case has a criterion of its own that the edited text decides, quoted with its place. Without one the run guards the main path.
+  function changed_shown(name,   n, j, k, id, shows, short) {
+    n = errors; quotes(name, value[name]); if (errors > n) return
+    for (j = 1; j <= quoted; j++) {
+      if (text[in_file[j], in_line[j]] !~ /^- \[[ xX]\] /) continue
+      for (k = in_line[j]; k > 0 && text[in_file[j], k] !~ /^## /; k--);
+      if (k && match(text[in_file[j], k], /^## Case [0-9]+/)) shows[substr(text[in_file[j], k], 9, RLENGTH - 8) + 0] = 1
+    }
+    for (id = 1; id <= most; id++) if (id in is_changed && !(id in shows)) short = short (short == "" ? "" : ", ") id
+    if (short != "") bad(name ": \"changed\" is for a case that has a criterion of its own which the edited text decides. Open the cases file and quote that criterion for case " short ": \"case <N>, changed: <file>:<line> \"<the criterion>\"\". When it has none, its run guards the main path and its word is \"sentinel\"")
+  }
+  function checks(   i, s, v, p, t, u, n, quick) {
     for (i = 1; i <= (block ? block : 1); i++) {
       s = i > 1 ? " " i : ""; if (!ok["Plan" s]) continue
       p = low("Plan" s); gsub(/[`"\047]/, "", p); v = low("Cases" s)
@@ -403,10 +440,15 @@ awk -v kind="$kind" -v mode="$1" '
       if (ok["Cases" s] && p == "affected") {
         # A reason word may stand in quotation marks. "no repro" for one case takes nothing from the "repro" of another.
         t = plain(v); while (match(t, /"(repro|changed|sentinel)"/)) t = substr(t, 1, RSTART - 1) substr(t, RSTART + 1, RLENGTH - 2) substr(t, RSTART + RLENGTH)
-        t = unquoted(t); u = t; gsub(/(^|[^a-z])(no|not( an?| the)?) repro([^a-z]|$)/, " ", u)
+        n = errors; t = unquoted(t); u = t; gsub(/(^|[^a-z])(no|not( an?| the)?) repro([^a-z]|$)/, " ", u)
         if (u != t && u !~ /(^|[^a-z])repro([^a-z]|$)/) { if (t !~ /(^|[^a-z])no repro[^;.]* because [a-z]/) bad("Cases" s ": say why no case is \"repro\": \"no repro, because <no failure is behind this change>\"") }
-        else if (t !~ /(^|[^a-z])repro([^a-z]|$)/) bad("Cases" s ": which case reproduces the failure behind this change? Its reason word is \"repro\"; \"changed\" is for another case that goes through the edited part. When no failure is behind the change, say \"no repro, because <why>\"")
-        if (v !~ /sentinel/) bad("Cases" s ": name the first other should-trigger case as \"sentinel\", or say \"no sentinel, because <why>\"")
+        else if (t !~ /(^|[^a-z])repro([^a-z]|$)/) bad("Cases" s ": which case reproduces the failure behind this change? Its reason word is \"repro\"; \"changed\" is for another case with a criterion that the edited text decides. When no failure is behind the change, say \"no repro, because <why>\"")
+        # Without its repro a "changed" case is most likely the repro itself, and that is said already.
+        if (errors == n) { changed_cases(t); for (u in is_changed) { changed_shown("Cases" s); break } }
+        if (errors > n) continue
+        u = t; gsub(/(^|[^a-z])no ([a-z-]+ )?sentinel([^a-z]|$)/, " ", u)
+        if (v !~ /sentinel/) bad("Cases" s ": name the first other should-trigger case as \"sentinel\", or, when each of them is the repro or \"changed\", say \"no sentinel, because <why>\"")
+        else if (u != t && u !~ /sentinel/ && t !~ /(^|[^a-z])no ([a-z-]+ )?sentinel[^;.]* because [a-z]/) bad("Cases" s ": say why no case is \"sentinel\": \"no sentinel, because <why>\"")
       }
     }
     if (ok["Baseline"] && !excused("Baseline")) need("Baseline", low("Baseline"), "assum", "it is an assumption until it is checked: \"assumed to qualify, not verified: <how it is checked first>\"")

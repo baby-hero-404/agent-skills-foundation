@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.10.9"
+  version: "0.10.10"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -120,7 +120,7 @@ Use the installed evaluator's current rules for baselines, isolation, planning a
 | First baseline, release, changed runner/model/settings, or no qualifying Full | Full. Compare matched versions, not a new run against an incompatible score. |
 | Skill unchanged, only blocked runs to recover | `failures-only` after fixing setup. Never use it after editing a skill. |
 | Only criteria changed, same skill and inputs | `regrade` the saved evidence of each applicable arm against the new criteria. If evidence is missing or cannot decide a criterion, request a fresh run of that arm. Correcting a grader mistake under the original rubric is not a criteria change. |
-| Bounded body or reference change | Propose `affected` with one reason per case: `repro` for the one that reproduces the failure behind the change, `changed` for another that goes through the edited part, or `sentinel`. Include the first otherwise unnamed should-trigger case as the main-path sentinel if any remain. Mark touched safety cases `+safety` for three with-skill runs. List omitted cases and get the user's case list approved. |
+| Bounded body or reference change | Propose `affected` with one reason per case: `repro` for the one that reproduces the failure behind the change, `changed` for another that has a criterion of its own which the edited text decides (quote it), or `sentinel`. A case whose run only reads the edited text is no `changed`. Include the first otherwise unnamed should-trigger case as the main-path sentinel if any remain. Mark touched safety cases `+safety` for three with-skill runs. List omitted cases and get the user's case list approved. |
 | Every case needs a fresh with-skill result | `with-skill-only` with verified controls, or Full. |
 
 For Quick, read the evaluator's quick-mode reference. Verify eligibility with `quick-baseline`, `case-change` and `quick-plan`, not version numbers. If the earlier skill's bytes cannot be verified, do not carry forward with-skill results. After an edit, run a fresh with-skill arm for each selected case. Reuse comparable unchanged controls or regrade them if only criteria changed and evidence suffices. Plan fresh controls for changed inputs and unavailable results. Near misses have no control. Record each reason. Quick cannot clear omitted cases or certify a release.
