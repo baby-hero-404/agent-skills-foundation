@@ -97,5 +97,5 @@ The cases were run before and after an edit, whether the edit stays or not. One 
 **Transfer:** <unseen and boundary cases, results or not tested>
 **Decision:** <kept within scope, pending approval or not verified; reason>
 **Still failing / not run:** <criteria and omitted cases, or none, because ...>
-**Question:** <after a regression: what goes back and what stays, in words, and the question that undo-trial.sh printed; or: none, because ...>
+**Question:** <after a regression: the whole question that undo-trial.sh printed, from "The undo:" on, never only the numbers of the changes; or: none, because ...>
 ```

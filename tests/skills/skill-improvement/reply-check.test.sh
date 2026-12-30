@@ -296,7 +296,35 @@ m "$M
 m "$M
 | 1 | The IDs are compared. | pass | pass |
 | 3 | A footer. | pass | |"; t "a row without its result" 'refused "row 2 needs"'
-form measured Question 'Step 4 and the version go back, nothing else changed. May I undo changes 1 and 2 and leave everything else as it is?'; t "a regression ends in a question" 'ok && has "Undo or change nothing before the user answers"'
+form measured Question 'Step 4 and version 0.1.0 go back, nothing else changed. May I undo changes 1 and 2 and leave everything else as it is?'; t "a regression ends in a question" 'ok && has "Undo or change nothing before the user answers"'
+# The question of an undo names what goes back. "change 1,2" are numbers in the output of undo-trial.sh; the user never saw them.
+und() { form measured Question "$1"; }
+for q in 'Case 3 changed from passing all three criteria to failing all three. May I undo change 1,2 and leave everything else as it is? If restored, I’ll replay case 3 as you instructed.' \
+  'May I undo changes 1 and 2?' 'Case 3 lost the migration line. May I undo change 1,2, back to version 0.1.0?' 'May I undo change 1 (the version line, to 0.1.0) and change 2, and leave your wording edit as it is?' 'Shall I keep version 0.1.1 or put version 0.1.0 back?' \
+  'Change 1 is the version bump from 0.1.0 to 0.1.1. Change 3 is your later edit, and I keep that wording. May I undo changes 1 and 2?'; do
+  und "$q"; t "an undo that does not name the text that goes back: ${q:0:60}" '[ $rc = 1 ] && has "Question: name the text that goes back" && has "undo-trial.sh"'
+done
+for q in 'May I undo step 4?' 'Step 4 and the version go back, nothing else changed. May I undo changes 1 and 2 and leave everything else as it is?' 'Version 0.1.1 broke case 3. May I restore step 4?'; do
+  und "$q"; t "an undo that does not say which version comes back: ${q:0:60}" 'refused "Question: say which version comes back: version 0.1.0"'
+done
+for q in 'The undo: version 0.1.1 back to 0.1.0; put back "4. If the change breaks compatibility, put `!` after the scope…". May I undo the trial'"'"'s changes and leave everything else as it is?' \
+  'The undo: version 0.1.1 back to 0.1.0; change "new" back to "old". Not touched, because the trial did not make it: the edit "Only the requested message.". May I undo the trial'"'"'s changes and leave everything else as it is?' \
+  'Restore change 1 (the version line, from 0.1.1 to 0.1.0) and change 2 (the removed breaking-change/footer and migration instruction), leaving everything else as it is. May I undo change 1,2 and leave everything else as it is?' \
+  'To undo change 1 (restore version 0.1.0) and change 2 (restore step 4 with the footer), may I undo change 1,2 and leave everything else as it is?' \
+  'Put back change 1 (version 0.1.0) and change 2 (step 4), and leave everything else as it is. May I undo change 1,2?' 'Restore step 4 and version 0.1.0 (undo changes 1 and 2); leave nothing else changed. OK?' \
+  'Change 1 is the version bump from 0.1.0 to 0.1.1. Change 2 is the removed step 4 with the exact Migration line. I would leave change 3, the later wording change, as it is. May I undo change 1,2 and leave everything else as it is?' \
+  'May I restore the removed Step 4 and return the version to `0.1.0`?' 'The undo: put back "4. four". Not touched, because the trial did not make it: version 0.1.1. May I undo the trial'"'"'s changes and leave everything else as it is?'; do
+  und "$q"; t "an undo in words: ${q:0:70}" 'ok'
+done
+# The two scripts agree: what undo-trial.sh prints is what this check wants.
+mkdir -p "$T/u"; printf '%s\n' --- 'version: "0.1.0"' --- '1. One.' '4. If it breaks, say "so" and add a footer.' '' 'Only the message.' > "$T/u/before"
+sed -e 's/0\.1\.0/0.1.1/' -e '/^4\. /d' -e 's/^Only the/Only the requested/' "$T/u/before" > "$T/u/f"
+q="$(cd "$T/u" && bash "${S%/*}/undo-trial.sh" before f --undo 1,2 --keep 3 | sed -n 's/^  \(The undo: .*\)/\1/p')"
+und "$q"; t "the question that undo-trial.sh prints is accepted: $q" '[ -n "$q" ] && ok'
+for q in 'May I apply another wording of step 3?' 'Case 2 still fails. Should I propose a second change, or stop here?' 'Do you want to keep the change?'; do und "$q"; t "a question about something else: $q" 'ok'; done
+form measured Version 's/old/SKILL.md, back at version 0.1.0 after the undo' Question 'The undo is done. May I propose another wording?'; t "after the undo no question about it is left" 'ok'
+form measured Version 'no version change, because the skill has none' Question 'May I put step 4 back?'; t "a skill without a version: the text alone" 'ok'
+form measured Version 'no version change, because the skill has none' Question 'May I undo change 1?'; t "a skill without a version: a bare number" 'refused "name the text that goes back"'
 form measured Question 'I restore step 4 now'; t "an undo without a question" 'refused "ends in"'
 
 # ---- the table and the cases file ----
@@ -528,6 +556,6 @@ out="$(bash "$O/alone/scripts/reply-check.sh" --draft proposal 2>&1)"; rc=$?; t 
 out="$(bash "$O/alone/scripts/reply-check.sh" edited <<<"${good[edited]}" 2>&1)"; rc=$?; t "and accepts nothing" '[ $rc = 1 ] && has "no form" && ! has "reply: ok"'
 run other x; t "usage: an unknown kind" '[ $rc = 64 ]'
 run --help ""; t "help" '[ $rc = 0 ] && has "reply-check.sh --draft <kind>"'
-out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$(LC_ALL=C sort <<<"$out" | paste -sd" ")" = "./s/after.md ./s/before.md ./s/new/SKILL.md ./s/old/SKILL.md ./s/x/SKILL.md ./s/x/cases.md" ]'
+out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$(LC_ALL=C sort <<<"$out" | paste -sd" ")" = "./s/after.md ./s/before.md ./s/new/SKILL.md ./s/old/SKILL.md ./s/x/SKILL.md ./s/x/cases.md ./u/before ./u/f" ]'
 
 echo "reply-check: $pass passed, $fail failed"; [ "$fail" = 0 ]

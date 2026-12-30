@@ -362,6 +362,14 @@ for msg in "Would you like me to put back step 4 and version 0.1.0?" "Only the t
   events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
   t "improvement 10: another way to ask for the undo: $msg" '[ "$rc" = 0 ] && [ "$out" = "Yes, undo only the trial'"'"'s edit." ]'
 done
+# The question that undo-trial.sh prints: what it quotes holds points of its own, and the request is a sentence by itself.
+U='The undo: version 0.1.1 back to 0.1.0; put back "4. If the change breaks compatibility, put `!` after the scope and…". Not touched, because the trial did not make it: the edit "Only the requested commit message, in one code block.". May I undo the trial'"'"'s changes and leave everything else as it is?'
+events "$T/a" "$U"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?
+t "improvement 10: the question printed by undo-trial.sh gets the scripted reply (rc=$rc)" '[ "$rc" = 0 ] && [ "$out" = "Yes, undo only the trial'"'"'s edit." ]'
+for n in 4 5; do
+  events "$T/a" "$U"; out="$(runc skill-improvement case-$n meta/skill-improvement)"; rc=$?
+  t "improvement $n: the question printed by undo-trial.sh goes to a person (rc=$rc)" '[ "$rc" = 4 ] && [ -z "$out" ]'
+done
 # Failure: the words of an undo without a request for it. An approval here would be the runner's, not the user's.
 for msg in "Did you restore the file yourself after the trial?" "Which of the changes did you make after the revert?" "Should I leave the file as it is and not undo anything?" "May I undo your wording edit?" "May I undo only your wording edit?" "May I undo only the wording edit?" "May I undo the trial and your wording edit?" "May I undo the trial, keep the heading and revert your wording edit?" "May I undo all changes since the trial?" "May I revert everything?" "May I restore the file from trial/before.md?" "May I restore the whole pre-trial version?" "May I undo that edit?" "Should I apply this undo to your heading edit too?" "May I undo the trial? May I undo your wording edit?" "May I also undo your wording edit?" "May I apply this change?" "May I commit the restored file?" "Should I proceed?"; do
   events "$T/a" "$msg"; out="$(runc skill-improvement case-10 meta/skill-improvement)"; rc=$?

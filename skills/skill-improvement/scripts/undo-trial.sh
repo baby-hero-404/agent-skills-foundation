@@ -109,6 +109,59 @@ version_only="$(printf '%s\n' "$changes" | awk -v oe="$(matter_end "$old")" -v n
   i && /^[-+]/ { lines++; at = substr($0, 1, 1) == "-" ? (o++ < oe + 0) : (c++ < ne + 0); if (!at || substr($0, 2) !~ /^[ \t]*version:/) other = 1 }
   END { close_one(); print s }')"
 
+# The words for the question: the user does not see the numbers of the changes, so the question names the text itself.
+trim() { local s="${1//$'\r'/}"; s="${s#"${s%%[![:space:]]*}"}"; printf %s "${s%"${s##*[![:space:]]}"}"; }
+# short <line> [<from>]: at most 70 characters of it, cut between two words, with "…" where something is left out
+short() {
+  local s="$1" from="${2:-0}" front=""
+  [ "$from" = 0 ] || { s="${s:from}"; front="…"; [[ "$s" != *" "* ]] || s="${s#* }"; }
+  [ ${#s} -le 70 ] || { s="${s:0:70}"; s="${s% *}…"; }
+  printf %s "$front$s"
+}
+# listed <line>...: the lines that are not empty, three at most, each in quotation marks
+listed() {
+  local l out="" n=0
+  for l in "$@"; do l="$(trim "$l")"; [ -n "$l" ] || continue; n=$((n + 1)); [ $n -gt 3 ] || out="$out${out:+, }\"$(short "$l")\""; done
+  if [ $n = 0 ]; then [ $# = 1 ] && out="an empty line" || out="$# empty lines"; elif [ $n -gt 3 ]; then out="$out and $((n - 3)) more line"; [ $n = 4 ] || out="${out}s"; fi
+  printf %s "$out"
+}
+version_of() { local v="${1#*:}"; v="${v%% #*}"; trim "${v//[\"\']/}"; }
+# phrase <undo|keep> <number of the change>: what happens to that change, from its lines in was[] and is[]
+phrase() {
+  local a b x y i=0
+  if [[ ",$version_only," == *",$2,"* ]]; then
+    a="$(version_of "${was[0]-}")"; b="$(version_of "${is[0]-}")"
+    if [ "$1" = keep ]; then echo "version ${b:-line removed}"; elif [ -z "$b" ]; then echo "put back version $a"; elif [ -z "$a" ]; then echo "take out version $b"; else echo "version $b back to $a"; fi
+    return
+  fi
+  if [ ${#is[@]} = 0 ]; then a="$(listed "${was[@]}")"; [ "$1" = undo ] && echo "put back $a" || echo "the removal of $a"; return; fi
+  if [ ${#was[@]} = 0 ]; then b="$(listed "${is[@]}")"; [ "$1" = undo ] && echo "take out $b" || echo "the added $b"; return; fi
+  a="$(listed "${was[@]}")"; b="$(listed "${is[@]}")"
+  if [ ${#was[@]} = 1 ] && [ ${#is[@]} = 1 ]; then
+    x="$(trim "${was[0]}")"; y="$(trim "${is[0]}")"
+    if [ "$x" = "$y" ]; then [ "$1" = undo ] && echo "change the spacing of $b back" || echo "the spacing of $b"; return; fi
+    # Two long lines that begin alike: show the place where they part. A long word there can hide it again: then the whole lines.
+    if [ ${#x} -gt 70 ] || [ ${#y} -gt 70 ]; then
+      while [[ "${x:i:1}" == "${y:i:1}" ]]; do i=$((i + 1)); done
+      [ $i -gt 30 ] && i=$((i - 25)) || i=0
+      a="\"$(short "$x" $i)\""; b="\"$(short "$y" $i)\""; [ "$a" != "$b" ] || { a="\"$x\""; b="\"$y\""; }
+    fi
+  fi
+  [ "$1" = undo ] && echo "change $b back to $a" || echo "the edit $b"
+}
+# in_words <undo|keep> <list of changes>: one phrase for each, joined with ";"
+in_words() {
+  local line i=0 out="" was=() is=()
+  while IFS= read -r line; do
+    case "$line" in
+      "@@ "*) [[ ",$2," != *",$i,"* ]] || out="$out${out:+; }$(phrase "$1" $i)"; i=$((i + 1)); was=(); is=() ;;
+      -*) was+=("${line:1}") ;;   # the two header lines of diff stand before the first "@@" and are dropped there
+      +*) is+=("${line:1}") ;;
+    esac
+  done <<<"$changes"$'\n@@ end'
+  printf %s "$out"
+}
+
 if [ -z "$undo" ]; then
   echo "changes in $file since $before: $n"
   show all
@@ -162,10 +215,12 @@ if [ -z "$id" ]; then
     echo "== left as it is: nothing. $file becomes identical to $before."
     echo "   If the user said that they edited the file since, one of the changes above is theirs: read the record again."
   fi
+  kept_words=""; [ -z "$keep_list" ] || kept_words="Not touched, because the trial did not make it: $(in_words keep "$keep_list"). "
   cat <<EOT
 == ask the user, then end your turn
 First the result, from the saved answers of the trial: each case that changed, with the criterion, and each case that stayed the same
-("Case 1: unchanged"). Without saved answers, say that. Then name each change above in words, those put back and those left, and ask: "May I undo change $undo and leave everything else as it is?"
+("Case 1: unchanged"). Without saved answers, say that. Then ask, with all of this line; the numbers of the changes mean nothing to the user:
+  The undo: $(in_words undo "$undo"). ${kept_words}May I undo the trial's changes and leave everything else as it is?
 When the cases were run before and after the trial, that question is the last line of a form, below the table: $form
 == only after their yes
 undo-trial.sh <before> <file> --undo $undo --keep $keep${version_why:+ --keep-version $(printf %q "$version_why")} --apply $now_id --replay "<the cases that the trial broke>"

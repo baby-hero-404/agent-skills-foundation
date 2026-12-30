@@ -216,6 +216,7 @@ awk -v kind="$kind" -v mode="$1" '
       while (match(tolower(substr(pair, 8)), /^[^0-9]*version/)) { front = front substr(pair, 1, RLENGTH); pair = substr(pair, RLENGTH + 1) }
       match(pair, /[0-9]+(\.[0-9]+)+/); from = substr(pair, RSTART, RLENGTH); pair = substr(pair, RSTART + RLENGTH)
       match(pair, /[0-9]+(\.[0-9]+)+/); to = substr(pair, RSTART, RLENGTH)
+      started[from] = 1
       # The file named last before the pair; for the first pair also one behind it.
       while (match(front, SKILLFILE)) { f = substr(front, RSTART, RLENGTH); front = substr(front, RSTART + RLENGTH) }
       if (f == "" && match(s, SKILLFILE)) f = substr(s, RSTART, RLENGTH)
@@ -521,6 +522,28 @@ awk -v kind="$kind" -v mode="$1" '
     }
     if (short != "") bad("Edited behavior: no line of a saved answer for " short ". Open the saved answers and write for each case that was run, also when no criterion asks for it: \"case <N>: before <file>:<line> \"<the whole line that shows the edited part>\", after <file>:<line> \"<the whole line>\"\". In place of a quote, for that side: \"skill not opened\"; \"no such part\", when the answer has nothing of that kind; or \"no saved answer here, because <why>\". Which criteria passed stands in the table and shows nothing here")
   }
+  # The points of a version become "_", so that the others are the ends of sentences.
+  function undotted(s) { while (match(s, /[0-9]\.[0-9]/)) s = substr(s, 1, RSTART) "_" substr(s, RSTART + 2); return s }
+  # Does the question of an undo name the text that goes back? Looks in the sentences that speak of the undo or say what a change is, and there not at what stays
+  # as it is, nor at a case and its criteria. "change 1,2" are numbers of undo-trial.sh, and the version line alone is not the text.
+  function names_text(s,   sentence, part, n, m, i, j) {
+    s = plain(s); gsub(/"[^"]+"/, " quoted ", s); s = undotted(tolower(s)); gsub(/version line/, " ", s); gsub(/[?!]|[.] |[.]$/, "\n", s)
+    n = split(s, sentence, "\n")
+    for (i = 1; i <= n; i++) if (sentence[i] ~ UNDO || sentence[i] ~ /changes? [0-9]+( is| was|:)/) {
+      gsub(/ and | with /, ";", sentence[i]); m = split(sentence[i], part, /[;,:()]/)
+      for (j = 1; j <= m; j++) if (part[j] !~ /leav|keep|kept|stay|touched|remain|unchanged|as it is/ && (part[j] !~ /case [0-9]|criteri/ || part[j] ~ UNDO) &&
+        part[j] ~ /(^|[^a-z])(quoted|(sub)?steps?|(empty )?lines?|rules?|sections?|sentences?|instructions?|paragraphs?|headings?|descriptions?|texts?|wordings?|examples?|tables?|bullets?|items?|words?|spacing|name)([^a-z]|$)/) return 1
+    }
+    return 0
+  }
+  function undo_question(   s, v, some) {
+    UNDO = "(^|[^a-z])(undo|undone|restor(e|es|ed|ing)|revert(s|ed|ing)?|roll(s|ed|ing)? ?back|(put|puts|go|goes|going|bring|take|return) ([^.?]* )?(back|to version)|return the)([^a-z]|$)"
+    s = plain(value["Question"])
+    if (undotted(tolower(s)) !~ UNDO || low("Version") ~ /(back|restored|returned|reverted) (at|to) /) return
+    if (!names_text(s)) bad("Question: name the text that goes back, such as \"step 4\" or its first words; the user has not seen the numbers of undo-trial.sh. Copy the whole question that undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none> prints")
+    for (v in started) { some = v; if (index(s, v)) return }
+    if (some != "" && tolower(s) !~ /(touched|keep|kept|stays?|leav(e|ing))[^?]* version|version [^?]*(stays?|remains?|is kept)/) bad("Question: say which version comes back: version " some ". Copy the whole question that undo-trial.sh printed, or say that the version stays")
+  }
   # The table of a comparison: a header, then one row for each criterion.
   function measured(   i, j, n, cell, r, rows_ok, width, col, id) {
     if (ok["Before / after"]) {
@@ -543,7 +566,7 @@ awk -v kind="$kind" -v mode="$1" '
     }
     if (ok["Edited behavior"] && !excused("Edited behavior")) behavior()
     if (ok["Version"]) versions("Version", 1)
-    if (ok["Question"] && !excused("Question")) need("Question", value["Question"], "[?]", "ask one question that ends in \"?\", or write \"none, because <why>\"")
+    if (ok["Question"] && !excused("Question")) { n = errors; need("Question", value["Question"], "[?]", "ask one question that ends in \"?\", or write \"none, because <why>\""); if (errors == n) undo_question() }
   }
   function edited(   v, baseline) {
     if (ok["Edited"]) versions("Edited", 1)

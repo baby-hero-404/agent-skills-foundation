@@ -24,7 +24,7 @@ run before f --undo 1,2,3 --keep 3; t "a change in both lists is refused" '[ $rc
 run before f --undo 1,2,4 --keep 3; t "a change that does not exist is refused" '[ $rc = 1 ] && has "there is no change 4"'
 run before f --undo 1,2,3 --keep none; t "when nothing is kept it warns about later edits of the user" '[ $rc = 0 ] && has "becomes identical to before" && has "one of the changes above is theirs"'
 run before f --undo 1,2 --keep 3; a="$(id)"
-t "the plan shows both lists and the question" '[ $rc = 0 ] && has "put back as before the trial: change 1,2" && has "not from the trial: change 3" && has "May I undo change 1,2" && [ -n "$a" ]'
+t "the plan shows both lists and the question" '[ $rc = 0 ] && has "put back as before the trial: change 1,2" && has "not from the trial: change 3" && has "The undo: change \"version: 0.1.1\" back to \"version: 0.1.0\"; put back \"4. four\"." && has "May I undo the trial" && [ -n "$a" ]'
 t "it names the form that closes with the question, by a path that works from here" 'has "reply-check.sh --draft measured" && (cd "$T" && eval "$(sed -n "s/.*below the table: \(bash .*\)/\1/p" <<<"$out")") | grep -q "Before / after"'
 t "it asks for the result first, also for the cases that did not change" 'has "each case that changed, with the criterion, and each case that stayed the same" && has "Without saved answers, say that"'
 t "nothing is written before the yes" '[ "$(sum f)" = "$h" ]'
@@ -89,6 +89,33 @@ ln "$T/f" "$T/second"; do_it f; t "a file with a second name is refused" '[ $rc 
 mkdir "$T/norm"; printf '#!/bin/sh\ntouch "%s"\n' "$T/rm-ran" > "$T/norm/rm"; chmod +x "$T/norm/rm"
 now; TMPDIR="$T/none" PATH="$T/norm:$PATH" plan f; TMPDIR="$T/none" PATH="$T/norm:$PATH" do_it f; t "it makes no scratch files and deletes nothing" '[ $rc = 0 ] && [ "$(cat "$T/f")" = "$want" ] && [ ! -e "$T/rm-ran" ]'
 now; run before f --undo 1,2 --keep 3; a="$(id)"
+
+# ---- the question names what goes back: the numbers stand only in this output, which the user does not see ----
+q() { sed -n 's/^  \(.*May I undo .*\)/\1/p' <<<"$out"; }
+# ask <before> <now> <undo> <keep> [<more options>]: the printed question in $ask
+ask() { printf '%b' "$1" > "$T/qb"; printf '%b' "$2" > "$T/qf"; run qb qf --undo "$3" --keep "$4" "${@:5}"; ask="$(q)"; }
+FM='---\nversion: "0.1.0"\n---\n'; FN='---\nversion: 0.1.1 # raised\n---\n'; W="May I undo the trial's changes and leave everything else as it is?"
+vnow; run vb vf --undo 1,2 --keep 3; ask="$(q)"
+t "the version, the text that goes back and what is not touched" '[ "$ask" = "The undo: version 0.1.1 back to 0.1.0; put back \"4. four\". Not touched, because the trial did not make it: the edit \"Only the requested message.\". $W" ]'
+t "no bare number of a change is in the question" '! grep -qiE "changes? [0-9]" <<<"$ask" && ! has "May I undo change 1"'
+ask "$FM"'a\nb\n' "$FN"'a\n' 1,2 none; t "nothing kept: only the question, the version without its quotation marks and comment" '[ "$ask" = "The undo: version 0.1.1 back to 0.1.0; put back \"b\". $W" ]'
+ask 'a\n' 'a\nadded\n' 1 none; t "an added line is taken out" 'grep -qF "The undo: take out \"added\"." <<<"$ask"'
+ask 'a\nold words\n' 'a\nnew words\n' 1 none; t "a changed line shows both texts" 'grep -qF "The undo: change \"new words\" back to \"old words\"." <<<"$ask"'
+ask 'a\n1\n2\n3\n4\n5\n' 'a\n' 1 none; t "many lines: three of them and the count of the others" 'grep -qF "put back \"1\", \"2\", \"3\" and 2 more lines." <<<"$ask"'
+ask 'a\n\n\n1\nb\n' 'a\nb\n' 1 none; t "empty lines are not quoted" 'grep -qF "put back \"1\"." <<<"$ask"'
+ask 'a\n\nb\n' 'a\nb\n' 1 none; t "a change of only an empty line" 'grep -qF "put back an empty line." <<<"$ask"'
+ask 'a\n  b\n' 'a\nb\n' 1 none; t "a change of only the spacing" 'grep -qF "change the spacing of \"b\" back." <<<"$ask"'
+L='Write the subject in the imperative mood, at most 72 characters, with a type and a scope before the colon'
+ask "$L. Always end it with a period.\n" "$L. Never end it with a period, please.\n" 1 none
+t "two long lines that begin alike: the part that differs is shown" 'grep -qF "Never end it" <<<"$ask" && grep -qF "Always end it" <<<"$ask" && ! grep -qF "Write the subject" <<<"$ask" && grep -qF "\"…" <<<"$ask"'
+ask "$L with ẩn dụ\nb\n" 'b\n' 1 none; t "a long line is cut between two words and says so" 'grep -qE "put back \"Write the subject in the [^\"]*[a-z0-9,]…\"\." <<<"$ask" && [ ${#ask} -lt 200 ]'
+ask "$(printf 'ệ%.0s' {1..90})\nb\n" 'b\n' 1 none; t "a cut never splits a character" 'iconv -f UTF-8 -t UTF-8 <<<"$ask" >/dev/null && grep -q "ệ…" <<<"$ask"'
+ask "x$(printf 'y%.0s' {1..90})1\nb\n" "x$(printf 'y%.0s' {1..90})2\nb\n" 1 none; t "two long words that differ only at the end are shown whole" 'grep -qF "y2\" back to \"" <<<"$ask" && grep -qF "y1\"." <<<"$ask"'
+ask '$(touch pwned) `touch pwned` %s \\\\n\nb\n' 'b\n' 1 none; t "the text is never run or used as a format" 'grep -qF "\$(touch pwned) \`touch pwned\` %s" <<<"$ask" && [ ! -e "$T/pwned" ]'
+ask "$FM"'a\nb\n' "$FN"'a\n' 2 1 --keep-version "the user raised it"; t "a version that stays is named as not touched" 'grep -qF "Not touched, because the trial did not make it: version 0.1.1. May I" <<<"$ask" && ! grep -qF "back to 0.1.0" <<<"$ask"'
+ask '---\nname: a\n---\nb\n' '---\nname: a\nversion: 0.1.0\n---\n' 1,2 none; t "a version line that the trial added" 'grep -qF "The undo: take out version 0.1.0; put back \"b\"." <<<"$ask"'
+ask 'a\n-- b\n@@ c\n' 'a\n' 1 none; t "lines that look like the marks of a diff" 'grep -qF "put back \"-- b\", \"@@ c\"." <<<"$ask"'
+ask 'a\nb\nc\n' 'a\nx\ny\n' 1 none; t "several lines on both sides" 'grep -qF "change \"x\", \"y\" back to \"b\", \"c\"." <<<"$ask"'
 
 # ---- places of a change ----
 undo() { # undo <before> <now> <undo> <keep>: the resulting text in $res

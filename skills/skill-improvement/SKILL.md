@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.10.7"
+  version: "0.10.8"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -137,7 +137,7 @@ If a transfer check was authorized, run the frozen holdout and boundary example 
 **Undo with `scripts/undo-trial.sh`**, for this round and for a trial of an earlier session, one file at a time. Never copy an older version over the file, and do not rewrite it by hand: both lose what the user changed since.
 
 1. `undo-trial.sh <before> <file>` numbers every change since the starting version. Compare each with the record of the trial. What the record does not name is somebody else's work, even when the user did not point to it. The version that the trial raised is part of the trial and goes back with its text.
-2. `undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none>` shows the result and the question. First report what the saved answers of the trial show: each case that changed, with its criterion, and each case that stayed the same. Then name in words what goes back (each step, and the version) and what stays, ask, and end your turn.
+2. `undo-trial.sh <before> <file> --undo <n,...> --keep <n,...|none>` shows the result and the question. First report what the saved answers of the trial show: each case that changed, with its criterion, and each case that stayed the same. Then send the question that it printed, all of it: it names the version and the text that go back, and what stays. The user has not seen the numbers of the changes, so “May I undo change 1,2?” asks for a yes to something unknown. End your turn.
 3. After the yes, run the command that it printed, with the cases that the trial broke. It refuses when the file changed in the meantime. A change that mixes the trial with later work cannot be separated: show it and stop.
 
 After the undo:
