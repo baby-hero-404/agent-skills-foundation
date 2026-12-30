@@ -54,7 +54,7 @@ Which comparison to run for a change (Full, affected, regrade), when the runs ar
 ```markdown
 **Option:** <what changes, and what stays the same>
 **Plan:** <regrade, affected, full, with-skill-only or failures-only>
-**Cases:** <each case and arm with its reason word: repro, changed or sentinel; for regrade: which saved answers, of both arms; a near miss has no control, so say that>
+**Cases:** <each case and arm with its reason word: repro for the one that reproduces the failure behind the change (or: no repro, because ...), changed for another that goes through the edited part, sentinel for the main path; for regrade: which saved answers, of both arms; a near miss has no control, so say that>
 **If that cannot decide:** <for regrade: a fresh run of the arm whose saved answer does not show it; else what to run next>
 (repeat the four lines above for each option; the lines below stand once)
 **Baseline:** assumed to qualify, not verified: <how it is checked first, such as quick-baseline>
@@ -90,6 +90,7 @@ The cases were run before and after an edit, whether the edit stays or not. One 
 | --- | --- | --- | --- |
 | <N> | <criterion> | <result> | <result> |
 
+**Edited behavior:** <what the edit was to change, in words>. Case <N>: <what its answers show of that before, and after, also when none of its criteria asks for it; or: skill not opened>; <the same for every other case that was run>
 **Version:** <folder>/SKILL.md, version <before the edit> to <in the file now; after an undo: back at version ... after the undo>
 **Evidence:** <versions, reports, saved answers and confidence; after an undo: each replayed case with its result on the restored skill>
 **Transfer:** <unseen and boundary cases, results or not tested>

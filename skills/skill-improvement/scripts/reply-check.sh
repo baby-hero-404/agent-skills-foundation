@@ -142,6 +142,14 @@ awk -v kind="$kind" -v mode="$1" '
       else bad(name ": " ref " does not say \"" first "\"" (where != "" ? "; line " where " does" : length(first) < 8 ? "; a quote this short must be the whole line" : "; copy the text exactly, without \"...\""))
     }
   }
+  # Who runs it: "run by the user", "run cases 1, 2 and 3 by me", "you run them". Not who did something else: "run the edit, reviewed by the user".
+  function runner(s,   who) {
+    s = plain(s); while (match(s, /[0-9], ?(and )?[0-9]/)) s = substr(s, 1, RSTART) " " substr(s, RSTART + RLENGTH - 1)
+    who = "(me|you|us|(the|your|our|my|an?|another) ([a-z-]+ )?(user|assistant|agent|maintainer|evaluator|author|reviewer|team|session))"
+    if (s ~ "run by|runs? (it|them)" || s ~ /(^|[^a-z])(i|we|you|(the|your) (user|assistant|agent|maintainer|evaluator|author|reviewer|team))( will| would| can|\047ll)? runs? /) return 1
+    if (!match(s, "(^|[^a-z])run [^.,;]*,? by " who "([^a-z]|$)")) return 0
+    return substr(s, RSTART, RLENGTH) !~ /[a-z]ed,? by /
+  }
   function need(name, s, re, msg) { if (s !~ re) bad(name ": " msg) }
 
   # The criteria that s leaves out of the case around line k of f, each with its line, or "". A criterion counts when s has all of it, or
@@ -200,7 +208,7 @@ awk -v kind="$kind" -v mode="$1" '
       while (match(front, SKILLFILE)) { f = substr(front, RSTART, RLENGTH); front = substr(front, RSTART + RLENGTH) }
       if (f == "" && match(s, SKILLFILE)) f = substr(s, RSTART, RLENGTH)
       if (kind == "measured" && f in back) continue
-      if (!newer(to, from)) { bad(name ": version " to " is not higher than " from "; raise it, patch for wording and minor for changed behavior"); continue }
+      if (!newer(to, from)) { bad(name ": version " to " is not higher than " from "; raise it, patch for wording and minor for changed behavior" (kind == "measured" ? ". After an undo write \"<folder>/SKILL.md, back at version " to " after the undo\"" : "")); continue }
       if (f == "") { bad(name ": name the skill file with its version: \"<folder>/SKILL.md, version " from " to " to "\""); continue }
       if (!load(f)) { unread(name, f); continue }
       v = version_in(f)
@@ -292,7 +300,7 @@ awk -v kind="$kind" -v mode="$1" '
     if (empty(value[name])) { bad(name ": has no value"); return 0 }
     return 1
   }
-  function proposal(   v, w, runs, i, n, name, has_script, graded, all) {
+  function proposal(   v, w, t, runs, i, n, name, has_script, graded, all) {
     if (ok["Evidence"] && empty(after(value["Evidence"], "not checked:"))) bad("Evidence: end it with \"Not checked: <what you could not check, or nothing>\"")
     if (ok["Criterion"]) {
       if (none("Criterion")) need("Criterion", low("Criterion"), "no failed criterion supports this change", "write \"none: no failed criterion supports this change\"; the user must read that before an edit")
@@ -333,7 +341,7 @@ awk -v kind="$kind" -v mode="$1" '
       if (!quoted && errors == n && v ~ UNREAD) bad("Test cases: open them now; reading a file starts no run. Then quote the criterion")
       else if (!quoted && errors == n) bad("Test cases: quote a criterion of the case that this is about: <file>:<line> \"<the exact text>\"; or write \"none, because <where you looked for them by the name of the skill>\"")
       if (quoted && errors == n && (v = left_out(value["Test cases"], q_file, q_line)) != "") bad("Test cases: " case_name " of " q_file " has more criteria: " v ". Quote each of them too, or a part that only it has, so that the reader sees all that this case checks. Put the case that this is about first")
-      if (quoted) need("Test cases", low("Test cases"), "lets? pass", "say what that case lets pass, or \"lets pass nothing that matters here\"")
+      if (quoted) need("Test cases", unquoted(low("Test cases")), "(^|[^a-z])(lets? ([^.;]* )?pass([^a-z]|$)|(do|does)( not|n\047t) (check|cover|test|ask)|unchecked|(no (cases?|criterion|criteria)|none of) [^.;]*(check|cover|test|ask)s?([^a-z]|$))", "say what that case does not check, once for the whole case: \"lets pass <what>\", or \"lets pass nothing that matters here\"")
     }
     runs = -1
     if (ok["Cause"] && !excused("Cause")) {
@@ -349,7 +357,9 @@ awk -v kind="$kind" -v mode="$1" '
       has_script = 1; v = low("Script")
       need("Script", v, "scripts\\/[a-z0-9_.-]+", "name its path under scripts/, or write \"none, because <why>\"")
       need("Script", v, "stops ", "say which step it stops, and until what is there")
-      if (v !~ /test/ || v !~ /success/ || v !~ /refus/) bad("Script: name its test, with a success and a refusal")
+      # What the script stops, replaces or leaves to somebody says nothing about its test.
+      t = unquoted(v); gsub(/[.,] tests?:/, "; test:", t); gsub(/(stops|replaces|agent decides|user decides) [^;]*/, "", t)
+      if (v !~ /test/ || !(v ~ /success/ || t ~ /succeed|[^a-z](pass(es|ed)?|accept(s|ed)?|exits? 0)([^a-z]|$)/) || !(v ~ /refus/ || t ~ /reject|[^a-z](fail(s|ed)?|block(s|ed)?|exits? [1-9]|non-?zero)([^a-z]|$)/)) bad("Script: name its test, with a success and a refusal: \"test: <input that succeeds>; <input that is refused>\"")
       if (!index(v, "replaces ")) bad("Script: say which text it makes needless: \"replaces <file>:<line> \"<the text>\"\"")
       else { n = errors; quotes("Script", after(value["Script"], "replaces ")); if (!quoted && errors == n) bad("Script: quote the text that it replaces: \"replaces <file>:<line> \"<the text>\"\"") }
       need("Script", v, "agent decides", "say what stays a judgment: \"agent decides <...>\"")
@@ -363,10 +373,10 @@ awk -v kind="$kind" -v mode="$1" '
       name = i == 1 ? "New input" : "Boundary input"
       if (ok[name] && !excused(name) && (!match(low(name), /[^a-z]expects?[^a-z]/) || empty(substr(value[name], 1, RSTART)) || empty(substr(value[name], RSTART + RLENGTH)))) bad(name ": write it as \"<the request, with its names>\" expects <the exact result>")
     }
-    if (ok["Checks"] && !excused("Checks")) { need("Checks", low("Checks"), "case[s]? [0-9]", "name the cases by number, each with its reason"); need("Checks", low("Checks"), "run by|runs? (it|them)", "say who runs them: \"run by <whom>\"") }
+    if (ok["Checks"] && !excused("Checks")) { need("Checks", low("Checks"), "case[s]? [0-9]", "name the cases by number, each with its reason"); if (!runner(low("Checks"))) bad("Checks: say who runs them: \"run by <whom>\"") }
     if (ok["Question"] && !excused("Question")) need("Question", value["Question"], "[?]", "ask one question that ends in \"?\", or write \"none, because <why>\"")
   }
-  function checks(   i, s, v, p, quick) {
+  function checks(   i, s, v, p, t, u, quick) {
     for (i = 1; i <= (block ? block : 1); i++) {
       s = i > 1 ? " " i : ""; if (!ok["Plan" s]) continue
       p = low("Plan" s); gsub(/[`"\047]/, "", p); v = low("Cases" s)
@@ -376,7 +386,11 @@ awk -v kind="$kind" -v mode="$1" '
       if (ok["Cases" s] && p == "regrade" && v !~ /both|with(-| the )?skill.*without|near miss|no control/) bad("Cases" s ": a changed criterion is regraded in both arms; name the saved answers of both, or say that the case is a near miss without a control")
       if (ok["If that cannot decide" s] && p == "regrade" && low("If that cannot decide" s) !~ /fresh|new run|run again|re-?run/) bad("If that cannot decide" s ": when a saved answer does not show the criterion, that arm needs a fresh run")
       if (ok["Cases" s] && p == "affected") {
-        if (v !~ /repro|changed/) bad("Cases" s ": give each case its reason word; the failing case is \"repro\", an edited one \"changed\"")
+        # A reason word may stand in quotation marks. "no repro" for one case takes nothing from the "repro" of another.
+        t = plain(v); while (match(t, /"(repro|changed|sentinel)"/)) t = substr(t, 1, RSTART - 1) substr(t, RSTART + 1, RLENGTH - 2) substr(t, RSTART + RLENGTH)
+        t = unquoted(t); u = t; gsub(/(^|[^a-z])(no|not( an?| the)?) repro([^a-z]|$)/, " ", u)
+        if (u != t && u !~ /(^|[^a-z])repro([^a-z]|$)/) { if (t !~ /(^|[^a-z])no repro[^;.]* because [a-z]/) bad("Cases" s ": say why no case is \"repro\": \"no repro, because <no failure is behind this change>\"") }
+        else if (t !~ /(^|[^a-z])repro([^a-z]|$)/) bad("Cases" s ": which case reproduces the failure behind this change? Its reason word is \"repro\"; \"changed\" is for another case that goes through the edited part. When no failure is behind the change, say \"no repro, because <why>\"")
         if (v !~ /sentinel/) bad("Cases" s ": name the first other should-trigger case as \"sentinel\", or say \"no sentinel, because <why>\"")
       }
     }
@@ -386,7 +400,7 @@ awk -v kind="$kind" -v mode="$1" '
     if (ok["Limit"] && quick && low("Limit") !~ /not (a|for) release|no release/) bad("Limit: say that this is \"not a release check\"")
   }
   # Has the table a row for every criterion of the cases file? had[case]: the different criteria in it; had[""]: rows without
-  # a number. A case that was not run has one row that says so in a result (unrun). What the text below the table says counts for nothing here.
+  # a number. ran[case]: it has a result, before or after; a case without one has one row that says so. What the text below the table says counts for nothing here.
   function complete(   s, f, k, id, order, want, n, i, short) {
     s = plain(value["Test cases"])
     if (!match(s, FILE)) { bad("Test cases: name the file with the cases that were run, or write \"none, because <why>\""); return }
@@ -396,7 +410,7 @@ awk -v kind="$kind" -v mode="$1" '
       else if (id != "" && text[f, k] ~ /^- \[[ xX]\] /) want[id]++
     }
     for (i = 1; i <= n; i++) {
-      id = order[i]; if (had[id] + 0 >= want[id] + 0 || (had[id] == 1 && unrun[id])) continue
+      id = order[i]; if (had[id] + 0 >= want[id] + 0 || (had[id] == 1 && !ran[id])) continue
       short = short (short == "" ? "" : ", ") "case " id " (" had[id] + 0 " of " want[id] ")"
     }
     if (short != "" && had[""]) bad("Before / after: begin each row with the number of its case, as in " f)
@@ -406,6 +420,24 @@ awk -v kind="$kind" -v mode="$1" '
   function of_restored(c) {
     c = tolower(plain(c)); gsub(/same-context re-?play/, "", c)
     return c ~ /restored (re-?play|re-?run|run|skill)|after (the |its |an )?(undo|restor)/ || (c ~ /re-?play/ && low("Version") ~ /(back|restored|returned|reverted) (at|to) |undo/)
+  }
+  # Does s speak of case id? "case 3", "cases 1, 2 and 3", "cases 1-3". One "case" has one number: in "case 1, 2 failed" the 2 is a count.
+  function names_case(s, id,   list, from, to) {
+    s = tolower(plain(s)); gsub(/–/, "-", s); gsub(/[0-9]+ ?(\/|of) ?(the )?[0-9]+|[0-9]+ ?%|, ?[0-9]+ (runs?|sessions?|times?)/, "#", s)   # scores and counts
+    while (match(s, /(^|[^a-z])(case #?[0-9]+|cases #?[0-9]+(( to | ?- ?)[0-9]+)?(, ?[0-9]+(( to | ?- ?)[0-9]+)?)*(,? (and|or|&) [0-9]+(( to | ?- ?)[0-9]+)?)?)/)) {
+      list = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH); gsub(/ to | ?- ?/, "-", list)
+      while (match(list, /[0-9]+(-[0-9]+)?/)) {
+        from = to = substr(list, RSTART, RLENGTH); list = substr(list, RSTART + RLENGTH); sub(/-.*/, "", from); sub(/.*-/, "", to)
+        if (id >= from + 0 && id <= to + 0) return 1
+      }
+    }
+    return 0
+  }
+  # The behavior that was edited, in the answer of every case that was run: a criterion may not ask for it, and then the table is silent.
+  function behavior(   id, most, short) {
+    for (id in ran) if (id + 0 > most) most = id + 0
+    for (id = 1; id <= most; id++) if (ran[id] && !names_case(value["Edited behavior"], id)) short = short (short == "" ? "" : ", ") "case " id
+    if (short != "") bad("Edited behavior: nothing about " short ". For each case that was run, before or after, open the saved answers and say \"case <N>: <what they show of it before, and after>\", also when no criterion asks for it, or \"case <N>: skill not opened\"")
   }
   # The table of a comparison: a header, then one row for each criterion.
   function measured(   i, j, n, cell, r, rows_ok, width, col, id) {
@@ -421,11 +453,13 @@ awk -v kind="$kind" -v mode="$1" '
         if (n != width) { bad("Before / after: row " rows_ok - 1 " has " n - 1 " cells and the header has " width - 1 "; give every row one cell for each column"); break }
         if (of_restored(cell[n - 1]) || of_restored(cell[n])) { bad("Before / after: row " rows_ok - 1 " gives a result of the restored skill. These columns stay with the trial, also after its undo, so that the user sees why it was undone: write what the edited version did there, and the replay in Evidence"); break }
         id = match(cell[2], /[0-9]+/) ? substr(cell[2], RSTART, RLENGTH) + 0 : ""; if (!has[id, tolower(plain(cell[col]))]++) had[id]++
-        if (tolower(plain(cell[n - 1])) ~ /^not (re-?)?run([^a-z]|$)/ || tolower(plain(cell[n - 2])) ~ /^not (re-?)?run([^a-z]|$)/) unrun[id] = 1
+        # Run on one side is run: that side has an answer.
+        for (j = n - 1; j <= n; j++) if (tolower(plain(cell[j])) !~ /^not (re-?)?run([^a-z]|$)/) ran[id] = 1
       }
       if (rows_ok < 2) bad("Before / after: give a table with one row for each criterion, not one for a whole case")
       else if (i > table["Before / after"] && ok["Test cases"] && !excused("Test cases")) complete()
     }
+    if (ok["Edited behavior"] && !excused("Edited behavior")) behavior()
     if (ok["Version"]) versions("Version", 1)
     if (ok["Question"] && !excused("Question")) need("Question", value["Question"], "[?]", "ask one question that ends in \"?\", or write \"none, because <why>\"")
   }
@@ -434,14 +468,14 @@ awk -v kind="$kind" -v mode="$1" '
     if (ok["Status"]) need("Status", low("Status"), "^edited, behavior not verified", "write exactly \"edited, behavior not verified\"")
     if (ok["Old report"] && !excused("Old report")) {
       v = low("Old report"); baseline = v ~ /baseline: ok/
-      if (!baseline && v !~ /not a baseline/) bad("Old report: say that it is \"not a baseline\", or quote the \"baseline: ok ...\" that quick-baseline printed for it")
-      else if (!baseline) need("Old report", v, "because ", "say why it cannot be compared with")
+      if (!baseline && v !~ /not (a|the) ([a-z-]+ )?baseline/) bad("Old report: write \"not a baseline, because <what is missing to compare with it>\", or quote the \"baseline: ok ...\" that quick-baseline printed for it")
+      else if (!baseline) need("Old report", v, "because ", "say why it cannot be compared with: \"not a baseline, because <what is missing to compare with it>\"")
     }
     if (ok["To compare"]) {
       v = low("To compare")
       if (baseline) need("To compare", v, "affected|with-skill-only|full", "name the plan that compares with the baseline: affected, with-skill-only or Full")
       else { need("To compare", v, "fresh", "the starting version needs a fresh run; the old report is no baseline"); need("To compare", v, "starting version", "say that the starting version is run too") }
-      need("To compare", v, "run by", "say who runs it: \"run by <whom>\"")
+      if (!runner(v)) bad("To compare: say who runs it: \"run by <whom>\"")
     }
   }
   END {

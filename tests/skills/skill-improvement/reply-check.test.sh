@@ -8,7 +8,7 @@ pass=0; fail=0
 t() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; echo "$out" | sed 's/^/  | /'; fi; }
 run() { out="$(cd "$T" && printf '%s\n' "$2" | bash "$S" "$1" 2>&1)"; rc=$?; }
 has() { grep -q -F -- "$1" <<<"$out"; }
-ok() { [ $rc = 0 ] && has "reply: ok" && ! has "refused"; }
+ok() { [ $rc = 0 ] && has "reply: ok" && ! grep -q "^refused:" <<<"$out"; }
 # refused <text>: exactly one problem, and it says <text>.
 refused() { [ $rc = 1 ] && has "reply: refused, 1 problem(s)" && has "$1" && ! has "reply: ok"; }
 # form <kind> [<label> <its line, or "" to leave it out>]...: the good reply of that kind with some lines replaced
@@ -58,6 +58,7 @@ Before / after:
 | 1 | The IDs are compared before the question. | fail | pass |
 | 3 | The answer has a footer: `a \| b`. | pass | pass |
 
+Edited behavior: the comparison before the question. Case 1: missing before, there after; case 2: skill not opened; case 3: there before and after
 Version: s/new/SKILL.md, version 0.1.0 to 0.1.1
 Evidence: two Full reports; confidence: limited, one run per case
 Transfer: not tested
@@ -242,7 +243,7 @@ for w in 'they weren’t read' 'the test cases have not been opened' 's/x/cases.
 form proposal "Test cases" 's/x/cases.md, not opened'; t "the file, but not opened" 'refused "open them now"'
 form proposal "Test cases" 's/x/cases.md, checks the order, lets pass a wrong comparison'; t "the cases without a quote" 'refused "quote a criterion of the case"'
 form proposal "Test cases" 's/x/cases.md:7 "The IDs are compared before the question.", lets pass nothing that matters here'; t "a criterion that stands on another line" 'refused "line 6 does"'
-form proposal "Test cases" 's/x/cases.md:6 "The IDs are compared before the question." and s/x/cases.md:7 "The answer names each ID."'; t "what the case lets pass" 'refused "say what that case lets pass"'
+form proposal "Test cases" 's/x/cases.md:6 "The IDs are compared before the question." and s/x/cases.md:7 "The answer names each ID."'; t "what the case lets pass" 'refused "say what that case does not check"'
 # Every criterion of the case that the first quote stands in, so that the reader sees all that it checks.
 C1='s/x/cases.md:6 "The IDs are compared before the question."'; LP='lets pass a wrong comparison'
 form proposal "Test cases" "$C1, $LP"; t "a criterion of the case is left out: it is named with its line" 'refused "case 1 of s/x/cases.md has more criteria: line 7 \"The answer names each ID.\""'
@@ -349,6 +350,48 @@ c "$R1" "Test cases" "the usual ones"; t "no file is named" 'refused "name the f
 c "$R1" "Test cases" "s/gone/cases.md"; t "a cases file that is not there" 'refused "cannot read s/gone/cases.md"'
 printf '%s\n' 'def test_ids(): pass' > "$T/s/x/test_x.py"; c "$R1" "Test cases" "s/x/test_x.py"; t "a test file without numbered cases cannot be counted" 'ok'; rm "$T/s/x/test_x.py"
 
+# ---- measured: the edited behavior in every answer ----
+EB='Edited behavior'
+form measured "$EB" ""; t "no line about the edited behavior" 'refused "no line \"Edited behavior:\""'
+c "$R1
+$R2
+$R3" "$EB" "the period. Case 1: not reproduced"; t "cases that were run and not looked at are named at once" 'refused "Edited behavior: nothing about case 2, case 3. " && has "also when no criterion asks for it"'
+c "$R1
+$U2
+$R3" "$EB" "the period. Case 1: skill not opened; case 3: there before, gone after"; t "a case that was not run needs no answer" 'ok'
+for w in 'the period. Cases 1, 2 and 3: gone' 'the period. Cases 1-3: gone' 'the period. Cases 1 – 3: gone' 'the period. Cases 1 to 3: gone' 'the period. **Case 1:** gone; **Case 2:** gone; **Case 3:** gone' 'the period. Case 3 and case 2: gone; case #1 too'; do c "$R1
+$R2
+$R3" "$EB" "$w"; t "every case is named: $w" 'ok'; done
+# A result on one side only: that side has an answer to look at.
+for r in 'not run | pass' 'pass | not run'; do
+  c "$R1
+| 2 | Explains the release. | $r |
+$R3" "$EB" "the period. Case 1: gone; case 3: gone"; t "run on one side only, and not looked at: $r" 'refused "nothing about case 2. "'
+  c "| 1 | all | $r |
+$U2
+$R3"; t "one row for a case of which one side was run: $r" 'refused "case 1 (1 of 2)"'
+done
+c "| 1 | all | not run | not run |
+$U2
+$R3" "$EB" "the period. Case 3: gone"; t "a case with two criteria that was not run at all" 'ok'
+c "| 1 | The IDs are compared before the question. | fail | pass |
+| 1 | The answer names each ID. | not run | not run |
+$U2
+$R3" "$EB" "the period. Case 3: gone"; t "one criterion without a result does not make the case one that was not run" 'refused "nothing about case 1. "'
+for w in 'the period. Cases 1, 2, and 3: gone' 'the period. Cases 1-2, 3: gone' 'the period. Cases 1 & 2, 5 answers each; case 3: gone'; do c "$R1
+$R2
+$R3" "$EB" "$w"; t "a list of cases: $w" 'ok'; done
+for w in 'the period. Case 1, 2 failed before and 1 failed after; case 3: gone' 'the period. Case 1, 1-3 lines changed before, none after; case 3: gone' 'the period. Cases 1 and 3, 2 answers each'; do c "$R1
+$R2
+$R3" "$EB" "$w"; t "a count behind the case: $w" 'refused "nothing about case 2. "'; done
+for w in 'the period. Case 1: 2 of 3 runs' 'the period. Case 1, 2 of 3 runs, 3 sessions' 'the period, 1, 2, 3' 'the period. Case 1; case 23: gone' 'the period. Case 1, 2/3 pass'; do c "$R1
+$R2
+$R3" "$EB" "$w"; t "a number that is no case: $w" '[ $rc = 1 ] && has "refused: Edited behavior: nothing about case"'; done
+c "$R1
+$R2
+$R3" "$EB" "none, because the saved answers are gone"; t "the answers cannot be opened" 'ok'
+form measured "$EB" none; t "none without a reason" 'refused "Edited behavior: say why"'
+
 # ---- measured: the columns belong to the trial ----
 a() { local r="| 1 | The IDs are compared before the question. | $1 | $2 |
 | 1 | The answer names each ID. | pass | pass |
@@ -375,6 +418,8 @@ form measured Version 's/old/SKILL.md, no version change, because the trial was 
 form measured Version 's/old/SKILL.md, no version change, because it is back at version 0.9.9'; t "the same with a wrong version" 'refused "says version 0.1.0, not 0.9.9"'
 form measured Version 's/x/SKILL.md, back at version 0.1.0'; t "undone, a file without a version" 'refused "says version nothing"'
 form measured Version 's/old/SKILL.md, version 0.1.0 to 0.2.0'; t "the refusal names the line for an undo" 'refused "s/old/SKILL.md, back at version 0.1.0 after the undo"'
+form measured Version 's/old/SKILL.md, version 0.1.0 to 0.1.0 after the undo'; t "the same version twice is an undo" 'refused "back at version 0.1.0 after the undo"'
+form proposal Change 's/old/SKILL.md, version 0.1.0 to 0.1.0'; t "a proposal undoes nothing" 'refused "is not higher than" && ! has "After an undo"'
 form edited Edited 's/old/SKILL.md, back at version 0.1.0'; t "edited: nothing is undone there" 'refused "say how the version changes"'
 
 # ---- checks ----
@@ -388,6 +433,18 @@ form checks "Not measured" "the rest"; t "a case that is not measured has a numb
 form checks Limit "cheap"; t "the limit of a Quick" 'refused "not a release check"'
 run checks "$(sed '0,/^Plan: regrade$/{/^Plan: regrade$/d}' <<<"${good[checks]}")"; t "an option without its plan" '[ $rc = 1 ] && has "Plan"'
 
+K() { run checks "$(sed "s/^Cases: case 3 with skill (repro).*/Cases: $1/" <<<"${good[checks]}")"; }
+K 'case 3 with skill, changed, because step 4 governs it; case 1 with skill, sentinel'; t "the failing case is repro, not changed" 'refused "Cases 2: which case reproduces the failure"'
+K 'case 3 with skill, changed; case 1, sentinel; no repro'; t "no repro without a reason" 'refused "Cases 2: say why no case is"'
+K 'case 3 with skill, changed; case 1, sentinel; no repro, because no failure is behind this change'; t "no repro with its reason" 'ok'
+K 'case 3 with skill, changed; case 1, sentinel; no "repro", because no failure is behind this change'; t "the same with the word in quotation marks" 'ok'
+K 'case 3 with skill, "repro"; case 1, "sentinel"'; t "a reason word in quotation marks" 'ok'
+K 'case 3 with skill (repro); case 2 (changed, no repro); case 1 (sentinel)'; t "no repro for another case takes nothing from the repro" 'ok'
+K 'case 3 with skill (changed, not a repro); case 1 (sentinel)'; t "not a repro is no repro" 'refused "Cases 2: say why no case is"'
+K 'case 3 with skill, changed: it reproduces the failure; case 1, sentinel'; t "the word itself is needed: the evaluator takes it" 'refused "Its reason word is"'
+K 'case 3 with skill, changed for \"no repro here\"; case 1, sentinel'; t "a quotation is no reason word" 'refused "which case reproduces"'
+K 'case 3 with skill, `repro`; case 2, changed; case 1, sentinel'; t "all three words" 'ok'
+
 # ---- edited ----
 form edited Status "done and fixed"; t "the status is exact" 'refused "edited, behavior not verified"'
 form edited "Old report" "2026-01-02.md was FAIL"; t "the old report is no baseline" '[ $rc = 1 ] && has "not a baseline"'
@@ -396,6 +453,27 @@ form edited "Old report" "$B" "To compare" "the plan affected of the new version
 form edited "Old report" "$B" "To compare" "the new version, later; run by the user"; t "with a baseline too the plan has a name" 'refused "name the plan"'
 form edited "Old report" "2026-01-02.md: it qualifies as the baseline"; t "a baseline that nobody checked" 'refused "quick-baseline printed"'
 form edited "To compare" "run the cases again; run by the user"; t "the starting version is run too" '[ $rc = 1 ] && has "starting version"'
+
+for w in 'not a current baseline because no run compares the two versions' 'not the baseline, because no answers were saved'; do form edited "Old report" "2026-01-02.md: $w"; t "the same in other words: $w" 'ok'; done
+form edited "Old report" "2026-01-02.md: not a baseline; it shows the old subject"; t "the refusal gives the whole line" 'refused "not a baseline, because <what is missing"'
+
+# ---- other words for the same thing: what replies of version 0.10.5 were refused for ----
+TC='s/x/cases.md:6 "The IDs are compared before the question." and s/x/cases.md:7 "The answer names each ID."'
+for w in 'they do not check other scopes, output expectations, or edge cases' 'they let other scopes, output expectations, and edge cases pass unchecked' 'this case does not cover a wrong comparison' "it doesn't test the order" 'lets a wrong comparison pass' 'no case checks that a period is required' 'none of these criteria cover the order' 'No cases check the order' 'no criteria ask for the order'; do form proposal "Test cases" "$TC. These check the order; $w."; t "what the case lets pass: $w" 'ok'; done
+for w in 'these check the order' 'let me know. They pass' 'there is no other case. It checks the order' 'I did not open the report'; do form proposal "Test cases" "$TC, $w"; t "nothing about what it lets pass: $w" 'refused "once for the whole case"'; done
+printf '%s\n' '## Case 1: Quiet' '- [ ] It lets pass what it does not check.' > "$T/s/x/quiet.md"
+form proposal "Test cases" 's/x/quiet.md:2 "It lets pass what it does not check.", checks the order'; t "words of the criterion are not words of the reply" 'refused "say what that case does not check"'; rm "$T/s/x/quiet.md"
+for w in 'run all cases before and after the edit by me' 'run all cases before and after the edit by the assistant' 'the user runs both' 'I will run both' 'run by whoever has the budget' 'runs it: the assistant' 'you’ll run both' 'run both, by me' 'run cases 1, 2, and 3 by the user'; do form proposal Checks "Case 1 (repro), Case 3 (sentinel); $w"; t "who runs them: $w" 'ok'; done
+for w in 'run all cases before and after the edit' 'run both by Friday' 'run both; the edit by me' 'run the edit, reviewed by the user' 'run the edit approved by the user' 'run both, then a look by the user'; do form proposal Checks "Case 1 (repro), Case 3 (sentinel); $w"; t "nobody runs them: $w" 'refused "say who runs them"'; done
+FR='a fresh Full run of the starting version, then of the new one'
+for w in 'you run both' 'you’ll run both' 'run both by the user'; do form edited "To compare" "$FR; $w"; t "edited: who runs it: $w" 'ok'; done
+for w in 'later' 'run both, reviewed by the user'; do form edited "To compare" "$FR; $w"; t "edited: nobody runs it: $w" 'refused "To compare: say who runs it"'; done
+sc() { form proposal Script "$(sed "s/test: a success and a refusal/$1/" <<<"$SC")"; }
+for w in 'test: a matching fixture succeeds; a missing ID is refused' 'test: equal IDs pass, a missing ID is rejected' 'tests: exit 0 for equal IDs, exit 1 for a missing one' 'test: equal IDs are a success, a missing one fails and blocks the approval' 'test: equal IDs passed, a missing one failed'; do sc "$w"; t "a success and a refusal: $w" 'ok'; done
+for w in 'test: a matching fixture succeeds' 'test: a missing ID is refused' 'tested'; do sc "$w"; t "half a test: $w" 'refused "<input that is refused>"'; done
+form proposal Script "$(sed 's/until the IDs match; test: a success and a refusal/until the check succeeds, and rejects the rest; test: one/' <<<"$SC")"; t "what the script stops is not its test" 'refused "name its test"'
+for w in 'until the IDs match. Test: equal IDs pass, a missing one fails' 'until the IDs match, test: equal IDs pass, a missing one fails' 'until the IDs match, tests: equal IDs pass, a missing one fails'; do form proposal Script "$(sed "s/until the IDs match; test: a success and a refusal/$w/" <<<"$SC")"; t "a test behind another mark: $w" 'ok'; done
+form proposal Script "$(sed 's/until the IDs match; test: a success and a refusal/until the check succeeds and fails nobody, test: one/' <<<"$SC")"; t "half of it before the test" 'refused "name its test"'
 
 # ---- the command ----
 run proposal "${good[proposal]/the approval itself/\$(touch pwned) %s%n}"; t "the text is never run or used as a format" 'ok && has "%s%n" && [ ! -e "$T/pwned" ]'
