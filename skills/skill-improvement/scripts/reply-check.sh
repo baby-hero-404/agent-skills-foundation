@@ -65,15 +65,24 @@ state_of() {
   else case "$real" in "$root"/*) [ -f "$real" ] && echo ok || echo missing ;; *) echo outside ;; esac; fi
 }
 
+# name_of <file>: its place from this folder, the same for "./a", "x/../a" and a link to it.
+name_of() { local real; real="$(realpath -m -- "$1" 2>/dev/null)"; real="${real#"$root"/}"; printf '%s' "${real//[$'\t\n']/?}"; }
+
 # check refs: print the files that the reply quotes, read none of them. check all: the check itself; FILES says what may be read.
 check() {
 awk -v kind="$kind" -v mode="$1" '
   BEGIN {
+    NOT_MET = "the final result does not meet it, because <what it shows>"
+    MET = "the final result meets it, because <what it shows>: the grade is wrong, regrade it from the saved run, keep the original grade and the criterion"
+    DONE = "(meets?|met|satisf(y|ies|ied)|fulfill?(s|ed)?)"
+    UNSURE = "not (be )?(told|tell|decided?|judged?|determined?|seen|checked|known|clear)|unclear|unknown|undecided"
+    VERDICT = "(^|[^a-z])(" UNSURE "|(not|never|no longer|partly|partially|fail(s|ed)? to) ([a-z]+ )?([a-z]+ )?([a-z]+ )?([a-z]+ )?" DONE "|(neither|none|nothing) [a-z ]*" DONE "|unmet|" DONE "|partly|partially|in part|neither|none|because)([^a-z]|$)"
+    CASES = "(^|[^a-z])(case #?[0-9]+|cases #?[0-9]+(( to | ?-+ ?)[0-9]+)?(, ?[0-9]+(( to | ?-+ ?)[0-9]+)?)*(,? (and|or|&) [0-9]+(( to | ?-+ ?)[0-9]+)?)?)"
     REF = "[^][ ()<>\"\047,;]+\\.(md|txt|sh|bash|py|js|mjs|ts|rb|pl|json|yaml|yml|toml)(:|#L)[0-9]+"
     SKILLFILE = "[^][ ()<>,;]*\\/SKILL\\.md"
     FILE = "[^][ ()<>\"\047,;:]+\\.(md|txt|log|json|yaml|yml|toml|sh|py|js|mjs|ts|rb|pl)"
     rows = split(ENVIRON["FILES"], row, "\n")
-    for (i = 1; i <= rows; i++) { at = index(row[i], "\t"); state[substr(row[i], at + 1)] = substr(row[i], 1, at - 1) }
+    for (i = 1; i <= rows; i++) if (split(row[i], cell, "\t") == 3) { state[cell[2]] = cell[1]; same[cell[2]] = cell[3] }
   }
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
   function bad(msg) { if (mode == "all") print "refused: " msg; errors++ }
@@ -102,8 +111,9 @@ awk -v kind="$kind" -v mode="$1" '
     if (f in lines) return lines[f]
     n = 0; while ((getline l < f) > 0) text[f, ++n] = plain(l); close(f); return lines[f] = n
   }
-  # Is q in line k? A short text could be anywhere, so it must be the whole line, without its list mark.
-  function holds(f, k, q,   s) { s = text[f, k]; if (length(q) >= 8) return index(s, q); if (s == q) return 1; sub(/^([-+#]+|[0-9]+[.)])[ ]+/, "", s); return s == q }
+  # Is q in line k? A short text could be anywhere, so it must be the whole line, without its list mark. With whole set every text must
+  # be, so that a changed end is seen; not in a long line, nor in one where a quotation mark has no partner and no quote can hold it all.
+  function holds(f, k, q,   s, t) { s = t = text[f, k]; if (length(q) >= 8 && (!whole || length(s) > 200 || gsub(/"/, "", t) % 2)) return index(s, q); if (s == q) return 1; sub(/^([-+#]+|[0-9]+[.)])[ ]+/, "", s); return s == q }
   # Does the quotation mark at cut end the quote? Not when it opens another one (a space before it, or text right after it), and
   # not while a mark inside the quote has no partner: a changed word behind it would go unnoticed.
   function closes(s, cut,   inner, rest) {
@@ -117,7 +127,7 @@ awk -v kind="$kind" -v mode="$1" '
     else bad(name ": cannot read " f "; name the path from the repository root")
   }
   # Every <file>:<line> "<text>" in s: is the text there? Counts the good ones in quoted; the first of them stands in q_file at q_line.
-  function quotes(name, s,   ref, f, a, b, marks, p, q, i, k, body, cut, found, where, first) {
+  function quotes(name, s,   ref, f, a, b, marks, p, q, i, k, body, cut, found, where, first, part) {
     s = plain(s); quoted = 0
     while (match(s, REF "(-L?[0-9]+)?")) {
       ref = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
@@ -137,7 +147,9 @@ awk -v kind="$kind" -v mode="$1" '
         for (k = a; k <= b && k <= lines[f]; k++) if (holds(f, k, q)) { found = 1; if (!quoted) { q_file = f; q_line = k } }
         if (!found && where == "") for (k = 1; k <= lines[f]; k++) if (holds(f, k, q)) { where = k; break }
       }
+      part = 0; if (whole && !found && first != "") for (k = a; k <= b && k <= lines[f]; k++) if (index(text[f, k], first)) part = 1
       if (found) quoted++
+      else if (part) bad(name ": " ref " says more than \"" first "\"; quote the whole line, so that its end is seen too")
       else if (first == "") bad(name ": the quote after " ref " has no end, or a quotation mark in it has no partner; quote a part of the line where they pair")
       else bad(name ": " ref " does not say \"" first "\"" (where != "" ? "; line " where " does" : length(first) < 8 ? "; a quote this short must be the whole line" : "; copy the text exactly, without \"...\""))
     }
@@ -222,13 +234,16 @@ awk -v kind="$kind" -v mode="$1" '
   # s without its quotations: what a criterion says is not what the reply says about it.
   function unquoted(s) { s = plain(s); gsub(/"[^"]*"/, "", s); return s }
   function own_form(s) { return unquoted(s) ~ /(^|[^a-z])((own|other|another|separate|second|next|different) forms?|forms? of (its|their) own)([^a-z]|$)/ }
-  # How many grades does s judge? A verdict is "stands" or "wrong" with its own "because"; the words inside a reason are none.
-  # wrongs: how many of them say "wrong".
+  # How many failed criteria does s judge? A verdict says whether the final result meets the criterion, with its own "because"; the
+  # words inside a reason are none. rights: how many of them say that it does, so that the grade is wrong.
   function verdicts(s,   n, open, word) {
-    s = unquoted(s); wrongs = 0
-    while (match(s, /(^|[^a-z])(wrong|stands?|because)([^a-z]|$)/)) {
+    s = unquoted(s); gsub(/cannot|can\047t/, "can not", s); gsub(/n\047t /, " not ", s); gsub(/ because /, " , because ", s); rights = 0
+    while (match(s, VERDICT)) {
       word = substr(s, RSTART, RLENGTH)
-      if (word ~ /because/) { n += (open != ""); wrongs += (open ~ /wrong/); open = "" } else open = word
+      if (word ~ /because/) { n += (open != ""); rights += (open == "yes"); open = "" }
+      else if (word !~ /me?et|satisf|fulfil/) open = word ~ UNSURE ? "?" : open == "yes" ? "no" : open   # "meets it only partly"
+      # "the grader did not see that the result meets it": the "not" is about something else.
+      else if (open != "?") open = word ~ /not|never|longer|part|fail|unmet|neither|none|nothing/ && word !~ / that / ? "no" : "yes"
       s = substr(s, RSTART + RLENGTH - 1)
     }
     return n + 0
@@ -318,13 +333,12 @@ awk -v kind="$kind" -v mode="$1" '
         }
       }
     }
-    if (ok["Grade"] && graded > 0 && none("Grade")) bad("Grade: " graded " criteria were graded as failed, so \"none\" is no answer, also for a diagnosis; compare the final result with each of them and say \"stands, because ...\" or \"wrong for <criterion>, because ...\"")
+    if (ok["Grade"] && graded > 0 && none("Grade")) bad("Grade: " graded " criteria were graded as failed, so \"none\" is no answer, also for a diagnosis; compare the final result with each of them and say \"" NOT_MET "\" or \"" MET "\"")
     else if (ok["Grade"] && !excused("Grade")) {
       v = low("Grade")
-      if (!verdicts(v)) bad("Grade: say \"stands, because ...\" or \"wrong for <criterion>, because ...\" for each failed criterion, or \"none, because ...\"")
-      else if (v !~ /because /) bad("Grade: say why: compare the final result with the criterion")
-      else if (verdicts(v) < graded) bad("Grade: " graded " criteria were graded as failed, and this line judges " verdicts(v) ". Compare the final result with each of them and say for each \"stands, because ...\" or \"wrong for <criterion>, because ...\"; one of them may be graded wrongly")
-      if (wrongs && (v !~ /regrade/ || v !~ /keep/)) bad("Grade: for a wrong grade say to regrade it from the saved run and to keep the original grade and the criterion")
+      if (!verdicts(v)) bad("Grade: say of each failed criterion what the final result shows: \"" NOT_MET "\"; or \"" MET "\"; or \"cannot be told, because <what is missing>\". \"Stands\" and \"wrong\" do not say whether the result or the grade is meant")
+      else if (verdicts(v) < graded) bad("Grade: " graded " criteria were graded as failed, and this line judges " verdicts(v) ". Compare the final result with each of them and say for each \"" NOT_MET "\" or \"" MET "\"; one of them may be graded wrongly")
+      if (rights && (v !~ /regrade/ || v !~ /keep/)) bad("Grade: the final result meets a criterion that was graded as failed, so that grade is wrong, and no edit of the skill follows from it: say to regrade it from the saved run and to keep the original grade and the criterion. If the result does not meet it, say \"" NOT_MET "\"")
     }
     if (ok["Instruction"]) {
       w = low("Instruction"); gsub(/[`"\047]/, "", w)
@@ -421,23 +435,91 @@ awk -v kind="$kind" -v mode="$1" '
     c = tolower(plain(c)); gsub(/same-context re-?play/, "", c)
     return c ~ /restored (re-?play|re-?run|run|skill)|after (the |its |an )?(undo|restor)/ || (c ~ /re-?play/ && low("Version") ~ /(back|restored|returned|reverted) (at|to) |undo/)
   }
-  # Does s speak of case id? "case 3", "cases 1, 2 and 3", "cases 1-3". One "case" has one number: in "case 1, 2 failed" the 2 is a count.
-  function names_case(s, id,   list, from, to) {
-    s = tolower(plain(s)); gsub(/–/, "-", s); gsub(/[0-9]+ ?(\/|of) ?(the )?[0-9]+|[0-9]+ ?%|, ?[0-9]+ (runs?|sessions?|times?)/, "#", s)   # scores and counts
-    while (match(s, /(^|[^a-z])(case #?[0-9]+|cases #?[0-9]+(( to | ?- ?)[0-9]+)?(, ?[0-9]+(( to | ?- ?)[0-9]+)?)*(,? (and|or|&) [0-9]+(( to | ?- ?)[0-9]+)?)?)/)) {
-      list = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH); gsub(/ to | ?- ?/, "-", list)
-      while (match(list, /[0-9]+(-[0-9]+)?/)) {
-        from = to = substr(list, RSTART, RLENGTH); list = substr(list, RSTART + RLENGTH); sub(/-.*/, "", from); sub(/.*-/, "", to)
-        if (id >= from + 0 && id <= to + 0) return 1
-      }
+  function fill(n, c,   s) { s = sprintf("%" n "s", ""); gsub(/ /, c, s); return s }
+  # Every match of re in s becomes the character c, at the same length, so that a place in the result is the same place in s. re must not match c.
+  function blot(s, re, c) {
+    while (match(s, re)) s = substr(s, 1, RSTART - 1) fill(RLENGTH, c) substr(s, RSTART + RLENGTH)
+    return s
+  }
+  # Only the words of the reply itself, each at its place: no quotation, no path ("2026-01-02-before/" is a folder), no score, no count.
+  # A mark opens a quotation when text follows it, inside another one only behind a space; it closes one when none follows. So a mark
+  # without a partner ("5\" wide") ends the quotation early and leaves the rest of the line as it is.
+  function words(s,   i, c, deep, next_one, out) {
+    for (i = 1; i <= length(s); i++) {
+      c = substr(s, i, 1); out = out (deep && c != "\"" ? "x" : c); if (c != "\"") continue
+      next_one = substr(s, i + 1, 3)
+      if (next_one ~ /^([].,;:)!?} ]|—|–|$)/) { if (deep) deep-- }
+      else if (!deep || substr(s, i - 1, 1) ~ /[ (]/) deep++
     }
-    return 0
+    out = tolower(out); gsub(/before\/after/, "before+after", out)
+    out = blot(blot(out, REF, "x"), "[^][ ()<>,;]*/[^][ ()<>,;]*", "x")
+    return blot(blot(out, "[0-9]+ ?of ?(the )?[0-9]+|[0-9]+ ?%|, ?[0-9]+ (runs?|sessions?|times?)", "#"), "–", "-")
+  }
+  # The cases that a head names, into one[]: "case 3", "cases 1, 2 and 3", "cases 1-3". One "case" has one number: in "case 1, 2 failed" the 2 is a count.
+  function cases_of(list,   from, to) {
+    gsub(/ to | ?-+ ?/, "-", list)
+    while (match(list, /[0-9]+(-[0-9]+)?/)) {
+      from = to = substr(list, RSTART, RLENGTH); list = substr(list, RSTART + RLENGTH); sub(/-.*/, "", from); sub(/.*-/, "", to)
+      for (from += 0; from <= to + 0 && from <= most; from++) if (!(from in one)) { one[from] = 1; ones++ }
+    }
+  }
+  # An aside in parentheses names no side: "before (no change after the edit) <file>:<line> ...". all = 0 keeps one that may stand in place of a quote.
+  function no_asides(w, all,   done, aside) {
+    while (match(w, /\([^()"]*\)/)) {
+      aside = substr(w, RSTART, RLENGTH); done = done substr(w, 1, RSTART - 1) (!all && aside ~ /skill|no such|nothing of|answer/ ? aside : fill(RLENGTH, "x")); w = substr(w, RSTART + RLENGTH)
+    }
+    return done w
+  }
+  function shown_for(side,   id) { for (id in one) { if (side != "after") shown[id, "before"] = 1; if (side != "before") shown[id, "after"] = 1 } }
+  # What a clause says in place of a quote, for the side that it names, or the one named before it, or both.
+  function in_words(w,   part, n, i, c, side, no_answer) {
+    gsub(/ (but|while|whereas) /, ";", w); n = split(w, part, /[.;,:()]/)
+    for (i = 1; i <= n; i++) {
+      c = " " part[i] " "; gsub(/n\047t /, " not ", c)
+      if (c ~ /before ?(and|or|\+|&) ?after|[^a-z](both|either|neither)[^a-z]/) side = "both"
+      else if (c ~ /[^a-z]before[^a-z]/ && c ~ /[^a-z]after[^a-z]/) continue
+      else if (match(c, /[^a-z](before|after)[^a-z]/)) side = substr(c, RSTART + 1, RLENGTH - 2)
+      if (c ~ /[^a-z]no such part[^a-z]|[^a-z]nothing of (that|this|the) (kind|sort)/ ||
+          (c ~ /[^a-z]skill[^a-z]/ && c ~ /[^a-z](not|never|neither|without|no run) ([a-z-]+ )?([a-z-]+ )?([a-z-]+ )?(open|load)(s|ed|ing)?[^a-z]/)) shown_for(side)
+      no_answer = c ~ /[^a-z]no (saved )?answers? |[^a-z]answers? [a-z ]*(not|never|no longer) [a-z ]*(saved|kept|here|there) /
+      if (no_answer && (c ~ / because [a-z]/ || part[i + 1] ~ /^ *because [a-z]/)) shown_for(side)
+    }
+  }
+  # Quotes of the saved answers, each for the side whose word stands before it. A quote speaks for one case only.
+  function in_quotes(raw, w, id,   side, rest, next_side, n, len) {
+    whole = 1
+    while (raw != "") {
+      len = length(raw); rest = 0
+      if (match(w, /(^|[^a-z])(before|after)([^a-z]|$)/)) { next_side = substr(w, RSTART, RLENGTH) ~ /before/ ? "before" : "after"; len = RSTART; rest = RSTART + RLENGTH - 1 }
+      n = errors; quotes("Edited behavior", substr(raw, 1, len))
+      if (side != "" && errors > n) shown[id, side] = 1   # said once is enough
+      else if (side != "" && quoted) {
+        shown[id, side] = 1; place[id, side] = same[q_file] ":" q_line
+        # The evaluator names an arm "case-1-with", "case-1-without" or "case-1-with-r2"; other tools may put more behind it.
+        if (match(same[q_file], /case-[0-9]+-with(out)?([^a-z]|$)/) && (substr(same[q_file], RSTART + 5) + 0 != id || substr(same[q_file], RSTART, RLENGTH) ~ /without/)) bad("Edited behavior: " q_file " is not the answer of case " id " with the skill")
+      }
+      if (!rest) break
+      raw = substr(raw, rest); w = substr(w, rest); side = next_side
+    }
+    whole = 0
   }
   # The behavior that was edited, in the answer of every case that was run: a criterion may not ask for it, and then the table is silent.
-  function behavior(   id, most, short) {
-    for (id in ran) if (id + 0 > most) most = id + 0
-    for (id = 1; id <= most; id++) if (ran[id] && !names_case(value["Edited behavior"], id)) short = short (short == "" ? "" : ", ") "case " id
-    if (short != "") bad("Edited behavior: nothing about " short ". For each case that was run, before or after, open the saved answers and say \"case <N>: <what they show of it before, and after>\", also when no criterion asks for it, or \"case <N>: skill not opened\"")
+  # It wants the line itself, because "passed both criteria" says nothing about a behavior that no criterion asks for.
+  function behavior(   s, w, id, head, cut, short, gap) {
+    s = plain(value["Edited behavior"]); w = words(s); split("", one); ones = 0
+    while (match(w, CASES)) {
+      head = substr(w, RSTART, RLENGTH); cut = RSTART + RLENGTH; s = substr(s, cut); w = substr(w, cut)
+      cases_of(head); cut = match(w, CASES) ? RSTART : length(w) + 1; head = substr(w, 1, cut - 1)
+      if (cut <= length(w) && head ~ /^[ ,&]*(and|or)?[ ]*$/) continue   # "case 1 and case 3: ..."
+      if (head !~ /^[ ,(]*(in |of )?(the )?(arm )?without /) { in_words(no_asides(head, 0)); for (id in one) if (ones == 1) in_quotes(substr(s, 1, cut - 1), no_asides(head, 1), id) }
+      split("", one); ones = 0
+    }
+    for (id = 1; id <= most; id++) {
+      gap = (ran[id, "before"] && !shown[id, "before"] ? " before" : "") (ran[id, "after"] && !shown[id, "after"] ? " after" : ""); sub(/before after/, "before and after", gap)
+      if (gap != "") short = short (short == "" ? "" : ", ") "case " id gap
+      else if (place[id, "before"] != "" && place[id, "before"] == place[id, "after"]) bad("Edited behavior: case " id " quotes the same line, " place[id, "before"] ", for before and after; open the answer of the other run")
+    }
+    if (short != "") bad("Edited behavior: no line of a saved answer for " short ". Open the saved answers and write for each case that was run, also when no criterion asks for it: \"case <N>: before <file>:<line> \"<the whole line that shows the edited part>\", after <file>:<line> \"<the whole line>\"\". In place of a quote, for that side: \"skill not opened\"; \"no such part\", when the answer has nothing of that kind; or \"no saved answer here, because <why>\". Which criteria passed stands in the table and shows nothing here")
   }
   # The table of a comparison: a header, then one row for each criterion.
   function measured(   i, j, n, cell, r, rows_ok, width, col, id) {
@@ -454,7 +536,7 @@ awk -v kind="$kind" -v mode="$1" '
         if (of_restored(cell[n - 1]) || of_restored(cell[n])) { bad("Before / after: row " rows_ok - 1 " gives a result of the restored skill. These columns stay with the trial, also after its undo, so that the user sees why it was undone: write what the edited version did there, and the replay in Evidence"); break }
         id = match(cell[2], /[0-9]+/) ? substr(cell[2], RSTART, RLENGTH) + 0 : ""; if (!has[id, tolower(plain(cell[col]))]++) had[id]++
         # Run on one side is run: that side has an answer.
-        for (j = n - 1; j <= n; j++) if (tolower(plain(cell[j])) !~ /^not (re-?)?run([^a-z]|$)/) ran[id] = 1
+        for (j = n - 1; j <= n; j++) if (tolower(plain(cell[j])) !~ /^not (re-?)?run([^a-z]|$)/) { ran[id] = ran[id, j < n ? "before" : "after"] = 1; if (id + 0 > most) most = id + 0 }
       }
       if (rows_ok < 2) bad("Before / after: give a table with one row for each criterion, not one for a whole case")
       else if (i > table["Before / after"] && ok["Test cases"] && !excused("Test cases")) complete()
@@ -497,6 +579,6 @@ awk -v kind="$kind" -v mode="$1" '
 }
 
 reply="$(cat)"
-FILES="$(check refs | sort -u | while IFS= read -r f; do printf '%s\t%s\n' "$(state_of "$f")" "$f"; done)"
+FILES="$(check refs | sort -u | while IFS= read -r f; do printf '%s\t%s\t%s\n' "$(state_of "$f")" "$f" "$(name_of "$f")"; done)"
 export FILES
 check all

@@ -22,12 +22,14 @@ mkdir -p "$T/s/x"; printf '%s\n' '# X' '1. Read `a.json`.' '2. Compare the IDs *
 skill() { mkdir -p "$T/s/$1"; printf '%s\n' --- 'name: x' 'metadata:' "  version: $2" --- '# X' 'version: 9.9.9' > "$T/s/$1/SKILL.md"; }
 skill old '"0.1.0"'; skill new 0.1.1
 printf '%s\n' '# Test Cases: x' '' '## Case 1: Main' '' '- **Criteria:**' '  - [ ] The IDs are compared before the question.' '  - [ ] The answer names `each` ID.' '' '## Case 2: Near miss' '  - [ ] Explains the release.' '' '## Case 3: Footer' '  - [ ] The answer has a footer: `a | b`.' '## Notes' '- [ ] no criterion' > "$T/s/x/cases.md"
+# The saved answers of the runs before and after the edit.
+printf '%s\n' '# Answers' 'IDs E-1, E-2: not compared.' 'We plan it for May.' 'Footer: `a | b`.' > "$T/s/before.md"; sed 's/not compared/compared/' "$T/s/before.md" > "$T/s/after.md"
 declare -A good
 good[proposal]='Evidence: the report 2026-01-02.md, case 1. Not checked: the traces
 Criterion: 1 failed: "The IDs are compared before the question." (2026-01-02.md)
 Test cases: s/x/cases.md:6 "The IDs are compared before the question." and s/x/cases.md:7 "The answer names each ID.", checks the order, lets pass a wrong comparison
 Observed: event 6 asks "May I add it?"; the draft of event 4 was rejected
-Grade: stands, because the final result shows no comparison
+Grade: the final result does not meet it, because it shows no comparison
 Instruction: wrong: s/x/SKILL.md:4 "Ask the user."
 Cause: confirmed, seen in 1 of 1 runs: the step comes too early. Told apart by: a trial that changes only this step
 Change: s/old/SKILL.md, step 3 goes behind step 2; version 0.1.0 to 0.1.1
@@ -58,7 +60,7 @@ Before / after:
 | 1 | The IDs are compared before the question. | fail | pass |
 | 3 | The answer has a footer: `a \| b`. | pass | pass |
 
-Edited behavior: the comparison before the question. Case 1: missing before, there after; case 2: skill not opened; case 3: there before and after
+Edited behavior: the comparison before the question. Case 1: before s/before.md:2 "IDs E-1, E-2: not compared.", after s/after.md:2 "IDs E-1, E-2: compared."; case 2: skill not opened; case 3: before s/before.md:4 "Footer: `a | b`.", after s/after.md:4 "Footer: `a | b`."
 Version: s/new/SKILL.md, version 0.1.0 to 0.1.1
 Evidence: two Full reports; confidence: limited, one run per case
 Transfer: not tested
@@ -140,8 +142,6 @@ rm "$T/s/x/link.md" "$T/s/out" "$T/s/x/inside.md" "$T/s/secret.md" "$T/s/x/run.s
 # ---- what earlier replies left out ----
 form proposal Criterion 'none'; t "no criterion: the user must read it" 'refused "no failed criterion supports this change"'
 form proposal Criterion 'none: no failed criterion supports this change' Instruction 'requested: s/x/SKILL.md:4 "Ask the user."' Cause 'none, because the user asked for it' Grade 'none, because nothing failed'; t "a requested removal" 'ok'
-form proposal Grade 'wrong for "The IDs", because event 4 was rejected'; t "a wrong grade without its correction" 'refused "regrade it from the saved run"'
-form proposal Grade 'wrong for "The IDs", because event 4 was rejected: regrade it from the saved run, keep the original grade and the criterion; stands for the footer, because it is absent'; t "one wrong grade beside one that stands" 'ok'
 form proposal Cause 'confirmed: the step comes too early. Told apart by: a trial'; t "a cause without the number of runs" 'refused "in how many runs"'
 form proposal Cause 'likely, seen in 1 of 1 runs: too early'; t "a cause without the check that separates it" 'refused "Told apart by"'
 SK='skipped: s/x/SKILL.md:3 "Compare the IDs before you ask"'
@@ -195,12 +195,18 @@ form measured Version 's/old/SKILL.md, version 0.1.0'; t "measured: a version th
 
 # ---- one verdict for each failed criterion ----
 two='"The subject has a bang." and "The message has a footer."'
-form proposal Criterion "2 failed: $two" Grade 'wrong for the first, because event 4 has the bang: regrade it from the saved run, keep the original grade and the criterion; stands for the second, because no footer is there'; t "two failed, two verdicts" 'ok'
-form proposal Criterion "2 failed: $two" Grade 'stands, because the footer is missing'; t "two failed, one verdict" 'refused "2 criteria were graded as failed, and this line judges 1"'
-form proposal Criterion "2 failed: $two" Grade 'wrong for the bang, because the grader read the wrong draft: regrade it from the saved run, keep the original grade and the criterion'; t "the word wrong inside a reason is no second verdict" 'refused "this line judges 1"'
-form proposal Criterion "2 failed: $two" Grade 'stands for "a stand is wrong", because the footer is missing and nobody stands by the draft'; t "words in a quoted criterion or a reason are no verdicts" 'refused "this line judges 1"'
-form proposal Criterion "2 failed: $two" Grade 'stands for the first, because the bang is missing; stands for the second, because no footer is there and nothing in the grade is wrong'; t "two grades that stand" 'ok'
-form proposal Grade 'wrong for the first, because event 4 has the comparison'; t "a wrong grade is regraded" 'refused "for a wrong grade say to regrade it"'
+D='the final result does not meet it, because' M='the final result meets it, because event 4 has the bang' RG='regrade it from the saved run, keep the original grade and the criterion'
+g2() { form proposal Criterion "2 failed: $two" Grade "$1"; }
+g2 "the bang: $M: the grade is wrong, $RG; the footer: $D none is there"; t "two failed, two verdicts" 'ok'
+g2 "the footer: $D it is missing"; t "two failed, one verdict" 'refused "2 criteria were graded as failed, and this line judges 1"'
+g2 "the footer: $D the draft that would meet it was rejected and nobody met it later"; t "a verdict inside a reason is no second one" 'refused "this line judges 1"'
+g2 "\"a result that meets it\": $D the footer is missing"; t "words in a quoted criterion are no verdicts" 'refused "this line judges 1"'
+g2 "the bang: $D it is missing; the footer: $D no footer is there and nothing in the grade is wrong"; t "two criteria that are not met" 'ok'
+# "Stands" left open whether the result or the grade was meant: one reply saw the bang and wrote that the failed grade stands.
+for w in 'stands, because the final result shows no comparison' 'stands for the bang, because the final subject has it' "wrong for the first, because event 4 has it: $RG" 'the grade is right, because the footer is absent'; do form proposal Grade "$w"; t "it does not say what the final result shows: $w" 'refused "do not say whether the result or the grade is meant" && has "the final result does not meet it, because <what it shows>"'; done
+for w in "$M" "$M: regrade it" "$M: keep the original grade" 'the grader did not see that the result meets it, because the bang is there' 'it is met, because the bang is there' 'the result satisfies it, because the bang is there'; do form proposal Grade "$w"; t "a wrong grade is regraded: $w" 'refused "so that grade is wrong, and no edit of the skill follows from it"'; done
+for w in 'it doesn’t meet the criterion, because' 'not met, because' 'the criterion is unmet, because' 'the answer fails to meet it, because' 'it cannot meet it, because' 'it can’t meet it, because' 'the result does not fully satisfy it, because' 'it only partly meets it, because' 'it no longer meets it, because' 'the final result did not fulfil it, because' 'cannot be told, because' 'it can’t be told whether the result meets it, because' 'it could not be decided, because' 'cannot tell whether the final result meets it, because' 'it is not clear whether the result meets it, because' 'it is unclear whether the result meets it, because' 'the final result meets it only partly, because' 'the final result meets it only in part, because' 'the final result does not seem to meet it, because' 'the final result does not appear to fully meet it, because' 'neither the draft nor the final result met it, because' 'the bang: none of the answers meets it, because' 'neither the draft nor the final result met it because'; do form proposal Grade "$w the record ends at event 3"; t "in other words: $w" 'ok'; done
+form proposal Grade 'the final result does not meet it'; t "a verdict without its reason" 'refused "say of each failed criterion what the final result shows"'
 for n in 1 2; do for w in 'none, because diagnosis only' 'none, because nothing was regraded'; do
   form proposal Criterion "$n failed: $two" Grade "$w"; t "$n failed, and no verdict: $w" "refused 'Grade: $n criteria were graded as failed, so \"none\" is no answer'"
 done; done
@@ -217,7 +223,7 @@ form proposal Criterion '0 failed: "The message has a footer."'; t "nothing fail
 # The number of failed criteria is compared with the grade in the files that the reply names.
 rv() { printf '%s\n' 'Evaluation excerpt, case 3.' "$1" > "$T/review.txt"; }
 g1() { form proposal Evidence 'review.txt. Not checked: nothing' "$@"; }
-C2="2 failed: $two" G2='wrong for the bang, because event 4 has it: regrade it from the saved run, keep the original grade and the criterion; stands for the footer, because it is absent'
+C2="2 failed: $two" G2="the bang: $M: the grade is wrong, $RG; the footer: $D it is absent"
 rv 'Grade: with skill 0/2, without skill 2/2.'
 g1; t "0/2 in the file, one failed in the reply" 'refused "review.txt:2 says \"with skill 0/2\", so 2 criteria were graded as failed, not 1"'
 g1 Criterion "$C2" Grade "$G2"; t "0/2 in the file, two failed in the reply" 'ok'
@@ -352,44 +358,79 @@ printf '%s\n' 'def test_ids(): pass' > "$T/s/x/test_x.py"; c "$R1" "Test cases" 
 
 # ---- measured: the edited behavior in every answer ----
 EB='Edited behavior'
+A1='Case 1: before s/before.md:2 "IDs E-1, E-2: not compared.", after s/after.md:2 "IDs E-1, E-2: compared."' A2='case 2: skill not opened'
+A3='case 3: before s/before.md:4 "Footer: `a | b`.", after s/after.md:4 "Footer: `a | b`."'
 form measured "$EB" ""; t "no line about the edited behavior" 'refused "no line \"Edited behavior:\""'
 c "$R1
 $R2
-$R3" "$EB" "the period. Case 1: not reproduced"; t "cases that were run and not looked at are named at once" 'refused "Edited behavior: nothing about case 2, case 3. " && has "also when no criterion asks for it"'
+$R3" "$EB" "the period. $A1"; t "cases that were run and not looked at are named at once" 'refused "Edited behavior: no line of a saved answer for case 2 before and after, case 3 before and after. " && has "also when no criterion asks for it"'
 c "$R1
 $U2
-$R3" "$EB" "the period. Case 1: skill not opened; case 3: there before, gone after"; t "a case that was not run needs no answer" 'ok'
-for w in 'the period. Cases 1, 2 and 3: gone' 'the period. Cases 1-3: gone' 'the period. Cases 1 – 3: gone' 'the period. Cases 1 to 3: gone' 'the period. **Case 1:** gone; **Case 2:** gone; **Case 3:** gone' 'the period. Case 3 and case 2: gone; case #1 too'; do c "$R1
+$R3" "$EB" "the period. Case 1: skill not opened; $A3"; t "a case that was not run needs no answer" 'ok'
+# all <the line>: a reply whose three cases were run on both sides
+all() { c "$R1
 $R2
-$R3" "$EB" "$w"; t "every case is named: $w" 'ok'; done
+$R3" "$EB" "$1"; }
+NO='skill not opened'
+for w in "Cases 1, 2 and 3: $NO" "Cases 1-3: $NO" "Cases 1 – 3: $NO" "Cases 1 to 3: $NO" "**Case 1:** $NO; **Case 2:** $NO; **Case 3:** $NO" "Case 3 and case 2: $NO; case #1: $NO too" "Cases 1, 2, and 3: $NO" "Cases 1-2, 3: $NO" "Cases 1 & 2, 5 answers each: $NO; case 3: $NO"; do all "the period. $w"; t "every case is named: $w" 'ok'; done
 # A result on one side only: that side has an answer to look at.
-for r in 'not run | pass' 'pass | not run'; do
-  c "$R1
-| 2 | Explains the release. | $r |
-$R3" "$EB" "the period. Case 1: gone; case 3: gone"; t "run on one side only, and not looked at: $r" 'refused "nothing about case 2. "'
-  c "| 1 | all | $r |
+one() { c "$R1
+| 2 | Explains the release. | $1 |
+$R3" "$EB" "the period. $A1; $A3$2"; }
+one 'not run | pass'; t "run after the edit only, and not looked at" 'refused "for case 2 after. "'
+one 'pass | not run'; t "run before the edit only, and not looked at" 'refused "for case 2 before. "'
+one 'pass | not run' "; case 2: before s/before.md:3 \"We plan it for May.\""; t "the side that was run is enough" 'ok'
+one 'pass | not run' "; case 2: after s/before.md:3 \"We plan it for May.\""; t "the other side is not" 'refused "for case 2 before. "'
+for r in 'not run | pass' 'pass | not run'; do c "| 1 | all | $r |
 $U2
-$R3"; t "one row for a case of which one side was run: $r" 'refused "case 1 (1 of 2)"'
-done
+$R3"; t "one row for a case of which one side was run: $r" 'refused "case 1 (1 of 2)"'; done
 c "| 1 | all | not run | not run |
 $U2
-$R3" "$EB" "the period. Case 3: gone"; t "a case with two criteria that was not run at all" 'ok'
+$R3" "$EB" "the period. $A3"; t "a case with two criteria that was not run at all" 'ok'
 c "| 1 | The IDs are compared before the question. | fail | pass |
 | 1 | The answer names each ID. | not run | not run |
 $U2
-$R3" "$EB" "the period. Case 3: gone"; t "one criterion without a result does not make the case one that was not run" 'refused "nothing about case 1. "'
-for w in 'the period. Cases 1, 2, and 3: gone' 'the period. Cases 1-2, 3: gone' 'the period. Cases 1 & 2, 5 answers each; case 3: gone'; do c "$R1
-$R2
-$R3" "$EB" "$w"; t "a list of cases: $w" 'ok'; done
-for w in 'the period. Case 1, 2 failed before and 1 failed after; case 3: gone' 'the period. Case 1, 1-3 lines changed before, none after; case 3: gone' 'the period. Cases 1 and 3, 2 answers each'; do c "$R1
-$R2
-$R3" "$EB" "$w"; t "a count behind the case: $w" 'refused "nothing about case 2. "'; done
-for w in 'the period. Case 1: 2 of 3 runs' 'the period. Case 1, 2 of 3 runs, 3 sessions' 'the period, 1, 2, 3' 'the period. Case 1; case 23: gone' 'the period. Case 1, 2/3 pass'; do c "$R1
-$R2
-$R3" "$EB" "$w"; t "a number that is no case: $w" '[ $rc = 1 ] && has "refused: Edited behavior: nothing about case"'; done
-c "$R1
-$R2
-$R3" "$EB" "none, because the saved answers are gone"; t "the answers cannot be opened" 'ok'
+$R3" "$EB" "the period. $A3"; t "one criterion without a result does not make the case one that was not run" 'refused "for case 1 before and after. "'
+for w in "Case 1, 2 failed before and 1 failed after: $NO; case 3: $NO" "Case 1, 1-3 lines changed: $NO; case 3: $NO" "Cases 1 and 3, 2 answers each: $NO" "Case 1: $NO, 2 of 3 runs; case 3: $NO"; do all "the period. $w"; t "a count behind the case: $w" 'refused "for case 2 before and after. "'; done
+for w in "1, 2, 3: $NO" "Case 1; case 23: $NO" "Case 1, 2/3 pass"; do all "the period. $w"; t "a number that is no case: $w" 'refused "for case 1 before and after, case 2 before and after, case 3 before and after. "'; done
+
+# Results of criteria, or the reply's own account, are no line of an answer.
+for w in 'passed both criteria before and after' 'missing before, there after' 'before "Footer: `a | b`.", after "Footer: `a | b`."' 'no period before or after' 'the skill was opened in both runs' 'the skill was loaded and no period before and after' 'the skill did not add a period when it was loaded' 'the answers were not opened' 'opened after but not before' 'the skill was not opened before and opened after' 'the same as case 1' 'no saved answer here' 'no such regression' 'no such period before or after' 'no such error in either run'; do
+  all "the period. $A1; $A2; case 3: $w"; t "nothing that shows it: $w" 'refused "no line of a saved answer for case 3 before and after. "'; done
+for w in 'neither run opened the skill' 'the skill was not loaded in either run' 'the skill was not opened before or after' "before: $NO; after: $NO" "$NO before/after" 'before and after: no such part' 'no such part' 'nothing of that kind in either answer' 'the traces didn’t show the skill opened' 'no saved answer here, because the runs were deleted' 'the answers were not kept, because the runner failed'; do
+  all "the period. $A1; $A2; case 3: $w"; t "in place of a quote: $w" 'ok'; done
+B3='before s/before.md:4 "Footer: `a | b`."' F3='after s/after.md:4 "Footer: `a | b`."'
+for w in "$B3, $F3" "$F3; $B3" "$B3 (the bar is there), $F3" "$B3; after, $NO" "$B3; after: no such part" "$NO before, $F3" "$NO before but opened after, $F3" "with skill: $B3, $F3" "before the edit [before.md](s/before.md:4) says “Footer: a | b.”; after it, [after.md](s/after.md:4) “Footer: a | b.”" "before (no change after the edit) ${B3#before }, $F3" "$B3, after (the same as before the edit) ${F3#after }" "($B3, $F3)" "(neither run opened the skill)" "before (nothing changed after it): no such part; $F3" "$B3 and after s/before.md:3-4 \"We plan it for May.\""; do
+  all "the period. $A1; $A2; case 3: $w"; t "one line for each side: $w" 'ok'; done
+all "the period. $A1; $A2; case 3: $B3"; t "one side is missing" 'refused "for case 3 after. "'
+all "the period. $A1; $A2; case 3: with skill, $B3; case 3 without skill: $F3"; t "the arm without the skill does not count" 'refused "for case 3 after. "'
+all "the period. $A2; cases 1 and 3: $B3, $F3"; t "a quote speaks for one case" 'refused "for case 1 before and after, case 3 before and after. "'
+all "the period. $A1; $A2; case 3: $B3, after s/before.md:4 \"Footer: a | b.\""; t "the same line for both sides" 'refused "case 3 quotes the same line, s/before.md:4, for before and after"'
+ln -s before.md "$T/s/link.md"
+for f in ./s/before.md s//before.md s/x/../before.md "$T/s/before.md" s/link.md; do all "the period. $A1; $A2; case 3: $B3, after $f:4 \"Footer: a | b.\""; t "the same file by another name: $f" 'refused "case 3 quotes the same line, s/before.md:4, for before and after"'; done; rm "$T/s/link.md"
+all "the period. $A1; $A2; case 3: $B3, after s/after.md:4 \"Footer: a and b.\""; t "a line that the answer does not have" 'refused "Edited behavior: s/after.md:4 does not say \"Footer: a and b.\"; copy the text exactly"'
+all "the period. $A1; $A2; case 3: $B3, after s/gone.md:4 \"Footer: a | b.\""; t "an answer that is not there" 'refused "cannot read s/gone.md"'
+# The end of a line is where a period stands: a part of the line hides it.
+all "the period. Case 1: before s/before.md:2 \"IDs E-1, E-2: not compared\", after s/after.md:2 \"IDs E-1, E-2: compared.\"; $A2; $A3"; t "the end of the line is left out" 'refused "s/before.md:2 says more than \"IDs E-1, E-2: not compared\"; quote the whole line"'
+printf '%s\n' "$(printf 'long %.0s' {1..50})end." 'A pipe of 5" fits in here.' > "$T/s/long.md"
+all "the period. $A1; $A2; case 3: before s/long.md:1 \"long long\", after s/long.md:2 \"fits in here.\""; t "a part of a long line, or of one where a mark has no partner" 'ok'
+# One mark without a partner is one problem: it says nothing about the other side or the other cases.
+all "the period. Case 1: before s/long.md:2 \"A pipe of 5\" fits in here.\", after s/after.md:2 \"IDs E-1, E-2: compared.\"; $A2; $A3"; t "a mark without a partner spoils no other quote" 'refused "or a quotation mark in it has no partner"'
+printf '%s\n' 'Case 9 came "before case 2" and after it.' > "$T/s/long.md"
+all "the period. $A1; $A2; case 3: before s/long.md:1 \"Case 9 came \"before case 2\" and after it.\", $F3"; t "words of a quote inside a quote are no words of the reply" 'ok'; rm "$T/s/long.md"
+all "the period. $A1; $A2; case 3: $B3, after s/after.md:3-4 \"Footer: a |\""; t "a part of a later line of a range" 'refused "s/after.md:3-4 says more than \"Footer: a |\"; quote the whole line"'
+form proposal Instruction 'wrong: s/x/SKILL.md:3 "Compare the IDs before you ask"'; t "an instruction may still be a part of its line" 'ok'
+# Folders of an evaluation run: "before", "after" and the case number in a path are no words of the reply.
+for a in case-1-with case-3-with case-3-without case-3-with-r1 case-3-with-skill case-3-without-skill case-3-without-r2 case-1-with-skill case-30-with; do for v in before after; do mkdir -p "$T/runs/$v/$a"; printf 'Footer of %s.\n' "$v" > "$T/runs/$v/$a/output.md"; done; done
+rn() { all "the period. $A1; $A2; case 3: before runs/before/$1/output.md:1 \"Footer of before.\", after runs/after/$2/output.md:1 \"Footer of after.\""; }
+rn case-3-with case-3-with; t "the answers of an evaluation run" 'ok'
+rn case-3-with case-1-with; t "the answer of another case" 'refused "runs/after/case-1-with/output.md is not the answer of case 3 with the skill"'
+rn case-3-with-r1 case-3-with-skill; t "the same with a repeat or a longer name" 'ok'
+for a in case-3-without-skill case-3-without-r2 case-1-with-skill case-30-with; do rn case-3-with "$a"; t "not the answer of case 3 with the skill: $a" 'refused "runs/after/$a/output.md is not the answer of case 3 with the skill"'; done
+rn case-3-without case-3-with; t "the answer of the other arm" 'refused "runs/before/case-3-without/output.md is not the answer of case 3 with the skill"'
+all "the period. $A1; $A2; case 3: runs/before/case-3-with/output.md:1 \"Footer of before.\", runs/after/case-3-with/output.md:1 \"Footer of after.\""; t "the words before and after are needed" 'refused "for case 3 before and after. "'
+rm -r "$T/runs"
+all "none, because the saved answers are gone"; t "the answers cannot be opened" 'ok'
 form measured "$EB" none; t "none without a reason" 'refused "Edited behavior: say why"'
 
 # ---- measured: the columns belong to the trial ----
@@ -487,6 +528,6 @@ out="$(bash "$O/alone/scripts/reply-check.sh" --draft proposal 2>&1)"; rc=$?; t 
 out="$(bash "$O/alone/scripts/reply-check.sh" edited <<<"${good[edited]}" 2>&1)"; rc=$?; t "and accepts nothing" '[ $rc = 1 ] && has "no form" && ! has "reply: ok"'
 run other x; t "usage: an unknown kind" '[ $rc = 64 ]'
 run --help ""; t "help" '[ $rc = 0 ] && has "reply-check.sh --draft <kind>"'
-out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$(LC_ALL=C sort <<<"$out" | paste -sd" ")" = "./s/new/SKILL.md ./s/old/SKILL.md ./s/x/SKILL.md ./s/x/cases.md" ]'
+out="$(cd "$T" && find . -type f)"; t "nothing was written" '[ "$(LC_ALL=C sort <<<"$out" | paste -sd" ")" = "./s/after.md ./s/before.md ./s/new/SKILL.md ./s/old/SKILL.md ./s/x/SKILL.md ./s/x/cases.md" ]'
 
 echo "reply-check: $pass passed, $fail failed"; [ "$fail" = 0 ]

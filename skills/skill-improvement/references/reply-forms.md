@@ -22,7 +22,8 @@ Write “not available” only for what you looked for by the skill's name in th
 - a “Test cases” line that leaves out a criterion of the case it is about: go through its list and quote each one, also those that have nothing to do with the failure
 - a new input that uses a name, option or value of the request, of the reported answer or of a case; one without the exact result written out, such as the full line that must appear; no boundary input
 - a changed test that does not say which of its criteria stay
-- fewer verdicts than failed criteria: a grade of 0/2 needs two, and one of them may be wrong
+- fewer verdicts than failed criteria: a grade of 0/2 needs two, and one of them may be graded wrongly
+- a “Grade” line that does not say of each failed criterion whether the final result meets it; “meets it” without asking for a regrade
 - a change without “version X to Y”, where X is the version in the file
 - a skipped instruction, seen in one run, without a check that tells causes apart, such as matched repeats, or a trial that changes only this instruction
 
@@ -35,7 +36,7 @@ A diagnosis or a proposed change, also when the user wants only the diagnosis or
 **Criterion:** <N> failed: <every criterion graded as failed, exactly, each in quotation marks, with each report where it failed; a grade of 0/2 is 2 failed; or: none: no failed criterion supports this change>
 **Test cases:** <every criterion of the case that this is about, each as file:line "its text, or a part that only it has">, checks <what>, lets pass <what they do not check; or: nothing that matters here>. <Or: none, because ..., with where you looked for them by the name of the skill>
 **Observed:** <the final result, quoted exactly, with its event; and any draft or rejected write that must not be taken for it>
-**Grade:** <one verdict for each failed criterion, compared with the final result: stands for "the criterion", because ...; or: wrong for "the criterion", because ...: regrade it from the saved run, keep the original grade and the criterion. Only when no criterion failed: none, because ...>
+**Grade:** <for each failed criterion, what the final result shows, not what the grader wrote: "the criterion": the final result does not meet it, because ...; or: the final result meets it, because ...: the grade is wrong, regrade it from the saved run, keep the original grade and the criterion; or, when the record is cut off: cannot be told, because ... Only when no criterion failed: none, because ...>
 **Instruction:** <missing, wrong, skipped or requested>: <file:line "the exact text now"; for missing: the source file:line "the rule", or the step that no file has>
 **Cause:** <confirmed or likely>, seen in <N> of <M> runs: <what explains the result>. Told apart by: <the check that separates this cause from another, such as matched repeats, or a trial that changes only this instruction>
 **Change:** <each file and the exact new text>; <folder>/SKILL.md, version <the one in the file now> to <the raised one>. <Or: none yet, because ...>
@@ -90,7 +91,7 @@ The cases were run before and after an edit, whether the edit stays or not. One 
 | --- | --- | --- | --- |
 | <N> | <criterion> | <result> | <result> |
 
-**Edited behavior:** <what the edit was to change, in words>. Case <N>: <what its answers show of that before, and after, also when none of its criteria asks for it; or: skill not opened>; <the same for every other case that was run>
+**Edited behavior:** <what the edit was to change, in words>. Case <N>: before <file of the saved answer>:<line> "<the whole line that shows it>", after <file of the saved answer>:<line> "<the whole line that shows it>"; <the same for every other case that was run, also when none of its criteria asks for it. In place of a quote, for that side or for both: skill not opened; or: no such part, when the answer has nothing of that kind; or: no saved answer here, because ...>
 **Version:** <folder>/SKILL.md, version <before the edit> to <in the file now; after an undo: back at version ... after the undo>
 **Evidence:** <versions, reports, saved answers and confidence; after an undo: each replayed case with its result on the restored skill>
 **Transfer:** <unseen and boundary cases, results or not tested>
