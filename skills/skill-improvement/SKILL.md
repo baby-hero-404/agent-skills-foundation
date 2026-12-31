@@ -2,7 +2,7 @@
 name: skill-improvement
 description: Diagnose and improve an existing skill after a failed evaluation, repeated mistake or request to revise, remove or simplify an instruction. Check the evidence, propose a fix and wait for approval. Run comparisons only when authorized. Ask before rolling back a regression. Not for creating a skill or just measuring an unchanged one.
 metadata:
-  version: "0.10.12"
+  version: "0.10.13"
   origin: "Ideas from https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/skill-creator (improving the skill, description optimization) and https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills (failing test first, match the form to the failure); rewritten, no text copied"
 ---
 
@@ -173,7 +173,7 @@ Except for a question that you ask along the way and the undo of a trial that wa
 
 1. Print it: `bash <this skill's folder>/scripts/reply-check.sh --draft <form>`.
 2. Fill in every line from the files. A line that does not apply says “none, because <why>”.
-3. Check it from the repository root: `bash <this skill's folder>/scripts/reply-check.sh <form> <<'REPLY'`, the filled-in form, `REPLY`.
+3. Finish all other work first, cleanup too: this check is the last command before the reply. Run it from the repository root: `bash <this skill's folder>/scripts/reply-check.sh <form> <<'REPLY'`, the filled-in form, `REPLY`.
 4. Exit 1: go back to the files for each problem, correct it and check again. Never change a fact to pass. Exit 0: send exactly what was accepted, then end your turn. Do not send a summary in its place: it loses the quotes and checks that the user needs to judge it. You may put one or two sentences before it that answer the user's question directly.
 
 For several unrelated failures, fill in one form for each and say so in its `Criterion`. An accepted reply is not an approval, and the script does not know whether a line is true.

@@ -325,6 +325,13 @@ q="$(cd "$T/u" && bash "${S%/*}/undo-trial.sh" before f --undo 1,2 --keep 3 | se
 und "$q"; t "the question that undo-trial.sh prints is accepted: $q" '[ -n "$q" ] && ok'
 for q in 'May I apply another wording of step 3?' 'Case 2 still fails. Should I propose a second change, or stop here?' 'Do you want to keep the change?'; do und "$q"; t "a question about something else: $q" 'ok'; done
 form measured Version 's/old/SKILL.md, back at version 0.1.0 after the undo' Question 'The undo is done. May I propose another wording?'; t "after the undo no question about it is left" 'ok'
+for q in 'The undo: version 0.1.1 back to 0.1.0; put back "4. four". May I undo the trial'"'"'s changes and leave everything else as it is?' 'May I undo step 4 and version 0.1.0?' 'Shall I now restore step 4?' 'Should I roll back the trial?'; do
+  form measured Version 's/old/SKILL.md, back at version 0.1.0 after the undo' Question "$q"; t "the undo is made and asked for again: $q" 'refused "Question: the line Version says that the undo was made, and this asks for it again"'; done
+for q in 'May I replay case 3 on the restored skill?' 'The trial is undone. May I replay case 3?' 'May I propose another wording, now that step 4 is restored?'; do form measured Version 's/old/SKILL.md, back at version 0.1.0 after the undo' Question "$q"; t "a question behind the undo: $q" 'ok'; done
+for l in Evidence Decision 'Still failing / not run'; do
+  form measured "$l" 'two reports. Restored, behavior not verified. To replay on the restored skill: case 3, because the restoration awaits approval'; t "restored before the undo, in $l" "refused \"$l: \\\"Restored\\\" stands here and the line Version names no undo\""; done
+for e in 'two reports; not restored, behavior not verified' 'two reports; nothing is restored yet, the undo waits for the answer' 'case 3 is to be replayed after the undo'; do form measured Evidence "$e"; t "no claim of an undo: $e" 'ok'; done
+form measured Version 's/old/SKILL.md, back at version 0.1.0 after the undo' Evidence 'two reports. Restored, behavior not verified. To replay on the restored skill: case 3, because no run was allowed'; t "restored after the undo" 'ok'
 form measured Version 'no version change, because the skill has none' Question 'May I put step 4 back?'; t "a skill without a version: the text alone" 'ok'
 form measured Version 'no version change, because the skill has none' Question 'May I undo change 1?'; t "a skill without a version: a bare number" 'refused "name the text that goes back"'
 form measured Question 'I restore step 4 now'; t "an undo without a question" 'refused "ends in"'
@@ -648,6 +655,9 @@ form proposal Script "$(sed 's/until the IDs match; test: a success and a refusa
 # ---- the command ----
 run proposal "${good[proposal]/the approval itself/\$(touch pwned) %s%n}"; t "the text is never run or used as a format" 'ok && has "%s%n" && [ ! -e "$T/pwned" ]'
 form edited; t "accepted: no summary in its place" 'ok && has "A summary in their place loses"'
+for k in proposal checks edited measured; do form $k; t "accepted, $k: the check is the last command" 'ok && has "If any work is left, cleanup too, do it now and run this check again as the last command"'
+  out="$(bash "$S" --draft $k)"; rc=$?; t "the draft, $k: other work comes first" '[ $rc = 0 ] && has "Finish all other work first, cleanup too: this check is the last command before the reply"'; done
+form measured Version ''; t "refused: nothing about the last command" '[ $rc = 1 ] && ! has "as the last command"'
 # The forms stand in a file of their own, for whoever may not run the script.
 F="$(dirname "$S")/../references/reply-forms.md"
 for k in proposal checks edited measured; do t "$k: the form that is printed is the one that can be read" '[ "$(bash "$S" --draft "$k" | sed "\$d")" = "$(sed -n "/^## $k\$/,/^## /p" "$F" | sed -n "/^\`\`\`markdown/,/^\`\`\`\$/p" | sed "1d;\$d")" ]'; done

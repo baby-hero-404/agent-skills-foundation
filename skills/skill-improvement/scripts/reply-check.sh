@@ -43,7 +43,7 @@ case "$1" in proposal|checks|edited|measured) kind="$1" ;; *) usage >&2; exit 64
 [ -n "$(draft "$kind" 2>/dev/null)" ] || { echo "no form \"$kind\" in ${forms%/scripts/../*}/references/reply-forms.md; tell the user, give the diagnosis in your own words and ask for no approval of an edit"; exit 1; }
 if [ "$show" = 1 ]; then
   draft "$kind"
-  echo "---- fill in every <...>, then: reply-check.sh $kind <<'REPLY' ... REPLY. Send what it accepts, not this form."
+  echo "---- fill in every <...>, then: reply-check.sh $kind <<'REPLY' ... REPLY. Send what it accepts, not this form. Finish all other work first, cleanup too: this check is the last command before the reply."
   exit 0
 fi
 
@@ -655,6 +655,18 @@ awk -v kind="$kind" -v mode="$1" '
     }
     return 0
   }
+  # Does the line Version say that the trial was undone?
+  function undone() { return low("Version") ~ /undone|after (the |its |an )?undo|(back|restored|returned|reverted) (at|to) / }
+  # What the reply says of the undo must fit the line Version: nothing is "restored" while the undo waits for its answer, and an undo that was made is not asked for again.
+  function undo_state(   k, n, name, s) {
+    if (undone()) {
+      s = tolower(plain(value["Question"]))
+      if (ok["Question"] && !excused("Question") && s ~ /(^|[^a-z])(the undo:|(may|shall|should|can) i (now )?(undo|restore|revert|roll back) )/) bad("Question: the line Version says that the undo was made, and this asks for it again. Write \"none, because the user approved the undo and it was made\"; when it was not made yet, correct the line Version")
+      return
+    }
+    for (k = split("Evidence|Decision|Still failing / not run", name, "|"); k; k--)
+      if (match(s = tolower(plain(value[name[k]])), /(^|[^a-z])restored, behavior not verified/) && substr(s, 1, RSTART) !~ /(not|never|nothing)( [a-z]+)? ?$/) bad(name[k] ": \"Restored\" stands here and the line Version names no undo. Before the undo write \"not restored yet, waiting for the answer; to replay after the undo: case <N>\"; after it, name the undo in Version: \"<folder>/SKILL.md, back at version ... after the undo\"")
+  }
   function undo_question(   s, v, some) {
     UNDO = "(^|[^a-z])(undo|undone|restor(e|es|ed|ing)|revert(s|ed|ing)?|roll(s|ed|ing)? ?back|(put|puts|go|goes|going|bring|take|return) ([^.?]* )?(back|to version)|return the)([^a-z]|$)"
     s = plain(value["Question"])
@@ -671,7 +683,7 @@ awk -v kind="$kind" -v mode="$1" '
   # After an undo the user must learn of each case that got worse in the table whether it was run again on the restored skill. A sentence
   # says so when it speaks of a replay and names the case; "case 3 fails and no replay was run" does not say which case is left to run.
   function replays(   s, sentence, n, i, id, short) {
-    if (low("Version") !~ /undone|after (the |its |an )?undo|(back|restored|returned|reverted) (at|to) /) return
+    if (!undone()) return
     s = words(plain(value["Evidence"] "; " value["Decision"] "; " value["Still failing / not run"])); gsub(/[;!?]|[.] |[.]$/, "\n", s)
     n = split(s, sentence, "\n"); split("", one); ones = 0
     for (i = 1; i <= n; i++) {
@@ -706,6 +718,7 @@ awk -v kind="$kind" -v mode="$1" '
     if (ok["Edited behavior"] && !excused("Edited behavior")) behavior()
     if (ok["Version"]) versions("Version", 1)
     if (ok["Question"] && !excused("Question")) { n = errors; need("Question", value["Question"], "[?]", "ask one question that ends in \"?\", or write \"none, because <why>\""); if (errors == n) undo_question() }
+    if (ok["Version"]) undo_state()
   }
   function edited(   v, baseline) {
     if (ok["Edited"]) versions("Edited", 1)
@@ -733,6 +746,7 @@ awk -v kind="$kind" -v mode="$1" '
     if (mode == "refs") exit 0
     if (errors) { print "reply: refused, " errors " problem(s). Go back to the files for each one, correct it and run this again; never change a fact to pass."; exit 1 }
     print "reply: ok. Send exactly the lines above, without this one, then end your turn."
+    print "If any work is left, cleanup too, do it now and run this check again as the last command: what is accepted here and followed by other work gets lost."
     print "A summary in their place loses what was checked (the quotes, the grades, the check that tells causes apart). One or two sentences before them may answer the user directly; for a shorter reply, shorten the lines and check them again."
     if (kind == "proposal" && value["Question"] ~ /[?]/) {
       print "It is not the approval: edit nothing before the user answers."
