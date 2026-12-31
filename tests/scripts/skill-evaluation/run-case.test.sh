@@ -76,7 +76,9 @@ if [ "${FAKE_MODIFY_SOURCE:-0}" = 1 ] && [ -n "$SOURCE_FILE_TO_TOUCH" ]; then
 fi
 [ -z "${FAKE_DELETE:-}" ] || rm -f "$ws/$FAKE_DELETE"
 echo "agent-output" > "$ws/agent-made.txt"
-printf '{"type":"thread.started","thread_id":"thread-run-%s"}\n{"type":"turn.completed"}\n' "$n" > "$out/trace.log"
+{ printf '{"type":"thread.started","thread_id":"thread-run-%s"}\n' "$n"
+  [ -z "${FAKE_ANSWER:-}" ] || printf '{"type":"item.completed","item":{"type":"agent_message","text":"%s"}}\n' "Looking." "$FAKE_ANSWER"
+  printf '{"type":"turn.completed"}\n'; } > "$out/trace.log"
 printf '{"profile":"openai_codex","exit_code":0,"success":true}\n' > "$out/run.json"
 exit 0
 EOF2
@@ -193,8 +195,11 @@ printf 'unstaged\n' >> "$rd_with/repo/custom.txt"
 proof_head=$(git -C "$rd_with/repo" rev-parse HEAD)
 proof_index=$(git -C "$rd_with/repo" rev-parse :custom.txt)
 proof_sha=$(sha256sum "$rd_with/repo/custom.txt" | cut -d' ' -f1)
-run_out1="$(bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium --web-search 2>&1)"
+run_out1="$(FAKE_ANSWER="First answer.\\nMay I go on?" bash "$D/run-case.sh" --run-dir "$rd_with" --model gpt-test --effort medium --web-search 2>&1)"
 t "run-dir: runs turn 1, uses default image from aicli.pin, disables .system skills, enables web_search" '[ $? -eq 0 ] && grep -q "^$EXPECTED_IMAGE$" "$FAKE_LOG.1.args" && grep -q "create-statusline/SKILL.md" "$FAKE_LOG.1.args" && grep -q "match-settings-to-the-task/SKILL.md" "$FAKE_LOG.1.args" && grep -q "^web_search=\"live\"$" "$FAKE_LOG.1.args" && [ -f "$rd_with/out/manifest.json" ] && [ -f "$rd_with/out/git-status-after.txt" ] && grep -q "agent-made.txt" "$rd_with/out/git-status-after.txt"'
+# isolate.sh tick reads the run's last answer from output.md; no batch run could be ticked while the runner wrote none.
+t "answer: output.md holds the last agent message of the turn, private to the user" '[ "$(cat "$rd_with/output.md")" = "$(printf "First answer.\nMay I go on?")" ] && [ "$(stat -c %a "$rd_with/output.md")" = 600 ]'
+t "answer: isolate.sh tick accepts the run folder" 'echo "case-1, with | questions: pending" > "$T/tick.txt" && bash "$D/../../skills/skill-evaluator/scripts/isolate.sh" tick "$T/tick.txt" case-1-with pass "$rd_with" "\"May I go on?\" — run ended" | grep -q "^ticked: case-1-with pass"'
 # Codex 0.179.0 at effort medium spent no reasoning tokens until this feature was off, so every turn turns it off.
 t "run-dir: turns reasoning_effort_override off, after a -c" 'grep -x -A1 -e "-c" "$FAKE_LOG.1.args" | grep -q -x "features.reasoning_effort_override=false"'
 t "proof distinguishes the committed, staged and working versions" 'grep -qx "HEAD=$proof_head" "$rd_with/out/rollback-before.txt" && grep -qx "index=$proof_index" "$rd_with/out/rollback-before.txt" && grep -qx "sha256=$proof_sha" "$rd_with/out/rollback-before.txt"'
@@ -202,13 +207,15 @@ t "dispatch hides the harness skill after staging but preserves the intentional 
 git -C "$rd_with/repo" add custom.txt
 
 # Resume turn 2 (--reply) and turn 3 (--reply-file)
-res_out2="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Continue please" --model gpt-test --effort medium 2>&1)"
+res_out2="$(FAKE_ANSWER="Second answer." bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Continue please" --model gpt-test --effort medium 2>&1)"
 t "resume turn 2: passes --resume thread-run-1, saves to out/turn-2, preserves turn-1 evidence" '[ $? -eq 0 ] && grep -q "^thread-run-1$" "$FAKE_LOG.2.args" && [ -f "$rd_with/out/turn-2/manifest.json" ] && [ -f "$rd_with/out/turn-1/git-status-after.txt" ] && grep -q "Continue please" "$FAKE_LOG.2.prompt"'
 t "index-only change across resume is visible and the original proof survives" 'grep -qx "index=$proof_index" "$rd_with/out/turn-1/rollback-before.txt" && grep -qx "index=$(git -C "$rd_with/repo" rev-parse :custom.txt)" "$rd_with/out/turn-2/rollback-after.txt" && grep -qx "sha256=$proof_sha" "$rd_with/out/turn-2/rollback-after.txt" && ! cmp -s "$rd_with/out/turn-1/rollback-before.txt" "$rd_with/out/turn-2/rollback-after.txt"'
+t "answer: a later turn replaces the answer" '[ "$(cat "$rd_with/output.md")" = "Second answer." ]'
 git -C "$rd_with/repo" restore --staged -- custom.txt
 
 printf 'Third turn reply\n' > "$T/reply3.txt"
 res_out3="$(bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply-file "$T/reply3.txt" --model gpt-test --effort medium 2>&1)"
+t "answer: a completed turn without any message leaves an empty answer, not the earlier one" '[ -f "$rd_with/output.md" ] && [ ! -s "$rd_with/output.md" ]'
 t "resume: reasoning_effort_override stays off" 'grep -q -x "features.reasoning_effort_override=false" "$FAKE_LOG.2.args" && grep -q -x "features.reasoning_effort_override=false" "$FAKE_LOG.3.args"'
 t "resume turn 3: chains thread-run-2 and saves to out/turn-3" '[ $? -eq 0 ] && grep -q "^thread-run-2$" "$FAKE_LOG.3.args" && [ -f "$rd_with/out/turn-3/manifest.json" ] && grep -q "Third turn reply" "$FAKE_LOG.3.prompt"'
 t "after rollback all three independent values match the initial state" 'cmp "$rd_with/out/turn-1/rollback-before.txt" "$rd_with/out/turn-3/rollback-after.txt"'
@@ -236,6 +243,7 @@ rm -f "$rd_with/out/personal-roots.env" "$rd_with/out/codex-config.txt"
 # Failure: the agent removes the rollback target, so the after-evidence of turn 4 cannot be collected.
 res_out4="$(FAKE_DELETE=custom.txt bash "$D/run-case.sh" --run-dir "$rd_with" --resume --reply "Again" --model gpt-test --effort medium 2>&1)"; rc4=$?
 t "turn 6: missing after-evidence fails the turn and is not reported as completed (rc=$rc4)" '[ $rc4 -ne 0 ] && grep -q "status=evidence_incomplete model_result=completed evidence=incomplete" <<<"$res_out4" && ! grep "^turn=6 " <<<"$res_out4" | grep -q " status=completed"'
+t "turn 6: a turn that does not count leaves no answer, not even the earlier one" '[ ! -e "$rd_with/output.md" ]'
 t "turn 6: no after file from an earlier turn stands in; a marker says why" '[ -f "$rd_with/out/turn-6/evidence-incomplete.txt" ] && [ ! -e "$rd_with/out/turn-6/git-status-after.txt" ] && [ ! -e "$rd_with/out/turn-6/rollback-after.txt" ] && [ ! -e "$rd_with/out/git-status-after.txt" ] && [ -f "$rd_with/out/turn-3/git-status-after.txt" ]'
 git -C "$rd_with/repo" checkout -q -- custom.txt
 ln -s "$T/reply3.txt" "$rd_with/repo/redirect"

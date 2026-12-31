@@ -331,6 +331,23 @@ check_meta_fixture_paths() {
   done > "$rd/out/fixture-paths.txt"
 }
 
+# Write the text of the last agent message in the events file <1> to <2>.
+save_answer() {
+  (umask 077; python3 -I -c '
+import json, sys
+last = ""
+for line in open(sys.argv[1], encoding="utf-8"):
+    try:
+        event = json.loads(line)
+    except ValueError:
+        continue
+    item = event.get("item") or {}
+    if event.get("type") == "item.completed" and item.get("type") == "agent_message":
+        last = item.get("text") or ""
+with open(sys.argv[2], "w", encoding="utf-8") as f:
+    f.write(last + "\n" if last else "")' "$1" "$2")
+}
+
 run_prepared_dir() {
   local rd="$1" pfile="$2" is_resume="$3"
   require_run_dir "$rd"
@@ -496,7 +513,7 @@ run_prepared_dir() {
   # The "after" files of an earlier turn must never stand in for this turn's: remove them, so a failed collection leaves none.
   rm -f "$rd/out/git-status-after.txt" "$rd/out/git-diff-after.txt" "$rd/out/rollback-after.txt" "$rd/out/personal-roots-after.txt" "$rd/out/watched-after.txt" \
     "$rd/out/personal-inputs-after.txt" "$rd/out/evidence-incomplete.txt" "$turn_out/env-probe.txt" "$turn_out/personal-inputs.txt" \
-    "$turn_out/source-changed.txt" || refuse "cannot clear old evidence"
+    "$turn_out/source-changed.txt" "$rd/output.md" || refuse "cannot clear old evidence"
   bash "$HERE/run-turn.sh" "${args[@]}" || run_rc=$?
 
   # The thread this turn ran in: the instruction evidence of a personal-store conflict must come from that thread.
@@ -553,6 +570,11 @@ run_prepared_dir() {
   # The status counts only a turn whose run and evidence both succeeded; the model's own status is kept as model_result.
   local shown="${status:-unknown}"
   if [ "$source" != unchanged ]; then shown=source_changed; elif [ "$evidence" != complete ]; then shown=evidence_incomplete; elif [ "$run_rc" -ne 0 ] && [ "$shown" = completed ]; then shown=failed; fi
+  # The run's last answer, where the evaluator looks for it (isolate.sh tick and keep). Only of a turn that counts: an earlier
+  # answer was removed above and never stands in for this one. A turn that ended without a message leaves an empty file.
+  if [ "$shown" = completed ] && ! save_answer "$turn_out/events.jsonl" "$rd/output.md"; then
+    rm -f "$rd/output.md"; echo "cannot save the last answer to $rd/output.md" >&2; shown=evidence_incomplete; evidence=incomplete; run_rc=1
+  fi
   printf 'turn=%s branch=%s status=%s model_result=%s evidence=%s source=%s thread_id=%s run_dir=%s out=%s\n' \
     "$turn_num" "${b:-unknown}" "$shown" "${status:-unknown}" "$evidence" "$source" "${out_tid:-none}" "$rd" "$turn_out"
   return "$run_rc"

@@ -92,11 +92,20 @@ B="$(sed -n 's/^batch: //p' <<<"$out")"
 t "init: exits 0 and prints the batch folder" '[ $code -eq 0 ] && [ -d "$R/$B" ]'
 t "init: the folder is under .evals and holds batch.env, jobs.txt, plan.txt, logs, rundirs.tsv" '[[ $B = .evals/batch-demo-* ]] && [ -f "$B/batch.env" ] && [ -f "$B/jobs.txt" ] && [ -f "$B/plan.txt" ] && [ -d "$B/logs" ] && [ -f "$B/rundirs.tsv" ]'
 t "init: should-trigger case = 3 with + 1 without; should-not-trigger = 3 with" '[ "$(wc -l < "$B/jobs.txt")" = 11 ] && grep -qx "case-1 without 1" "$B/jobs.txt" && ! grep -q "^case-2 without" "$B/jobs.txt" && [ "$(grep -c "^case-2 with " "$B/jobs.txt")" = 3 ]'
-t "init: plan has one line per job, all pending" '[ "$(wc -l < "$B/plan.txt")" = 11 ] && [ "$(grep -c "run_dir: pending | questions: pending" "$B/plan.txt")" = 11 ]'
+t "init: plan has one line per job, all pending" '[ "$(wc -l < "$B/plan.txt")" = 11 ] && [ "$(grep -c "| questions: pending$" "$B/plan.txt")" = 11 ]'
+# The evaluator reads this file (tick, plan-check, verdict.sh), so its rows are the ones its own planner prints.
+IS="$ROOT/skills/skill-evaluator/scripts/isolate.sh"
+t "init: the plan is the one isolate.sh plan prints (3 repeats)" 'diff <(bash "$IS" plan skills/demo 3 2>/dev/null) "$B/plan.txt"'
 t "init: batch.env holds the settings" 'grep -q "^MODEL=m1$" "$B/batch.env" && grep -q "^EFFORT=medium$" "$B/batch.env" && grep -q "^STAGE=case-3$" "$B/batch.env" && grep -q "^PARALLEL=3$" "$B/batch.env"'
 t "refused: the same batch twice on one day" '[ "$(rc b "${INIT[@]}")" = 2 ]'
 out="$(b "${INIT[@]}" --name one)"; B1="$(sed -n 's/^batch: //p' <<<"$out")"
 t "init: default repeats is 1 (5 jobs)" '[ "$(wc -l < "$B1/jobs.txt")" = 5 ]'
+t "init: the plan is the one isolate.sh plan prints (1 repeat)" '[ -s "$B1/plan.txt" ] && diff <(bash "$IS" plan skills/demo 2>/dev/null) "$B1/plan.txt"'
+tick_all() { # <plan> <label...>: a graded run for each label
+  local plan="$1" l d; shift
+  for l in "$@"; do d="$T/graded/$l"; mkdir -p "$d"; echo "Done." > "$d/output.md"; bash "$IS" tick "$plan" "$l" pass "$d" "no question" || return 1; done
+}
+t "plan: every row can be ticked, with repeats and without" 'cp "$B/plan.txt" "$T/p3" && cp "$B1/plan.txt" "$T/p1" && tick_all "$T/p1" case-1-with case-1-without case-2-with case-3-with case-3-without >/dev/null && bash "$IS" plan-check "$T/p1" | grep -qx "plan: complete" && tick_all "$T/p3" case-{1,2,3}-with-r{1,2,3} case-{1,3}-without >/dev/null && bash "$IS" plan-check "$T/p3" | grep -qx "plan: complete"'
 
 # --- run
 : > "$FAKE_LOG"
@@ -190,7 +199,7 @@ t "hook: any other exit stops the job before the model call and fails the batch"
 # A named batch must never borrow the default session, even when it has cases with the same IDs.
 out="$(b "${INIT[@]}" --name both --both-arms --session-file .evals/session-demo.env)"; code=$?
 BN="$(sed -n 's/^batch: //p' <<<"$out")"
-t "both arms: a near miss gets one job and one plan row per arm" '[ $code -eq 0 ] && [ "$(wc -l < "$BN/jobs.txt")" = 6 ] && [ "$(wc -l < "$BN/plan.txt")" = 6 ] && grep -qx "case-2 without 1" "$BN/jobs.txt" && grep -q "case-2, without | run_dir: pending" "$BN/plan.txt"'
+t "both arms: a near miss gets one job and one plan row per arm" '[ $code -eq 0 ] && [ "$(wc -l < "$BN/jobs.txt")" = 6 ] && [ "$(wc -l < "$BN/plan.txt")" = 6 ] && grep -qx "case-2 without 1" "$BN/jobs.txt" && grep -qx "case-2, without | questions: pending" "$BN/plan.txt"'
 if [ "$code" -eq 0 ]; then
   mv .evals/session.env .evals/session.env.off
   : > "$FAKE_LOG"

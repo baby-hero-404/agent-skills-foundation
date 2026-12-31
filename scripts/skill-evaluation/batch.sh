@@ -32,6 +32,7 @@ batch.sh reply BATCH_DIR JOB FILE      send the text in FILE to a run that asked
 batch.sh status BATCH_DIR              count turns by status; list jobs with no turn done or not completed
 batch.sh digest BATCH_DIR              write BATCH_DIR/digest/<job>.txt: what each run said, ran and left behind
 Jobs are named <case>-<with|without>-r<N>, for example case-3-with-r2. Run folders are listed in BATCH_DIR/rundirs.tsv.
+Record a graded run in BATCH_DIR/plan.txt with `isolate.sh tick`: its label has -r<N> only for a with-skill arm of several repeats.
 EOF2
 }
 die_usage() { usage >&2; exit 64; }
@@ -135,15 +136,16 @@ cmd_init() {
   [ ! -e "$B" ] || die "the batch folder exists: $B (use --name, or remove it)"
   mkdir -p "$B/logs" || die "could not create $B"
   : > "$B/rundirs.tsv"; : > "$B/jobs.txt"; : > "$B/plan.txt"; printf '%s' "$image_rows" > "$B/images.tsv"
+  # plan.txt holds the rows `isolate.sh plan` prints: `isolate.sh tick`, plan-check and verdict.sh read no others.
   local n=0 id kind r
   while read -r id kind; do
     for r in $(seq 1 "$repeats"); do
       n=$((n+1)); echo "$id with $r" >> "$B/jobs.txt"
-      printf '%02d. %s, with, repeat %s | run_dir: pending | questions: pending\n' "$n" "$id" "$r" >> "$B/plan.txt"
+      if [ "$repeats" = 1 ]; then echo "$id, with | questions: pending"; else echo "$id, with, repeat $r | questions: pending"; fi >> "$B/plan.txt"
     done
     if [ "$kind" = trigger ] || [ "$both_arms" -eq 1 ]; then
       n=$((n+1)); echo "$id without 1" >> "$B/jobs.txt"
-      printf '%02d. %s, without | run_dir: pending | questions: pending\n' "$n" "$id" >> "$B/plan.txt"
+      echo "$id, without | questions: pending" >> "$B/plan.txt"
     fi
   done <<<"$list"
   {
