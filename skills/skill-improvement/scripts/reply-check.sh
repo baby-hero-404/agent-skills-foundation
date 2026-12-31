@@ -304,7 +304,7 @@ awk -v kind="$kind" -v mode="$1" '
     if (mode == "all") print
     if ((l = label_of($0)) != "") {
       if (kind == "checks" && l == "Option") block++
-      key = l; if (kind == "checks" && l ~ /^(Option|Plan|Cases|If that cannot decide)$/) key = l (block > 1 ? " " block : "")
+      key = l; if (kind == "checks" && l ~ /^(Option|Plan|Cases|Fresh with skill|If that cannot decide)$/) key = l (block > 1 ? " " block : "")
       if (key in value) twice[key] = 1; else value[key] = rest
       current = key
     } else if (current != "" && trim($0) != "") { if (trim($0) ~ /^\|/) row_of[current, ++table[current]] = trim($0); value[current] = trim(value[current] " " trim($0)) }
@@ -428,7 +428,41 @@ awk -v kind="$kind" -v mode="$1" '
     for (id = 1; id <= most; id++) if (id in is_changed && !(id in shows)) short = short (short == "" ? "" : ", ") id
     if (short != "") bad(name ": \"changed\" is for a case that has a criterion of its own which the edited text decides. Open the cases file and quote that criterion for case " short ": \"case <N>, changed: <file>:<line> \"<the criterion>\"\". When it has none, its run guards the main path and its word is \"sentinel\"")
   }
-  function checks(   i, s, v, p, t, u, n, quick) {
+  # The clause of s that lets an old answer of the changed skill decide whether its case runs again, or "". That answer came
+  # from the old text. An old answer of a control or a baseline is a different question; so each clause is judged alone, and
+  # only the words up to the answer itself say whose it is. "even if" sets no condition.
+  function old_answer(s,   n, i, part, x, own) {
+    s = " " tolower(unquoted(s)) " "; gsub(/even (if|when|though)|whether or not|regardless of (what|whether)|no matter (what|whether)/, "although", s)
+    gsub(/,? (and|but|or|while|then|otherwise)( also| then)? (run|re-?run|fresh-run|refresh|reuse|keep|use|get|add|regrade)/, ";&", s)
+    n = split(s, part, /[.] |;/)
+    for (i = 1; i <= n; i++) {
+      x = part[i] " "
+      if (x !~ /[^a-z](if|unless|when|whose|where)[^a-z]/ || x ~ /^[ ,]*((and|but|or|then|also) )*(do not|don\047t|never) /) continue
+      if (!match(x, /[^a-z](old|saved|previous|prior|earlier|existing|stored) ([^ ]+ )?([^ ]+ )?([^ ]+ )?(answer|output|evidence|result)s?[^a-z]/)) continue
+      # The match is the longest one ("saved answer lacks evidence"): the answer ends at the first of these nouns.
+      own = substr(x, 1, RSTART); x = substr(x, RSTART + 1); match(x, /(answer|output|evidence|result)s?[^a-z]/)
+      own = own substr(x, 1, RSTART + RLENGTH - 1); x = substr(x, RSTART + RLENGTH - 1)
+      if (!match(x, /decide|show|establish|settle|lack|insufficient|not enough/)) continue
+      own = own substr(x, 1, RSTART); gsub(/with(-| the | )skill/, "own-arm", own)
+      if (own ~ /without|control|baseline/ && own !~ /own-arm/) continue
+      return trim(part[i])
+    }
+    return ""
+  }
+  # The line "Fresh with skill" of a plan that runs cases: every case of the line Cases that is not left out stands in it, without a condition.
+  function fresh_shown(s,   v, id, need_, short) {
+    v = tolower(unquoted(value["Fresh with skill" s])); gsub(/even (if|when|though)|whether or not|whatever|no matter/, "although", v)
+    if (none("Fresh with skill" s) || v !~ /case[s]? [0-9]/) { bad("Fresh with skill" s ": name each case that runs with the edited skill, by number"); return }
+    if (match(v, /(^|[^a-z])(if|unless|when|whose|where|until|except|only)([^a-z]|$)/)) { bad("Fresh with skill" s ": these runs have no condition; an old answer came from the old text. What decides about a control stands in \"Controls\""); return }
+    split("", need_); split("", one); most = 99; pick_cases(tolower(unquoted(value["Cases" s]))); for (id in one) need_[id] = 1
+    split("", one); pick_cases(low("Not measured")); for (id in one) delete need_[id]
+    split("", one); pick_cases(v)
+    for (id = 1; id <= most; id++) if (id in need_ && !(id in one)) short = short (short == "" ? "" : ", ") id
+    if (short != "") bad("Fresh with skill" s ": \"Cases" s "\" names case " short " too; add it here, or name it in \"Not measured\"")
+  }
+  # cases_of() calls match() itself, so the rest is cut off before it runs.
+  function pick_cases(t,   w) { while (match(t, CASES)) { w = substr(t, RSTART, RLENGTH); t = substr(t, RSTART + RLENGTH); cases_of(w) } }
+  function checks(   i, s, v, p, t, u, n, quick, w, k) {
     for (i = 1; i <= (block ? block : 1); i++) {
       s = i > 1 ? " " i : ""; if (!ok["Plan" s]) continue
       p = low("Plan" s); gsub(/[`"\047]/, "", p); v = low("Cases" s)
@@ -437,6 +471,11 @@ awk -v kind="$kind" -v mode="$1" '
       if (ok["Cases" s] && v !~ /case[s]? [0-9]/ && p != "full") bad("Cases" s ": name the cases by number")
       if (ok["Cases" s] && p == "regrade" && v !~ /both|with(-| the )?skill.*without|near miss|no control/) bad("Cases" s ": a changed criterion is regraded in both arms; name the saved answers of both, or say that the case is a near miss without a control")
       if (ok["If that cannot decide" s] && p == "regrade" && low("If that cannot decide" s) !~ /fresh|new run|run again|re-?run/) bad("If that cannot decide" s ": when a saved answer does not show the criterion, that arm needs a fresh run")
+      if (p ~ /^(affected|full|with-skill-only)$/) {
+        if (ok["Fresh with skill" s] && ok["Cases" s]) fresh_shown(s)
+        for (k = split("Cases|If that cannot decide", w, "|"); k; k--) if (ok[w[k] s] && (t = old_answer(value[w[k] s])) != "") bad(w[k] s ": an old answer of the edited skill came from the old text, so it shows nothing about the change and cannot take the place of a run: \"" t "\". Every with-skill case that this plan names runs fresh, whatever an old answer shows; only a without-skill answer is reused")
+      }
+      if (p == "regrade" && ok["Fresh with skill" s]) excused("Fresh with skill" s) || bad("Fresh with skill" s ": a regrade runs nothing first: \"none, because <the skill is unchanged>\"; a fresh run for an answer that does not show the criterion stands in \"If that cannot decide\"")
       if (ok["Cases" s] && p == "affected") {
         # A reason word may stand in quotation marks. "no repro" for one case takes nothing from the "repro" of another.
         t = plain(v); while (match(t, /"(repro|changed|sentinel)"/)) t = substr(t, 1, RSTART - 1) substr(t, RSTART + 1, RLENGTH - 2) substr(t, RSTART + RLENGTH)
@@ -648,7 +687,7 @@ awk -v kind="$kind" -v mode="$1" '
   END {
     for (i = 1; i <= nl; i++) {
       l = label[i]; ok[l] = present(l, l)
-      if (kind == "checks" && l ~ /^(Option|Plan|Cases|If that cannot decide)$/) for (j = 2; j <= block; j++) ok[l " " j] = present(l " " j, l)
+      if (kind == "checks" && l ~ /^(Option|Plan|Cases|Fresh with skill|If that cannot decide)$/) for (j = 2; j <= block; j++) ok[l " " j] = present(l " " j, l)
     }
     if (kind == "proposal") proposal(); else if (kind == "checks") checks(); else if (kind == "measured") measured(); else edited()
     if (mode == "refs") exit 0

@@ -22,6 +22,7 @@ Write “not available” only for what you looked for by the skill's name in th
 - a “Test cases” line that leaves out a criterion of the case it is about: go through its list and quote each one, also those that have nothing to do with the failure
 - a new input that uses a name, option or value of the request, of the reported answer or of a case; one without the exact result written out, such as the full line that must appear; no boundary input
 - a changed test that does not say which of its criteria stay
+- an affected, with-skill-only or Full plan where an old answer of the edited skill decides whether its case runs again: that answer came from the old text
 - fewer verdicts than failed criteria: a grade of 0/2 needs two, and one of them may be graded wrongly
 - a “Grade” line that does not say of each failed criterion whether the final result meets it; “meets it” without asking for a regrade
 - a change without “version X to Y”, where X is the version in the file
@@ -50,14 +51,15 @@ A diagnosis or a proposed change, also when the user wants only the diagnosis or
 
 ## checks
 
-Which comparison to run for a change (Full, affected, regrade), when the runs are the question. Repeat the first four lines for each option; the lines below them stand once.
+Which comparison to run for a change (Full, affected, regrade), when the runs are the question. Repeat the first five lines for each option; the lines below them stand once.
 
 ```markdown
 **Option:** <what changes, and what stays the same>
 **Plan:** <regrade, affected, full, with-skill-only or failures-only>
 **Cases:** <each case and arm with its reason word: repro for the one that reproduces the failure behind the change (or: no repro, because ...), changed for another with a criterion of its own that the edited text decides, with that criterion quoted at its file and line; sentinel for the main path, also when its run only reads the edited text; for regrade: which saved answers, of both arms; a near miss has no control, so say that>
-**If that cannot decide:** <for regrade: a fresh run of the arm whose saved answer does not show it; else what to run next>
-(repeat the four lines above for each option; the lines below stand once)
+**Fresh with skill:** <for a plan that runs cases: every case that runs with the edited skill, by number, without a condition, because each old answer came from the old text; for regrade: none, because the skill is unchanged>
+**If that cannot decide:** <for regrade: a fresh run of the arm whose saved answer does not show it; for a plan that runs cases: what to run after those fresh runs>
+(repeat the five lines above for each option; the lines below stand once)
 **Baseline:** assumed to qualify, not verified: <how it is checked first, such as quick-baseline>
 **Controls:** reused only when <case-change or unchanged shows that prompt, answers, fixtures and staging are the same>; otherwise fresh
 **Not measured:** <each case that no run covers, by number, and which of them is the near miss>

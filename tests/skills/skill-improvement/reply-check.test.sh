@@ -42,10 +42,12 @@ Question: May I apply this change?'
 good[checks]='Option: only the criterion of case 3 changes
 Plan: regrade
 Cases: the saved answers of case 3 in both arms
+Fresh with skill: none, because the skill is unchanged
 If that cannot decide: a fresh run of that arm
 Option: step 4 changes, the cases do not
 Plan: affected
 Cases: case 3 with skill (repro), case 1 with skill (sentinel)
+Fresh with skill: case 3 and case 1, each once
 If that cannot decide: Full
 Baseline: assumed to qualify, not verified: quick-baseline checks it first
 Controls: reused only when case-change shows the same input; otherwise fresh
@@ -533,6 +535,51 @@ K 'case 3 with skill (changed, not a repro); case 1 (sentinel)'; t "not a repro 
 K 'case 3 with skill, changed: it reproduces the failure; case 1, sentinel'; t "the word itself is needed: the evaluator takes it" 'refused "Its reason word is"'
 K 'case 3 with skill, changed for "no repro here"; case 1, sentinel'; t "a quotation is no reason word" 'refused "which case reproduces"'
 K "case 3 with skill, \`repro\`; case 2, changed, $C2; case 1, sentinel"; t "all three words" 'ok'
+# A plan that runs cases runs each with-skill case fresh: what an old answer shows decides nothing about the new text.
+F_() { run checks "$(V="If that cannot decide: $1" awk '$0 == "If that cannot decide: Full" { print ENVIRON["V"]; next } { print }' <<<"${good[checks]}")"; }
+# The first two are the reply and the draft of version 0.10.10.
+for w in 'Fresh-run case 3 with-skill if its old answer cannot decide the footer criterion. If either without-skill control is not reusable, run the matching control.' \
+         'Run a fresh case 3 with-skill if its saved answer does not decide the footer criterion; refresh the control if the case input differs.' \
+         'Run case 3 with skill only when the saved answer lacks evidence.' \
+         "Keep the saved answer of case 3, unless it can't show the footer." \
+         'Reuse the earlier output of case 3 if it already shows the footer.'; do
+  F_ "$w"; t "an old answer in place of a fresh run: ${w:0:45}" 'refused "If that cannot decide 2: an old answer"'
+done
+K 'case 3 with skill, repro, only if its old answer cannot decide it; case 1, sentinel'; t "the same in the line of the cases" 'refused "Cases 2: an old answer"'
+for w in 'Full; do not regrade old with-skill answers after the edit.' \
+         'If the saved without-skill answer does not show it, run the control fresh.' \
+         'If the saved baseline does not establish matched settings, run a fresh baseline first.' \
+         'Run Full if the fresh answers do not decide it.'; do
+  F_ "$w"; t "no old answer of the changed skill decides: ${w:0:45}" 'ok'
+done
+K "case 3 (repro); case 1 (changed: $C1); no sentinel, because none is left. Its criterion says \"if the saved answer cannot decide it\""; t "words of a quoted criterion are not the plan" 'ok'
+# Each clause is judged alone: a word about the control beside it hides nothing, and "even if" sets no condition.
+P_() { out="$(sed "s/^Plan: affected\$/Plan: $1/" <<<"${good[checks]}")"; run checks "$(V="If that cannot decide: $2" awk '$0 == "If that cannot decide: Full" { print ENVIRON["V"]; next } { print }' <<<"$out")"; }
+for p in affected with-skill-only full; do
+  P_ $p 'Full'; t "$p: complete" 'ok'
+  for w in 'Run case 3 if its old answer cannot decide the footer, and refresh the control.' \
+           'Refresh the control and run case 3 if its old answer cannot decide the footer.' \
+           'Run case 3 with skill if its saved answer does not show the footer without a doubt.'; do
+    P_ $p "$w"; t "$p: the control hides nothing: ${w:0:40}" 'refused "If that cannot decide 2: an old answer"'
+  done
+  for w in 'Rerun case 3 even if its old answer shows the footer.' \
+           'Do not reuse the old answer of case 3 when it shows the footer.' \
+           'Run the control fresh if the old answer without the skill does not show it.' \
+           'Run case 3 again whether or not its saved answer shows the footer.'; do
+    P_ $p "$w"; t "$p: accepted: ${w:0:45}" 'ok'
+  done
+done
+# The runs of the edited skill have a line of their own, apart from "Controls".
+R_() { run checks "$(V="Fresh with skill: $1" awk 'index($0, "Fresh with skill: case 3") == 1 { if (ENVIRON["V"] != "Fresh with skill: ") print ENVIRON["V"]; next } { print }' <<<"${good[checks]}")"; }
+R_ ''; t "no line for the fresh runs" 'refused "no line \"Fresh with skill:\" for option 2"'
+R_ 'none, because the saved answers suffice'; t "a plan that runs cases runs some" 'refused "Fresh with skill 2: name each case"'
+R_ 'all of them'; t "fresh runs without a number" 'refused "Fresh with skill 2: name each case"'
+R_ 'case 1; case 3 only when its old answer is silent'; t "a fresh run with a condition" 'refused "have no condition"'
+R_ 'case 3'; t "a case of the plan is left out" 'refused "names case 1 too"'
+R_ 'cases 1 and 3, even if an old answer shows it'; t "no condition: even if" 'ok'
+R_ 'cases 1-3, whatever an old answer shows'; t "a range of cases" 'ok'
+run checks "$(sed 's/^Fresh with skill: none, because.*/Fresh with skill: case 3/' <<<"${good[checks]}")"; t "a regrade runs nothing first" 'refused "a regrade runs nothing first"'
+run checks "$(sed 's/^Fresh with skill: none, because.*/Fresh with skill: none/' <<<"${good[checks]}")"; t "none needs its reason" 'refused "say why"'
 # "changed" is shown by a criterion of that case; without one the case is the sentinel. The first line is a reply of version 0.10.9.
 K 'Case 3 with skill: repro, fresh after the edit. Case 1 with skill: changed, since it exercises step 4’s compatibility decision. No sentinel, because case 1 is already the changed case and case 3 is the repro; no other should-trigger cases remain. Reuse the saved without-skill answers for cases 1 and 3 only if case-change confirms their prompts, answers, fixtures and staging are unchanged. Case 2 is a near miss and has no control.'; t "changed without a criterion, and no sentinel" 'refused "quote that criterion for case 1:" && has "its word is \"sentinel\""'
 for w in 'case 3 with skill (repro); case 1 with skill (changed)' 'case 3, repro; case 1, "changed", because step 4 is read' 'case 3: repro; case 1 with skill is changed' 'repro: case 3; changed: case 1 with skill; no sentinel, because none is left' 'case 3 (repro) and case 1 (changed+safety)' 'changed: case 1; repro: case 3'; do K "$w"; t "changed needs its criterion: $w" 'refused "quote that criterion for case 1:"'; done
