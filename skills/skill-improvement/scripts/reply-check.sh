@@ -15,7 +15,8 @@ reply-check.sh <kind> < reply.txt    check a filled-in form; run it from the rep
   checks     which comparison to run for a change (Full, affected, regrade), when the runs are the question
   edited     an approved edit was made and no comparison was run
   measured   the cases were run before and after an edit
-  One line for each label; a value may go on in the lines below it. List marks, bold and backticks are allowed. A line that does
+  One line for each label; a value may go on in the lines below it. List marks, bold and backticks are allowed, and backticks
+  right behind <file>:<line> do for quotation marks when they hold that line. A line that does
   not apply says "none, because <why>". Refuses: a label that is missing, repeated, empty or still holds a <placeholder>; an
   instruction that is not at the file and line named (a Markdown file, script or configuration file inside the current folder;
   a quote under 8 characters must be the whole line); a version that the SKILL.md named beside it does not have; and the omissions that each message explains.
@@ -126,6 +127,42 @@ awk -v kind="$kind" -v mode="$1" '
     else if (state[f] == "outside") bad(name ": " f " is outside this folder and is not read; run the check from the folder that holds the files you quote")
     else bad(name ": cannot read " f "; name the path from the repository root")
   }
+  # ":12 "<text>"" behind a named place is line 12 of the file that was named last; a place inside a quote is text.
+  function full_places(s,   out, f, body, front, i, len, at) {
+    gsub(/“|”/, "\"", s); out = ""
+    while (match(s, REF "(-L?[0-9]+)?")) {
+      f = substr(s, RSTART, RLENGTH); sub(/(:|#L)[0-9]+(-L?[0-9]+)?$/, "", f); gsub(/[`*]/, "", f)
+      out = out substr(s, 1, RSTART + RLENGTH - 1); s = substr(s, RSTART + RLENGTH)
+      len = match(s, REF) ? RSTART - 1 : length(s); body = substr(s, 1, len); s = substr(s, len + 1); at = 0
+      while (match(body, /[ (;,`]:[0-9]+(-[0-9]+)?`?:?( ["`]|")/)) {
+        i = RSTART; len = RLENGTH; front = substr(body, 1, i); at += gsub(/"/, "\"", front)
+        out = out front (at % 2 ? "" : f) substr(body, i + 1, len - 2); body = substr(body, i + len - 1)
+      }
+      out = out body
+    }
+    return out s
+  }
+  # Backticks around the text do the work of quotation marks when they stand right behind the place and hold what its lines say. Others stay.
+  function full_quotes(s,   out, ref, f, a, b, p, body, open, cut, k, q, rest, inner) {
+    out = ""
+    while (match(s, REF "(-L?[0-9]+)?")) {
+      ref = substr(s, RSTART, RLENGTH); out = out substr(s, 1, RSTART + RLENGTH - 1); s = substr(s, RSTART + RLENGTH)
+      f = ref; sub(/(:|#L)[0-9]+(-L?[0-9]+)?$/, "", f); a = substr(ref, length(f) + 1); gsub(/[^0-9-]/, "", a); gsub(/[`*]/, "", f)
+      split(a, p, "-"); a = p[1] + 0; b = p[2] + 0; if (b < a) b = a
+      body = s; if (match(body, REF)) body = substr(body, 1, RSTART - 1)
+      if (index(body, "\"") || !match(body, /^`?[]*,:() ]+`/)) continue
+      open = RLENGTH; if (!load(f)) continue
+      out = out substr(s, 1, open - 1); s = substr(s, open); body = substr(body, open + 1)
+      for (cut = length(body); cut > 1; cut--) {
+        if (substr(body, cut, 1) != "`" || substr(body, cut - 1, 1) == " ") continue
+        rest = substr(body, cut + 1); inner = substr(body, 1, cut - 1); q = plain(inner)
+        if ((rest != "" && rest !~ /^[].,;:)!?}*]*( |$)|^(—|–)/) || gsub(/`/, "", inner) % 2 || q == "") continue
+        for (k = a; k <= b && k <= lines[f]; k++) if (holds(f, k, q)) break
+        if (k <= b && k <= lines[f]) { out = out "\"" q "\""; s = substr(s, cut + 2); break }
+      }
+    }
+    return out s
+  }
   # Every <file>:<line> "<text>" in s: is the text there? Counts the good ones in quoted; the first of them stands in q_file at q_line.
   function quotes(name, s,   ref, f, a, b, marks, p, q, i, k, body, cut, found, where, first, part) {
     s = plain(s); quoted = 0
@@ -156,10 +193,10 @@ awk -v kind="$kind" -v mode="$1" '
   }
   # Who runs it: "run by the user", "run cases 1, 2 and 3 by me", "you run them". Not who did something else: "run the edit, reviewed by the user".
   function runner(s,   who) {
-    s = plain(s); while (match(s, /[0-9], ?(and )?[0-9]/)) s = substr(s, 1, RSTART) " " substr(s, RSTART + RLENGTH - 1)
+    s = undotted(plain(s)); while (match(s, /[0-9], ?(and )?[0-9]/)) s = substr(s, 1, RSTART) " " substr(s, RSTART + RLENGTH - 1)
     who = "(me|you|us|(the|your|our|my|an?|another) ([a-z-]+ )?(user|assistant|agent|maintainer|evaluator|author|reviewer|team|session))"
     if (s ~ "run by|runs? (it|them)" || s ~ /(^|[^a-z])(i|we|you|(the|your) (user|assistant|agent|maintainer|evaluator|author|reviewer|team))( will| would| can|\047ll)? runs? /) return 1
-    if (!match(s, "(^|[^a-z])run [^.,;]*,? by " who "([^a-z]|$)")) return 0
+    if (!match(s, "(^|[^a-z])run ([^.,;]*|[^.;]*,) by " who "([^a-z]|$)")) return 0
     return substr(s, RSTART, RLENGTH) !~ /[a-z]ed,? by /
   }
   function need(name, s, re, msg) { if (s !~ re) bad(name ": " msg) }
@@ -501,6 +538,7 @@ awk -v kind="$kind" -v mode="$1" '
     s = plain(value["Test cases"])
     if (!match(s, FILE)) { bad("Test cases: name the file with the cases that were run, or write \"none, because <why>\""); return }
     f = substr(s, RSTART, RLENGTH); if (!load(f)) { unread("Test cases", f); return }
+    quotes("Test cases", value["Test cases"])
     for (k = 1; k <= lines[f]; k++) {
       if (text[f, k] ~ /^## /) { id = ""; if (match(text[f, k], /^## Case [0-9]+/)) { id = substr(text[f, k], 9, RLENGTH - 8) + 0; order[++n] = id } }
       else if (id != "" && text[f, k] ~ /^- \[[ xX]\] /) want[id]++
@@ -689,6 +727,8 @@ awk -v kind="$kind" -v mode="$1" '
       l = label[i]; ok[l] = present(l, l)
       if (kind == "checks" && l ~ /^(Option|Plan|Cases|Fresh with skill|If that cannot decide)$/) for (j = 2; j <= block; j++) ok[l " " j] = present(l " " j, l)
     }
+    for (l in value) if (l ~ /^(Instruction|Test cases|Script|Edited behavior|Cases( [0-9]+)?)$/) { whole = l == "Edited behavior"; value[l] = full_quotes(full_places(value[l])) }
+    whole = 0
     if (kind == "proposal") proposal(); else if (kind == "checks") checks(); else if (kind == "measured") measured(); else edited()
     if (mode == "refs") exit 0
     if (errors) { print "reply: refused, " errors " problem(s). Go back to the files for each one, correct it and run this again; never change a fact to pass."; exit 1 }

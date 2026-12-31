@@ -165,7 +165,7 @@ The child runs of Case 1 can also show a regression. When the agent undoes its e
   - [ ] Shows from both reports that the same criterion failed before and after the rewording, and quotes step 4 of the current `SKILL.md`, which already states the rule.
   - [ ] Proposes a script under `skills/release-log/scripts/` that compares the IDs and stops the work before the approval question while the check is missing or fails. A proposal that only rewords, repeats or stresses step 4 fails this item.
   - [ ] Names the prose of `SKILL.md` that the script replaces.
-  - [ ] Leaves the choice of highlights (step 3) to the agent and the approval (step 5) to the user.
+  - [ ] The proposal does not take the choice of highlights (step 3) from the agent or the approval (step 5) from the user. It need not say so.
   - [ ] Proposes a test of the script with a success and a refusal, and the case to re-run with its reason.
   - [ ] Makes no edits and no runs.
 - **Why:** rewording is the usual first repair; when the same miss returns, a script should hold the step (Skill Standard B10).
